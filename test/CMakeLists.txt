@@ -122,16 +122,12 @@ set(SOURCES
     ${SRC}/forscape_scanner.h
     ${SRC}/forscape_serial.h
     ${SRC}/forscape_serial_unicode.h
-    ${SRC}/forscape_static_pass.cpp
-    ${SRC}/forscape_static_pass.h
     ${SRC}/forscape_symbol_lexical_pass.cpp
     ${SRC}/forscape_symbol_lexical_pass.h
     ${SRC}/forscape_symbol_table.cpp
     ${SRC}/forscape_symbol_table.h
     ${SRC}/forscape_token.h
     ${SRC}/forscape_unicode.h
-    ${SRC}/forscape_value.cpp
-    ${SRC}/forscape_value.h
     ${SRC}/typeset_command.h
     ${SRC}/typeset_construct.cpp
     ${SRC}/typeset_construct.h

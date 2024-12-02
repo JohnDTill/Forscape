@@ -14,7 +14,7 @@ def main():
     header_writer = cpp.HeaderWriter(
         name="ast_fields",
         inner_namespace="Code",
-        includes=["forscape_value.h"]
+        includes=["forscape_common.h", "typeset_selection.h"]
     )
 
     nodes = table_reader.csv_to_list_of_tuples(

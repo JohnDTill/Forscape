@@ -1444,18 +1444,16 @@ ParseNode Parser::integer() alloc_except {
             registerParseNodeRegion(pn, index-2);
             registerParseNodeRegion(pn, index-1);
             double val = stod(parse_tree.str(pn));
-            parse_tree.setDouble(pn, val);
+            // DO THIS: use the value
             parse_tree.setRows(pn, 1);
             parse_tree.setCols(pn, 1);
-            parse_tree.setValue(pn, val);
             return pn;
         }
         default:
             double val = stod(parse_tree.str(n));
-            parse_tree.setDouble(n, val);
+            // DO THIS: use the value
             parse_tree.setRows(n, 1);
             parse_tree.setCols(n, 1);
-            parse_tree.setValue(n, val);
             model->registerCommaSeparatedNumber(sel);
             registerParseNodeRegion(n, index-1);
             sel.formatNumber();

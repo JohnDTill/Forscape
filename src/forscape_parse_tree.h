@@ -45,8 +45,6 @@ public:
     void setArg(ParseNode pn, size_t index, ParseNode val) noexcept;
     template<size_t index> void setArg(ParseNode pn, ParseNode val) noexcept;
     void reduceNumArgs(ParseNode pn, size_t sze) noexcept;
-    double getDouble(ParseNode pn) const noexcept;
-    void setDouble(ParseNode pn, double val) noexcept;
     ParseNode lhs(ParseNode pn) const noexcept;
     ParseNode rhs(ParseNode pn) const noexcept;
     ParseNode child(ParseNode pn) const noexcept;
@@ -81,18 +79,6 @@ public:
     ParseNode addLeftUnary(Op type, const Typeset::Marker& left, ParseNode child) alloc_except;
     ParseNode addRightUnary(Op type, const Typeset::Marker& right, ParseNode child) alloc_except;
     ParseNode clone(ParseNode pn) alloc_except;
-    ParseNode getZero(const Selection& sel) alloc_except;
-    ParseNode getOne(const Selection& sel) alloc_except;
-    bool definitelyScalar(ParseNode pn) const noexcept;
-    bool definitelyNotScalar(ParseNode pn) const noexcept;
-    bool definitelyMatrix(ParseNode pn) const noexcept;
-    bool definitelyR3(ParseNode pn) const noexcept;
-    bool nonSquare(ParseNode pn) const noexcept;
-    bool maybeR3(ParseNode pn) const noexcept;
-    void setScalar(ParseNode pn) noexcept;
-    void setR3(ParseNode pn) noexcept;
-    void copyDims(ParseNode dest, ParseNode src) noexcept;
-    void transposeDims(ParseNode dest, ParseNode src) noexcept;
 
     void prepareNary() alloc_except;
     void addNaryChild(ParseNode pn) alloc_except;

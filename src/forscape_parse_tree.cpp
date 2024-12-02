@@ -2,7 +2,6 @@
 
 #include <code_parsenode_ops.h>
 #include "forscape_common.h"
-#include "forscape_static_pass.h"
 #include "typeset_selection.h"
 
 #ifndef NDEBUG
@@ -78,18 +77,6 @@ void ParseTree::reduceNumArgs(ParseNode pn, size_t sze) noexcept {
 template<size_t index> void ParseTree::setArg(ParseNode pn, ParseNode val) noexcept {
     assert(index < getNumArgs(pn) || (getOp(pn) == OP_ERROR) && index < 2);
     data[pn+FIXED_FIELDS+index] = val;
-}
-
-double ParseTree::getDouble(ParseNode pn) const noexcept {
-    assert(isNode(pn));
-    const Value& v = getValue(pn);
-    assert(v.index() == double_index);
-    return std::get<double>(v);
-}
-
-void ParseTree::setDouble(ParseNode pn, double val) noexcept {
-    assert(isNode(pn));
-    setValue(pn, val);
 }
 
 ParseNode ParseTree::lhs(ParseNode pn) const noexcept {
@@ -300,71 +287,6 @@ ParseNode ParseTree::clone(ParseNode pn) alloc_except {
     }
 
     return cloned;
-}
-
-ParseNode ParseTree::getZero(const Selection& sel) alloc_except {
-    ParseNode pn = addTerminal(OP_INTEGER_LITERAL, sel);
-    setDouble(pn, 0.0);
-    setScalar(pn);
-
-    return pn;
-}
-
-ParseNode ParseTree::getOne(const Selection& sel) alloc_except {
-    ParseNode pn = addTerminal(OP_INTEGER_LITERAL, sel);
-    setDouble(pn, 1.0);
-    setScalar(pn);
-
-    return pn;
-}
-
-bool ParseTree::definitelyScalar(ParseNode pn) const noexcept {
-    return getRows(pn) == 1 && getCols(pn) == 1;
-}
-
-bool ParseTree::definitelyNotScalar(ParseNode pn) const noexcept {
-    return getRows(pn) > 1 || getCols(pn) > 1;
-}
-
-bool ParseTree::definitelyMatrix(ParseNode pn) const noexcept {
-    return getRows(pn) > 1 && getCols(pn) > 1;
-}
-
-bool ParseTree::definitelyR3(ParseNode pn) const noexcept {
-    return getRows(pn) == 3 && getCols(pn) == 1;
-}
-
-bool ParseTree::nonSquare(ParseNode pn) const noexcept {
-    size_t rows = getRows(pn);
-    size_t cols = getCols(pn);
-    return rows != UNKNOWN_SIZE && cols != UNKNOWN_SIZE && rows != cols;
-}
-
-bool ParseTree::maybeR3(ParseNode pn) const noexcept {
-    size_t rows = getRows(pn);
-    size_t cols = getCols(pn);
-    return (rows == 3 || rows == UNKNOWN_SIZE) && (cols == 1 || cols == UNKNOWN_SIZE);
-}
-
-void ParseTree::setScalar(ParseNode pn) noexcept {
-    setType(pn, StaticPass::NUMERIC);
-    setRows(pn, 1);
-    setCols(pn, 1);
-}
-
-void ParseTree::setR3(ParseNode pn) noexcept {
-    setRows(pn, 3);
-    setCols(pn, 1);
-}
-
-void ParseTree::copyDims(ParseNode dest, ParseNode src) noexcept {
-    setRows(dest, getRows(src));
-    setCols(dest, getCols(src));
-}
-
-void ParseTree::transposeDims(ParseNode dest, ParseNode src) noexcept {
-    setRows(dest, getCols(src));
-    setCols(dest, getRows(src));
 }
 
 void ParseTree::prepareNary() alloc_except {
