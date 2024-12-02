@@ -139,6 +139,7 @@ void ParseTree::setSymbol(ParseNode pn, const Symbol* const symbol) noexcept {
 Symbol* ParseTree::getSymbol(ParseNode pn) const noexcept {
     assert(isNode(pn));
     assert(getOp(pn) == OP_IDENTIFIER || getOp(pn) == OP_READ_UPVALUE);
+    if(!SymbolTable::isValidSymbolPtr(reinterpret_cast<Symbol*>(getFlag(pn)))) return nullptr;  // DO THIS: make always valid
     assert(SymbolTable::isValidSymbolPtr(reinterpret_cast<Symbol*>(getFlag(pn))));
     return reinterpret_cast<Symbol*>(getFlag(pn));
 }

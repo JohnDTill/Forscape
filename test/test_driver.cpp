@@ -1,5 +1,3 @@
-#include "code_interpreter.h"
-#include "code_interpreter_illformed.h"
 #include "code_parser.h"
 #include "code_scanner.h"
 #include "serial.h"
@@ -9,7 +7,6 @@
 #include "typeset_loadsave.h"
 #include "typeset_control.h"
 #include "typeset_mutability.h"
-#include "forscape_benchmark.h"
 #include <typeset_themes.h>
 
 #ifdef TEST_QT
@@ -45,8 +42,6 @@ int main(int argc, char* argv[]){
     passing &= testKeywords();
     passing &= testScanner();
     passing &= testParser();
-    passing &= testInterpreter();
-    passing &= testIllFormedPrograms();
     passing &= testTypesetMutability();
 
     #ifdef TEST_QT
@@ -57,8 +52,6 @@ int main(int argc, char* argv[]){
 
     if(passing) printf("\nAll passing\n\n");
     else printf("\nTEST(S) FAILED\n\n");
-
-    if(passing) runBenchmark();
 
     return passing == false;
 }

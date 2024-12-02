@@ -12,8 +12,6 @@
 #include <forscape_scanner.h>
 #include <forscape_parser.h>
 #include <forscape_symbol_lexical_pass.h>
-#include <forscape_symbol_link_pass.h>
-#include <forscape_interpreter.h>
 #include <fstream>
 #include <unordered_set>
 
@@ -686,7 +684,6 @@ void Model::performSemanticFormatting(){
     parser.parseAll();
     symbol_builder.resolveSymbols();
     Program::instance()->error_stream.setProgramBuffer();
-    Program::instance()->runStaticPass();
 }
 
 void Model::premutate() noexcept {

@@ -44,7 +44,6 @@ def main():
     execfile('typeset_keywords.py')
     execfile('typeset_shorthand.py')
     execfile('errors.py')
-    execfile('interpreter_dispatch.py')
     execfile('unicode_scripts.py')
     # execfile('unicode_graphemes.py')
     

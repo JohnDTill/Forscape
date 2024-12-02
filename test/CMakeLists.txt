@@ -1,6 +1,8 @@
 cmake_minimum_required(VERSION 3.5)
 
-option(TEST_QT OFF)
+# DO THIS: revert
+#option(TEST_QT OFF)
+set(TEST_QT ON)
 
 project(ForscapeTests LANGUAGES CXX)
 
@@ -44,7 +46,6 @@ set(GEN_FILES
     ${GEN}/code_settings_constants.h
     ${GEN}/code_tokentype.h
     ${GEN}/construct_codes.h
-    ${GEN}/forscape_interpreter_gen.cpp
     ${GEN}/semantic_tags.h
     ${GEN}/typeset_closesymbol.h
     ${GEN}/typeset_keywords.cpp
@@ -89,11 +90,8 @@ set(CONSTRUCT_FILES
 
 set(SOURCES
     ${TEST}/test_driver.cpp
-    ${TEST}/code_interpreter.h
-    ${TEST}/code_interpreter_illformed.h
     ${TEST}/code_parser.h
     ${TEST}/code_scanner.h
-    ${TEST}/forscape_benchmark.h
     ${TEST}/report.h
     ${TEST}/serial.h
     ${TEST}/test_convert_to_unicode.h
@@ -113,8 +111,6 @@ set(SOURCES
     ${SRC}/forscape_dynamic_settings.h
     ${SRC}/forscape_error.cpp
     ${SRC}/forscape_error.h
-    ${SRC}/forscape_interpreter.cpp
-    ${SRC}/forscape_interpreter.h
     ${SRC}/forscape_message.h
     ${SRC}/forscape_parse_tree.cpp
     ${SRC}/forscape_parse_tree.h
@@ -126,14 +122,10 @@ set(SOURCES
     ${SRC}/forscape_scanner.h
     ${SRC}/forscape_serial.h
     ${SRC}/forscape_serial_unicode.h
-    ${SRC}/forscape_stack.cpp
-    ${SRC}/forscape_stack.h
     ${SRC}/forscape_static_pass.cpp
     ${SRC}/forscape_static_pass.h
     ${SRC}/forscape_symbol_lexical_pass.cpp
     ${SRC}/forscape_symbol_lexical_pass.h
-    ${SRC}/forscape_symbol_link_pass.cpp
-    ${SRC}/forscape_symbol_link_pass.h
     ${SRC}/forscape_symbol_table.cpp
     ${SRC}/forscape_symbol_table.h
     ${SRC}/forscape_token.h

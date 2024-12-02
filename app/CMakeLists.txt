@@ -63,7 +63,6 @@ set(GEN_FILES
     ${GEN}/code_settings_constants.h
     ${GEN}/code_tokentype.h
     ${GEN}/construct_codes.h
-    ${GEN}/forscape_interpreter_gen.cpp
     ${GEN}/semantic_tags.h
     ${GEN}/typeset_closesymbol.h
     ${GEN}/typeset_keywords.cpp
@@ -140,8 +139,6 @@ set(PROJECT_SOURCES
     ${SRC}/forscape_dynamic_settings.h
     ${SRC}/forscape_error.cpp
     ${SRC}/forscape_error.h
-    ${SRC}/forscape_interpreter.cpp
-    ${SRC}/forscape_interpreter.h
     ${SRC}/forscape_message.h
     ${SRC}/forscape_parse_tree.cpp
     ${SRC}/forscape_parse_tree.h
@@ -153,14 +150,10 @@ set(PROJECT_SOURCES
     ${SRC}/forscape_scanner.h
     ${SRC}/forscape_serial.h
     ${SRC}/forscape_serial_unicode.h
-    ${SRC}/forscape_stack.cpp
-    ${SRC}/forscape_stack.h
     ${SRC}/forscape_static_pass.cpp
     ${SRC}/forscape_static_pass.h
     ${SRC}/forscape_symbol_lexical_pass.cpp
     ${SRC}/forscape_symbol_lexical_pass.h
-    ${SRC}/forscape_symbol_link_pass.cpp
-    ${SRC}/forscape_symbol_link_pass.h
     ${SRC}/forscape_symbol_table.cpp
     ${SRC}/forscape_symbol_table.h
     ${SRC}/forscape_token.h
@@ -283,7 +276,7 @@ elseif (CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
         $<$<CONFIG:Debug>:-O1> #Need optimisation for MinGW to compile w/ Eigen unsupported
         -Wall -Wextra -pedantic #-Werror #EVENTUALLY: address warnings
         $<$<CONFIG:Release>: -Ofast -fmodulo-sched -fmodulo-sched-allow-regmoves -fgcse-sm -fgcse-las -fdelete-null-pointer-checks
-        -fomit-frame-pointer -funroll-loops -fvisibility=hidden -fwhole-program -flto>
+        -fomit-frame-pointer -funroll-loops -fvisibility=hidden>
     )
     target_link_options(Forscape PRIVATE
         -Wa,-mbig-obj

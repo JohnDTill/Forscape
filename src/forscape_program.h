@@ -7,8 +7,6 @@
 #include <filesystem>
 #include <vector>
 
-#include "forscape_interpreter.h"
-
 namespace Forscape {
 
 class Program {
@@ -28,19 +26,12 @@ public:
     const std::vector<Typeset::Model*>& getPendingProjectBrowserUpdates() const noexcept;
     void clearPendingProjectBrowserUpdates() noexcept;
     void reset() noexcept;
-    void runStaticPass();
     void getFileSuggestions(std::vector<std::string>& suggestions, Typeset::Model* active) const;
     void getFileSuggestions(std::vector<std::string>& suggestions, std::string_view input, Typeset::Model* active) const;
     void removeFile(Typeset::Model* model) noexcept;
-    std::string run();
-    void runThread();
-    void stop();
 
     Code::Settings settings;
     Code::ErrorStream error_stream;
-    Code::ParseTree parse_tree;
-    Code::StaticPass static_pass = Code::StaticPass(parse_tree, error_stream);
-    Code::Interpreter interpreter;
 
     FORSCAPE_UNORDERED_MAP<std::filesystem::path, Typeset::Model*> source_files; //May contain multiple entries per model
     Typeset::Model* program_entry_point = nullptr;

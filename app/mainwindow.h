@@ -61,9 +61,7 @@ private:
     Plot* active_plot = nullptr;
     QString project_path;
     QString active_file_path;
-    QTimer interpreter_poll_timer;
     QTimer shutdown_timer;
-    static constexpr std::chrono::milliseconds INTERPETER_POLL_PERIOD = std::chrono::milliseconds(15);
     bool editor_had_focus;
     QAction* file_back;
     QAction* file_next;
@@ -90,7 +88,6 @@ private:
 private slots:
     void run();
     void stop();
-    void pollInterpreterThread();
     void parseTree();
     void symbolTable();
     void github();
@@ -154,7 +151,6 @@ protected:
 
 private:
     bool promptForUnsavedChanges(const QString& action);
-    void checkOutput();
     bool savePrompt();
     bool saveAs(QString name);
     bool saveAs(QString path, Forscape::Typeset::Model* model);

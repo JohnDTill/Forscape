@@ -49,14 +49,6 @@ namespace Forscape {
 
 namespace Typeset {
 
-static Code::ParseTree& parseTree() noexcept {
-    return Program::instance()->parse_tree;
-}
-
-static Code::StaticPass& staticPass() noexcept {
-    return Program::instance()->static_pass;
-}
-
 class View::VerticalScrollBar : public QScrollBar {
 private:
     const View& view;
@@ -1555,31 +1547,6 @@ Editor::~Editor() {
     recommender->setParent(nullptr);
 }
 
-void Editor::runThread(){
-    console->setModel(Typeset::Model::fromSerial("", true));
-
-    if(!Program::instance()->noErrors()){
-        Model* result = Code::Error::writeErrors(Program::instance()->error_stream.getErrors(), this);
-        console->setModel(result);
-    }else{
-        //EVENTUALLY: print warnings to console
-
-        is_running = true;
-        allow_write = false;
-        Program::instance()->runThread();
-    }
-}
-
-bool Editor::isRunning() const noexcept {
-    return is_running;
-}
-
-void Editor::reenable() noexcept {
-    assert(Program::instance()->interpreter.status == Code::Interpreter::FINISHED);
-    is_running = false;
-    allow_write = true;
-}
-
 void Editor::clickLink(Model* model, size_t line) {
     emit goToModel(model, line);
 }
@@ -1666,7 +1633,7 @@ void Editor::populateContextMenuFromModel(QMenu& menu, double x, double y) {
     switch (model->parseTree().getOp(contextNode)) {
         case Code::OP_IDENTIFIER:{
             bool global_result_valid = model->is_imported;
-            const Code::ParseTree* parse_tree = global_result_valid ? &parseTree() : &model->parseTree();
+            const Code::ParseTree* parse_tree = &model->parseTree();  // DO THIS: code model links
             auto sym_ptr = parse_tree->getSymbol(contextNode + model->parse_node_offset * global_result_valid);
             if(!sym_ptr) return;
             const Code::Symbol& sym = *sym_ptr;
@@ -1796,9 +1763,9 @@ void Editor::findUsages(){
 }
 
 void Editor::goToFile() {
-    assert(contextNode != NONE && parseTree().getOp(contextNode) == Code::OP_FILE_REF);
-    Typeset::Model* referenced = parseTree().getModel(contextNode + model->parse_node_offset);
-    emit goToModel(referenced, 0);
+    // DO THIS
+    // Typeset::Model* referenced = parseTree().getModel(contextNode + model->parse_node_offset);
+    // emit goToModel(referenced, 0);
 }
 
 void Editor::showTooltipParseNode(){
@@ -1806,7 +1773,7 @@ void Editor::showTooltipParseNode(){
 
     //EVENTUALLY: dealing with errors here is a pain
     bool global_result_valid = model->is_imported;
-    const Code::ParseTree* parse_tree = global_result_valid ? &parseTree() : &model->parseTree();
+    const Code::ParseTree* parse_tree = &model->parseTree();
     const ParseNode hover_node = this->hover_node + model->parse_node_offset * global_result_valid;
     switch(parse_tree->getOp(hover_node)){
         case Code::OP_IDENTIFIER:{
@@ -1814,7 +1781,8 @@ void Editor::showTooltipParseNode(){
             if(!symbol) return;
 
             tooltip->clear();
-            tooltip->appendSerial(parse_tree->str(hover_node) + " ∈ " + staticPass().typeString(*symbol));
+            // DO THIS
+            //tooltip->appendSerial(parse_tree->str(hover_node) + " ∈ " + staticPass().typeString(*symbol));
 
             if(symbol->comment != NONE){
                 std::string comment = model->parser.parse_tree.str(symbol->comment);

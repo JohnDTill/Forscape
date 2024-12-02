@@ -263,7 +263,6 @@ MainWindow::MainWindow(QWidget* parent)
     ui->actionPaste->setShortcutContext(Qt::WidgetShortcut);
     ui->actionDelete->setShortcutContext(Qt::WidgetShortcut);
 
-    connect(&interpreter_poll_timer, SIGNAL(timeout()), this, SLOT(pollInterpreterThread()));
     connect(editor, SIGNAL(textChanged()), this, SLOT(onTextChanged()));
     connect(editor, SIGNAL(modelChanged(Forscape::Typeset::Model*)),
             this, SLOT(onModelChanged(Forscape::Typeset::Model*)));
@@ -379,61 +378,11 @@ void MainWindow::resetViewJumpPointElements() {
 }
 
 void MainWindow::run(){
-    if(editor->isRunning()) return;
-
-    editor->runThread();
-    if(Program::instance()->noErrors()){
-        interpreter_poll_timer.start(INTERPETER_POLL_PERIOD);
-
-        editor_had_focus = false;
-        if(editor->hasFocus()){
-            editor_had_focus = true;
-
-            //setEnabled is a tab event. take focus before it fires.
-            setFocus(Qt::FocusReason::NoFocusReason);
-        }
-
-        editor->setReadOnly(true);
-    }
+    // DO THIS
 }
 
 void MainWindow::stop(){
-    if(!editor->isRunning()) return;
-    Program::instance()->stop();
-}
-
-void MainWindow::pollInterpreterThread(){
-    auto& interpreter = Program::instance()->interpreter;
-
-    if(interpreter.status == Forscape::Code::Interpreter::FINISHED){
-        checkOutput();
-
-        auto output = console->getModel();
-        switch(interpreter.error_code){
-            case Forscape::Code::NO_ERROR_FOUND: break;
-            case Forscape::Code::USER_STOP:
-                checkOutput();
-                console->getModel()->appendSerialToOutput("\nScript terminated by user");
-                console->updateModel();
-                console->scrollToBottom();
-                break;
-            default:
-                auto model = editor->getModel();
-                Typeset::Selection c = Program::instance()->parse_tree.getSelection(interpreter.error_node);
-                Program::instance()->error_stream.fail(c, interpreter.error_code);
-                Code::Error::writeErrors(model->errors, output, editor);
-                output->calculateSizes();
-                output->updateLayout();
-                console->updateModel();
-                console->scrollToBottom();
-        }
-
-        editor->reenable();
-        interpreter_poll_timer.stop();
-        if(editor_had_focus) editor->setFocus();
-    }else{
-        checkOutput();
-    }
+    // DO THIS
 }
 
 void MainWindow::parseTree() {
@@ -447,7 +396,7 @@ void MainWindow::parseTree() {
 void MainWindow::symbolTable() {
     #ifndef NDEBUG
     Typeset::Model* m = editor->getModel();
-    SymbolTreeView* view = new SymbolTreeView(m->symbol_builder.symbol_table, Forscape::Program::instance()->static_pass);
+    SymbolTreeView* view = new SymbolTreeView(m->symbol_builder.symbol_table);
     view->show();
     #endif
 }
@@ -606,43 +555,6 @@ void MainWindow::on_actionSave_As_triggered(){
 
 void MainWindow::on_actionExit_triggered(){
     close();
-}
-
-void MainWindow::checkOutput(){
-    auto& interpreter = Program::instance()->interpreter;
-    auto& message_queue = interpreter.message_queue;
-
-    static std::string print_buffer;
-
-    InterpreterOutput* msg;
-    while(message_queue.try_dequeue(msg))
-        switch(msg->getType()){
-            case Forscape::InterpreterOutput::Print:
-                print_buffer += static_cast<PrintMessage*>(msg)->msg;
-                delete msg;
-                break;
-            case Forscape::InterpreterOutput::CreatePlot:{
-                const PlotCreate& plt = *static_cast<PlotCreate*>(msg);
-                addPlot(plt.title, plt.x_label, plt.y_label);
-                delete msg;
-                break;
-            }
-            case Forscape::InterpreterOutput::AddDiscreteSeries:{
-                const auto& data = static_cast<PlotDiscreteSeries*>(msg)->data;
-                addSeries(data);
-                delete msg;
-                break;
-            }
-            default: assert(false);
-        }
-
-    if(!print_buffer.empty()){
-        bool at_bottom = console->scrolledToBottom();
-        console->getModel()->appendSerialToOutput(print_buffer);
-        console->updateModel();
-        if(at_bottom) console->scrollToBottom();
-        print_buffer.clear();
-    }
 }
 
 bool MainWindow::savePrompt(){

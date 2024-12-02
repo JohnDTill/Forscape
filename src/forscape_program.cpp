@@ -124,18 +124,6 @@ void Program::reset() noexcept {
     program_entry_point->is_imported = true;
 }
 
-void Program::runStaticPass() {
-    static bool running = false;
-    if(running) return;
-    running = true;
-
-    error_stream.reset();
-    settings.reset(); //EVENTUALLY: this should be an assert rather than an action
-    program_entry_point->performSemanticFormatting();
-    static_pass.resolve(program_entry_point);
-    running = false;
-}
-
 static bool notPiFile(const std::string& str) noexcept {
     if(str.size() < 3) return true;
     return std::string_view(str.data() + str.size() - 3) != ".π";
@@ -211,59 +199,6 @@ Program::ptr_or_code Program::openFromRelativePathAutoExtension(std::filesystem:
     }
 
     return FILE_NOT_FOUND;
-}
-
-std::string Program::run(){
-    assert(error_stream.noErrors());
-
-    interpreter.run(
-        parse_tree,
-        static_pass.instantiation_lookup,
-        static_pass.number_switch,
-        static_pass.string_switch);
-
-    std::string str;
-
-    InterpreterOutput* msg;
-    while(interpreter.message_queue.try_dequeue(msg))
-        switch(msg->getType()){
-            case Forscape::InterpreterOutput::Print:
-                str += static_cast<PrintMessage*>(msg)->msg;
-                delete msg;
-                break;
-            case Forscape::InterpreterOutput::CreatePlot:
-                //EVENTUALLY: maybe do something here?
-                delete msg;
-                break;
-            case Forscape::InterpreterOutput::AddDiscreteSeries:{
-                delete msg;
-                break;
-            }
-            default: assert(false);
-        }
-
-    if(interpreter.error_code != Code::ErrorCode::NO_ERROR_FOUND){
-        const Typeset::Selection& sel = parse_tree.getSelection(interpreter.error_node);
-        const std::string msg(getMessage(interpreter.error_code));
-
-        str += "\nLine " + sel.getStartLineAsString() + " - " + msg;
-        error_stream.fail(sel, msg, interpreter.error_code);
-    }
-
-    return str;
-}
-
-void Program::runThread(){
-    assert(error_stream.noErrors());
-    interpreter.runThread(
-        parse_tree,
-        static_pass.instantiation_lookup,
-        static_pass.number_switch,
-        static_pass.string_switch);
-}
-
-void Program::stop(){
-    interpreter.stop();
 }
 
 }
