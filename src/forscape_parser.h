@@ -131,8 +131,6 @@ private:
     void recover() noexcept;
 
     //EVENTUALLY: the parser should not assume there is a single Typeset::Model
-    std::vector<std::pair<size_t, size_t>> token_map_stack;
-    std::vector<size_t> token_stack_frames;
     const std::vector<Token>& tokens;
     ErrorStream& error_stream;
     Typeset::Model* model;

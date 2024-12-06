@@ -50,7 +50,6 @@ void Parser::parseAll() alloc_except {
 
 void Parser::reset() noexcept {
     parse_tree.clear();
-    token_map_stack.clear();
     index = 0;
     parsing_dims = false;
     loops = 0;

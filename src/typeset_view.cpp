@@ -1513,82 +1513,6 @@ void Editor::clearTooltip(){
     tooltip_timer->stop();
 }
 
-void Editor::rename(){
-    QInputDialog dialog(this);
-    dialog.setWindowFlags(dialog.windowFlags() & ~Qt::WindowContextHelpButtonHint);
-    dialog.setWindowTitle(tr("Rename"));
-    dialog.setLabelText(tr("New name:"));
-    dialog.setInputMode(QInputDialog::InputMode::TextInput);
-    if(dialog.exec() != QDialog::Accepted) return;
-
-    const std::string name = toCppString(dialog.textValue());
-
-    if(isIllFormedUtf8(name)){
-        QMessageBox messageBox;
-        messageBox.critical(nullptr, "Error", "Name is not UTF-8 encoded.");
-        messageBox.setFixedSize(500,200);
-        return;
-    }
-
-    if(!Forscape::isValidSerial(name)){
-        QMessageBox messageBox;
-        messageBox.critical(nullptr, "Error", "Name does not conform to Forscape encoding.");
-        messageBox.setFixedSize(500,200);
-        return;
-    }
-
-    rename(name);
-}
-
-void Editor::goToDef(){
-    assert(contextNode != NONE && model->parseTree().getOp(contextNode) == Code::OP_IDENTIFIER);
-    const Typeset::Selection& sel = model->parseTree().getSymbol(contextNode)->firstOccurence();
-    emit goToSelection(sel);
-}
-
-void Editor::findUsages(){
-    assert(console);
-
-    assert(contextNode != NONE && model->parseTree().getOp(contextNode) == Code::OP_IDENTIFIER);
-    std::vector<Typeset::Selection> occurences;
-    const Code::Symbol& sym = *model->parseTree().getSymbol(contextNode);
-    sym.getAllOccurences(occurences);
-
-    std::map<std::string, std::vector<Typeset::Selection>> file_usages;
-    for(auto it = occurences.crbegin(); it != occurences.crend(); it++){
-        const auto& sel = *it;
-        Model* m = sel.getModel();
-        auto result = file_usages.insert({m->path.filename().u8string(), {sel}});
-        if(!result.second) result.first->second.push_back(sel);
-    }
-
-    Model* m = new Model();
-    m->is_output = true;
-    console->setModel(m);
-    size_t last_handled = std::numeric_limits<size_t>::max();
-    for(const auto& map_entry : file_usages){
-        console->appendSerial(map_entry.first + ":\n");
-        for(const auto& sel : map_entry.second){
-            Line* target_line = sel.getStartLine();
-            if(target_line->id != last_handled){
-                last_handled = target_line->id;
-                console->appendSerial("   ");
-                m->lastLine()->appendConstruct(new Typeset::MarkerLink(target_line, this, target_line->parent));
-                std::string line_snippet = target_line->toString();
-                console->appendSerial("  " + line_snippet + "\n");
-            }
-        }
-    }
-
-    console->fullUpdate();
-}
-
-void Editor::goToFile() {
-    // DO THIS
-    // Typeset::Model* referenced = parseTree().getModel(contextNode + model->parse_node_offset);
-    // emit goToModel(referenced, 0);
-}
-
 void Editor::showTooltip(){
     if(tooltip->isVisible()) return;
 
@@ -1604,9 +1528,7 @@ void Editor::showCommasInLargeNumbers() {
 
 void Editor::rename(const std::string& str){
     assert(isValidSerial(str));
-    assert(contextNode != NONE && model->parseTree().getOp(contextNode) == Code::OP_IDENTIFIER);
     std::vector<Typeset::Selection> occurences;
-    const Code::Symbol& sym = *model->parseTree().getSymbol(contextNode);
 
     //EVENTUALLY: could optimise for single-file case
     //sym.getLocalOccurences(occurences);
@@ -1615,7 +1537,7 @@ void Editor::rename(const std::string& str){
     //m->rename(occurences, str, c);
     //occurences.clear();
 
-    sym.getAllOccurences(occurences);
+    // sym.getAllOccurences(occurences);
 
     //Ugly heroics to make sure the final cursor is in the replaced word and valid
     int final_absolute_index_in_phrase = 0;

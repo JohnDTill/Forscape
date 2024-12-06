@@ -63,27 +63,6 @@ std::string Symbol::str() const noexcept {
     return sel().str();
 }
 
-void Symbol::getLocalOccurences(std::vector<Typeset::Selection>& found) const {
-    for(SymbolUsage* usage = lastUsage(); usage != nullptr; usage = usage->prevUsage())
-        found.push_back(usage->sel);
-}
-
-void Symbol::getExternalOccurences(std::vector<Typeset::Selection>& found) const {
-    for(SymbolUsage* usage = last_external_usage; usage != lastUsage(); usage = usage->prevUsage())
-        found.push_back(usage->sel);
-}
-
-void Symbol::getAllOccurences(std::vector<Typeset::Selection>& found) const {
-    for(SymbolUsage* usage = last_external_usage; usage != nullptr; usage = usage->prevUsage())
-        found.push_back(usage->sel);
-}
-
-void Symbol::getModelOccurences(std::vector<Typeset::Selection>& found, Typeset::Model* model) const {
-    for(SymbolUsage* usage = last_external_usage; usage != nullptr; usage = usage->prevUsage())
-        if(usage->sel.getModel() == model)
-            found.push_back(usage->sel);
-}
-
 SymbolUsage::SymbolUsage() noexcept
     : prev_usage_index(NONE), symbol_index(NONE) {}
 

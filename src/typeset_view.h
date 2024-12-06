@@ -288,10 +288,6 @@ protected: TEST_PUBLIC
     const Typeset::Marker* filename_start = nullptr;
 
 private slots:
-    void rename();
-    void goToDef();
-    void findUsages();
-    void goToFile();
     void showTooltip();
     void showCommasInLargeNumbers();
 
@@ -311,7 +307,6 @@ private: TEST_PUBLIC
     void suggestModuleFields(const Code::Error& err);
     void takeRecommendation(const std::string& str);
 
-    ParseNode contextNode = NONE;
     static Recommender* recommender;
     QTimer* tooltip_timer;
     #ifdef TEST_QT
