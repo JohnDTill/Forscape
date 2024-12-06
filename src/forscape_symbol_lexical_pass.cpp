@@ -5,7 +5,6 @@
 #include <forscape_dynamic_settings.h>
 #include <forscape_program.h>
 #include "typeset_model.h"
-#include "typeset_construct.h"
 #include <algorithm>
 #include <cassert>
 

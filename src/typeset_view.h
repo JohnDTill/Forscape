@@ -73,7 +73,6 @@ protected: TEST_PUBLIC
     void resolveWordDrag(double x, double y) noexcept;
     void resolveTripleClick(double y) noexcept;
     void resolveLineDrag(double y) noexcept;
-    virtual void resolveTooltip(double, double) noexcept;
     virtual void populateContextMenuFromModel(QMenu&, double, double) {}
     void resolveSelectionDrag(double x, double y);
     bool isInLineBox(double x) const noexcept;
@@ -216,52 +215,6 @@ private slots:
     void fitToContentsVertically() noexcept;
 };
 
-class Label : public View {
-public:
-    Label();
-    void clear() noexcept;
-    void appendSerial(const std::string& src);
-    void appendSerial(const std::string& src, SemanticType type);
-    void fitToContents() noexcept;
-    bool empty() const noexcept;
-
-private:
-    void paintEvent(QPaintEvent* event) Q_DECL_OVERRIDE final;
-    virtual void wheelEvent(QWheelEvent*) override {}
-};
-
-class Editor;
-
-class Tooltip : public Label {
-public:
-    Editor* editor;
-    virtual void leaveEvent(QEvent* event) override final;
-};
-
-class Recommender : public View {
-public:
-    Recommender();
-
-    void clear() noexcept;
-    void moveDown() noexcept;
-    void moveUp() noexcept;
-    void take() noexcept;
-
-    Editor* editor = nullptr;
-    size_t recommend_typeset_phrase_size = 0;
-    bool should_erase = true;
-
-    void sizeToFit();
-
-protected:
-    virtual void keyPressEvent(QKeyEvent* e) override final;
-    virtual void mousePressEvent(QMouseEvent* e) override final;
-    virtual void mouseDoubleClickEvent(QMouseEvent* e) override final;
-    virtual void focusOutEvent(QFocusEvent* event) override final;
-    virtual void wheelEvent(QWheelEvent* e) override;
-    void paintEvent(QPaintEvent* event) Q_DECL_OVERRIDE final;
-};
-
 class Editor : public View {
     Q_OBJECT
 
@@ -269,26 +222,17 @@ public:
     Console* console = nullptr;
 
 public:
-    Editor();
-    ~Editor();
     void clickLink(Forscape::Typeset::Model* model, size_t line);
 
     //EVENTUALLY: define hierarchy
 protected: TEST_PUBLIC
-    virtual void focusOutEvent(QFocusEvent* event) override;
     virtual void keyPressEvent(QKeyEvent* e) override final;
-    virtual void leaveEvent(QEvent* event) override;
     virtual void mousePressEvent(QMouseEvent* e) override;
     virtual void wheelEvent(QWheelEvent* e) override;
-    virtual void resolveTooltip(double x, double y) noexcept override;
-    virtual void populateContextMenuFromModel(QMenu& menu, double x, double y) override;
-    void clearTooltip();
-    friend Tooltip;
     bool recommend_without_hint = false;
     const Typeset::Marker* filename_start = nullptr;
 
 private slots:
-    void showTooltip();
     void showCommasInLargeNumbers();
 
 signals:
@@ -296,26 +240,6 @@ signals:
     void goToSelection(const Forscape::Typeset::Selection& sel);
     void setCommasInLargeNumbers(bool show);
     void modelChanged(Forscape::Typeset::Model* model);
-
-private: TEST_PUBLIC
-    void rename(const std::string& str);
-    virtual void recommend() override final;
-    virtual void recommendTypeset(std::string_view) override final;
-    void populateSuggestions();
-    void suggestFileNames();
-    void suggestFileNames(const Typeset::Selection& sel);
-    void takeRecommendation(const std::string& str);
-
-    static Recommender* recommender;
-    QTimer* tooltip_timer;
-    #ifdef TEST_QT
-    static constexpr int TOOLTIP_DELAY_MILLISECONDS = 0;
-    #else
-    static constexpr int TOOLTIP_DELAY_MILLISECONDS = 750;
-    #endif
-
-    friend Recommender;
-    std::vector<std::string> suggestions;
 };
 
 }

@@ -1,6 +1,5 @@
 #include <typeset_view.h>
 
-#include "forscape_program.h"
 #include "forscape_serial.h"
 #include "forscape_unicode.h"
 #include "qt_compatability.h"
@@ -332,7 +331,7 @@ void View::dispatchHover(double x, double y){
     setCursorAppearance(x, y);
 
     switch(mouse_hold_state){
-        case Hover: resolveTooltip(x, y); break;
+        case Hover: break; // DO THIS resolveTooltip(x, y); break;
         case SingleClick:
             resolveShiftClick(x, y); update(); break;
         case DoubleClick: resolveWordDrag(x, y); update(); break;
@@ -520,10 +519,6 @@ void View::resolveLineDrag(double y) noexcept {
 
     updateXSetpoint();
     fullUpdate();
-}
-
-void View::resolveTooltip(double, double) noexcept {
-    //DO NOTHING
 }
 
 void View::resolveSelectionDrag(double x, double y){
@@ -1229,238 +1224,17 @@ void Forscape::Typeset::LineEdit::fitToContentsVertically() noexcept {
     v_scroll->setValue(0);
 }
 
-Label::Label() : View() {
-    setLineNumbersVisible(false);
-    setReadOnly(true);
-    v_scroll->setVisible(false);
-    h_scroll->setVisible(false);
-    model->is_output = true;
-
-    setFrameStyle(QFrame::StyledPanel | QFrame::Sunken);
-
-    zoomOut();
-    zoomOut();
-}
-
-void Label::clear() noexcept {
-    model->clear();
-
-    //EVENTUALLY: Label shouldn't have a cursor
-    controller.setBothToFrontOf(model->firstText());
-}
-
-void Label::appendSerial(const std::string& src){
-    controller.moveToEndOfDocument();
-    controller.insertSerial(src);
-}
-
-void Label::appendSerial(const std::string& src, SemanticType type) {
-    appendSerial(src);
-}
-
-void Label::fitToContents() noexcept {
-    //EVENTUALLY: this spams logs, and you need to fix the class hierarchy so that the label
-    // doesn't have scrollbars
-    #ifndef TEST_QT
-    QWidget::resize(
-        xScreen(model->getWidth()) + MARGIN_RIGHT,
-        yScreen(model->getHeight()) + MARGIN_BOT
-    );
-    #endif
-
-    v_scroll->setVisible(false);
-    h_scroll->setVisible(false);
-}
-
-bool Label::empty() const noexcept {
-    return model->empty();
-}
-
-void Label::paintEvent(QPaintEvent* event){
-    v_scroll->setVisible(false);
-    h_scroll->setVisible(false);
-
-    auto bg = getColour(COLOUR_BACKGROUND);
-    setColour(COLOUR_BACKGROUND, palette().color(QPalette::ToolTipBase));
-    View::paintEvent(event);
-    setColour(COLOUR_BACKGROUND, bg);
-    QFrame::paintEvent(event);
-}
-
-Recommender::Recommender() : View() {
-    setLineNumbersVisible(false);
-    setReadOnly(true);
-    h_scroll->setVisible(false);
-    model->is_output = true;
-
-    setFrameStyle(QFrame::StyledPanel | QFrame::Sunken);
-    setWindowFlags(Qt::Popup);
-}
-
-void Recommender::clear() noexcept {
-    model->clear();
-    controller.setBothToFrontOf(model->firstText());
-}
-
-void Recommender::moveDown() noexcept {
-    if(controller.atEnd()) controller.moveToStartOfDocument();
-    else controller.moveToNextLine(0);
-
-    controller.selectEndOfLine();
-    fullUpdate();
-}
-
-void Recommender::moveUp() noexcept {
-    if(controller.getAnchor().getLine()->id > 0) controller.moveToPrevLine(0);
-    else controller.moveToEndOfDocument();
-
-    controller.moveToStartOfLine();
-    controller.selectEndOfLine();
-    fullUpdate();
-}
-
-void Recommender::take() noexcept {
-    if(recommend_typeset_phrase_size){
-        std::string str = controller.selectedText();
-        auto lookup = Keywords::lookup(str);
-        editor->getController().anchor.index -= recommend_typeset_phrase_size;
-        editor->insertSerial(lookup);
-        hide();
-        editor->fullUpdate();
-    }else{
-        editor->takeRecommendation(controller.selectedText());
-    }
-}
-
-void Recommender::sizeToFit() {
-    static constexpr double MAX_HEIGHT = 100;
-
-    QWidget::setFixedWidth(MARGIN_LEFT + zoom*model->getWidth() + MARGIN_RIGHT + v_scroll->width());
-    double proposed_height = MARGIN_TOP + zoom*model->getHeight() + MARGIN_BOT;
-    QWidget::setFixedHeight(std::min(MAX_HEIGHT, proposed_height));
-    v_scroll->setFixedHeight(height());
-
-    h_scroll->setVisible(false);
-
-    int display_width = width() - v_scroll->width();
-    v_scroll->move(display_width, 0);
-}
-
-void Forscape::Typeset::Recommender::keyPressEvent(QKeyEvent* e) {
-    switch (e->key()) {
-        case Qt::Key::Key_Down:
-            moveDown();
-            return;
-
-        case Qt::Key::Key_Up:
-            moveUp();
-            return;
-
-        case Qt::Key::Key_Return:
-            take();
-            return;
-
-        default:
-            editor->setFocus();
-            editor->keyPressEvent(e);
-    }
-}
-
-void Recommender::mousePressEvent(QMouseEvent* e){
-    if(e->button() == Qt::MiddleButton){
-        take();
-        return;
-    }
-
-    if(e->pos().x() < 0 || e->pos().y() < 0 || e->pos().x() > width() || e->pos().y() > height()){
-        QFrame::mousePressEvent(e);
-        return;
-    }
-
-    double click_y = yModel(e->pos().y());
-
-    Line* l = model->nearestLine(click_y);
-    controller.setBothToFrontOf(l->front());
-    controller.selectEndOfLine();
-    fullUpdate();
-}
-
-void Recommender::mouseDoubleClickEvent(QMouseEvent* e){
-    if(e->pos().x() < 0 || e->pos().y() < 0 || e->pos().x() > width() || e->pos().y() > height())
-        QFrame::mouseDoubleClickEvent(e);
-    else
-        take();
-}
-
-void Recommender::focusOutEvent(QFocusEvent* event){
-    hide();
-    editor->mock_focus = false;
-}
-
-void Recommender::wheelEvent(QWheelEvent* e){
-    if(e->angleDelta().y() > 0) moveUp();
-    else moveDown();
-}
-
-void Recommender::paintEvent(QPaintEvent* event){
-    sizeToFit();
-
-    QFrame::paintEvent(event);
-    View::paintEvent(event);
-}
-
-Recommender* Editor::recommender = nullptr;
-
-static Tooltip* tooltip = nullptr;
-
-Editor::Editor(){
-    if(tooltip == nullptr){
-        tooltip = new Tooltip();
-        tooltip->setWindowFlags(Qt::ToolTip);
-        tooltip->setDisabled(true);
-        tooltip->setFocusPolicy(Qt::NoFocus);
-        tooltip->setAttribute(Qt::WA_TransparentForMouseEvents);
-        recommender = new Recommender();
-    }
-
-    tooltip_timer = new QTimer(this);
-    tooltip_timer->setSingleShot(true);
-    // DO THIS
-    //connect(tooltip_timer, SIGNAL(timeout()), this, SLOT(showTooltipParseNode()));
-}
-
-Editor::~Editor() {
-    recommender->setParent(nullptr);
-}
-
 void Editor::clickLink(Model* model, size_t line) {
     emit goToModel(model, line);
-}
-
-void Editor::focusOutEvent(QFocusEvent* event){
-    View::focusOutEvent(event);
-    if(event->isAccepted()){
-        tooltip_timer->stop();
-        clearTooltip();
-    }
 }
 
 void Editor::keyPressEvent(QKeyEvent* e) {
     auto v_scroll_val = v_scroll->value();
     View::keyPressEvent(e);
     if(v_scroll_val == v_scroll->value()) return;
-    clearTooltip();
-}
-
-void Editor::leaveEvent(QEvent* event){
-    tooltip->editor = this;
-    View::leaveEvent(event);
-    if(tooltip->isHidden() || !tooltip->rect().contains(tooltip->mapFromGlobal(QCursor::pos())))
-        clearTooltip();
 }
 
 void Editor::mousePressEvent(QMouseEvent* e){
-    clearTooltip();
     View::mousePressEvent(e);
 }
 
@@ -1469,229 +1243,10 @@ void Forscape::Typeset::Editor::wheelEvent(QWheelEvent* e) {
     auto old_zoom = zoom;
     View::wheelEvent(e);
     if(v_scroll_val == v_scroll->value() && old_zoom == zoom) return;
-    clearTooltip();
-}
-
-void Editor::resolveTooltip(double x, double y) noexcept {
-    // DO THIS
-}
-
-void Editor::populateContextMenuFromModel(QMenu& menu, double x, double y) {
-    // DO THIS
-}
-
-void Editor::clearTooltip(){
-    tooltip->clear();
-    tooltip->hide();
-    repaint();
-    tooltip_timer->stop();
-}
-
-void Editor::showTooltip(){
-    if(tooltip->isVisible()) return;
-
-    tooltip->updateModel();
-    tooltip->fitToContents();
-    tooltip->move(QCursor::pos());
-    tooltip->show();
 }
 
 void Editor::showCommasInLargeNumbers() {
     emit setCommasInLargeNumbers(!display_commas_in_numbers);
-}
-
-void Editor::rename(const std::string& str){
-    assert(isValidSerial(str));
-    std::vector<Typeset::Selection> occurences;
-
-    //EVENTUALLY: could optimise for single-file case
-    //sym.getLocalOccurences(occurences);
-    //Model* m = occurences.front().getModel();
-    //Controller c(m);
-    //m->rename(occurences, str, c);
-    //occurences.clear();
-
-    // sym.getAllOccurences(occurences);
-
-    //Ugly heroics to make sure the final cursor is in the replaced word and valid
-    int final_absolute_index_in_phrase = 0;
-    int num_chars_added_in_replacement = (int)str.size() - (int)occurences.front().topLevelChars();
-    Phrase* p = nullptr;
-
-    if(!occurences.empty()){
-        FORSCAPE_UNORDERED_MAP<Model*, std::vector<Typeset::Selection>> map;
-        for(const Typeset::Selection& sel : occurences){
-            auto result = map.insert({sel.getModel(), {sel}});
-            if(!result.second) result.first->second.push_back(sel);
-        }
-
-        for(auto& entry : map){
-            Model* m = entry.first;
-
-            if(m == model){
-                for(const auto& sel : entry.second) if(sel.containsInclusive(controller.anchor) && p==nullptr){
-                    final_absolute_index_in_phrase += sel.right.absoluteIndexInPhrase();
-                    p = sel.left.phrase();
-                }
-                for(const auto& sel : entry.second) if(sel.left.phrase() == p && sel.left.precedesInclusive(controller.anchor))
-                    final_absolute_index_in_phrase += num_chars_added_in_replacement;
-            }
-
-            Controller c(m);
-            m->rename(entry.second, str, c);
-            emit modelChanged(m);
-        }
-    }
-
-    assert(p != nullptr);
-    Marker m = Marker::fromAbsoluteIndex(*p, final_absolute_index_in_phrase);
-    controller.anchor = controller.active = m;
-
-    fullUpdate();
-}
-
-void Editor::recommend() {
-    populateSuggestions();
-
-    if(suggestions.empty()){
-        recommender->hide();
-        setFocus();
-    }else{
-        recommender->clear();
-        std::string str = suggestions.front();
-        for(size_t i = 1; i < suggestions.size(); i++) str += '\n' + suggestions[i];
-        recommender->setFromSerial(str, true);
-        recommender->getController().moveToStartOfDocument();
-        recommender->getController().selectEndOfLine();
-
-        recommender->editor = this;
-        recommender->setParent(this);
-        recommender->setWindowFlags(Qt::Popup);
-
-        double x = xScreen(controller.xActive());
-        double y = yScreen(controller.active.y() + controller.active.text->height());
-        recommender->move(x, y);
-        QPointF global = mapToGlobal(pos());
-        recommender->move(global.x() + x, global.y() + y);
-
-        recommender->updateModel();
-        recommender->sizeToFit();
-
-        recommender->show();
-        mock_focus = true;
-        recommender->setFocus();
-
-        recommender->recommend_typeset_phrase_size = 0;
-    }
-}
-
-void Editor::recommendTypeset(std::string_view phrase) {
-    suggestions.clear();
-    for(const auto& entry : Keywords::map){
-        const std::string& candidate = entry.first;
-        if(candidate.size() >= phrase.size() && std::string_view(candidate.data(), phrase.size()) == phrase)
-            suggestions.push_back(candidate);
-    }
-    std::sort(suggestions.begin(), suggestions.end());
-
-    if(suggestions.empty()){
-        recommender->hide();
-        setFocus();
-    }else{
-        recommender->clear();
-        std::string str = suggestions.front();
-        for(size_t i = 1; i < suggestions.size(); i++) str += '\n' + suggestions[i];
-        recommender->setFromSerial(str, true);
-        recommender->getController().moveToStartOfDocument();
-        recommender->getController().selectEndOfLine();
-
-        recommender->editor = this;
-        recommender->setParent(this);
-        recommender->setWindowFlags(Qt::Popup);
-
-        double x = xScreen(controller.xActive());
-        double y = yScreen(controller.active.y() + controller.active.text->height());
-        recommender->move(x, y);
-        QPointF global = mapToGlobal(pos());
-        recommender->move(global.x() + x, global.y() + y);
-
-        recommender->updateModel();
-        recommender->sizeToFit();
-
-        recommender->show();
-        mock_focus = true;
-        recommender->setFocus();
-
-        recommender->recommend_typeset_phrase_size = phrase.size() + 1;
-    }
-}
-
-void Editor::populateSuggestions() {
-    recommend_without_hint = false;
-    filename_start = nullptr;
-    recommender->should_erase = true;
-    suggestions.clear();
-
-    // DO THIS
-
-    model->symbol_builder.symbol_table.getSuggestions(controller.active, suggestions);
-}
-
-void Editor::suggestFileNames() {
-    recommend_without_hint = true;
-    Program::instance()->getFileSuggestions(suggestions, model);
-    std::sort(suggestions.begin(), suggestions.end());
-    suggestions.erase(std::unique(suggestions.begin(), suggestions.end()), suggestions.end());
-}
-
-void Editor::suggestFileNames(const Selection& sel) {
-    if(!sel.isTextSelection()) return;
-    filename_start = &sel.left;
-    Program::instance()->getFileSuggestions(suggestions, sel.strView(), model);
-    std::sort(suggestions.begin(), suggestions.end());
-    suggestions.erase(std::unique(suggestions.begin(), suggestions.end()), suggestions.end());
-}
-
-void Editor::takeRecommendation(const std::string& str){
-    bool recommend_again = false;
-
-    if(recommend_without_hint){
-        if(controller.charLeft() != ' ')
-            controller.insertSerial(' ' + str);
-        else
-            controller.insertSerial(str);
-    }else if(filename_start){
-        controller.anchor = *filename_start;
-        controller.insertSerial(str);
-        recommend_again = (str[str.size()-1] == '/');
-    }else{
-        //EVENTUALLY: mechanism for deciding when to erase the recommender candidate is janky
-        std::string copy = str;
-
-        if(recommender->should_erase) controller.selectPrevWord();
-        else if(controller.charLeft() == 't') copy = ' ' + copy;
-        if(str != controller.selectedText())
-            controller.insertSerial(copy);
-        else
-            controller.consolidateToAnchor();
-    }
-
-    model->performSemanticFormatting();
-    updateXSetpoint();
-
-    if(!recommend_again){
-        recommender->hide();
-        setFocus();
-        fullUpdate();
-    }else{
-        fullUpdate();
-        recommend();
-    }
-}
-
-void Tooltip::leaveEvent(QEvent*) {
-    if(!editor->rect().contains(editor->mapFromGlobal(QCursor::pos())))
-        editor->clearTooltip();
 }
 
 }

@@ -4,15 +4,7 @@
 #include <forscape_common.h>
 #include <forscape_program.h>
 #include <forscape_unicode.h>
-#include "typeset_construct.h"
 #include "typeset_model.h"
-
-#ifdef FORSCAPE_TYPESET_HEADLESS
-#define registerParseNodeRegion(a, b)
-#define registerParseNodeRegionToPatch(a)
-#define startPatch()
-#define finishPatch(a)
-#endif
 
 #define CONSUME_ASSERT(expected) \
     assert(tokens[index].type == expected); \
