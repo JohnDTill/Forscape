@@ -32,7 +32,6 @@
 #include <QVBoxLayout>
 
 #include "mathtoolbar.h"
-#include "plot.h"
 #include "preferences.h"
 #include "projectbrowser.h"
 #include "searchdialog.h"
@@ -718,18 +717,6 @@ void MainWindow::removeFile(Forscape::Typeset::Model* model) noexcept {
     updateViewJumpPointElements();
 }
 
-void MainWindow::addPlot(const std::string& title, const std::string& x_label, const std::string& y_label){
-    active_plot = new Plot(title, x_label, y_label);
-    active_plot->show();
-    connect(this, SIGNAL(destroyed()), active_plot, SLOT(deleteLater()));
-}
-
-void MainWindow::addSeries(const std::vector<std::pair<double, double>>& data) const alloc_except {
-    assert(active_plot);
-    active_plot->addSeries(data);
-    active_plot->update();
-}
-
 QString MainWindow::getLastDir(){
     if(settings.contains(LAST_DIRECTORY)){
         QString last_dir = settings.value(LAST_DIRECTORY).toString();
@@ -1123,7 +1110,7 @@ void MainWindow::on_actionGo_to_line_triggered(){
         editor->goToLine(spinbox->value() - 1);
 }
 
-void MainWindow::onSplitterResize(int pos, int index) {
+void MainWindow::onSplitterResize(int pos, int) {
     program_control_of_hsplitter = true;
     ui->actionShow_project_browser->setChecked(pos != 0);
     program_control_of_hsplitter = false;

@@ -154,8 +154,6 @@ private:
     bool savePrompt();
     bool saveAs(QString name);
     bool saveAs(QString path, Forscape::Typeset::Model* model);
-    void addPlot(const std::string& title, const std::string& x_label, const std::string& y_label);
-    void addSeries(const std::vector<std::pair<double, double>>& data) const alloc_except;
     QString getLastDir();
     void setEditorToModelAndLine(Forscape::Typeset::Model* model, size_t line);
     void loadRecentProjects();

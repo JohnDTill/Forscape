@@ -1,3 +1,9 @@
+# DO THIS:
+#   Revise error handling
+#   Rework project files / the project files browser
+#   Implement a modular code model
+#   Implement a new backend :)
+
 cmake_minimum_required(VERSION 3.5)
 
 project(Forscape VERSION 0.0.3 LANGUAGES CXX)
@@ -114,8 +120,6 @@ set(PROJECT_SOURCES
     mainwindow.ui
     mathtoolbar.h
     mathtoolbar.cpp
-    plot.cpp
-    plot.h
     preferences.cpp
     preferences.h
     preferences.ui
