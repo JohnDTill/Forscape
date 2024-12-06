@@ -257,7 +257,6 @@ Model* View::getModel() const noexcept {
 }
 
 void View::setModel(Model* m) noexcept {
-    hover_node = NONE;
     highlighted_words.clear();
     model = m;
     controller = Controller(model);
@@ -934,16 +933,6 @@ void View::drawModel(double xL, double yT, double xR, double yB) {
         if(c.getModel() == model && c.overlapsY(yT, yB))
             c.paintHighlight(painter);
 
-    #ifndef NDEBUG
-    if(model_undo_stack_size != model->undo_stack.size()){
-        model_undo_stack_size = model->undo_stack.size();
-        hover_node = NONE;
-    }else if(hover_node != NONE){
-        const Typeset::Selection& sel = model->parser.parse_tree.getSelection(hover_node);
-        sel.paintHighlight(painter);
-    }
-    #endif
-
     const Typeset::Marker& cursor = getController().active;
 
     model->paint(painter, xL, yT, xR, yB);
@@ -1466,7 +1455,8 @@ Editor::Editor(){
 
     tooltip_timer = new QTimer(this);
     tooltip_timer->setSingleShot(true);
-    connect(tooltip_timer, SIGNAL(timeout()), this, SLOT(showTooltipParseNode()));
+    // DO THIS
+    //connect(tooltip_timer, SIGNAL(timeout()), this, SLOT(showTooltipParseNode()));
 }
 
 Editor::~Editor() {
@@ -1489,7 +1479,6 @@ void Editor::keyPressEvent(QKeyEvent* e) {
     auto v_scroll_val = v_scroll->value();
     View::keyPressEvent(e);
     if(v_scroll_val == v_scroll->value()) return;
-    hover_node = NONE;
     clearTooltip();
 }
 
@@ -1510,105 +1499,15 @@ void Forscape::Typeset::Editor::wheelEvent(QWheelEvent* e) {
     auto old_zoom = zoom;
     View::wheelEvent(e);
     if(v_scroll_val == v_scroll->value() && old_zoom == zoom) return;
-    hover_node = NONE;
     clearTooltip();
 }
 
 void Editor::resolveTooltip(double x, double y) noexcept {
-    for(const Code::Error& err : model->errors){
-        if(err.selection.containsWithEmptyMargin(x, y)){
-            setTooltipError(std::string(err.tooltipMessage()));
-            showTooltip();
-            return;
-        }
-    }
-
-    for(const Code::Error& err : model->warnings){
-        if(err.selection.containsWithEmptyMargin(x, y)){
-            setTooltipWarning(std::string(err.tooltipMessage()));
-            showTooltip();
-            return;
-        }
-    }
-
-    hover_node = model->parseNodeAt(x, y);
-    #ifndef NDEBUG
-    if(hover_node == NONE) clearTooltip();
-    else tooltip_timer->start(TOOLTIP_DELAY_MILLISECONDS);
-    #else
-    if(hover_node == NONE) clearTooltip();
-    else switch( model->parseTree().getOp(hover_node) ){
-        case Code::OP_IDENTIFIER:
-        case Code::OP_SETTINGS_UPDATE:
-            tooltip_timer->start(TOOLTIP_DELAY_MILLISECONDS);
-            break;
-        default: clearTooltip();
-
-    }
-    #endif
-
-    #ifndef NDEBUG
-    update();
-    #endif
+    // DO THIS
 }
 
 void Editor::populateContextMenuFromModel(QMenu& menu, double x, double y) {
-    contextNode = model->parseNodeAt(x, y);
-    if(contextNode == NONE) return;
-
-    switch (model->parseTree().getOp(contextNode)) {
-        case Code::OP_IDENTIFIER:{
-            bool global_result_valid = model->is_imported;
-            const Code::ParseTree* parse_tree = &model->parseTree();  // DO THIS: code model links
-            auto sym_ptr = parse_tree->getSymbol(contextNode + model->parse_node_offset * global_result_valid);
-            if(!sym_ptr) return;
-            const Code::Symbol& sym = *sym_ptr;
-            if(!sym.tied_to_file) append("Rename", rename, true, true)
-            append("Go to definition", goToDef, true, true)
-            append("Find usages", findUsages, true, true)
-            menu.addSeparator();
-            break;
-        }
-        case Code::OP_FILE_REF:
-            append("Go to file", goToFile, true, true)
-            //append("Find usages", findUsages, true, true) //EVENTUALLY: figure out cross-file usages
-            menu.addSeparator();
-            break;
-        case Code::OP_INTEGER_LITERAL:
-            if(model->parseTree().getSelection(contextNode).strView().size() < 4) break;
-            append(
-                display_commas_in_numbers ? "Don't show commas" : "Show commas in numbers",
-                showCommasInLargeNumbers, true, true);
-            menu.addSeparator();
-            break;
-        case Code::OP_DECIMAL_LITERAL:
-            if(model->parseTree().getSelection(contextNode).strView().find('.') < 4) break;
-            append(
-                display_commas_in_numbers ? "Don't show commas" : "Show commas in numbers",
-                showCommasInLargeNumbers, true, true);
-            menu.addSeparator();
-            break;
-    }
-}
-
-void Editor::setTooltipError(const std::string& str){
-    //EVENTUALLY: this is silly, there should be a better check
-    if(tooltip->toSerial() == "Error\n"+str) return;
-
-    tooltip->clear();
-    tooltip->appendSerial("Error\n");
-    tooltip->appendSerial(str, SEM_ERROR);
-    tooltip->fitToContents();
-}
-
-void Editor::setTooltipWarning(const std::string& str){
-    //EVENTUALLY: this is silly, there should be a better check
-    if(tooltip->toSerial() == "Warning\n"+str) return;
-
-    tooltip->clear();
-    tooltip->appendSerial("Warning\n");
-    tooltip->appendSerial(str, SEM_WARNING);
-    tooltip->fitToContents();
+    // DO THIS
 }
 
 void Editor::clearTooltip(){
@@ -1694,58 +1593,6 @@ void Editor::goToFile() {
     // emit goToModel(referenced, 0);
 }
 
-void Editor::showTooltipParseNode(){
-    if(this->hover_node == NONE) return;
-
-    //EVENTUALLY: dealing with errors here is a pain
-    bool global_result_valid = model->is_imported;
-    const Code::ParseTree* parse_tree = &model->parseTree();
-    const ParseNode hover_node = this->hover_node + model->parse_node_offset * global_result_valid;
-    switch(parse_tree->getOp(hover_node)){
-        case Code::OP_IDENTIFIER:{
-            const auto symbol = parse_tree->getSymbol(hover_node);
-            if(!symbol) return;
-
-            tooltip->clear();
-            // DO THIS
-            //tooltip->appendSerial(parse_tree->str(hover_node) + " ∈ " + staticPass().typeString(*symbol));
-
-            if(symbol->comment != NONE){
-                std::string comment = model->parser.parse_tree.str(symbol->comment);
-                if(!isIllFormedUtf8(comment)){
-                    tooltip->appendSerial("\n");
-                    tooltip->appendSerial(model->parser.parse_tree.str(symbol->comment), SEM_COMMENT);
-                }
-            }
-
-            tooltip->fitToContents();
-            break;
-        }
-
-        case Code::OP_SETTINGS_UPDATE:{
-            Settings* settings = debug_cast<Settings*>(parse_tree->getLeft(hover_node).text->nextConstructAsserted());
-
-            QPointF point = QWidget::mapFromGlobal(QCursor::pos());
-            std::string str = settings->getTooltip(xModel(point.x()) - settings->x, yModel(point.y()) - settings->y);
-            if(str.empty()) return;
-
-            tooltip->clear();
-            tooltip->appendSerial(str);
-            tooltip->fitToContents();
-            break;
-        }
-
-        #ifndef NDEBUG
-        default:
-            tooltip->clear();
-            tooltip->appendSerial("ParseNode: " + std::to_string(hover_node));
-            tooltip->fitToContents();
-        #endif
-    }
-
-    showTooltip();
-}
-
 void Editor::showTooltip(){
     if(tooltip->isVisible()) return;
 
@@ -1807,7 +1654,6 @@ void Editor::rename(const std::string& str){
     assert(p != nullptr);
     Marker m = Marker::fromAbsoluteIndex(*p, final_absolute_index_in_phrase);
     controller.anchor = controller.active = m;
-    hover_node = NONE;
 
     fullUpdate();
 }

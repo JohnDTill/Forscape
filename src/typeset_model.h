@@ -44,7 +44,6 @@ public:
     #endif
     bool is_imported = false;
     bool needs_update = true;
-    size_t parse_node_offset = 0;
 
     Model();
     ~Model();
@@ -71,9 +70,6 @@ public:
     void paint(Painter& painter, double xL, double yT, double xR, double yB) const;
     void paintGroupings(Painter& painter, const Typeset::Marker& loc) const;
     void paintNumberCommas(Painter& painter, double xL, double yT, double xR, double yB, const Selection& sel) const;
-    #ifndef NDEBUG
-    void populateDocMapParseNodes(std::unordered_set<ParseNode>& nodes) const noexcept;
-    #endif
     #endif
 
     #ifndef NDEBUG
@@ -115,7 +111,6 @@ private:
     #ifndef FORSCAPE_TYPESET_HEADLESS
     Line* nearestAbove(double y) const noexcept;
     Construct* constructAt(double x, double y) const noexcept;
-    ParseNode parseNodeAt(double x, double y) const noexcept;
     #endif
     void clearRedo();
     void remove(size_t start, size_t stop) noexcept;

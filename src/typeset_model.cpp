@@ -600,16 +600,6 @@ void Model::paintNumberCommas(Painter& painter, double xL, double yT, double xR,
         }
     }
 }
-
-ParseNode Model::parseNodeAt(double x, double y) const noexcept {
-    return nearestLine(y)->parseNodeAt(x, y);
-}
-
-#ifndef NDEBUG
-void Model::populateDocMapParseNodes(std::unordered_set<ParseNode>& nodes) const noexcept {
-    for(Line* l : lines) l->populateDocMapParseNodes(nodes);
-}
-#endif
 #endif
 
 #ifndef NDEBUG

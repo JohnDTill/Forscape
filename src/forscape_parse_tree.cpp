@@ -18,7 +18,6 @@ void ParseTree::clear() noexcept {
     data.clear();
     nary_construction_stack.clear();
     nary_start.clear();
-    cloned_vars.clear();
 
     #ifndef NDEBUG
     created.clear();
@@ -166,30 +165,6 @@ size_t ParseTree::valListSize(ParseNode pn) const noexcept {
     return pn == NONE ? 0 : getNumArgs(pn);
 }
 
-ParseNode ParseTree::unitVectorElem(ParseNode pn) const noexcept {
-    return arg<0>(pn);
-}
-
-void ParseTree::setUnitVectorElem(ParseNode pn, ParseNode val) noexcept {
-    setArg<0>(pn, val);
-}
-
-ParseNode ParseTree::unitVectorRows(ParseNode pn) const noexcept {
-    return arg<1>(pn);
-}
-
-void ParseTree::setUnitVectorRows(ParseNode pn, ParseNode val) noexcept {
-    setArg<1>(pn, val);
-}
-
-ParseNode ParseTree::unitVectorCols(ParseNode pn) const noexcept {
-    return arg<2>(pn);
-}
-
-void ParseTree::setUnitVectorCols(ParseNode pn, ParseNode val) noexcept {
-    setArg<2>(pn, val);
-}
-
 std::string ParseTree::str(ParseNode pn) const alloc_except {
     return getSelection(pn).str();
 }
@@ -311,63 +286,6 @@ void ParseTree::cancelNary() noexcept {
     assert(!nary_start.empty());
     nary_construction_stack.resize(nary_start.back());
     nary_start.pop_back();
-}
-
-size_t ParseTree::append(const ParseTree& other) {
-    const size_t offset = data.size();
-    data.insert(data.end(), other.data.cbegin(), other.data.cend());
-    const size_t copied_root = other.root + offset;
-    shift(copied_root, offset);
-
-    return copied_root;
-}
-
-void ParseTree::shift(ParseNode pn, size_t offset) {
-    #ifndef NDEBUG
-    created.insert(pn);
-    #endif
-
-    //EVENTUALLY: the adhoc flag wrangling comes back to haunt you
-    // (although it's haunting you during adhoc tree grafting)
-    // Anywhere a ParseNode is implicitly in the tree, you'll have a bad time
-    switch (getOp(pn)) {
-        case OP_SWITCH:
-            if(getFlag(pn) == NONE) break;
-            [[fallthrough]];
-        case OP_SINGLE_CHAR_MULT_PROXY:
-        case OP_IMPORT:
-            setFlag(pn, getFlag(pn)+offset);
-            shift(getFlag(pn), offset);
-            break;
-    }
-
-    for(size_t i = getNumArgs(pn); i-->0;){
-        ParseNode old_arg = arg(pn, i);
-        if(old_arg == NONE) continue;
-        ParseNode new_arg = old_arg + offset;
-        setArg(pn, i, new_arg);
-        shift(new_arg, offset);
-    }
-}
-
-size_t ParseTree::offset() const noexcept {
-    return data.size();
-}
-
-bool ParseTree::hasChild(ParseNode pn, ParseNode child) const noexcept {
-    switch (getOp(pn)) {
-        case OP_SINGLE_CHAR_MULT_PROXY:
-        case OP_IMPORT:
-            if(hasChild(getFlag(pn), child)) return true;
-            break;
-    }
-
-    for(size_t i = getNumArgs(pn); i-->0;){
-        ParseNode a = arg(pn, i);
-        if(a != NONE && hasChild(a, child)) return true;
-    }
-
-    return false;
 }
 
 #ifndef NDEBUG

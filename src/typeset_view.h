@@ -120,7 +120,6 @@ protected: TEST_PUBLIC
     public: double zoom = ZOOM_DEFAULT;
     bool is_running = false;
     bool mock_focus = false;  // Continue acting like the widget has focus, despite not having it.
-    ParseNode hover_node = NONE;
 
     #ifndef NDEBUG
     size_t model_undo_stack_size = 0;
@@ -283,8 +282,6 @@ protected: TEST_PUBLIC
     virtual void wheelEvent(QWheelEvent* e) override;
     virtual void resolveTooltip(double x, double y) noexcept override;
     virtual void populateContextMenuFromModel(QMenu& menu, double x, double y) override;
-    void setTooltipError(const std::string& str);
-    void setTooltipWarning(const std::string& str);
     void clearTooltip();
     friend Tooltip;
     bool recommend_without_hint = false;
@@ -295,7 +292,6 @@ private slots:
     void goToDef();
     void findUsages();
     void goToFile();
-    void showTooltipParseNode();
     void showTooltip();
     void showCommasInLargeNumbers();
 

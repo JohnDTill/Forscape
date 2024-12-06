@@ -30,10 +30,6 @@ class ParseTree {
 public:
     FORSCAPE_AST_FIELD_CODEGEN_DECLARATIONS
 
-    #ifndef NDEBUG
-    FORSCAPE_UNORDERED_MAP<std::string, std::unordered_set<std::string>> aliases;
-    #endif
-
     void clear() noexcept;
     bool empty() const noexcept;
     const Typeset::Marker& getLeft(ParseNode pn) const noexcept;
@@ -61,12 +57,6 @@ public:
     void setBody(ParseNode pn, ParseNode body) noexcept;
     ParseNode algName(ParseNode pn) const noexcept;
     size_t valListSize(ParseNode pn) const noexcept;
-    ParseNode unitVectorElem(ParseNode pn) const noexcept;
-    void setUnitVectorElem(ParseNode pn, ParseNode val) noexcept;
-    ParseNode unitVectorRows(ParseNode pn) const noexcept;
-    void setUnitVectorRows(ParseNode pn, ParseNode val) noexcept;
-    ParseNode unitVectorCols(ParseNode pn) const noexcept;
-    void setUnitVectorCols(ParseNode pn, ParseNode val) noexcept;
     std::string str(ParseNode pn) const alloc_except;
     template<typename T> ParseNode addNode(Op type, const Selection& sel, const T& children) alloc_except;
     template<typename T> ParseNode addNode(Op type, const T& children) alloc_except;
@@ -97,11 +87,6 @@ public:
 
     size_t root;
 
-    size_t append(const ParseTree& other);
-    void shift(ParseNode pn, size_t offset);
-    size_t offset() const noexcept;
-    bool hasChild(ParseNode pn, ParseNode child) const noexcept;
-
 private:
     std::vector<size_t> data;
     std::vector<ParseNode> nary_construction_stack;
@@ -118,8 +103,6 @@ private:
     void graphvizHelper(std::string& src, ParseNode n, size_t& size) const;
     void writeType(std::string& src, ParseNode n) const;
     #endif
-
-    std::vector<std::pair<ParseNode, ParseNode>> cloned_vars;
 };
 
 extern template ParseNode ParseTree::arg<0>(ParseNode) const noexcept;
