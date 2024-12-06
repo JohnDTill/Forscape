@@ -139,7 +139,6 @@ set(PROJECT_SOURCES
     ${SRC}/forscape_dynamic_settings.h
     ${SRC}/forscape_error.cpp
     ${SRC}/forscape_error.h
-    ${SRC}/forscape_message.h
     ${SRC}/forscape_parse_tree.cpp
     ${SRC}/forscape_parse_tree.h
     ${SRC}/forscape_parser.cpp

@@ -1,6 +1,5 @@
 #include "forscape_program.h"
 
-#include "forscape_message.h"
 #include "forscape_serial.h"
 #include "typeset_model.h"
 #include <fstream>
