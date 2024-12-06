@@ -32,7 +32,7 @@ Preferences::Preferences(QSettings& settings, QWidget* parent) :
         Forscape::Typeset::display_commas_in_numbers = display_commas;
     }
 
-    for(int i = 0; i < Forscape::Typeset::NUM_COLOUR_PRESETS; i++){
+    for(size_t i = 0; i < Forscape::Typeset::NUM_COLOUR_PRESETS; i++){
         std::string_view name = Forscape::Typeset::getPresetName(i).data();
         ui->colour_dropdown->addItem(name.data());
     }
@@ -63,7 +63,7 @@ Preferences::Preferences(QSettings& settings, QWidget* parent) :
     ui->colour_table->setHorizontalHeaderItem(0, col_item);
     ui->colour_table->setRowCount(Forscape::Typeset::NUM_COLOUR_ROLES);
 
-    for(int i = 0; i < Forscape::Typeset::NUM_COLOUR_ROLES; i++){
+    for(size_t i = 0; i < Forscape::Typeset::NUM_COLOUR_ROLES; i++){
         QTableWidgetItem* item = new QTableWidgetItem();
         item->setBackground(Forscape::Typeset::getColour(i));
         item->setFlags(item->flags() & ~Qt::ItemFlag::ItemIsEditable);
@@ -96,7 +96,7 @@ Preferences::~Preferences(){
 }
 
 void Preferences::onPresetSelect(int index){
-    if(index > Forscape::Typeset::NUM_COLOUR_PRESETS) return;
+    if(index > static_cast<int>(Forscape::Typeset::NUM_COLOUR_PRESETS)) return;
 
     Forscape::Typeset::setPreset(index);
 

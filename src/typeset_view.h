@@ -154,7 +154,7 @@ protected:
     void scrollUp();
     void scrollDown();
     virtual void recommend(){}
-    virtual void recommendTypeset(std::string_view phrase){}
+    virtual void recommendTypeset(std::string_view){}
 
     class VerticalScrollBar;
     VerticalScrollBar* v_scroll;
@@ -304,7 +304,7 @@ signals:
 private: TEST_PUBLIC
     void rename(const std::string& str);
     virtual void recommend() override final;
-    virtual void recommendTypeset(std::string_view phrase) override final;
+    virtual void recommendTypeset(std::string_view) override final;
     void populateSuggestions();
     void suggestFileNames();
     void suggestFileNames(const Typeset::Selection& sel);

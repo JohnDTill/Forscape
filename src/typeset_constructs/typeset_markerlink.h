@@ -22,7 +22,7 @@ private:
 public:
     MarkerLink() : line_id(0), view(nullptr), model(nullptr) {}
     virtual char constructCode() const noexcept override { return MARKERLINK; }
-    virtual void writePrefix(std::string& out) const noexcept override { /* DO NOTHING */ }
+    virtual void writePrefix(std::string&) const noexcept override { /* DO NOTHING */ }
 
     size_t serialChars() const noexcept override {
         return std::string("Line :").size() + std::to_string(line_id).size();
@@ -63,7 +63,7 @@ public:
         painter.drawLine(x, y+height(), width, 0);
     }
 
-    std::string getTooltip(double x_local, double y_local) const alloc_except {
+    std::string getTooltip(double, double) const alloc_except {
         return model->path.u8string();
     }
     #endif
