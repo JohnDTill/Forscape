@@ -47,15 +47,6 @@ public:
 
     size_t getConstructArgSize() const noexcept;
     size_t getMatrixRows() const noexcept;
-    void formatBasicIdentifier() const noexcept;
-    void formatComment() const noexcept;
-    void formatKeyword() const noexcept;
-    void formatNumber() const noexcept;
-    void formatMutableId() const noexcept;
-    void formatString() const noexcept;
-    void format(SemanticType type) const noexcept;
-    void formatSimple(SemanticType type) const noexcept;
-    SemanticType getFormat() const noexcept;
     bool containsInclusive(const Typeset::Marker& other) const noexcept;
     size_t topLevelChars() const noexcept;
 

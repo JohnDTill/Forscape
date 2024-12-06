@@ -342,7 +342,6 @@ void SymbolLexicalPass::resolveReference(ParseNode pn) alloc_except {
         if(lookup != predef.end()){
             Op read_type = lookup->second;
             parse_tree.setOp(pn, read_type);
-            c.format(SEM_PREDEF);
             return;
         }else if(allow_imp_mult){
             if(parse_tree.getOp(pn) == OP_IDENTIFIER){
@@ -416,7 +415,6 @@ void SymbolLexicalPass::resolveIdMult(ParseNode pn, Typeset::Marker left, Typese
             resolveReference(pn, lookup->second);
         }else{
             parse_tree.setOp(pn, predef.find(sel.strView())->second);
-            sel.format(SEM_PREDEF);
         }
         parse_tree.addNaryChild(pn);
         left = m;
@@ -469,7 +467,6 @@ void SymbolLexicalPass::resolveScriptMult(ParseNode pn, Typeset::Marker left, Ty
 
     parse_tree.prepareNary();
     left = parse_tree.getLeft(pn);
-    Typeset::Text* t = left.text;
     m = left;
     size_t hit_index = 0;
     while(m != end){
@@ -481,7 +478,6 @@ void SymbolLexicalPass::resolveScriptMult(ParseNode pn, Typeset::Marker left, Ty
             resolveReference(pn, lookup->second);
         }else{
             parse_tree.setOp(pn, predef.find(sel.strView())->second);
-            sel.format(SEM_PREDEF);
         }
         parse_tree.addNaryChild(pn);
         left = m;

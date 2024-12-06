@@ -260,52 +260,6 @@ size_t Selection::getMatrixRows() const noexcept {
     return static_cast<Typeset::Matrix*>(tL->nextConstructAsserted())->rows;
 }
 
-void Selection::formatBasicIdentifier() const noexcept {
-    formatSimple(SEM_ID);
-}
-
-void Selection::formatComment() const noexcept {
-    formatSimple(SEM_COMMENT);
-}
-
-void Selection::formatKeyword() const noexcept {
-    formatSimple(SEM_KEYWORD);
-}
-
-void Selection::formatNumber() const noexcept {
-    tL->tag(SEM_NUMBER, iL, iR);
-}
-
-void Selection::formatMutableId() const noexcept {
-    tL->tag(SEM_ID_FUN_IMPURE, iL, iR);
-}
-
-void Selection::formatString() const noexcept {
-    formatSimple(SEM_STRING);
-}
-
-void Selection::format(SemanticType type) const noexcept {
-    if(isTextSelection()) tL->tag(type, iL, iR);
-    else if(isPhraseSelection()){
-        tL->tag(type, iL, tL->numChars());
-        Text* tc = tL->nextConstructAsserted()->frontTextAsserted();
-        tc->tag(type, 0, tc->numChars());
-    }
-}
-
-void Selection::formatSimple(SemanticType type) const noexcept {
-    if(!tL->tags.empty() && tL->tags.back().index == iL)
-        tL->tags.back().type = type;
-    else
-        tL->tags.push_back( SemanticTag(iL, type) );
-
-    tL->tags.push_back( SemanticTag(iR, SEM_DEFAULT) );
-}
-
-SemanticType Selection::getFormat() const noexcept {
-    return tL->getTypeLeftOf(iL);
-}
-
 bool Selection::containsInclusive(const Marker& other) const noexcept {
     return left.precedesInclusive(other) && other.precedesInclusive(right);
 }

@@ -1281,11 +1281,7 @@ void Label::appendSerial(const std::string& src){
 }
 
 void Label::appendSerial(const std::string& src, SemanticType type) {
-    Text* t = model->lastText();
-    size_t index = t->numChars();
     appendSerial(src);
-    t->tags.push_back(SemanticTag(index, type));
-    model->lastText()->tagBack(SEM_DEFAULT);
 }
 
 void Label::fitToContents() noexcept {

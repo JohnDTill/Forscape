@@ -196,14 +196,11 @@ void SearchDialog::on_findAllButton_clicked(){
     }else{
         static constexpr std::string_view lead = "Search results for \"";
         m->lastText()->setString(lead.data() + search_str + "\":");
-        m->lastText()->tags.push_back( SemanticTag(lead.size()-1, SEM_STRING) );
-        m->lastText()->tags.push_back( SemanticTag(lead.size()+search_str.size()+1, SEM_DEFAULT) );
 
         if(hits.empty()){
             m->appendLine();
             Typeset::Text* t = m->lastText();
             t->setString("NO RESULTS");
-            t->tags.push_back( SemanticTag(0, SEM_ERROR) );
         }
 
         for(const Typeset::Selection& sel : hits){

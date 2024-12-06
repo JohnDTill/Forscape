@@ -14,11 +14,9 @@ namespace Code {
 void Error::writeTo(Typeset::Text* t, Typeset::View* caller) const {
     Typeset::Line* l = selection.getStartLine();
     Typeset::Model* model = t->getModel();
-    t->tags.push_back( SemanticTag(0, SEM_ERROR) );
     t->setString("ERROR");
     model->appendLine();
     t = model->lastText();
-    t->tags.push_back( SemanticTag(0, SEM_ERROR) );
     model->appendSerialToOutput(selection.getModel()->path.u8string());
     model->appendLine();
     t = model->lastText();
@@ -32,7 +30,6 @@ void Error::writeTo(Typeset::Text* t, Typeset::View* caller) const {
         t->setString("Line " + line() + " - ");
         model->appendSerialToOutput(std::string(consoleMessage()));
     }
-    t->tags.push_back( SemanticTag(0, SEM_ERROR) );
 }
 
 void Error::writeErrors(const std::vector<Error>& errors, Typeset::Model* m, Typeset::View* caller){
@@ -40,7 +37,6 @@ void Error::writeErrors(const std::vector<Error>& errors, Typeset::Model* m, Typ
         m->appendLine();
         Typeset::Text* t = m->lastText();
         t->setString("_______________________________");
-        t->tags.push_back( SemanticTag(0, SEM_ERROR) );
         m->appendLine();
     }
 

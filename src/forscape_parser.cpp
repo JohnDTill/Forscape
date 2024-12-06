@@ -1397,7 +1397,6 @@ ParseNode Parser::integer() alloc_except {
 
     switch (currentType()) {
         case TOKEN_SUBSCRIPT:{
-            sel.format(SEM_PREDEFINEDMATNUM);
             if(sel.strView() == "0")
                 return twoDims(OP_ZERO_MATRIX);
             else if(sel.strView() == "1")
@@ -1409,14 +1408,12 @@ ParseNode Parser::integer() alloc_except {
             if(!peek(INTEGER)) return error(TRAILING_DOT, Typeset::Selection(left, rMarkPrev()));
             model->registerCommaSeparatedNumber(sel);
             const Typeset::Selection sel(left, rMark());
-            sel.formatNumber();
             ParseNode decimal = terminalAndAdvance(OP_INTEGER_LITERAL);
             ParseNode pn = parse_tree.addNode<2>(OP_DECIMAL_LITERAL, sel, {n, decimal});
             return pn;
         }
         default:
             model->registerCommaSeparatedNumber(sel);
-            sel.formatNumber();
             return n;
     }
 }
@@ -1432,13 +1429,11 @@ ParseNode Parser::identifierFollowOn(ParseNode id) alloc_except {
         case MAPSTO: return lambda(parse_tree.addUnary(OP_LIST, id));
         case TOKEN_SUBSCRIPT:
             if(parse_tree.str(id) == "e"){
-                parse_tree.getSelection(id).format(SEM_PREDEFINEDMAT);
                 return oneDim(OP_UNIT_VECTOR_AUTOSIZE);
             }else if(parse_tree.str(id) == "I" && noErrors()){
                 size_t index_backup = index;
                 ParseNode pn = twoDims(OP_IDENTITY_MATRIX);
                 if(noErrors()){
-                    parse_tree.getSelection(id).format(SEM_PREDEFINEDMAT);
                     return pn;
                 }
                 index = index_backup;
@@ -1459,7 +1454,6 @@ ParseNode Parser::identifierFollowOn(ParseNode id) alloc_except {
             return id;
         case TOKEN_DUALSCRIPT:
             if(parse_tree.str(id) == "e"){
-                parse_tree.getSelection(id).format(SEM_PREDEFINEDMAT);
                 Typeset::Selection c(lMarkPrev(), rMark());
                 advance();
                 parsing_dims = true;

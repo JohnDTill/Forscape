@@ -62,10 +62,8 @@ void Scanner::scanToken() alloc_except {
 
 void Scanner::scanString() alloc_except {
     if(controller->selectToStringEnd()){
-        controller->formatString();
         createToken(STRING);
     }else{
-        controller->formatString();
         error(UNTERMINATED_STRING);
     }
 }
@@ -77,7 +75,6 @@ void Scanner::forwardSlash() alloc_except {
 
 void Scanner::comment() alloc_except {
     controller->selectEndOfLine();
-    controller->formatComment();
     controller->anchor.index += 2;
 
     createToken(COMMENT);
@@ -101,11 +98,9 @@ void Scanner::scanIdentifier() alloc_except {
 
     auto lookup = keywords.find(controller->selectedFlatText());
     if(lookup == keywords.end()){
-        controller->formatBasicIdentifier();
         createToken(IDENTIFIER);
     }else{
         ForscapeTokenType type = lookup->second;
-        controller->formatKeyword();
         createToken(type);
 
         //Handle special scanning for file paths here
@@ -116,7 +111,6 @@ void Scanner::scanIdentifier() alloc_except {
             controller->skipWhitespace();
             controller->selectToIdentifierEnd();
             if(controller->selection().strView() == "import"){
-                controller->formatKeyword();
                 createToken(IMPORT);
             }
         }
@@ -126,7 +120,6 @@ void Scanner::scanIdentifier() alloc_except {
 void Scanner::unrecognizedSymbol(uint32_t code) alloc_except {
     if(isZeroWidth(code)){
         controller->anchor.decrementCodepoint();
-        controller->format(SEM_DEFAULT);
     }
 
     error(UNRECOGNIZED_SYMBOL);
@@ -177,7 +170,6 @@ void Scanner::scanFilePath() alloc_except {
         error_stream.fail(controller->selection(), EXPECTED_FILEPATH);
     }else{
         createToken(FILEPATH);
-        controller->formatSimple(SEM_FILE);
     }
 }
 

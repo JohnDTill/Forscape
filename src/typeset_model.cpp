@@ -638,21 +638,7 @@ Selection Model::find(const std::string& str) noexcept {
 }
 
 void Model::clearFormatting() noexcept {
-    Text* t = firstText();
-    for(;;){
-        t->tags.clear();
-
-        if(Construct* c = t->nextConstructInPhrase()){
-            Text* candidate = c->frontText();
-            t = candidate ? candidate : t->nextTextAsserted();
-        }else if(t->isNested()){
-            t = t->getParent()->asSubphrase()->textRightOfSubphrase();
-        }else if(Line* l = t->getParent()->asLine()->next()){
-            t = l->front();
-        }else{
-            break;
-        }
-    }
+    // DO THIS: clean up code model
 
     errors.clear();
     warnings.clear();
