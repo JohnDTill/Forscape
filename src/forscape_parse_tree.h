@@ -78,7 +78,6 @@ public:
     ParseNode addUnary(Op type, ParseNode child) alloc_except;
     ParseNode addLeftUnary(Op type, const Typeset::Marker& left, ParseNode child) alloc_except;
     ParseNode addRightUnary(Op type, const Typeset::Marker& right, ParseNode child) alloc_except;
-    ParseNode clone(ParseNode pn) alloc_except;
 
     void prepareNary() alloc_except;
     void addNaryChild(ParseNode pn) alloc_except;
@@ -97,9 +96,6 @@ public:
     #endif
 
     size_t root;
-
-    void patchClones() noexcept;
-    void patchClonedTypes() noexcept;
 
     size_t append(const ParseTree& other);
     void shift(ParseNode pn, size_t offset);

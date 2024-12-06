@@ -30,6 +30,7 @@ public:
     virtual ~View() noexcept override;
     void setFromSerial(const std::string& src, bool is_output = false);
     std::string toSerial() const alloc_except;
+    void fullUpdate();
     Model* getModel() const noexcept;
     void setModel(Model* m) noexcept;
     void setLineNumbersVisible(bool show) noexcept;
@@ -42,7 +43,6 @@ public:
     void zoomOut() noexcept;
     void resetZoom() noexcept;
     void updateHighlightingFromCursorLocation();
-    void populateHighlightWordsFromParseNode(ParseNode pn);
     bool scrolledToBottom() const noexcept;
     void scrollToBottom();
     bool lineNumbersShown() const noexcept;
@@ -119,7 +119,7 @@ protected: TEST_PUBLIC
     friend MarkerLink;
     public: double zoom = ZOOM_DEFAULT;
     bool is_running = false;
-    bool mock_focus = false;
+    bool mock_focus = false;  // Continue acting like the widget has focus, despite not having it.
     ParseNode hover_node = NONE;
 
     #ifndef NDEBUG

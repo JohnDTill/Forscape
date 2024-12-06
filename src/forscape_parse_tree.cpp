@@ -265,30 +265,6 @@ ParseNode ParseTree::addRightUnary(Op type, const Typeset::Marker& right, ParseN
     return addNode<1>(type, Selection(getLeft(child), right), {child});
 }
 
-ParseNode ParseTree::clone(ParseNode pn) alloc_except {
-    ParseNode cloned = data.size();
-    #ifndef NDEBUG
-    created.insert(cloned);
-    #endif
-    switch (getOp(pn)) {
-        case OP_IDENTIFIER:
-        case OP_READ_GLOBAL:
-        case OP_READ_UPVALUE:
-        case OP_ALGORITHM:
-            cloned_vars.push_back(std::make_pair(pn, cloned));
-    }
-
-    data.insert(data.end(), data.data()+pn, data.data()+pn+FIXED_FIELDS);
-    size_t nargs = getNumArgs(pn);
-    data.resize(data.size() + nargs);
-    for(size_t i = 0; i < nargs; i++){
-        ParseNode a = arg(pn, i);
-        setArg(cloned, i, (a==NONE) ? NONE : clone(a));
-    }
-
-    return cloned;
-}
-
 void ParseTree::prepareNary() alloc_except {
     nary_start.push_back(nary_construction_stack.size());
 }
@@ -335,27 +311,6 @@ void ParseTree::cancelNary() noexcept {
     assert(!nary_start.empty());
     nary_construction_stack.resize(nary_start.back());
     nary_start.pop_back();
-}
-
-void ParseTree::patchClones() noexcept {
-    for(const auto& entry : cloned_vars){
-        ParseNode orig = entry.first;
-        ParseNode clone = entry.second;
-
-        setOp(clone, getOp(orig));
-        setFlag(clone, getFlag(orig));
-    }
-}
-
-void ParseTree::patchClonedTypes() noexcept {
-    for(const auto& entry : cloned_vars){
-        ParseNode orig = entry.first;
-        ParseNode clone = entry.second;
-
-        setType(orig, getType(clone));
-        setRows(orig, getRows(clone));
-        setCols(orig, getCols(clone));
-    }
 }
 
 size_t ParseTree::append(const ParseTree& other) {

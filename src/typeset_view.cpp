@@ -231,15 +231,25 @@ void View::setFromSerial(const std::string& src, bool is_output){
     controller = Controller(model);
     h_scroll->setValue(h_scroll->minimum());
     updateXSetpoint();
-    handleResize();
-    updateHighlightingFromCursorLocation();
-    update();
-
-    emit textChanged();
+    fullUpdate();
 }
 
 std::string View::toSerial() const alloc_except {
     return model->toSerial();
+}
+
+void View::fullUpdate() {
+    updateModel();
+    handleResize();
+    updateHighlightingFromCursorLocation();
+    ensureCursorVisible();
+    if(hasFocus()) restartCursorBlink();
+    update();
+
+    v_scroll->update();
+    qApp->processEvents();
+
+    emit textChanged();
 }
 
 Model* View::getModel() const noexcept {
@@ -277,10 +287,7 @@ void View::setReadOnly(bool read_only) noexcept {
 
 void View::replaceAll(const std::vector<Selection>& targets, const std::string& name) alloc_except {
     model->rename(targets, name, controller);
-
-    restartCursorBlink();
-    ensureCursorVisible();
-    update();
+    fullUpdate();
 }
 
 void View::dispatchClick(double x, double y, int xScreen, int yScreen, bool right_click, bool shift_held) alloc_except {
@@ -298,9 +305,7 @@ void View::dispatchClick(double x, double y, int xScreen, int yScreen, bool righ
         resolveClick(x, y);
     }
 
-    restartCursorBlink();
-    updateHighlightingFromCursorLocation();
-    update();
+    fullUpdate();
 }
 
 void View::dispatchRelease(int x, int y){
@@ -374,18 +379,14 @@ void View::resolveClick(double x, double y) noexcept {
     Line* l = model->nearestLine(y);
     controller.clickTo(l, x, y);
     updateXSetpoint();
-
-    model->updateLayout();
-    v_scroll->update();
-
-    emit textChanged();
+    fullUpdate();
 }
 
 void View::resolveShiftClick(double x, double y) noexcept {
     Phrase* p = controller.isTopLevel() ? model->nearestLine(y) : controller.phrase();
     controller.shiftClick(p, x);
     updateXSetpoint();
-    ensureCursorVisible();
+    fullUpdate();
 }
 
 void View::resolveRightClick(double x, double y, int xScreen, int yScreen){
@@ -522,8 +523,8 @@ void View::resolveLineDrag(double y) noexcept {
         controller.active.setToFrontOf(active_line);
     }
 
-    ensureCursorVisible();
     updateXSetpoint();
+    fullUpdate();
 }
 
 void View::resolveTooltip(double, double) noexcept {
@@ -623,27 +624,10 @@ void View::stopCursorBlink() noexcept {
 void View::updateHighlightingFromCursorLocation(){
     highlighted_words.clear();
 
-    const std::pair<ParseNode, ParseNode> parse_nodes = controller.active.parseNodesAround();
-    if(parse_nodes.second != NONE)
-        populateHighlightWordsFromParseNode(parse_nodes.second);
-    if(highlighted_words.empty() && parse_nodes.first != NONE)
-        populateHighlightWordsFromParseNode(parse_nodes.first);
+    // DO THIS
 
     update();
     updateAfterHighlightChange();
-}
-
-void View::populateHighlightWordsFromParseNode(ParseNode pn){
-    const auto& parse_tree = model->parser.parse_tree;
-    if(parse_tree.getOp(pn) == Code::OP_FILE_REF){
-        ParseNode id = parse_tree.getCols(pn);
-        if(id == 0) return;
-        pn = id;
-    }
-    else if(parse_tree.getOp(pn) != Code::OP_IDENTIFIER) return;
-
-    const Code::Symbol* const sym = parse_tree.getSymbol(pn);
-    if(sym) sym->getModelOccurences(highlighted_words, getModel());
 }
 
 bool View::scrolledToBottom() const noexcept {
@@ -712,9 +696,8 @@ void View::updateModel() noexcept {
 void View::goToLine(size_t line_num){
     if(line_num > model->lines.size()) return;
     controller.setBothToBackOf(model->lines[line_num]->back());
-    ensureCursorVisible();
-    restartCursorBlink();
-    update();
+    updateXSetpoint();
+    fullUpdate();
 }
 
 void View::updateBackgroundColour() noexcept {
@@ -786,15 +769,11 @@ void View::focusOutEvent(QFocusEvent* e){
     if(e->reason() == Qt::TabFocusReason){
         setFocus(Qt::TabFocusReason);
         if(allow_write) controller.tab();
-        ensureCursorVisible();
-        updateHighlightingFromCursorLocation();
-        update();
+        fullUpdate();
     }else if(e->reason() == Qt::BacktabFocusReason){
         setFocus(Qt::BacktabFocusReason);
         if(allow_write) controller.detab();
-        ensureCursorVisible();
-        updateHighlightingFromCursorLocation();
-        update();
+        fullUpdate();
     }else if(!mock_focus){
         stopCursorBlink();
         mouse_hold_state = Hover;
@@ -867,13 +846,7 @@ void View::cut(){
     QGuiApplication::clipboard()->setText(toQString(str));
     controller.del();
 
-    ensureCursorVisible();
-    updateHighlightingFromCursorLocation();
-    update();
-    v_scroll->update();
-    qApp->processEvents();
-
-    emit textChanged();
+    fullUpdate();
 }
 
 void View::paste(){
@@ -898,14 +871,8 @@ void View::paste(){
 
 void View::del(){
     controller.del();
-
-    ensureCursorVisible();
-    updateHighlightingFromCursorLocation();
-    update();
-    v_scroll->update();
-    qApp->processEvents();
-
-    emit textChanged();
+    updateXSetpoint();
+    fullUpdate();
 }
 
 void View::clearModel() noexcept {
@@ -918,7 +885,6 @@ void View::comment() {
     if(allow_write){
         controller.comment();
         updateXSetpoint();
-        restartCursorBlink();
     }
 }
 
@@ -1084,25 +1050,14 @@ void View::scrollDown(){
 
 void View::undo(){
     model->undo(controller);
-    ensureCursorVisible();
-    updateHighlightingFromCursorLocation();
-    update();
-
-    v_scroll->update();
-    qApp->processEvents();
-
-    emit textChanged();
+    updateXSetpoint();
+    fullUpdate();
 }
 
 void View::redo(){
     model->redo(controller);
-    ensureCursorVisible();
-    updateHighlightingFromCursorLocation();
-    update();
-    v_scroll->update();
-    qApp->processEvents();
-
-    emit textChanged();
+    updateXSetpoint();
+    fullUpdate();
 }
 
 void View::selectAll() noexcept {
@@ -1120,35 +1075,35 @@ void View::handleKey(int key, int modifiers, const std::string& str){
     constexpr int Alt = Qt::AltModifier;
 
     switch (key | modifiers) {
-        case Qt::Key_Z|Ctrl: if(allow_write) model->undo(controller); updateXSetpoint(); restartCursorBlink(); break;
-        case Qt::Key_Y|Ctrl: if(allow_write) model->redo(controller); updateXSetpoint(); restartCursorBlink(); break;
-        case Qt::Key_Right: controller.moveToNextChar(); updateXSetpoint(); restartCursorBlink(); update(); break;
-        case Qt::Key_Left: controller.moveToPrevChar(); updateXSetpoint(); restartCursorBlink(); update(); break;
-        case Qt::Key_Right|Ctrl: controller.moveToNextWord(); updateXSetpoint(); restartCursorBlink(); update(); break;
-        case Qt::Key_Left|Ctrl: controller.moveToPrevWord(); updateXSetpoint(); restartCursorBlink(); update(); break;
-        case Qt::Key_Down: controller.moveToNextLine(x_setpoint); restartCursorBlink(); update(); break;
-        case Qt::Key_Up: controller.moveToPrevLine(x_setpoint); restartCursorBlink(); update(); break;
-        case Qt::Key_Home: controller.moveToStartOfLine(); updateXSetpoint(); restartCursorBlink(); update(); break;
-        case Qt::Key_End: controller.moveToEndOfLine(); updateXSetpoint(); restartCursorBlink(); update(); break;
-        case Qt::Key_PageDown: controller.moveToNextPage(x_setpoint, height()/zoom); restartCursorBlink(); break;
-        case Qt::Key_PageUp: controller.moveToPrevPage(x_setpoint, height()/zoom); restartCursorBlink(); break;
-        case Qt::Key_Home|Ctrl: controller.moveToStartOfDocument(); updateXSetpoint(); restartCursorBlink(); update(); break;
-        case Qt::Key_End|Ctrl: controller.moveToEndOfDocument(); updateXSetpoint(); restartCursorBlink(); update(); break;
-        case Qt::Key_Right|Shift: controller.selectNextChar(); updateXSetpoint(); restartCursorBlink(); update(); break;
-        case Qt::Key_Left|Shift: controller.selectPrevChar(); updateXSetpoint(); restartCursorBlink(); update(); update(); break;
-        case Qt::Key_Right|CtrlShift: controller.selectNextWord(); updateXSetpoint(); restartCursorBlink(); update(); break;
-        case Qt::Key_Left|CtrlShift: controller.selectPrevWord(); updateXSetpoint(); restartCursorBlink(); update(); break;
-        case Qt::Key_Down|Shift: controller.selectNextLine(x_setpoint); restartCursorBlink(); update(); break;
-        case Qt::Key_Up|Shift: controller.selectPrevLine(x_setpoint); restartCursorBlink(); update(); break;
-        case Qt::Key_Home|Shift: controller.selectStartOfLine(); updateXSetpoint(); restartCursorBlink(); update(); break;
-        case Qt::Key_End|Shift: controller.selectEndOfLine(); updateXSetpoint(); restartCursorBlink(); update(); break;
-        case Qt::Key_Home|CtrlShift: controller.selectStartOfDocument(); updateXSetpoint(); restartCursorBlink(); update(); break;
-        case Qt::Key_End|CtrlShift: controller.selectEndOfDocument(); updateXSetpoint(); restartCursorBlink(); update(); break;
-        case Qt::Key_PageDown|Qt::ShiftModifier: controller.selectNextPage(x_setpoint, height()/zoom); restartCursorBlink(); break;
-        case Qt::Key_PageUp|Qt::ShiftModifier: controller.selectPrevPage(x_setpoint, height()/zoom); restartCursorBlink(); break;
+        case Qt::Key_Z|Ctrl: if(allow_write) model->undo(controller); updateXSetpoint(); break;
+        case Qt::Key_Y|Ctrl: if(allow_write) model->redo(controller); updateXSetpoint(); break;
+        case Qt::Key_Right: controller.moveToNextChar(); updateXSetpoint(); break;
+        case Qt::Key_Left: controller.moveToPrevChar(); updateXSetpoint(); break;
+        case Qt::Key_Right|Ctrl: controller.moveToNextWord(); updateXSetpoint(); break;
+        case Qt::Key_Left|Ctrl: controller.moveToPrevWord(); updateXSetpoint(); break;
+        case Qt::Key_Down: controller.moveToNextLine(x_setpoint); break;
+        case Qt::Key_Up: controller.moveToPrevLine(x_setpoint); break;
+        case Qt::Key_Home: controller.moveToStartOfLine(); updateXSetpoint(); break;
+        case Qt::Key_End: controller.moveToEndOfLine(); updateXSetpoint(); break;
+        case Qt::Key_PageDown: controller.moveToNextPage(x_setpoint, height()/zoom); break;
+        case Qt::Key_PageUp: controller.moveToPrevPage(x_setpoint, height()/zoom); break;
+        case Qt::Key_Home|Ctrl: controller.moveToStartOfDocument(); updateXSetpoint(); break;
+        case Qt::Key_End|Ctrl: controller.moveToEndOfDocument(); updateXSetpoint(); break;
+        case Qt::Key_Right|Shift: controller.selectNextChar(); updateXSetpoint(); break;
+        case Qt::Key_Left|Shift: controller.selectPrevChar(); updateXSetpoint(); break;
+        case Qt::Key_Right|CtrlShift: controller.selectNextWord(); updateXSetpoint(); break;
+        case Qt::Key_Left|CtrlShift: controller.selectPrevWord(); updateXSetpoint(); break;
+        case Qt::Key_Down|Shift: controller.selectNextLine(x_setpoint); break;
+        case Qt::Key_Up|Shift: controller.selectPrevLine(x_setpoint); break;
+        case Qt::Key_Home|Shift: controller.selectStartOfLine(); updateXSetpoint(); break;
+        case Qt::Key_End|Shift: controller.selectEndOfLine(); updateXSetpoint(); break;
+        case Qt::Key_Home|CtrlShift: controller.selectStartOfDocument(); updateXSetpoint(); break;
+        case Qt::Key_End|CtrlShift: controller.selectEndOfDocument(); updateXSetpoint(); break;
+        case Qt::Key_PageDown|Qt::ShiftModifier: controller.selectNextPage(x_setpoint, height()/zoom); break;
+        case Qt::Key_PageUp|Qt::ShiftModifier: controller.selectPrevPage(x_setpoint, height()/zoom); break;
         case Qt::Key_A|Ctrl: controller.selectAll(); update(); break;
-        case 61|Qt::ControlModifier: zoomIn(); restartCursorBlink(); break;
-        case Qt::Key_Minus|Qt::ControlModifier: zoomOut(); restartCursorBlink(); break;
+        case 61|Qt::ControlModifier: zoomIn(); break;
+        case Qt::Key_Minus|Qt::ControlModifier: zoomOut(); break;
         case Qt::Key_Insert: insert_mode = !insert_mode; break;
         case Qt::Key_Slash|Ctrl: comment(); break;
         case Qt::Key_Delete:
@@ -1156,7 +1111,6 @@ void View::handleKey(int key, int modifiers, const std::string& str){
         if(allow_write){
             controller.del();
             updateXSetpoint();
-            restartCursorBlink();
         }
             break;
         case Qt::Key_Delete|Ctrl:
@@ -1164,7 +1118,6 @@ void View::handleKey(int key, int modifiers, const std::string& str){
         if(allow_write){
             controller.delWord();
             updateXSetpoint();
-            restartCursorBlink();
         }
             break;
         case Qt::Key_Backspace:
@@ -1172,7 +1125,6 @@ void View::handleKey(int key, int modifiers, const std::string& str){
         if(allow_write){
             controller.backspace();
             updateXSetpoint();
-            restartCursorBlink();
         }
             break;
         case Qt::Key_Backspace|Ctrl:
@@ -1180,15 +1132,14 @@ void View::handleKey(int key, int modifiers, const std::string& str){
         if(allow_write){
             controller.backspaceWord();
             updateXSetpoint();
-            restartCursorBlink();
         }
             break;
         case Qt::Key_Return:
             if(focusWidget() != this || !allow_new_line) return;
-            if(allow_write) controller.newline(); updateXSetpoint(); restartCursorBlink(); break;
+            if(allow_write) controller.newline(); updateXSetpoint(); break;
         case Qt::Key_Return|Shift:
             if(focusWidget() != this || !allow_new_line) return;
-            if(allow_write) controller.newline(); updateXSetpoint(); restartCursorBlink(); break;
+            if(allow_write) controller.newline(); updateXSetpoint(); break;
         case Qt::Key_Tab: if(allow_write) controller.tab(); break;
         #ifdef __EMSCRIPTEN__
         case Qt::Key_Tab|Shift: if(allow_write) controller.detab(); break;
@@ -1197,9 +1148,9 @@ void View::handleKey(int key, int modifiers, const std::string& str){
         #endif
         case Qt::Key_C|Ctrl: copy(); break;
             #ifndef __EMSCRIPTEN__
-        case Qt::Key_X|Ctrl: if(allow_write) cut(); updateXSetpoint(); restartCursorBlink(); break;
+        case Qt::Key_X|Ctrl: if(allow_write) cut(); updateXSetpoint(); break;
             #endif
-        case Qt::Key_V|Ctrl: if(allow_write) paste(); updateXSetpoint(); restartCursorBlink(); break;
+        case Qt::Key_V|Ctrl: if(allow_write) paste(); updateXSetpoint(); break;
         default:
             bool alt_or_ctrl_pressed = (Alt|Ctrl) & modifiers;
             if(!allow_write || alt_or_ctrl_pressed || str.empty()) return;
@@ -1207,34 +1158,19 @@ void View::handleKey(int key, int modifiers, const std::string& str){
             if(insert_mode) controller.selectNextChar();
             std::string_view typeset_cmd = controller.keystroke(str);
             updateXSetpoint();
-            restartCursorBlink();
 
             if(typeset_cmd.empty()) recommend();
             else recommendTypeset(typeset_cmd.substr(1));
     }
 
-    model->updateLayout();
-    ensureCursorVisible();
-    updateHighlightingFromCursorLocation();
-    update();
-    v_scroll->update();
-    qApp->processEvents();
-
-    emit textChanged();
+    fullUpdate();
 }
 
 void View::paste(const std::string& str){
     assert(isValidSerial(str));
 
     model->mutate(controller.getInsertSerial(str), controller);
-
-    ensureCursorVisible();
-    updateHighlightingFromCursorLocation();
-    update();
-    v_scroll->update();
-    qApp->processEvents();
-
-    emit textChanged();
+    fullUpdate();
 }
 
 void View::paintEvent(QPaintEvent* event){
@@ -1412,8 +1348,7 @@ void Recommender::moveDown() noexcept {
     else controller.moveToNextLine(0);
 
     controller.selectEndOfLine();
-    ensureCursorVisible();
-    update();
+    fullUpdate();
 }
 
 void Recommender::moveUp() noexcept {
@@ -1422,8 +1357,7 @@ void Recommender::moveUp() noexcept {
 
     controller.moveToStartOfLine();
     controller.selectEndOfLine();
-    ensureCursorVisible();
-    update();
+    fullUpdate();
 }
 
 void Recommender::take() noexcept {
@@ -1432,8 +1366,8 @@ void Recommender::take() noexcept {
         auto lookup = Keywords::lookup(str);
         editor->getController().anchor.index -= recommend_typeset_phrase_size;
         editor->insertSerial(lookup);
-        editor->updateModel();
         hide();
+        editor->fullUpdate();
     }else{
         editor->takeRecommendation(controller.selectedText());
     }
@@ -1451,13 +1385,6 @@ void Recommender::sizeToFit() {
 
     int display_width = width() - v_scroll->width();
     v_scroll->move(display_width, 0);
-
-    if(proposed_height > MAX_HEIGHT){
-        //v_scroll->setPageStep(height());
-        //v_scroll->setMaximum(proposed_height - MAX_HEIGHT);
-    }else{
-        //v_scroll->setMaximum(0);
-    }
 }
 
 void Forscape::Typeset::Recommender::keyPressEvent(QKeyEvent* e) {
@@ -1496,8 +1423,7 @@ void Recommender::mousePressEvent(QMouseEvent* e){
     Line* l = model->nearestLine(click_y);
     controller.setBothToFrontOf(l->front());
     controller.selectEndOfLine();
-    ensureCursorVisible();
-    update();
+    fullUpdate();
 }
 
 void Recommender::mouseDoubleClickEvent(QMouseEvent* e){
@@ -1759,7 +1685,7 @@ void Editor::findUsages(){
         }
     }
 
-    console->updateModel();
+    console->fullUpdate();
 }
 
 void Editor::goToFile() {
@@ -1883,14 +1809,7 @@ void Editor::rename(const std::string& str){
     controller.anchor = controller.active = m;
     hover_node = NONE;
 
-    restartCursorBlink();
-    ensureCursorVisible();
-    updateHighlightingFromCursorLocation();
-    update();
-    v_scroll->update();
-    qApp->processEvents();
-
-    emit textChanged();
+    fullUpdate();
 }
 
 void Editor::recommend() {
@@ -2040,20 +1959,15 @@ void Editor::takeRecommendation(const std::string& str){
 
     model->performSemanticFormatting();
     updateXSetpoint();
-    updateModel();
-
-    ensureCursorVisible();
-    updateHighlightingFromCursorLocation();
-    update();
-    v_scroll->update();
-    qApp->processEvents();
-
-    emit textChanged();
 
     if(!recommend_again){
         recommender->hide();
         setFocus();
-    } else recommend();
+        fullUpdate();
+    }else{
+        fullUpdate();
+        recommend();
+    }
 }
 
 void Tooltip::leaveEvent(QEvent* event) {

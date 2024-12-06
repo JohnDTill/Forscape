@@ -118,12 +118,11 @@ void SearchDialog::populateHits(const std::string& str){
         index = 0;
         if(!hits.empty() && hasFocus()){
             in->getController() = hits[index];
-            in->ensureCursorVisible();
         }
     }
 
     updateInfo();
-    in->updateAfterHighlightChange();
+    in->fullUpdate();
 }
 
 void SearchDialog::replace(const std::string& str){
@@ -231,8 +230,7 @@ void SearchDialog::goToNext(){
         if(++index >= hits.size()) index = 0;
         updateInfo();
         in->getController() = hits[index];
-        in->ensureCursorVisible();
-        in->update();
+        in->fullUpdate();
     }
 }
 
@@ -241,8 +239,7 @@ void SearchDialog::goToPrev(){
         if(index-- == 0) index = hits.size()-1;
         updateInfo();
         in->getController() = hits[index];
-        in->ensureCursorVisible();
-        in->update();
+        in->fullUpdate();
     }
 }
 
