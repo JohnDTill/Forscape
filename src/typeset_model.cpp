@@ -557,6 +557,8 @@ void Model::paint(Painter& painter, double xL, double yT, double xR, double yB) 
 }
 
 void Model::paintGroupings(Painter& painter, const Marker& loc) const {
+    // DO THIS
+    /*
     auto open_lookup = parser.open_symbols.find(loc);
     if(open_lookup != parser.open_symbols.end()){
         loc.text->paintGrouping(painter, loc.index);
@@ -573,6 +575,7 @@ void Model::paintGroupings(Painter& painter, const Marker& loc) const {
         Typeset::Marker left = close_lookup->second;
         left.text->paintGrouping(painter, left.index);
     }
+    */
 
     if(loc.atTextEnd())
         if(Construct* con = loc.text->nextConstructInPhrase())
@@ -638,14 +641,8 @@ void Model::clearFormatting() noexcept {
     Text* t = firstText();
     for(;;){
         t->tags.clear();
-        #ifndef FORSCAPE_TYPESET_HEADLESS
-        t->parse_nodes.clear();
-        #endif
 
         if(Construct* c = t->nextConstructInPhrase()){
-            #ifndef FORSCAPE_TYPESET_HEADLESS
-            c->pn = NONE;
-            #endif
             Text* candidate = c->frontText();
             t = candidate ? candidate : t->nextTextAsserted();
         }else if(t->isNested()){

@@ -133,15 +133,6 @@ void Construct::onDoubleClick(Controller&, double, double) noexcept {
     //DO NOTHING
 }
 
-ParseNode Construct::parseNodeAt(double x, double y) const noexcept {
-    if(Subphrase* s = argAt(x, y)){
-        ParseNode pn_from_child = s->parseNodeAt(x, y);
-        if(pn_from_child != NONE) return pn_from_child;
-    }
-
-    return pn;
-}
-
 bool Construct::contains(double x, double y) const noexcept {
     return (x >= this->x) & (x <= this->x + width) & (y >= this->y) & (y <= this->y + height());
 }
@@ -203,11 +194,6 @@ void Construct::invalidateWidth() noexcept {
 void Construct::invalidateDims() noexcept {
     width = above_center = under_center = STALE;
     parent->invalidateDims();
-}
-
-void Construct::populateDocMapParseNodes(std::unordered_set<ParseNode>& nodes) const noexcept {
-    for(Subphrase* s : args) s->populateDocMapParseNodes(nodes);
-    if(pn != NONE) nodes.insert(pn); //EVENTUALLY: probably assert(pn != NONE)
 }
 #endif
 

@@ -118,10 +118,6 @@ private:
     Settings& settings() const noexcept;
     void error(ParseNode pn, ErrorCode code) alloc_except;
     void error(const Typeset::Selection& selection, ErrorCode code) alloc_except;
-
-    #ifndef FORSCAPE_TYPESET_HEADLESS
-    template<bool first = true> void fixSubIdDocMap(ParseNode pn) const alloc_except;
-    #endif
 };
 
 }

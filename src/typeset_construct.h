@@ -69,7 +69,6 @@ public:
     #ifndef FORSCAPE_TYPESET_HEADLESS
     virtual void onClick(Controller& controller, double local_x, double local_y) noexcept;
     virtual void onDoubleClick(Controller& controller, double local_x, double local_y) noexcept;
-    ParseNode parseNodeAt(double x, double y) const noexcept;
     bool contains(double x, double y) const noexcept;
     Construct* constructAt(double x, double y) noexcept;
     Subphrase* argAt(double x, double y) const noexcept;
@@ -90,10 +89,7 @@ public:
     #ifndef NDEBUG
     void invalidateWidth() noexcept;
     void invalidateDims() noexcept;
-    void populateDocMapParseNodes(std::unordered_set<ParseNode>& nodes) const noexcept;
     #endif
-
-    ParseNode pn = NONE; //EVENTUALLY: DEBUG_INIT_NONE;
 
     struct ContextAction {
         void(*takeAction)(Construct* con, Controller& c, Subphrase* child);

@@ -328,9 +328,6 @@ bool SymbolLexicalPass::resolvePotentialIdSub(ParseNode pn) alloc_except {
         return false;
 
     parse_tree.setOp(pn, OP_IDENTIFIER);
-    #ifndef FORSCAPE_TYPESET_HEADLESS
-    fixSubIdDocMap(pn);
-    #endif
 
     return true;
 }
@@ -406,11 +403,6 @@ void SymbolLexicalPass::resolveIdMult(ParseNode pn, Typeset::Marker left, Typese
     left = parse_tree.getLeft(pn);
     Typeset::Text* t = left.text;
 
-    #ifndef FORSCAPE_TYPESET_HEADLESS
-    size_t index = t->parseNodeTagIndex(left.index);
-    t->insertParseNodes(index, num_terms-1);
-    #endif
-
     m = left;
     size_t hit_index = 0;
     while(m != right){
@@ -420,15 +412,6 @@ void SymbolLexicalPass::resolveIdMult(ParseNode pn, Typeset::Marker left, Typese
         Typeset::Selection sel(left, m);
         auto lookup = implicit_mult_hits[hit_index++];
         ParseNode pn = parse_tree.addTerminal(OP_IDENTIFIER, sel);
-        #ifndef FORSCAPE_TYPESET_HEADLESS
-        if(left.text != m.text){
-            t->patchParseNode(index++, pn, left.index, t->numChars());
-            sel.mapConstructToParseNode(pn);
-            left.text->nextConstructAsserted()->frontTextAsserted()->retagParseNode(pn, 0);
-        }else{
-            t->patchParseNode(index++, pn, left.index, m.index);
-        }
-        #endif
         if(lookup != lexical_map.end()){
             resolveReference(pn, lookup->second);
         }else{
@@ -487,9 +470,6 @@ void SymbolLexicalPass::resolveScriptMult(ParseNode pn, Typeset::Marker left, Ty
     parse_tree.prepareNary();
     left = parse_tree.getLeft(pn);
     Typeset::Text* t = left.text;
-    #ifndef FORSCAPE_TYPESET_HEADLESS
-    t->popParseNode();
-    #endif
     m = left;
     size_t hit_index = 0;
     while(m != end){
@@ -497,9 +477,6 @@ void SymbolLexicalPass::resolveScriptMult(ParseNode pn, Typeset::Marker left, Ty
         Typeset::Selection sel(left, m);
         auto lookup = implicit_mult_hits[hit_index++];
         ParseNode pn = parse_tree.addTerminal(OP_IDENTIFIER, sel);
-        #ifndef FORSCAPE_TYPESET_HEADLESS
-        t->tagParseNode(pn, left.index, m.index);
-        #endif
         if(lookup != lexical_map.end()){
             resolveReference(pn, lookup->second);
         }else{
@@ -510,14 +487,6 @@ void SymbolLexicalPass::resolveScriptMult(ParseNode pn, Typeset::Marker left, Ty
         left = m;
     }
     parse_tree.addNaryChild(script);
-    #ifndef FORSCAPE_TYPESET_HEADLESS
-    if(parse_tree.getOp(script) == OP_IDENTIFIER){
-        t->tagParseNode(script, left.index, t->numChars());
-        fixSubIdDocMap<false>(script);
-    }else{
-        t->tagParseNode(new_id, left.index, t->numChars());
-    }
-    #endif
     ParseNode mult = parse_tree.finishNary(OP_IMPLICIT_MULTIPLY);
 
     parse_tree.setFlag(pn, mult);
@@ -754,9 +723,6 @@ void SymbolLexicalPass::resolveSubscript(ParseNode pn) alloc_except {
     if(lhs_type_eligible && rhs_type_eligible && UNDECLARED_ELEMS){
         parse_tree.setFlag(pn, OP_SUBSCRIPT_ACCESS); //EVENTUALLY: this is held together with duct tape and prayers
         parse_tree.setOp(pn, OP_IDENTIFIER);
-        #ifndef FORSCAPE_TYPESET_HEADLESS
-        fixSubIdDocMap(pn);
-        #endif
         resolveReference<true>(pn);
     }else{
         resolveDefault(pn);
@@ -1085,23 +1051,6 @@ void SymbolLexicalPass::error(ParseNode pn, ErrorCode code) alloc_except {
 void SymbolLexicalPass::error(const Typeset::Selection& selection, ErrorCode code) alloc_except {
     error_stream.fail(selection, code);
 }
-
-#ifndef FORSCAPE_TYPESET_HEADLESS
-template<bool first>
-void SymbolLexicalPass::fixSubIdDocMap(ParseNode pn) const alloc_except {
-    //Update doc map
-    parse_tree.getSelection(pn).mapConstructToParseNode(pn);
-
-    parse_tree.getLeft(parse_tree.lhs(pn)).text->retagParseNodeLast(pn);
-
-    ParseNode sub = parse_tree.rhs(pn);
-    Typeset::Text* t = parse_tree.getLeft(sub).text;
-    if(first && parse_tree.getOp(sub) == OP_INTEGER_LITERAL)
-        t->tagParseNode(pn, 0, t->numChars());
-    else
-        t->retagParseNode(pn, 0);
-}
-#endif
 
 void SymbolLexicalPass::increaseLexicalDepth(
         #ifdef FORSCAPE_USE_SCOPE_NAME

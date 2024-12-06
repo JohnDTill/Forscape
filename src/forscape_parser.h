@@ -20,11 +20,6 @@ public:
     void parseAll() alloc_except;
     ParseTree parse_tree;
 
-    #ifndef FORSCAPE_TYPESET_HEADLESS
-    FORSCAPE_UNORDERED_MAP<Typeset::Marker, Typeset::Marker> open_symbols;
-    FORSCAPE_UNORDERED_MAP<Typeset::Marker, Typeset::Marker> close_symbols;
-    #endif
-
 private:
     void reset() noexcept;
     void registerGrouping(const Typeset::Selection& sel) alloc_except;
@@ -134,12 +129,6 @@ private:
     const Typeset::Marker& rMarkPrev() const noexcept;
     bool noErrors() const noexcept;
     void recover() noexcept;
-    #ifndef FORSCAPE_TYPESET_HEADLESS
-    void registerParseNodeRegion(ParseNode pn, size_t token_index) alloc_except;
-    void registerParseNodeRegionToPatch(size_t token_index) alloc_except;
-    void startPatch() alloc_except;
-    void finishPatch(ParseNode pn) noexcept;
-    #endif
 
     //EVENTUALLY: the parser should not assume there is a single Typeset::Model
     std::vector<std::pair<size_t, size_t>> token_map_stack;

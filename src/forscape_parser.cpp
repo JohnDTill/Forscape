@@ -51,10 +51,6 @@ void Parser::parseAll() alloc_except {
 void Parser::reset() noexcept {
     parse_tree.clear();
     token_map_stack.clear();
-    #ifndef FORSCAPE_TYPESET_HEADLESS
-    open_symbols.clear();
-    close_symbols.clear();
-    #endif
     index = 0;
     parsing_dims = false;
     loops = 0;
@@ -89,8 +85,7 @@ void Parser::registerGrouping(const Typeset::Marker& l, const Typeset::Marker& r
         RECOGNISED_GROUPINGS.cbegin(), RECOGNISED_GROUPINGS.cend(), grouping_code);
 
     if(!validGrouping) return;
-    open_symbols[l] = r;
-    close_symbols[r] = l;
+    // DO THIS
     #endif
 }
 
@@ -256,9 +251,6 @@ ParseNode Parser::settingsStatement() alloc_except {
     Typeset::Construct* c = lMark().text->nextConstructAsserted();
     ParseNode pn = terminalAndAdvance(OP_SETTINGS_UPDATE);
     parse_tree.setFlag(pn, reinterpret_cast<size_t>(c));
-    #ifndef FORSCAPE_TYPESET_HEADLESS
-    c->pn = pn;
-    #endif
 
     return pn;
 }
@@ -519,7 +511,6 @@ ParseNode Parser::filename() alloc_except {
             if(reinterpret_cast<Typeset::Model*>(ptr_or_code) == model)
                 return error(SELF_IMPORT, sel);
             parse_tree.setFlag(file, ptr_or_code);
-            registerParseNodeRegion(file, index-1);
     }
 
     return file;
@@ -644,17 +635,6 @@ ParseNode Parser::namedLambdaStmt(ParseNode call) alloc_except {
     ParseNode id = parse_tree.arg<0>(call);
     if(parse_tree.getOp(id) == OP_SUBSCRIPT_ACCESS){
         parse_tree.setOp(id, OP_IDENTIFIER);
-
-        #ifndef FORSCAPE_TYPESET_HEADLESS
-        parse_tree.getLeft(parse_tree.lhs(id)).text->retagParseNodeLast(id);
-
-        ParseNode sub = parse_tree.rhs(id);
-        Typeset::Text* t = parse_tree.getLeft(sub).text;
-        if(parse_tree.getOp(sub) == OP_INTEGER_LITERAL)
-            t->tagParseNode(id, 0, t->numChars());
-        else
-            t->retagParseNode(id, 0);
-        #endif
     }
 
     ParseNode val_captures = NONE;
@@ -685,11 +665,8 @@ ParseNode Parser::namedLambdaStmt(ParseNode call) alloc_except {
 }
 
 ParseNode Parser::assignment(ParseNode lhs) alloc_except {
-    startPatch();
-    registerParseNodeRegionToPatch(index);
     advance();
     ParseNode pn = parse_tree.addNode<2>(OP_ASSIGN, {lhs, expression()});
-    finishPatch(pn);
     if(match(COMMENT)) parse_tree.setFlag(lhs, parse_tree.addTerminal(OP_COMMENT, selectionPrev()));
     else if(comment != NONE) parse_tree.setFlag(lhs, parse_tree.addTerminal(OP_COMMENT, tokens[comment].sel));
     return pn;
@@ -757,8 +734,6 @@ ParseNode Parser::comparison() alloc_except {
 }
 
 ParseNode Parser::less(ParseNode first, size_t flag) alloc_except {
-    startPatch();
-    registerParseNodeRegionToPatch(index);
     advance();
 
     parse_tree.prepareNary();
@@ -771,12 +746,10 @@ ParseNode Parser::less(ParseNode first, size_t flag) alloc_except {
             flag |= (size_t(1) << comparisons);
         }else if(!match(LESS)){
             ParseNode pn = parse_tree.finishNary(OP_LESS);
-            finishPatch(pn);
             parse_tree.setFlag(pn, flag);
             return pn;
         }
 
-        registerParseNodeRegionToPatch(index-1);
         comparisons++;
         assert(comparisons < sizeof(size_t)*8); //EVENTUALLY: report an error to the user
 
@@ -963,7 +936,6 @@ ParseNode Parser::rightUnary(ParseNode n) alloc_except {
                 Typeset::Marker m = rMark();
                 advance();
                 ParseNode pn = parse_tree.addRightUnary(OP_FACTORIAL, m, n);
-                registerParseNodeRegion(pn, index-1);
                 return pn;
             }
             case CARET:{
@@ -1440,14 +1412,10 @@ ParseNode Parser::integer() alloc_except {
             sel.formatNumber();
             ParseNode decimal = terminalAndAdvance(OP_INTEGER_LITERAL);
             ParseNode pn = parse_tree.addNode<2>(OP_DECIMAL_LITERAL, sel, {n, decimal});
-            registerParseNodeRegion(pn, index-3);
-            registerParseNodeRegion(pn, index-2);
-            registerParseNodeRegion(pn, index-1);
             return pn;
         }
         default:
             model->registerCommaSeparatedNumber(sel);
-            registerParseNodeRegion(n, index-1);
             sel.formatNumber();
             return n;
     }
@@ -1456,7 +1424,6 @@ ParseNode Parser::integer() alloc_except {
 ParseNode Parser::identifier() alloc_except {
     ParseNode id = terminalAndAdvance(OP_IDENTIFIER);
     parse_tree.setSymbol(id, nullptr);
-    registerParseNodeRegion(id, index-1);
     return identifierFollowOn(id);
 }
 
@@ -1472,10 +1439,6 @@ ParseNode Parser::identifierFollowOn(ParseNode id) alloc_except {
                 ParseNode pn = twoDims(OP_IDENTITY_MATRIX);
                 if(noErrors()){
                     parse_tree.getSelection(id).format(SEM_PREDEFINEDMAT);
-                    #ifndef FORSCAPE_TYPESET_HEADLESS
-                    parse_tree.getLeft(pn).text->retagParseNodeLast(pn);
-                    parse_tree.getSelection(pn).mapConstructToParseNode(pn);
-                    #endif
                     return pn;
                 }
                 index = index_backup;
@@ -1490,10 +1453,6 @@ ParseNode Parser::identifierFollowOn(ParseNode id) alloc_except {
                 advance();
                 advance();
                 parse_tree.setRight(id, rMark());
-                #ifndef FORSCAPE_TYPESET_HEADLESS
-                registerParseNodeRegion(id, index-1);
-                parse_tree.getSelection(id).mapConstructToParseNode(id);
-                #endif
                 consume(ARGCLOSE);
                 return identifierFollowOn(id);
             }
@@ -1511,10 +1470,6 @@ ParseNode Parser::identifierFollowOn(ParseNode id) alloc_except {
                 ParseNode elem = expression();
                 if(!match(ARGCLOSE)) return error(UNRECOGNIZED_EXPR, Typeset::Selection(rMarkPrev(), rMarkPrev()));
                 ParseNode n = parse_tree.addNode<3>(OP_UNIT_VECTOR, c, {elem, dim0, dim1});
-                #ifndef FORSCAPE_TYPESET_HEADLESS
-                parse_tree.getLeft(n).text->retagParseNodeLast(n);
-                parse_tree.getSelection(n).mapConstructToParseNode(n);
-                #endif
                 parsing_dims = false;
                 return n;
             }
@@ -1528,16 +1483,11 @@ ParseNode Parser::isolatedIdentifier() alloc_except {
     if(!peek(IDENTIFIER)) return error(UNRECOGNIZED_SYMBOL);
     ParseNode id = terminalAndAdvance(OP_IDENTIFIER);
     parse_tree.setSymbol(id, nullptr);
-    registerParseNodeRegion(id, index-1);
     switch (currentType()) {
         case TOKEN_SUBSCRIPT:
             advance();
             if((match(IDENTIFIER) || match(INTEGER)) && match(ARGCLOSE)){
                 parse_tree.setRight(id, rMarkPrev());
-                #ifndef FORSCAPE_TYPESET_HEADLESS
-                registerParseNodeRegion(id, index-2);
-                parse_tree.getSelection(id).mapConstructToParseNode(id);
-                #endif
                 return id;
             }else{
                 return error(INVALID_PARAMETER);
@@ -1546,10 +1496,6 @@ ParseNode Parser::isolatedIdentifier() alloc_except {
             advance();
             if((match(IDENTIFIER) || match(MULTIPLY)) && match(ARGCLOSE)){
                 parse_tree.setRight(id, rMarkPrev());
-                #ifndef FORSCAPE_TYPESET_HEADLESS
-                registerParseNodeRegion(id, index-2);
-                parse_tree.getSelection(id).mapConstructToParseNode(id);
-                #endif
                 return id;
             }else{
                 return error(INVALID_PARAMETER);
@@ -1797,9 +1743,6 @@ ParseNode Parser::matrix() alloc_except {
     ParseNode m = parse_tree.finishNary(OP_MATRIX, c);
     parse_tree.setFlag(m, c.getMatrixRows());
     if(argc == 1) return error(SCALAR_MATRIX, c);
-    #ifndef FORSCAPE_TYPESET_HEADLESS
-    if(noErrors()) c.mapConstructToParseNode(m);
-    #endif
 
     return m;
 }
@@ -1988,7 +1931,6 @@ ParseNode Parser::big(Op type) alloc_except {
     consume(ARGCLOSE);
     if(!noErrors() || !peek(IDENTIFIER)) return error(UNRECOGNIZED_SYMBOL, err_sel);
     ParseNode id = terminalAndAdvance(OP_IDENTIFIER);
-    registerParseNodeRegion(id, index-1);
     if(!match(EQUALS) && !match(LEFTARROW)) return error(UNRECOGNIZED_SYMBOL, err_sel);
     ParseNode start = expression();
     ParseNode assign = parse_tree.addNode<2>(OP_ASSIGN, {id, start});
@@ -2108,43 +2050,6 @@ bool Parser::noErrors() const noexcept {
 void Parser::recover() noexcept {
     index = tokens.size()-1; //Give up for now //EVENTUALLY: improve error recovery
 }
-
-#ifndef FORSCAPE_TYPESET_HEADLESS
-void Parser::registerParseNodeRegion(ParseNode pn, size_t token_index) alloc_except {
-    assert(token_index < tokens.size());
-    assert(parse_tree.isLastAllocatedNode(pn));
-
-    const Typeset::Selection& sel = tokens[token_index].sel;
-    const Typeset::Marker& left = sel.left;
-    left.text->tagParseNode(pn, left.index, sel.right.index);
-}
-
-void Parser::registerParseNodeRegionToPatch(size_t token_index) alloc_except {
-    assert(!token_stack_frames.empty());
-    const Typeset::Selection& sel = tokens[token_index].sel;
-    const Typeset::Marker& left = sel.left;
-    size_t tag_index = left.text->tagParseNode(NONE, left.index, sel.right.index);
-    token_map_stack.push_back(std::make_pair(token_index, tag_index));
-}
-
-void Parser::startPatch() alloc_except {
-    token_stack_frames.push_back(token_map_stack.size());
-}
-
-void Parser::finishPatch(ParseNode pn) noexcept {
-    assert(!token_stack_frames.empty());
-    size_t frame = token_stack_frames.back();
-    token_stack_frames.pop_back();
-
-    for(size_t i = frame; i < token_map_stack.size(); i++){
-        const auto& entry = token_map_stack[i];
-        const Typeset::Marker& m = tokens[entry.first].sel.left;
-        m.text->patchParseNode(pn, entry.second);
-    }
-
-    token_map_stack.resize(frame);
-}
-#endif
 
 }
 
