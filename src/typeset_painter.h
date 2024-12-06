@@ -1,7 +1,6 @@
 #ifndef TYPESET_PAINTER_H
 #define TYPESET_PAINTER_H
 
-#include <forscape_error.h>
 #include <semantic_tags.h>
 #include <utility>
 #include <vector>

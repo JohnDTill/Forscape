@@ -1,7 +1,6 @@
 #ifndef TYPESET_MODEL_H
 #define TYPESET_MODEL_H
 
-#include "forscape_error.h"
 #include "typeset_command.h"
 #include <filesystem>
 #include <string>
@@ -33,8 +32,6 @@ public:
     Code::Scanner scanner = Code::Scanner(this);
     Code::Parser parser = Code::Parser(scanner, this);
     Code::SymbolLexicalPass symbol_builder = Code::SymbolLexicalPass(parser.parse_tree, this);
-    std::vector<Code::Error> errors;
-    std::vector<Code::Error> warnings;
     std::string error_warning_buffer;
     std::filesystem::path path;
     bool notOnDisk() const noexcept { return path.empty(); }

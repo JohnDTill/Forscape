@@ -2,7 +2,7 @@
 #define FORSCAPE_SCANNER_H
 
 #include <forscape_common.h>
-#include "forscape_error.h"
+#include "code_error_types.h"
 #include "forscape_token.h"
 #include <vector>
 
@@ -42,7 +42,6 @@ private:
 
     Typeset::Model* model;
     Typeset::Controller* controller;
-    ErrorStream& error_stream;
     size_t scope_depth = 0;
 };
 

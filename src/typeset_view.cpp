@@ -68,10 +68,6 @@ private:
         return width() - 2*H_PADDING;
     }
 
-    static const Selection& getSelection(const Code::Error& err) noexcept {
-        return err.selection;
-    }
-
     static const Selection& getSelection(const Selection& sel) noexcept {
         return sel;
     }
@@ -117,11 +113,11 @@ private:
 
         painter.setBrush(getColour(COLOUR_WARNINGBORDER));
         painter.setPen(getColour(COLOUR_WARNINGBORDER));
-        paintProportionally(painter, m.warnings, error_region_height, model_height, w);
+        //paintProportionally(painter, m.warnings, error_region_height, model_height, w);
 
         painter.setBrush(getColour(COLOUR_ERRORBORDER));
         painter.setPen(getColour(COLOUR_ERRORBORDER));
-        paintProportionally(painter, m.errors, error_region_height, model_height, w);
+        //paintProportionally(painter, m.errors, error_region_height, model_height, w);
 
         painter.setBrush(getColour(COLOUR_HIGHLIGHTBORDER));
         painter.setPen(getColour(COLOUR_HIGHLIGHTBORDER));
@@ -143,11 +139,11 @@ private:
 
         painter.setBrush(getColour(COLOUR_WARNINGBORDER));
         painter.setPen(getColour(COLOUR_WARNINGBORDER));
-        paintAbsolute(painter, m.warnings, w);
+        //paintAbsolute(painter, m.warnings, w);
 
         painter.setBrush(getColour(COLOUR_ERRORBORDER));
         painter.setPen(getColour(COLOUR_ERRORBORDER));
-        paintAbsolute(painter, m.errors, w);
+        //paintAbsolute(painter, m.errors, w);
 
         painter.setBrush(getColour(COLOUR_HIGHLIGHTBORDER));
         painter.setPen(getColour(COLOUR_HIGHLIGHTBORDER));
@@ -903,31 +899,9 @@ void View::drawModel(double xL, double yT, double xR, double yB) {
     painter.setZoom(zoom);
     painter.setOffset(xOrigin(), yOrigin());
 
-    //EVENTUALLY: get rid of this hack
-    QColor error_background = getColour(COLOUR_ERRORBACKGROUND);
-    QColor error_border = getColour(COLOUR_ERRORBORDER);
-
-    setColour(COLOUR_ERRORBACKGROUND, getColour(COLOUR_BACKGROUND));
-    setColour(COLOUR_ERRORBORDER, getColour(COLOUR_LINK));
-
     if(!search_selection.isEmpty())
         if(search_selection.overlapsY(yT, yB))
             search_selection.paintError(painter);
-
-    //EVENTUALLY: get rid of this hack
-    setColour(COLOUR_ERRORBACKGROUND, getColour(COLOUR_WARNINGBACKGROUND));
-    setColour(COLOUR_ERRORBORDER, getColour(COLOUR_WARNINGBORDER));
-
-    for(const Code::Error& e : model->warnings)
-        if(e.selection.getModel() == model && e.selection.overlapsY(yT, yB))
-            e.selection.paintError(painter);
-
-    setColour(COLOUR_ERRORBACKGROUND, error_background);
-    setColour(COLOUR_ERRORBORDER, error_border);
-
-    for(const Code::Error& e : model->errors)
-        if(e.selection.getModel() == model && e.selection.overlapsY(yT, yB))
-            e.selection.paintError(painter);
 
     for(const Selection& c : highlighted_words)
         if(c.getModel() == model && c.overlapsY(yT, yB))
@@ -1658,15 +1632,7 @@ void Editor::populateSuggestions() {
     recommender->should_erase = true;
     suggestions.clear();
 
-    for(const Code::Error& err : model->errors){
-        if(err.code == Code::EXPECTED_FILEPATH && err.selection.left == controller.anchor){
-            suggestFileNames(); return;
-        }else if(err.code == Code::FILE_NOT_FOUND && err.selection.right == controller.anchor){
-            suggestFileNames(err.selection); return;
-        }else if(err.code == Code::MODULE_FIELD_NOT_FOUND && err.selection.right == controller.anchor){
-            suggestModuleFields(err); return;
-        }
-    }
+    // DO THIS
 
     model->symbol_builder.symbol_table.getSuggestions(controller.active, suggestions);
 }
@@ -1684,17 +1650,6 @@ void Editor::suggestFileNames(const Selection& sel) {
     Program::instance()->getFileSuggestions(suggestions, sel.strView(), model);
     std::sort(suggestions.begin(), suggestions.end());
     suggestions.erase(std::unique(suggestions.begin(), suggestions.end()), suggestions.end());
-}
-
-void Editor::suggestModuleFields(const Code::Error& err) {
-    const Typeset::Selection& sel = err.selection;
-    recommender->should_erase = !sel.isEmpty();
-    size_t flag = err.flag;
-    const auto& lexical_map = *reinterpret_cast<FORSCAPE_UNORDERED_MAP<Typeset::Selection, size_t>*>(flag);
-    for(const auto& entry : lexical_map)
-        if(entry.first.startsWith(sel))
-            suggestions.push_back(entry.first.str());
-    std::sort(suggestions.begin(), suggestions.end());
 }
 
 void Editor::takeRecommendation(const std::string& str){
@@ -1734,7 +1689,7 @@ void Editor::takeRecommendation(const std::string& str){
     }
 }
 
-void Tooltip::leaveEvent(QEvent* event) {
+void Tooltip::leaveEvent(QEvent*) {
     if(!editor->rect().contains(editor->mapFromGlobal(QCursor::pos())))
         editor->clearTooltip();
 }

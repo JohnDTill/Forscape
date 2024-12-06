@@ -17,13 +17,10 @@ namespace Forscape {
 namespace Code {
 
 Scanner::Scanner(Typeset::Model* model) noexcept :
-    model(model), error_stream(Program::instance()->error_stream) {
+    model(model) {
 }
 
 void Scanner::scanAll() alloc_except {
-    assert(model->errors.empty());
-    assert(model->warnings.empty());
-
     model->clearFormatting();
     tokens.clear();
     scope_depth = 0;
@@ -138,7 +135,7 @@ void Scanner::close() alloc_except {
 
 void Scanner::error(ErrorCode code) alloc_except {
     createToken(SCANNER_ERROR);
-    error_stream.fail(tokens.back().sel, code);
+    // DO THIS: give error feedback
 }
 
 void Scanner::newline() alloc_except {
@@ -167,7 +164,7 @@ void Scanner::scanFilePath() alloc_except {
     controller->selectToPathEnd();
 
     if(!controller->hasSelection()){
-        error_stream.fail(controller->selection(), EXPECTED_FILEPATH);
+        // DO THIS: give error feedback
     }else{
         createToken(FILEPATH);
     }

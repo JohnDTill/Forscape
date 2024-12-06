@@ -8,7 +8,6 @@
 #include "typeset_subphrase.h"
 #include "typeset_text.h"
 
-#include <forscape_error.h>
 #include <forscape_scanner.h>
 #include <forscape_parser.h>
 #include <forscape_symbol_lexical_pass.h>
@@ -640,8 +639,6 @@ Selection Model::find(const std::string& str) noexcept {
 void Model::clearFormatting() noexcept {
     // DO THIS: clean up code model
 
-    errors.clear();
-    warnings.clear();
     error_warning_buffer.clear();
     comma_separated_numbers.clear();
 }
@@ -652,11 +649,9 @@ void Model::performSemanticFormatting(){
     //EVENTUALLY: this should only run when a change has been made, like the layout calculations
 
     clearFormatting();
-    Program::instance()->error_stream.setBuffer(&error_warning_buffer);
     scanner.scanAll();
     parser.parseAll();
     symbol_builder.resolveSymbols();
-    Program::instance()->error_stream.setProgramBuffer();
 }
 
 void Model::premutate() noexcept {

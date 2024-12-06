@@ -1,7 +1,6 @@
 #ifndef FORSCAPE_PARSER_H
 #define FORSCAPE_PARSER_H
 
-#include "forscape_error.h"
 #include "forscape_parse_tree.h"
 #include "forscape_scanner.h"
 #include <vector>
@@ -132,7 +131,6 @@ private:
 
     //EVENTUALLY: the parser should not assume there is a single Typeset::Model
     const std::vector<Token>& tokens;
-    ErrorStream& error_stream;
     Typeset::Model* model;
     size_t index = 0;
     bool parsing_dims = false;

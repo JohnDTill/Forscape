@@ -304,7 +304,6 @@ private: TEST_PUBLIC
     void populateSuggestions();
     void suggestFileNames();
     void suggestFileNames(const Typeset::Selection& sel);
-    void suggestModuleFields(const Code::Error& err);
     void takeRecommendation(const std::string& str);
 
     static Recommender* recommender;

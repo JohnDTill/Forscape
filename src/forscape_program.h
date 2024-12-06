@@ -3,7 +3,6 @@
 
 #include "forscape_common.h"
 #include "forscape_dynamic_settings.h"
-#include "forscape_error.h"
 #include <filesystem>
 #include <vector>
 
@@ -31,7 +30,6 @@ public:
     void removeFile(Typeset::Model* model) noexcept;
 
     Code::Settings settings;
-    Code::ErrorStream error_stream;
 
     FORSCAPE_UNORDERED_MAP<std::filesystem::path, Typeset::Model*> source_files; //May contain multiple entries per model
     Typeset::Model* program_entry_point = nullptr;

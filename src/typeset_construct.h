@@ -2,6 +2,7 @@
 #define TYPESET_CONSTRUCT_H
 
 #include <construct_codes.h>
+#include "forscape_common.h"
 #include <cassert>
 #include <string>
 #include <vector>

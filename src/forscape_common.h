@@ -42,7 +42,6 @@ extern inline constexpr double STALE = std::numeric_limits<double>::quiet_NaN();
 
 namespace Code {
 class AbstractSyntaxTree;
-struct Error;
 class ParseTree;
 class Settings;
 }

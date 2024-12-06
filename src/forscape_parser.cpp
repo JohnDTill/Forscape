@@ -23,7 +23,7 @@ namespace Forscape {
 namespace Code {
 
 Parser::Parser(const Scanner& scanner, Typeset::Model* model) noexcept
-    : tokens(scanner.tokens), error_stream(Program::instance()->error_stream), model(model) {}
+    : tokens(scanner.tokens), model(model) {}
 
 void Parser::parseAll() alloc_except {
     reset();
@@ -38,14 +38,12 @@ void Parser::parseAll() alloc_except {
     Typeset::Selection c(tokens.front().sel.left, tokens.back().sel.right);
     parse_tree.root = parse_tree.finishNary(OP_BLOCK, c);
 
-    //Patch lazy calculator
+    //Patch lazy calculator - DO THIS: move this to interpretation!
     if(parse_tree.getNumArgs(parse_tree.root) == 1){
         ParseNode stmt = parse_tree.child(parse_tree.root);
         if(parse_tree.getOp(stmt) == OP_EXPR_STMT)
             parse_tree.setOp(stmt, OP_PRINT);
     }
-
-    assert(!error_stream.noErrors() || parse_tree.inFinalState());
 }
 
 void Parser::reset() noexcept {
@@ -1436,9 +1434,6 @@ ParseNode Parser::identifierFollowOn(ParseNode id) alloc_except {
                     return pn;
                 }
                 index = index_backup;
-
-                //EVENTUALLY: you have to address this heinuous hack
-                model->errors.clear();
             }
 
             return id;
@@ -1948,7 +1943,7 @@ ParseNode Parser::error(ErrorCode code) alloc_except {
 }
 
 ParseNode Parser::error(ErrorCode code, Typeset::Selection c) alloc_except {
-    error_stream.fail(c, code);
+    // DO THIS: report error
 
     return parse_tree.addError(c);
 }
@@ -2037,7 +2032,7 @@ const Typeset::Marker& Parser::rMarkPrev() const noexcept {
 }
 
 bool Parser::noErrors() const noexcept {
-    return model->errors.empty();
+    return true;  // DO THIS
 }
 
 void Parser::recover() noexcept {

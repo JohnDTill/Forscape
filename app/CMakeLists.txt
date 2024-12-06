@@ -1,4 +1,5 @@
 # DO THIS:
+#   Rethink identifiers to not use selections
 #   Revise error handling
 #   Rework project files / the project files browser
 #   Implement a modular code model
@@ -141,8 +142,6 @@ set(PROJECT_SOURCES
     ${SRC}/forscape_common.h
     ${SRC}/forscape_dynamic_settings.cpp
     ${SRC}/forscape_dynamic_settings.h
-    ${SRC}/forscape_error.cpp
-    ${SRC}/forscape_error.h
     ${SRC}/forscape_parse_tree.cpp
     ${SRC}/forscape_parse_tree.h
     ${SRC}/forscape_parser.cpp

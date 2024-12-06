@@ -14,14 +14,13 @@ Program* Program::instance() noexcept {
 }
 
 bool Program::noErrors() const noexcept {
-    return error_stream.noErrors();
+    return true;  // DO THIS
 }
 
 void Program::clear() noexcept {
     source_files.clear();
     pending_project_browser_updates.clear();
     settings.reset();
-    error_stream.reset();
 }
 
 void Program::setProgramEntryPoint(std::filesystem::path path, Typeset::Model* model) {

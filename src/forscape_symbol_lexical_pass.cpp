@@ -50,8 +50,7 @@ FORSCAPE_STATIC_MAP<std::string_view, Op> SymbolLexicalPass::predef {
 };
 
 SymbolLexicalPass::SymbolLexicalPass(ParseTree& parse_tree, Typeset::Model* model) noexcept
-    : error_stream(Program::instance()->error_stream),
-      parse_tree(parse_tree),
+    : parse_tree(parse_tree),
       model(model),
       symbol_table(parse_tree),
       symbols(symbol_table.symbols),
@@ -865,8 +864,6 @@ void SymbolLexicalPass::resolveNamespace(ParseNode pn) alloc_except {
     ParseNode name = parse_tree.arg<0>(pn);
     ParseNode body = parse_tree.arg<1>(pn);
 
-    if(!error_stream.noErrors()) return; //EVENTUALLY: more resiliency here
-
     const Typeset::Selection& sel = parse_tree.getSelection(name);
     const auto lookup = lexical_map.find(sel);
     if(lookup != lexical_map.end()){
@@ -889,7 +886,6 @@ void SymbolLexicalPass::resolveNamespace(ParseNode pn) alloc_except {
     //First definition of this namespace
     const size_t sym_id = symbols.size();
     defineLocalScope(name);
-    if(!error_stream.noErrors()) return; //EVENTUALLY: more resiliency here
     symbols[sym_id].previous_namespace_index = NONE;
     increaseLexicalDepth(SCOPE_NAME(parse_tree.str(name))  parse_tree.getLeft(body));
     resolveBlock(body);
@@ -1045,7 +1041,7 @@ void SymbolLexicalPass::error(ParseNode pn, ErrorCode code) alloc_except {
 }
 
 void SymbolLexicalPass::error(const Typeset::Selection& selection, ErrorCode code) alloc_except {
-    error_stream.fail(selection, code);
+    // DO THIS
 }
 
 void SymbolLexicalPass::increaseLexicalDepth(
@@ -1154,10 +1150,7 @@ void SymbolLexicalPass::makeEntry(const Typeset::Selection& c, ParseNode pn, boo
 
 void SymbolLexicalPass::appendEntry(ParseNode pn, size_t& old_entry, bool immutable, bool warn_on_shadow) alloc_except {
     if(warn_on_shadow){
-        error_stream.warn(WARN_SHADOWING, parse_tree.getSelection(pn), SHADOWING_VAR);
-
-        //EVENTUALLY: how do you make an error message with multiple links?
-        error_stream.warn(WARN_SHADOWING, symbols[old_entry].sel(parse_tree), "Previous declaration here", SHADOWING_VAR);
+        // DO THIS: warn
     }
     symbol_table.addSymbol(pn, lexical_depth, closure_depth, old_entry, immutable);
     old_entry = symbols.size()-1;

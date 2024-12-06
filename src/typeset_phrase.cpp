@@ -2,6 +2,7 @@
 
 #include "typeset_construct.h"
 #include "typeset_line.h"
+#include "typeset_marker.h"
 #include "typeset_subphrase.h"
 #include "typeset_text.h"
 #include <algorithm>

@@ -1,8 +1,8 @@
 #ifndef FORSCAPE_SYMBOL_LEXICAL_PASS_H
 #define FORSCAPE_SYMBOL_LEXICAL_PASS_H
 
+#include "code_error_types.h"
 #include "forscape_common.h"
-#include "forscape_error.h"
 #include "forscape_parse_tree.h"
 #include "forscape_symbol_table.h"
 #include <vector>
@@ -15,7 +15,6 @@ class ParseTree;
 
 class SymbolLexicalPass {
 private:
-    ErrorStream& error_stream;
     ParseTree& parse_tree;
     Typeset::Model* model;
 
