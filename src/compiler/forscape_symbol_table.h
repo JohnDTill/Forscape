@@ -32,7 +32,6 @@ private: friend SymbolLexicalPass; friend SymbolTable; //Fields for the lexical 
     SymbolIndex index_of_shadowed_var  DEBUG_INIT_UNITIALISED(SymbolIndex);
     SymbolUsageIndex last_usage_index  DEBUG_INIT_UNITIALISED(SymbolUsageIndex);
     uint16_t declaration_lexical_depth  DEBUG_INIT_UNITIALISED(uint16_t);
-    size_t previous_namespace_index = NONE;
     const Typeset::Selection& sel(const ParseTree& parse_tree) const noexcept;
 
 public:

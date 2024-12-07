@@ -134,7 +134,6 @@ void SymbolLexicalPass::resolveStmt(ParseNode pn) alloc_except {
         case OP_IF_ELSE: resolveConditional2(pn); break;
         case OP_IMPORT: resolveImport(pn); break;
         case OP_LEXICAL_SCOPE: resolveLexicalScope(pn); break;
-        case OP_NAMESPACE: resolveNamespace(pn); break;
         case OP_RANGED_FOR: resolveRangedFor(pn); break;
         case OP_RETURN:
         case OP_RETURN_EMPTY:
@@ -859,124 +858,8 @@ void SymbolLexicalPass::resolveFromImport(ParseNode pn) alloc_except {
     }
 }
 
-void SymbolLexicalPass::resolveNamespace(ParseNode pn) alloc_except {
-    ParseNode name = parse_tree.arg<0>(pn);
-    ParseNode body = parse_tree.arg<1>(pn);
-
-    const Typeset::Selection& sel = parse_tree.getSelection(name);
-    const auto lookup = lexical_map.find(sel);
-    if(lookup != lexical_map.end()){
-        const size_t sym_id = lookup->second;
-        Symbol& candidate = symbols[sym_id];
-        if(candidate.declaration_lexical_depth == lexical_depth){
-            //This namespace already exists - load the previous variables
-            parse_tree.setSymId(name, sym_id);
-            parse_tree.setFlag(pn, 1);
-            symbol_usages.push_back(SymbolUsage(candidate.last_usage_index, sym_id, name, sel));
-            candidate.last_usage_index = symbol_usages.size()-1;
-
-            loadScope(pn, sym_id);
-            resolveBlock(body);
-            unloadScope(body, sym_id);
-            return;
-        }
-    }
-
-    //First definition of this namespace
-    const size_t sym_id = symbols.size();
-    defineLocalScope(name);
-    symbols[sym_id].previous_namespace_index = NONE;
-    increaseLexicalDepth(SCOPE_NAME(parse_tree.str(name))  parse_tree.getLeft(body));
-    resolveBlock(body);
-    unloadScope(body, sym_id);
-}
-
-void SymbolLexicalPass::loadScope(ParseNode pn, size_t sym_id) alloc_except {
-    const Symbol& scope = symbols[sym_id];
-
-    increaseLexicalDepth(SCOPE_NAME(scope.sel(parse_tree).str())  parse_tree.getLeft(pn));
-
-    //Load the variables from the previous uses of the scope
-    ScopeSegmentIndex scope_index = scope.previous_namespace_index;
-    while(scope_index != NONE){
-        ScopeSegment& scope_segment = scope_segments[scope_index];
-
-        //Put all the segment variables in the map
-        for(size_t sym_id = scope_segment.first_sym_index; sym_id < scope_segments[scope_index+1].first_sym_index; sym_id++){
-            Symbol& sym = symbols[sym_id];
-            const Typeset::Selection& sel = sym.sel(parse_tree);
-            auto result = lexical_map.insert({sel, sym_id});
-            if(!result.second){
-                sym.index_of_shadowed_var = result.first->second;
-                result.first->second = sym_id;
-            }
-        }
-
-        scope_index = scope_segment.prev_namespace_segment;
-    }
-
-    //Note: with this solution, re-entering a scope has O(n) cost with a relatively large constant,
-    //      where n is the number of symbols in the scope. Resolving a symbol is O(1). Probably best
-    //      to prioritise symbol resolution over scope entry.
-    //
-    //      Might need an optimisation for repeatedly exiting and re-entering the same scope, like with
-    //      C++ class implementation files. Otherwise the trade-off seems good.
-}
-
-void SymbolLexicalPass::unloadScope(ParseNode body, size_t scope_sym_id) alloc_except {
-    Symbol& scope = symbols[scope_sym_id];
-    ScopeSegmentIndex scope_index = scope.previous_namespace_index;
-    while(scope_index != NONE){
-        ScopeSegment& scope_segment = scope_segments[scope_index];
-
-        //Remove all the previously defined scope variables from the lexical map
-        const auto& begin = symbols.cbegin() + scope_segment.first_sym_index;
-        const auto& end = symbols.cbegin() + scope_segments[scope_index+1].first_sym_index;
-        for(auto it = begin; it < end; it++){
-            const Symbol& sym = *it;
-            const Typeset::Selection& sel = sym.sel(parse_tree);
-            assert(lexical_map.contains(sel));
-            if(sym.index_of_shadowed_var == NONE) lexical_map.erase(sel);
-            else lexical_map[sel] = sym.index_of_shadowed_var;
-        }
-
-        scope_index = scope_segment.prev_namespace_segment;
-    }
-
-    scope_index = scope_segments.size()-1;
-    decreaseLexicalDepth(parse_tree.getRight(body));
-    while(scope_index != NONE){
-        ScopeSegment& scope_segment = scope_segments[scope_index];
-
-        //Add all new scope variables to scope map
-        for(size_t sym_id = scope_segment.first_sym_index; sym_id < scope_segments[scope_index+1].first_sym_index; sym_id++){
-            const Symbol& sym = symbols[sym_id];
-            if(sym.declaration_lexical_depth != lexical_depth+1) continue;
-            auto result = symbol_table.scoped_vars.insert({SymbolTable::ScopedVarKey(scope_sym_id, sym.sel(parse_tree)), sym_id});
-            assert(result.second); //Failure to add the symbol is a bug
-        }
-
-        //Update the scope linked list
-        ScopeSegmentIndex prev_namespace_segment = scope_segment.prev_lexical_segment_index;
-        if(prev_namespace_segment == NONE){
-            scope_segments[scope_index].prev_namespace_segment = scope.previous_namespace_index;
-            scope.previous_namespace_index = scope_segments.size()-2;
-            break;
-        }else{
-            scope_segments[scope_index].prev_namespace_segment = prev_namespace_segment;
-            scope_index = prev_namespace_segment;
-        }
-    }
-
-    //The namespace scope runs together with the lexical scope for purposes of calculating the stack size
-    //EVENTUALLY: it's a kludge that we accomodate later stack size calculations here
-    scope_segments[scope.previous_namespace_index].is_end_of_scope = false;
-    scope_segments[scope_index-1].is_end_of_scope = false;
-}
-
 void SymbolLexicalPass::resolveScopeAccess(ParseNode pn) alloc_except {
     //Only resolve the leftmost part here
-
     ParseNode lhs = parse_tree.arg<0>(pn);
     switch (parse_tree.getOp(lhs)) {
         case OP_IDENTIFIER: resolveReference(lhs); break;

@@ -100,7 +100,6 @@ ParseNode Parser::statement() alloc_except {
         case IF: return ifStatement();
         case IMPORT: return importStatement();
         case LEFTBRACKET: return lexicalScopeStatement();
-        case NAMESPACE: return namespaceStatement();
         case PLOT: return plotStatement();
         case PRINT: return printStatement();
         case RETURN: return returnStatement();
@@ -503,16 +502,6 @@ ParseNode Parser::filename() alloc_except {
     }
 
     return file;
-}
-
-ParseNode Parser::namespaceStatement() alloc_except {
-    const Typeset::Marker& left = lMark();
-
-    advance();
-    ParseNode name = isolatedIdentifier();
-    ParseNode body = blockStatement();
-
-    return parse_tree.addNode<2>(OP_NAMESPACE, Typeset::Selection(left, rMarkPrev()), {name, body});
 }
 
 ParseNode Parser::unknownsStatement() alloc_except {

@@ -246,6 +246,9 @@ set(PROJECT_SOURCES
     ${GEN_FILES}
     ${TYPESET_FILES}
     ${UTILITY_FILES}
+
+    ${SRC}/forscape_code_model.cpp
+    ${SRC}/forscape_code_model.h
 )
 
 if(${QT_VERSION_MAJOR} GREATER_EQUAL 6)
