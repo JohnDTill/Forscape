@@ -2,7 +2,7 @@
 #define TYPESET_SETTINGS_H
 
 #include "typeset_construct.h"
-#include "forscape_dynamic_settings.h"
+#include "forscape_lexically_scoped_settings.h"
 
 #ifndef FORSCAPE_TYPESET_HEADLESS
 #include <typeset_command_change_settings.h>

@@ -2,7 +2,7 @@
 #define TYPESET_COMMAND_CHANGE_SETTINGS_H
 
 #include <typeset_command.h>
-#include <forscape_dynamic_settings.h>
+#include <forscape_lexically_scoped_settings.h>
 
 namespace Forscape {
 

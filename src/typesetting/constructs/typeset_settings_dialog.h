@@ -2,7 +2,7 @@
 #define TYPESET_SETTINGS_DIALOG_H
 
 #include <QDialog>
-#include "forscape_dynamic_settings.h"
+#include "forscape_lexically_scoped_settings.h"
 
 namespace Ui {
 class SettingsDialog;

@@ -2,7 +2,7 @@
 #define FORSCAPE_PROGRAM_H
 
 #include "forscape_common.h"
-#include "forscape_dynamic_settings.h"
+#include "forscape_lexically_scoped_settings.h"
 #include <filesystem>
 #include <vector>
 
@@ -12,7 +12,6 @@ class Program {
 public:
     static Program* instance() noexcept;
     bool noErrors() const noexcept;
-    void clear() noexcept;
     void setProgramEntryPoint(std::filesystem::path path, Typeset::Model* model);
     typedef size_t ptr_or_code;
     ptr_or_code openFromAbsolutePath(const std::filesystem::path& path);
@@ -24,9 +23,6 @@ public:
     const std::vector<Typeset::Model*>& allFiles() const noexcept;
     const std::vector<Typeset::Model*>& getPendingProjectBrowserUpdates() const noexcept;
     void clearPendingProjectBrowserUpdates() noexcept;
-    void reset() noexcept;
-    void getFileSuggestions(std::vector<std::string>& suggestions, Typeset::Model* active) const;
-    void getFileSuggestions(std::vector<std::string>& suggestions, std::string_view input, Typeset::Model* active) const;
     void removeFile(Typeset::Model* model) noexcept;
 
     Code::Settings settings;

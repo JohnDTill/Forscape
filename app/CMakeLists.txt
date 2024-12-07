@@ -40,13 +40,24 @@ set(APP_ICON_RESOURCE_WINDOWS "${CMAKE_CURRENT_SOURCE_DIR}/forscape.rc")
 set(BASE ..)
 set(META ${BASE}/meta)
 set(SRC ${BASE}/src)
-set(CONSTRUCT ${SRC}/typeset_constructs)
-set(GEN ${SRC}/generated)
-set(COMMAND ${SRC}/typeset_commands)
 include_directories(${SRC})
+
+set(TYPESETTING ${SRC}/typesetting)
+set(TYPE_CORE ${TYPESETTING}/_core)
+set(CONSTRUCT ${TYPESETTING}/constructs)
+set(GEN ${SRC}/generated)
+set(COMMAND ${TYPESETTING}/commands)
+include_directories(${TYPESETTING})
+include_directories(${TYPE_CORE})
 include_directories(${CONSTRUCT})
 include_directories(${GEN})
 include_directories(${COMMAND})
+
+set(COMPILER_DIR ${SRC}/compiler)
+include_directories(${COMPILER_DIR})
+
+set(UTILS ${SRC}/utility)
+include_directories(${UTILS})
 
 find_package(QT NAMES Qt5 Qt6 COMPONENTS Widgets REQUIRED)
 find_package(Qt${QT_VERSION_MAJOR} COMPONENTS Widgets REQUIRED)
@@ -82,6 +93,35 @@ set(GEN_FILES
     ${GEN}/unicode_superscripts.h
 )
 
+set(TYPESET_CORE_FILES
+    ${TYPE_CORE}/typeset_command.h
+    ${TYPE_CORE}/typeset_construct.cpp
+    ${TYPE_CORE}/typeset_construct.h
+    ${TYPE_CORE}/typeset_controller.cpp
+    ${TYPE_CORE}/typeset_controller.h
+    ${TYPE_CORE}/typeset_line.cpp
+    ${TYPE_CORE}/typeset_line.h
+    ${TYPE_CORE}/typeset_marker.cpp
+    ${TYPE_CORE}/typeset_marker.h
+    ${TYPE_CORE}/typeset_model.cpp
+    ${TYPE_CORE}/typeset_model.h
+    ${TYPE_CORE}/typeset_painter.h
+    ${TYPE_CORE}/typeset_painter_qt.cpp
+    ${TYPE_CORE}/typeset_parser.cpp
+    ${TYPE_CORE}/typeset_parser.h
+    ${TYPE_CORE}/typeset_phrase.cpp
+    ${TYPE_CORE}/typeset_phrase.h
+    ${TYPE_CORE}/typeset_selection.cpp
+    ${TYPE_CORE}/typeset_selection.h
+    ${TYPE_CORE}/typeset_subphrase.cpp
+    ${TYPE_CORE}/typeset_subphrase.h
+    ${TYPE_CORE}/typeset_syntax.h
+    ${TYPE_CORE}/typeset_text.cpp
+    ${TYPE_CORE}/typeset_text.h
+    ${TYPE_CORE}/typeset_view.cpp
+    ${TYPE_CORE}/typeset_view.h
+)
+
 set(CONSTRUCT_FILES
     ${CONSTRUCT}/typeset_accentbar.cpp
     ${CONSTRUCT}/typeset_accentbar.h
@@ -98,6 +138,7 @@ set(CONSTRUCT_FILES
     ${CONSTRUCT}/typeset_dualscript.h
     ${CONSTRUCT}/typeset_fraction.h
     ${CONSTRUCT}/typeset_inf.h
+    ${CONSTRUCT}/typeset_integral_preference.h
     ${CONSTRUCT}/typeset_limit.h
     ${CONSTRUCT}/typeset_markerlink.h
     ${CONSTRUCT}/typeset_matrix.h
@@ -106,14 +147,73 @@ set(CONSTRUCT_FILES
     ${CONSTRUCT}/typeset_nrt.h
     ${CONSTRUCT}/typeset_settings.cpp
     ${CONSTRUCT}/typeset_settings.h
+    ${CONSTRUCT}/typeset_settings_dialog.cpp
+    ${CONSTRUCT}/typeset_settings_dialog.h
+    ${CONSTRUCT}/typeset_settings_dialog.ui
     ${CONSTRUCT}/typeset_sqrt.h
     ${CONSTRUCT}/typeset_subscript.h
     ${CONSTRUCT}/typeset_sup.h
     ${CONSTRUCT}/typeset_superscript.h
 )
 
-set(PROJECT_SOURCES
-    main.cpp
+set(COMMAND_FILES
+    ${COMMAND}/typeset_command_change_settings.cpp
+    ${COMMAND}/typeset_command_change_settings.h
+    ${COMMAND}/typeset_command_comment.cpp
+    ${COMMAND}/typeset_command_comment.h
+    ${COMMAND}/typeset_command_indent.cpp
+    ${COMMAND}/typeset_command_indent.h
+    ${COMMAND}/typeset_command_line.cpp
+    ${COMMAND}/typeset_command_line.h
+    ${COMMAND}/typeset_command_list.cpp
+    ${COMMAND}/typeset_command_list.h
+    ${COMMAND}/typeset_command_pair.cpp
+    ${COMMAND}/typeset_command_pair.h
+    ${COMMAND}/typeset_command_phrase.cpp
+    ${COMMAND}/typeset_command_phrase.h
+    ${COMMAND}/typeset_command_replace_construct.h
+    ${COMMAND}/typeset_command_text.cpp
+    ${COMMAND}/typeset_command_text.h
+    ${COMMAND}/typeset_insert_chars.cpp
+    ${COMMAND}/typeset_insert_chars.h
+    ${COMMAND}/typeset_remove_chars.cpp
+    ${COMMAND}/typeset_remove_chars.h
+)
+
+set(TYPESET_FILES
+    ${TYPESET_CORE_FILES}
+    ${CONSTRUCT_FILES}
+    ${COMMAND_FILES}
+)
+
+set(COMPILER_FILES
+    ${COMPILER_DIR}/forscape_lexically_scoped_settings.cpp
+    ${COMPILER_DIR}/forscape_lexically_scoped_settings.h
+    ${COMPILER_DIR}/forscape_parse_tree.cpp
+    ${COMPILER_DIR}/forscape_parse_tree.h
+    ${COMPILER_DIR}/forscape_parser.cpp
+    ${COMPILER_DIR}/forscape_parser.h
+    ${COMPILER_DIR}/forscape_program.cpp
+    ${COMPILER_DIR}/forscape_program.h
+    ${COMPILER_DIR}/forscape_scanner.cpp
+    ${COMPILER_DIR}/forscape_scanner.h
+    ${COMPILER_DIR}/forscape_symbol_lexical_pass.cpp
+    ${COMPILER_DIR}/forscape_symbol_lexical_pass.h
+    ${COMPILER_DIR}/forscape_symbol_table.cpp
+    ${COMPILER_DIR}/forscape_symbol_table.h
+    ${COMPILER_DIR}/forscape_token.h
+)
+
+set(UTILITY_FILES
+    ${UTILS}/forscape_common.h
+    ${UTILS}/forscape_serial.h
+    ${UTILS}/forscape_unicode.h
+    ${UTILS}/qt_compatability.h
+    ${UTILS}/typeset_to_unicode_helpers.h
+    ${UTILS}/unicode_zerowidth.h
+)
+
+set(APP_FILES
     keywordsubstitutioneditor.cpp
     keywordsubstitutioneditor.h
     mainwindow.cpp
@@ -136,80 +236,16 @@ set(PROJECT_SOURCES
     symbolsubstitutioneditor.h
     symboltreeview.cpp
     symboltreeview.h
+)
+
+set(PROJECT_SOURCES
+    main.cpp
     ${EMBEDDED_RESOURCES}
+    ${APP_FILES}
+    ${COMPILER_FILES}
     ${GEN_FILES}
-    ${CONSTRUCT_FILES}
-    ${SRC}/forscape_common.h
-    ${SRC}/forscape_dynamic_settings.cpp
-    ${SRC}/forscape_dynamic_settings.h
-    ${SRC}/forscape_parse_tree.cpp
-    ${SRC}/forscape_parse_tree.h
-    ${SRC}/forscape_parser.cpp
-    ${SRC}/forscape_parser.h
-    ${SRC}/forscape_program.cpp
-    ${SRC}/forscape_program.h
-    ${SRC}/forscape_scanner.cpp
-    ${SRC}/forscape_scanner.h
-    ${SRC}/forscape_serial.h
-    ${SRC}/forscape_serial_unicode.h
-    ${SRC}/forscape_symbol_lexical_pass.cpp
-    ${SRC}/forscape_symbol_lexical_pass.h
-    ${SRC}/forscape_symbol_table.cpp
-    ${SRC}/forscape_symbol_table.h
-    ${SRC}/forscape_token.h
-    ${SRC}/forscape_unicode.h
-    ${SRC}/typeset_command.h
-    ${SRC}/typeset_construct.cpp
-    ${SRC}/typeset_construct.h
-    ${SRC}/typeset_controller.cpp
-    ${SRC}/typeset_controller.h
-    ${SRC}/typeset_integral_preference.h
-    ${SRC}/typeset_line.cpp
-    ${SRC}/typeset_line.h
-    ${SRC}/typeset_marker.cpp
-    ${SRC}/typeset_marker.h
-    ${SRC}/typeset_model.cpp
-    ${SRC}/typeset_model.h
-    ${SRC}/typeset_painter.h
-    ${SRC}/typeset_painter_qt.cpp
-    ${SRC}/typeset_parser.cpp
-    ${SRC}/typeset_parser.h
-    ${SRC}/typeset_phrase.cpp
-    ${SRC}/typeset_phrase.h
-    ${SRC}/typeset_selection.cpp
-    ${SRC}/typeset_selection.h
-    ${SRC}/typeset_settings_dialog.cpp
-    ${SRC}/typeset_settings_dialog.h
-    ${SRC}/typeset_settings_dialog.ui
-    ${SRC}/typeset_subphrase.cpp
-    ${SRC}/typeset_subphrase.h
-    ${SRC}/typeset_syntax.h
-    ${SRC}/typeset_text.cpp
-    ${SRC}/typeset_text.h
-    ${SRC}/typeset_view.cpp
-    ${SRC}/typeset_view.h
-    ${SRC}/qt_compatability.h
-    ${COMMAND}/typeset_command_change_settings.cpp
-    ${COMMAND}/typeset_command_change_settings.h
-    ${COMMAND}/typeset_command_comment.cpp
-    ${COMMAND}/typeset_command_comment.h
-    ${COMMAND}/typeset_command_indent.cpp
-    ${COMMAND}/typeset_command_indent.h
-    ${COMMAND}/typeset_command_line.cpp
-    ${COMMAND}/typeset_command_line.h
-    ${COMMAND}/typeset_command_list.cpp
-    ${COMMAND}/typeset_command_list.h
-    ${COMMAND}/typeset_command_pair.cpp
-    ${COMMAND}/typeset_command_pair.h
-    ${COMMAND}/typeset_command_phrase.cpp
-    ${COMMAND}/typeset_command_phrase.h
-    ${COMMAND}/typeset_command_replace_construct.h
-    ${COMMAND}/typeset_command_text.cpp
-    ${COMMAND}/typeset_command_text.h
-    ${COMMAND}/typeset_insert_chars.cpp
-    ${COMMAND}/typeset_insert_chars.h
-    ${COMMAND}/typeset_remove_chars.cpp
-    ${COMMAND}/typeset_remove_chars.h
+    ${TYPESET_FILES}
+    ${UTILITY_FILES}
 )
 
 if(${QT_VERSION_MAJOR} GREATER_EQUAL 6)

@@ -2,9 +2,9 @@
 #define TYPESET_FRACTION_H
 
 #include "typeset_construct.h"
-#include "typeset_subphrase.h"
 
-#include "forscape_serial_unicode.h"
+#include "typeset_subphrase.h"
+#include "typeset_to_unicode_helpers.h"
 
 namespace Forscape {
 

@@ -2,7 +2,7 @@
 
 #include <code_parsenode_ops.h>
 #include <forscape_common.h>
-#include <forscape_dynamic_settings.h>
+#include <forscape_lexically_scoped_settings.h>
 #include <forscape_program.h>
 #include "typeset_model.h"
 #include <algorithm>

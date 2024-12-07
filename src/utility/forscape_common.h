@@ -20,7 +20,6 @@ inline constexpr T debug_cast(IN_TYPE in) noexcept {
 }
 
 typedef size_t ParseNode;
-typedef size_t AstNode;
 class Program;
 extern inline constexpr size_t NONE = std::numeric_limits<size_t>::max();
 extern inline constexpr size_t UNKNOWN_SIZE = 0;
@@ -41,7 +40,6 @@ extern inline constexpr double STALE = std::numeric_limits<double>::quiet_NaN();
 #endif
 
 namespace Code {
-class AbstractSyntaxTree;
 class ParseTree;
 class Settings;
 }

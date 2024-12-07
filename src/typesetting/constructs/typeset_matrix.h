@@ -6,7 +6,6 @@
 #include "typeset_controller.h"
 #include "typeset_model.h"
 #include "typeset_subphrase.h"
-#include "forscape_serial_unicode.h"
 
 #ifndef FORSCAPE_TYPESET_HEADLESS
 #include <QApplication>

@@ -1,4 +1,4 @@
-#include "forscape_dynamic_settings.h"
+#include "forscape_lexically_scoped_settings.h"
 
 #include <typeset_settings.h>
 

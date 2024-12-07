@@ -17,12 +17,6 @@ bool Program::noErrors() const noexcept {
     return true;  // DO THIS
 }
 
-void Program::clear() noexcept {
-    source_files.clear();
-    pending_project_browser_updates.clear();
-    settings.reset();
-}
-
 void Program::setProgramEntryPoint(std::filesystem::path path, Typeset::Model* model) {
     assert(path.empty() || path == std::filesystem::canonical(path));
     all_files.clear();
@@ -109,66 +103,9 @@ void Program::clearPendingProjectBrowserUpdates() noexcept {
     pending_project_browser_updates.clear();
 }
 
-void Program::reset() noexcept {
-    for(const auto& entry : all_files){
-        entry->is_imported = false;
-
-        for(Code::Symbol& symbol : entry->symbol_builder.symbol_table.symbols){
-            symbol.last_external_usage = symbol.lastUsage();
-            symbol.type = NONE;
-        }
-    }
-
-    program_entry_point->is_imported = true;
-}
-
 static bool notPiFile(const std::string& str) noexcept {
     if(str.size() < 3) return true;
     return std::string_view(str.data() + str.size() - 3) != ".π";
-}
-
-void Program::getFileSuggestions(std::vector<std::string>& suggestions, Typeset::Model* active) const {
-    const std::string model_filename = active->path.filename().u8string();
-
-    for(const std::filesystem::path& path_entry : project_path){
-        if(std::filesystem::exists(path_entry)){
-            for(auto const& dir_entry : std::filesystem::directory_iterator{path_entry}){
-                const std::string candidate = dir_entry.path().filename().u8string();
-                const bool is_candidate_dir = dir_entry.is_directory();
-                if((notPiFile(candidate) && !is_candidate_dir) || (candidate == model_filename)) continue;
-                suggestions.push_back(candidate + (is_candidate_dir ? "/" : ""));
-            }
-        }
-    }
-}
-
-void Program::getFileSuggestions(std::vector<std::string>& suggestions, std::string_view input, Typeset::Model* active) const {
-    const std::filesystem::path input_as_path(input);
-
-    for(const std::filesystem::path& path_entry : project_path){
-        const std::string input_filename = std::filesystem::is_directory(path_entry / input_as_path) ? "" : input_as_path.filename().u8string();
-        const std::filesystem::path dir_of_input = (path_entry / input_as_path).parent_path();
-        if(!std::filesystem::is_directory(dir_of_input)) continue;
-
-        const std::filesystem::path model_rel_path = std::filesystem::relative(active->path, path_entry);
-
-        for(const auto& dir_entry : std::filesystem::directory_iterator{dir_of_input}){
-            const std::filesystem::path candidate_path = dir_entry.path();
-            const std::string candidate_filename = candidate_path.filename().u8string();
-            const bool is_candidate_dir = dir_entry.is_directory(); //EVENTUALLY: doesn't work with symbolic links to directories
-
-            if(candidate_filename.size() < input_filename.size() || //Abort early; search term is larger than candidate
-               (notPiFile(candidate_filename) && !is_candidate_dir) || //Not the right file type
-               std::string_view(candidate_filename.data(), input_filename.size()) != input_filename //Doesn't match search term
-               ) continue;
-
-            std::filesystem::path rel_path = std::filesystem::relative(candidate_path, path_entry);
-            if( rel_path == "." || //Do not suggest same directory, e.g. "../dir_we_came_from/" resolves to "./"
-                rel_path == model_rel_path //Do not suggest self import
-               ) continue;
-            suggestions.push_back(rel_path.u8string() + (is_candidate_dir ? "/" : ""));
-        }
-    }
 }
 
 void Program::removeFile(Typeset::Model* model) noexcept {

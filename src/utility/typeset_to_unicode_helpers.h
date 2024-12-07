@@ -1,7 +1,6 @@
-#ifndef FORSCAPE_SERIAL_UNICODE_H
-#define FORSCAPE_SERIAL_UNICODE_H
+#ifndef TYPESET_TO_UNICODE_HELPERS_H
+#define TYPESET_TO_UNICODE_HELPERS_H
 
-#include "forscape_serial.h"
 #include "forscape_unicode.h"
 #include "unicode_subscripts.h"
 #include "unicode_superscripts.h"
@@ -49,4 +48,4 @@ inline bool convertToUnicode(std::string& out, std::string_view src, int8_t scri
 
 }
 
-#endif // FORSCAPE_SERIAL_UNICODE_H
+#endif // TYPESET_TO_UNICODE_HELPERS_H

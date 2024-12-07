@@ -1,5 +1,5 @@
-#ifndef FORSCAPE_DYNAMIC_SETTINGS_H
-#define FORSCAPE_DYNAMIC_SETTINGS_H
+#ifndef FORSCAPE_LEXICALLY_SCOPED_SETTINGS_H
+#define FORSCAPE_LEXICALLY_SCOPED_SETTINGS_H
 
 #include <code_settings_constants.h>
 #include <array>
@@ -62,4 +62,4 @@ public:
 
 }
 
-#endif // FORSCAPE_DYNAMIC_SETTINGS_H
+#endif // FORSCAPE_LEXICALLY_SCOPED_SETTINGS_H

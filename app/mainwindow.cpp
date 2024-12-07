@@ -3,7 +3,6 @@
 
 #include <forscape_scanner.h>
 #include <forscape_serial.h>
-#include <forscape_serial_unicode.h>
 #include <forscape_parser.h>
 #include <forscape_program.h>
 #include <forscape_symbol_lexical_pass.h>

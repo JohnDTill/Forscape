@@ -1,13 +1,13 @@
 #include "typeset_text.h"
 
 #include "forscape_serial.h"
-#include "forscape_serial_unicode.h"
 #include "forscape_unicode.h"
 #include "typeset_construct.h"
 #include "typeset_line.h"
 #include "typeset_selection.h"
 #include "typeset_subphrase.h"
 #include "typeset_syntax.h"
+#include "typeset_to_unicode_helpers.h"
 
 #ifndef FORSCAPE_TYPESET_HEADLESS
 #include "typeset_painter.h"
