@@ -39,17 +39,13 @@ public:
     uint8_t use_level; //EVENTUALLY: could consolidate with is_used?
     size_t flag  DEBUG_INIT_UNITIALISED(size_t);
     size_t type = NONE;
-    size_t rows = UNKNOWN_SIZE;
-    size_t cols = UNKNOWN_SIZE;
     ParseNode comment  DEBUG_INIT_UNITIALISED(ParseNode);
-    Symbol* aliased_var = nullptr;
     bool is_const;
     bool is_used = false;
     bool is_reassigned = false; //Used to determine if parameters are constant
     bool is_closure_nested = false;
     bool is_ewise_index = false;
     bool is_captured_by_value = false;
-    bool tied_to_file = false;
 
     Symbol() noexcept;
     Symbol(size_t pn, size_t lexical_depth, size_t closure_depth, size_t shadowed_var, bool is_const) noexcept;
@@ -58,7 +54,6 @@ public:
     const Typeset::Selection& sel() const noexcept;
     std::string str() const noexcept;
     SymbolUsage* lastUsage() const noexcept { return reinterpret_cast<SymbolUsage*>(last_usage_index); }
-    SymbolUsage* last_external_usage;
     Symbol* shadowedVar() const noexcept { return reinterpret_cast<Symbol*>(index_of_shadowed_var); }
     void setShadowedVar(Symbol* sym) noexcept { index_of_shadowed_var = reinterpret_cast<size_t>(sym); }
 };

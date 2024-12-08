@@ -54,7 +54,9 @@ include_directories(${GEN})
 include_directories(${COMMAND})
 
 set(COMPILER_DIR ${SRC}/compiler)
+set(CODE_ITEMS ${COMPILER_DIR}/code_items)
 include_directories(${COMPILER_DIR})
+include_directories(${CODE_ITEMS})
 
 set(UTILS ${SRC}/utility)
 include_directories(${UTILS})
@@ -186,7 +188,21 @@ set(TYPESET_FILES
     ${COMMAND_FILES}
 )
 
+set(CODE_ITEM_FILES
+    ${CODE_ITEMS}/forscape_code_item_identifier.h
+    ${CODE_ITEMS}/forscape_code_item_symbol.cpp
+    ${CODE_ITEMS}/forscape_code_item_symbol.h
+)
+
 set(COMPILER_FILES
+    ${CODE_ITEM_FILES}
+    ${COMPILER_DIR}/forscape_code_item.h
+    ${COMPILER_DIR}/forscape_module.cpp
+    ${COMPILER_DIR}/forscape_module.h
+    ${COMPILER_DIR}/forscape_project.cpp
+    ${COMPILER_DIR}/forscape_project.h
+    ${COMPILER_DIR}/typeset_code_model_cache.h
+
     ${COMPILER_DIR}/forscape_lexically_scoped_settings.cpp
     ${COMPILER_DIR}/forscape_lexically_scoped_settings.h
     ${COMPILER_DIR}/forscape_parse_tree.cpp

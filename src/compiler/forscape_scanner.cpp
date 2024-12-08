@@ -20,7 +20,7 @@ Scanner::Scanner(Typeset::Model* model) noexcept :
 }
 
 void Scanner::scanAll() alloc_except {
-    model->clearFormatting();
+    model->clearCodeModelCaches();
     tokens.clear();
     scope_depth = 0;
 

@@ -32,7 +32,6 @@ public:
     Code::Scanner scanner = Code::Scanner(this);
     Code::Parser parser = Code::Parser(scanner, this);
     Code::SymbolLexicalPass symbol_builder = Code::SymbolLexicalPass(parser.parse_tree, this);
-    std::string error_warning_buffer;
     std::filesystem::path path;
     bool notOnDisk() const noexcept { return path.empty(); }
     bool isSavedToDisk() const noexcept { return !notOnDisk(); }
@@ -80,7 +79,7 @@ public:
     bool undoAvailable() const noexcept;
     bool redoAvailable() const noexcept;
     void mutate(Command* cmd, Controller& controller);
-    void clearFormatting() noexcept;
+    void clearCodeModelCaches() noexcept;
     bool is_output = false; //EVENTUALLY: this is janky and leads to dumb errors
 
     Text* firstText() const noexcept;
@@ -91,7 +90,6 @@ public:
     bool empty() const noexcept;
     size_t serialChars() const noexcept;
     Line* nearestLine(double y) const noexcept;
-    void registerCommaSeparatedNumber(const Typeset::Selection& sel) alloc_except;
     void postmutate();
     void performSemanticFormatting();
 
@@ -112,7 +110,6 @@ private:
     void clearRedo();
     void remove(size_t start, size_t stop) noexcept;
     void insert(const std::vector<Line*>& l);
-    Typeset::Marker begin() const noexcept;
 
     std::vector<Line*> lines;
     friend CommandLine;
@@ -124,14 +121,9 @@ private:
     std::vector<Command*> undo_stack;
     std::vector<Command*> redo_stack;
 
-    Selection find(const std::string& str) noexcept;
     void premutate() noexcept;
 
     void rename(const std::vector<Selection>& targets, const std::string& name, Controller& c);
-
-    Code::ParseTree& parseTree() noexcept;
-
-    std::vector<Typeset::Selection> comma_separated_numbers;
 };
 
 }

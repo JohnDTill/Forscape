@@ -8,6 +8,7 @@
 #include <vector>
 
 #ifndef FORSCAPE_TYPESET_HEADLESS
+#include "typeset_code_model_cache.h"
 #include "typeset_painter.h"
 #endif
 
@@ -103,6 +104,9 @@ public:
 
     static const std::vector<ContextAction> no_actions;
     virtual const std::vector<ContextAction>& getContextActions(Subphrase*) const noexcept;
+
+    // Not used by the typeset document- solely used to let the code model cache links/info
+    ConstructCodeModelCache code_model_cache;
     #endif
 
     Subphrase* arg(size_t index) const noexcept;

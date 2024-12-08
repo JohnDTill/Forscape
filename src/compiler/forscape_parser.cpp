@@ -1384,14 +1384,14 @@ ParseNode Parser::integer() alloc_except {
         case PERIOD:{
             advance();
             if(!peek(INTEGER)) return error(TRAILING_DOT, Typeset::Selection(left, rMarkPrev()));
-            model->registerCommaSeparatedNumber(sel);
+            //model->registerCommaSeparatedNumber(sel); DO THIS
             const Typeset::Selection sel(left, rMark());
             ParseNode decimal = terminalAndAdvance(OP_INTEGER_LITERAL);
             ParseNode pn = parse_tree.addNode<2>(OP_DECIMAL_LITERAL, sel, {n, decimal});
             return pn;
         }
         default:
-            model->registerCommaSeparatedNumber(sel);
+            // model->registerCommaSeparatedNumber(sel); DO THIS
             return n;
     }
 }

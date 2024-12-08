@@ -835,7 +835,6 @@ void SymbolLexicalPass::resolveImport(ParseNode pn) alloc_except {
 
         ParseNode id = parse_tree.addTerminal(OP_IDENTIFIER, id_sel);
         defineLocalScope(id);
-        symbols.back().tied_to_file = true;
 
         parse_tree.setFlag(pn, id);
         // parse_tree.setCols(file, id);  // DO THIS: link

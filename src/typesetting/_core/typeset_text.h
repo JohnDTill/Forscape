@@ -7,6 +7,10 @@
 
 #include <forscape_common.h>
 
+#ifndef FORSCAPE_TYPESET_HEADLESS
+#include "typeset_code_model_cache.h"
+#endif
+
 namespace Forscape {
 
 namespace Typeset {
@@ -96,6 +100,9 @@ class Text {
         bool containsXInBounds(double x_test, size_t start, size_t stop) const noexcept;
         double x  DEBUG_INIT_STALE;
         double y  DEBUG_INIT_STALE;
+
+        // Not used by the typeset document- solely used to let the code model cache links/info
+        TextCodeModelCache code_model_cache;
         #endif
 
     private:

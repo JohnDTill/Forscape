@@ -298,10 +298,6 @@ size_t Model::serialChars() const noexcept {
     return serial_chars;
 }
 
-void Model::registerCommaSeparatedNumber(const Selection& sel) alloc_except {
-    comma_separated_numbers.push_back(sel);
-}
-
 void Model::writeString(std::string& out) const noexcept {
     lines.front()->writeString(out);
     for(size_t i = 1; i < lines.size(); i++){
@@ -436,7 +432,7 @@ void Model::clearRedo(){
 
 void Model::undo(Controller& controller){
     if(!undo_stack.empty()){
-        clearFormatting();
+        clearCodeModelCaches();
         Command* cmd = undo_stack.back();
         undo_stack.pop_back();
 
@@ -464,7 +460,7 @@ void Model::undo(Controller& controller){
 
 void Model::redo(Controller& controller){
     if(!redo_stack.empty()){
-        clearFormatting();
+        clearCodeModelCaches();
         Command* cmd = redo_stack.back();
         redo_stack.pop_back();
 
@@ -515,10 +511,6 @@ void Model::insert(const std::vector<Line*>& l){
     for(size_t i = l.front()->id; i < lines.size(); i++)
         lines[i]->id += l.size();
     lines.insert(lines.begin() + l.front()->id, l.begin(), l.end());
-}
-
-Marker Model::begin() const noexcept {
-    return Marker(firstText(), 0);
 }
 
 #ifndef FORSCAPE_TYPESET_HEADLESS
@@ -585,6 +577,7 @@ void Model::paintGroupings(Painter& painter, const Marker& loc) const {
 }
 
 void Model::paintNumberCommas(Painter& painter, double xL, double yT, double xR, double yB, const Selection& sel) const {
+    /* DO THIS
     for(const Selection& comma_sel : comma_separated_numbers){
         Marker m = comma_sel.right;
         const size_t num_chars = m.index - comma_sel.left.index;
@@ -601,6 +594,7 @@ void Model::paintNumberCommas(Painter& painter, double xL, double yT, double xR,
             if(x < xR) painter.drawComma(x, y, sel.contains(x, y));
         }
     }
+    */
 }
 #endif
 
@@ -610,18 +604,14 @@ std::string Model::parseTreeDot() const {
 }
 #endif
 
-Selection Model::find(const std::string& str) noexcept {
+#ifndef FORSCAPE_TYPESET_HEADLESS
+void Model::clearCodeModelCaches() noexcept {
+    // Traverse the document, clearing all code model caches
     Text* t = firstText();
     for(;;){
-        auto it = t->getString().find(str);
-        if(it != std::string::npos){
-            size_t start = it;
-            size_t end = start + str.size();
-
-            return Selection(t, start, end);
-        }
-
+        t->code_model_cache.clear();
         if(Construct* c = t->nextConstructInPhrase()){
+            c->code_model_cache.clear();
             Text* candidate = c->frontText();
             t = candidate ? candidate : t->nextTextAsserted();
         }else if(t->isNested()){
@@ -632,23 +622,15 @@ Selection Model::find(const std::string& str) noexcept {
             break;
         }
     }
-
-    return Selection();
 }
-
-void Model::clearFormatting() noexcept {
-    // DO THIS: clean up code model
-
-    error_warning_buffer.clear();
-    comma_separated_numbers.clear();
-}
+#endif
 
 void Model::performSemanticFormatting(){
     if(is_output) return;
 
     //EVENTUALLY: this should only run when a change has been made, like the layout calculations
 
-    clearFormatting();
+    clearCodeModelCaches();
     scanner.scanAll();
     parser.parseAll();
     symbol_builder.resolveSymbols();
@@ -657,7 +639,7 @@ void Model::performSemanticFormatting(){
 void Model::premutate() noexcept {
     clearRedo();
     if(is_output) return;
-    clearFormatting();
+    clearCodeModelCaches();
 }
 
 void Model::postmutate(){
@@ -676,10 +658,6 @@ void Model::rename(const std::vector<Selection>& targets, const std::string& nam
         lst->cmds.push_back( c.insertFirstChar(name) );
     }
     mutate(lst, c);
-}
-
-Code::ParseTree& Model::parseTree() noexcept {
-    return parser.parse_tree;
 }
 
 }

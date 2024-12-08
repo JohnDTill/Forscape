@@ -20,6 +20,8 @@ inline constexpr T debug_cast(IN_TYPE in) noexcept {
 }
 
 typedef size_t ParseNode;
+typedef size_t CodeItemIndex;
+class Module; typedef Module CodeModel;
 class Program;
 extern inline constexpr size_t NONE = std::numeric_limits<size_t>::max();
 extern inline constexpr size_t UNKNOWN_SIZE = 0;

@@ -1,0 +1,59 @@
+#ifndef FORSCAPE_MODULE_H
+#define FORSCAPE_MODULE_H
+
+#include "forscape_common.h"
+
+namespace Forscape {
+
+struct Symbol;
+class Module;
+typedef Module CodeModel;  // For the purposes of typesetting, we refer to this class as the "CodeModel"
+
+class Module {
+private:
+    std::vector<size_t> data;
+
+    bool identified_dependent = false;
+    FORSCAPE_UNORDERED_SET<Module*> imported_by;
+    FORSCAPE_UNORDERED_SET<Module*> imports;
+
+    // Symbol table
+    std::vector<CodeItemIndex> symbols;
+
+    Typeset::Model* source_file_document;
+
+public:
+    // Recursively discover modules which depend on this, allowing for cyclical imports
+    void discoverDependentModules(std::vector<Module*>& dependentModules);
+    void resetDependencyCache();
+
+    // Prepare affected modules for repeating whole-project steps
+    void resetOnAffected();
+
+    // Prepare edited modules for rescanning by resetting their state, including
+    // where other unaffected modules recorded usage by edited modules.
+    void resetOnEdit();
+
+    // Do the scanner, parser, and lexical symbol resolution steps which do not depend on other modules
+    void runCompilerLocalStages();
+
+    // Do module reference resolution
+    void runExternalReferenceResolution();
+
+private:
+    // Use the "imports" list to remove this module from other modules' "imported_by" list
+    // This is done prior to scanning.
+    void breakImportLinks();
+
+    // For each symbol referenced here and defined in another module, remove usages.
+    void removeSymbolUsagesFromOtherModules();
+
+    template<typename T> CodeItemIndex createCodeElement();
+    template<typename T> T& getCodeElement(CodeItemIndex index);
+
+    friend Symbol;
+};
+
+}
+
+#endif  // FORSCAPE_MODULE_H
