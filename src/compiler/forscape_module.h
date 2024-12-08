@@ -6,8 +6,7 @@
 namespace Forscape {
 
 struct Symbol;
-class Module;
-typedef Module CodeModel;  // For the purposes of typesetting, we refer to this class as the "CodeModel"
+class Project;
 
 class Module {
 private:
@@ -20,9 +19,13 @@ private:
     // Symbol table
     std::vector<CodeItemIndex> symbols;
 
-    Typeset::Model* source_file_document;
+    Typeset::Model& source_file_document;
 
 public:
+    Module(Typeset::Model& source_file_document) noexcept;
+    // DO THIS: provide access to code model
+
+private:
     // Recursively discover modules which depend on this, allowing for cyclical imports
     void discoverDependentModules(std::vector<Module*>& dependentModules);
     void resetDependencyCache();
@@ -40,7 +43,6 @@ public:
     // Do module reference resolution
     void runExternalReferenceResolution();
 
-private:
     // Use the "imports" list to remove this module from other modules' "imported_by" list
     // This is done prior to scanning.
     void breakImportLinks();
@@ -51,6 +53,7 @@ private:
     template<typename T> CodeItemIndex createCodeElement();
     template<typename T> T& getCodeElement(CodeItemIndex index);
 
+    friend Project;
     friend Symbol;
 };
 

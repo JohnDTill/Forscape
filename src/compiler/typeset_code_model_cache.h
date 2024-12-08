@@ -5,6 +5,9 @@
 
 namespace Forscape {
 
+// These data structures are cached on the typeset document, to allow mapping from a cursor location
+// to the code model information.
+
 struct TextCodeModelCache {
     struct Entry {
         size_t text_start;

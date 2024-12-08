@@ -45,8 +45,6 @@ private:
     // The comment comes from the original definition, including resolving aliases.
     // This could be from a different source file.
     // DocumentSelection comment;
-
-    STANDARD_PADDING
 };
 
 }

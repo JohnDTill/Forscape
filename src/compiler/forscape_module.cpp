@@ -8,6 +8,9 @@ namespace Forscape {
 // Explicit template instantiations for other source files
 template Symbol& Module::getCodeElement(CodeItemIndex);
 
+Module::Module(Typeset::Model &source_file_document) noexcept
+    : source_file_document(source_file_document) {}
+
 void Module::discoverDependentModules(std::vector<Module*>& dependentModules) {
     if(identified_dependent) return;
     identified_dependent = true;
@@ -28,7 +31,7 @@ void Module::resetOnEdit() {
     data.clear();
     symbols.clear();
 
-    source_file_document->clearCodeModelCaches();
+    source_file_document.clearCodeModelCaches();
 }
 
 void Module::runCompilerLocalStages() {
@@ -51,18 +54,22 @@ void Module::removeSymbolUsagesFromOtherModules() {
     }
 }
 
+template<typename T>
+static constexpr size_t word_sizeof() noexcept {
+    return sizeof(T)/sizeof(size_t) + (0 != sizeof(T)%sizeof(size_t));
+}
+
 template<typename T> CodeItemIndex Module::createCodeElement() {
     static_assert(sizeof(T) % sizeof(size_t) == 0);
     CodeItemIndex index = data.size();
-    data.resize(data.size() + sizeof(T)/sizeof(size_t));
+    data.resize(data.size() + word_sizeof<T>());
     *reinterpret_cast<T*>(&data[index]) = T();
 
     return index;
 }
 
 template<typename T> T& Module::getCodeElement(CodeItemIndex index) {
-    static_assert(sizeof(T) % sizeof(size_t) == 0);
-    assert(index + sizeof(T)/sizeof(size_t) <= data.size());
+    assert(index + word_sizeof<T>() <= data.size());
 
     T& code_item = *reinterpret_cast<T*>(&data[index]);
     assert(code_item.type == T::expectedType());

@@ -55,8 +55,12 @@ include_directories(${COMMAND})
 
 set(COMPILER_DIR ${SRC}/compiler)
 set(CODE_ITEMS ${COMPILER_DIR}/code_items)
+set(STAGES ${COMPILER_DIR}/stages)
+set(OLD_CODE ${COMPILER_DIR}/old)  # DO THIS: delete
 include_directories(${COMPILER_DIR})
 include_directories(${CODE_ITEMS})
+include_directories(${STAGES})
+include_directories(${OLD_CODE})  # DO THIS: delete
 
 set(UTILS ${SRC}/utility)
 include_directories(${UTILS})
@@ -194,30 +198,38 @@ set(CODE_ITEM_FILES
     ${CODE_ITEMS}/forscape_code_item_symbol.h
 )
 
+set(CODE_STAGES_FILES
+    ${STAGES}/00_scanner.cpp
+    ${STAGES}/00_scanner.h
+)
+
 set(COMPILER_FILES
     ${CODE_ITEM_FILES}
+    ${CODE_STAGES_FILES}
     ${COMPILER_DIR}/forscape_code_item.h
+    ${COMPILER_DIR}/forscape_code_model.h
     ${COMPILER_DIR}/forscape_module.cpp
     ${COMPILER_DIR}/forscape_module.h
     ${COMPILER_DIR}/forscape_project.cpp
     ${COMPILER_DIR}/forscape_project.h
     ${COMPILER_DIR}/typeset_code_model_cache.h
 
-    ${COMPILER_DIR}/forscape_lexically_scoped_settings.cpp
-    ${COMPILER_DIR}/forscape_lexically_scoped_settings.h
-    ${COMPILER_DIR}/forscape_parse_tree.cpp
-    ${COMPILER_DIR}/forscape_parse_tree.h
-    ${COMPILER_DIR}/forscape_parser.cpp
-    ${COMPILER_DIR}/forscape_parser.h
-    ${COMPILER_DIR}/forscape_program.cpp
-    ${COMPILER_DIR}/forscape_program.h
-    ${COMPILER_DIR}/forscape_scanner.cpp
-    ${COMPILER_DIR}/forscape_scanner.h
-    ${COMPILER_DIR}/forscape_symbol_lexical_pass.cpp
-    ${COMPILER_DIR}/forscape_symbol_lexical_pass.h
-    ${COMPILER_DIR}/forscape_symbol_table.cpp
-    ${COMPILER_DIR}/forscape_symbol_table.h
-    ${COMPILER_DIR}/forscape_token.h
+    # DO THIS: delete
+    ${OLD_CODE}/forscape_lexically_scoped_settings.cpp
+    ${OLD_CODE}/forscape_lexically_scoped_settings.h
+    ${OLD_CODE}/forscape_parse_tree.cpp
+    ${OLD_CODE}/forscape_parse_tree.h
+    ${OLD_CODE}/forscape_parser.cpp
+    ${OLD_CODE}/forscape_parser.h
+    ${OLD_CODE}/forscape_program.cpp
+    ${OLD_CODE}/forscape_program.h
+    ${OLD_CODE}/forscape_scanner.cpp
+    ${OLD_CODE}/forscape_scanner.h
+    ${OLD_CODE}/forscape_symbol_lexical_pass.cpp
+    ${OLD_CODE}/forscape_symbol_lexical_pass.h
+    ${OLD_CODE}/forscape_symbol_table.cpp
+    ${OLD_CODE}/forscape_symbol_table.h
+    ${OLD_CODE}/forscape_token.h
 )
 
 set(UTILITY_FILES
@@ -262,9 +274,6 @@ set(PROJECT_SOURCES
     ${GEN_FILES}
     ${TYPESET_FILES}
     ${UTILITY_FILES}
-
-    ${SRC}/forscape_code_model.cpp
-    ${SRC}/forscape_code_model.h
 )
 
 if(${QT_VERSION_MAJOR} GREATER_EQUAL 6)

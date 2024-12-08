@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 
+#include "forscape_code_model.h"
 #include "forscape_scanner.h"
 #include "forscape_parser.h"
 #include "forscape_symbol_lexical_pass.h"
@@ -28,6 +29,8 @@ public:
     #ifdef TYPESET_MEMORY_DEBUG
     static FORSCAPE_UNORDERED_SET<Model*> all;
     #endif
+
+    CodeModel code_model = CodeModel(*this);
 
     Code::Scanner scanner = Code::Scanner(this);
     Code::Parser parser = Code::Parser(scanner, this);

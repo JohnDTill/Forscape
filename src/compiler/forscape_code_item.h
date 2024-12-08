@@ -19,12 +19,6 @@ struct CodeItem {
     #endif
 };
 
-#define STANDARD_PADDING uint8_t padding[sizeof(size_t) - sizeof(CodeItemType)];
-
-struct MockItem : public CodeItem {
-    CodeItemType padding[3];
-};
-
 }
 
 #endif  // FORSCAPE_CODE_ITEM_H
