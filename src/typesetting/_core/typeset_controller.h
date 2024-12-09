@@ -10,9 +10,11 @@
 
 namespace Forscape {
 
+class Module;
+
 namespace Code {
-class Parser;
 class Scanner;
+class Parser;
 class SymbolLexicalPass;
 class Interpreter;
 }
@@ -171,6 +173,7 @@ private:
     std::string_view selectedFlatText() const noexcept;
     Controller(const Controller& lhs, const Controller& rhs);
 
+    friend Module;
     friend Code::Scanner;
     friend Code::Parser;
     friend Code::SymbolLexicalPass;

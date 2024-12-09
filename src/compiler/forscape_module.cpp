@@ -1,5 +1,6 @@
 #include "forscape_module.h"
 
+#include "forscape_code_item_identifier.h"
 #include "forscape_code_item_symbol.h"
 #include "typeset_model.h"
 
@@ -7,8 +8,9 @@ namespace Forscape {
 
 // Explicit template instantiations for other source files
 template Symbol& Module::getCodeElement(CodeItemIndex);
+template void Module::createCodeElement<Identifier>(const Typeset::Selection&);
 
-Module::Module(Typeset::Model &source_file_document) noexcept
+Module::Module(Typeset::Model& source_file_document) noexcept
     : source_file_document(source_file_document) {}
 
 void Module::discoverDependentModules(std::vector<Module*>& dependentModules) {
@@ -59,22 +61,37 @@ static constexpr size_t word_sizeof() noexcept {
     return sizeof(T)/sizeof(size_t) + (0 != sizeof(T)%sizeof(size_t));
 }
 
-template<typename T> CodeItemIndex Module::createCodeElement() {
+template<typename T> void Module::createCodeElement(const Typeset::Selection& sel, CodeItemType type) {
     static_assert(sizeof(T) % sizeof(size_t) == 0);
-    CodeItemIndex index = data.size();
+    const CodeItemIndex index = data.size();
+    indices.push_back(index);
+    linkDocumentToCodeModelEntry(sel, index);
     data.resize(data.size() + word_sizeof<T>());
-    *reinterpret_cast<T*>(&data[index]) = T();
+    T& ref = *reinterpret_cast<T*>(&data[index]);
+    ref.type = type;
+    ref.selection = sel;
+}
 
-    return index;
+template<typename T> void Module::createCodeElement(const Typeset::Selection& sel) {
+    createCodeElement<T>(sel, T::expectedType());
+}
+
+void Module::createBasicCodeElement(const Typeset::Selection& sel, CodeItemType type) {
+    createCodeElement<CodeItem>(sel, type);
 }
 
 template<typename T> T& Module::getCodeElement(CodeItemIndex index) {
     assert(index + word_sizeof<T>() <= data.size());
 
     T& code_item = *reinterpret_cast<T*>(&data[index]);
-    assert(code_item.type == T::expectedType());
+    assert((code_item.type == T::expectedType()) || (T::expectedType() == CODE_ITEM_TYPE_NONE));
 
     return code_item;
+}
+
+void Module::linkDocumentToCodeModelEntry(const Typeset::Selection& sel, CodeItemIndex index) const {
+    assert(sel.isTextSelection());
+    sel.left.text->code_model_cache.addEntry(sel.left.index, sel.right.index, index);
 }
 
 }

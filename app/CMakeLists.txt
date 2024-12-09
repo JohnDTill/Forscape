@@ -201,6 +201,8 @@ set(CODE_ITEM_FILES
 set(CODE_STAGES_FILES
     ${STAGES}/00_scanner.cpp
     ${STAGES}/00_scanner.h
+    ${STAGES}/01_parser.cpp
+    ${STAGES}/01_parser.h
 )
 
 set(COMPILER_FILES

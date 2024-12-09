@@ -9,7 +9,7 @@ namespace Forscape {
 
 struct Symbol : public CodeItem {
     #ifndef NDEBUG
-    static CodeItemType expectedType() noexcept { return CODE_ITEM_TYPE_SYMBOL; }
+    static constexpr CodeItemType expectedType() noexcept { return CODE_ITEM_TYPE_SYMBOL; }
     #endif
 
     // This is used for symbol resolution. It generally points to the document source string,

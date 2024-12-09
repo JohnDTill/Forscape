@@ -107,60 +107,6 @@ size_t SymbolTable::containingScope(const Typeset::Marker& m) const noexcept {
     return lookup - scope_segments.begin() - (lookup != scope_segments.begin());
 }
 
-void SymbolTable::getSuggestions(const Typeset::Marker& loc, std::vector<std::string>& suggestions) const {
-    FORSCAPE_UNORDERED_SET<std::string> suggestion_set;
-
-    Typeset::Marker left = loc;
-    while(left.atTextStart()){
-        if(left.atFirstTextInPhrase()) return;
-        left.text = left.text->prevTextAsserted();
-        left.index = left.text->numChars();
-    }
-    left.decrementToPrevWord();
-    Typeset::Selection typed(left, loc);
-
-    //Add matching words in scope
-    for(size_t i = containingScope(loc); i != NONE; i = scope_segments[i].parent_lexical_segment_index){
-        for(size_t j = i; j != NONE; j = scope_segments[j].prev_lexical_segment_index){
-            const ScopeSegment& seg = scope_segments[j];
-            const size_t end = (&seg == &scope_segments.back()) ? symbols.size() : scope_segments[j+1].first_sym_index;
-            for(size_t k = seg.first_sym_index; k < end; k++){
-                const Typeset::Selection& candidate = symbols[k].sel();
-                if(candidate.startsWith(typed) && candidate.right.precedesInclusive(loc) && candidate.right != loc)
-                    suggestion_set.insert(candidate.str());
-
-                //EVENTUALLY: filter suggestions based on type so suggestions are always context appropriate
-                //            don't use a trie or more specialised data structure unless necessary
-            }
-        }
-    }
-
-    //Add predefined variables
-    if(typed.isTextSelection()){
-        const std::string_view typed_view = typed.strView();
-        for(const auto& entry : SymbolLexicalPass::predef){
-            const auto& keyword = entry.first;
-            if(keyword.size() >= typed_view.size() && std::string_view(keyword.data(), typed_view.size()) == typed_view)
-                suggestion_set.insert(std::string(keyword));
-        }
-    }
-
-    suggestions.insert(suggestions.end(), suggestion_set.cbegin(), suggestion_set.cend());
-    std::sort(suggestions.begin(), suggestions.end());
-
-    //Add matching keywords
-    if(typed.isTextSelection()){
-        const size_t sorted_size_prior = suggestions.size();
-        const std::string_view typed_view = typed.strView();
-        for(const auto& entry : Scanner::keywords){
-            const auto& keyword = entry.first;
-            if(keyword.size() >= typed_view.size() && std::string_view(keyword.data(), typed_view.size()) == typed_view)
-                suggestions.push_back(std::string(keyword));
-        }
-        std::sort(suggestions.begin()+sorted_size_prior, suggestions.end());
-    }
-}
-
 const Typeset::Selection& SymbolTable::getSel(size_t sym_index) const noexcept {
     return symbols[sym_index].sel(parse_tree);
 }

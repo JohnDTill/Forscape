@@ -8,11 +8,8 @@
 namespace Forscape {
 
 struct Identifier : public CodeItem {
-    #ifndef NDEBUG
-    static CodeItemType expectedType() noexcept { return CODE_ITEM_TYPE_IDENTIFIER; }
-    #endif
+    static constexpr CodeItemType expectedType() noexcept { return CODE_ITEM_TYPE_IDENTIFIER; }
 
-    //DocumentSelection selection;
     CodeItemIndex prev_occurence;
     CodeItemIndex referenced_variable;
 };

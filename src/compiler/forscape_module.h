@@ -11,6 +11,7 @@ class Project;
 class Module {
 private:
     std::vector<size_t> data;
+    std::vector<CodeItemIndex> indices;
 
     bool identified_dependent = false;
     FORSCAPE_UNORDERED_SET<Module*> imported_by;
@@ -50,11 +51,17 @@ private:
     // For each symbol referenced here and defined in another module, remove usages.
     void removeSymbolUsagesFromOtherModules();
 
-    template<typename T> CodeItemIndex createCodeElement();
+    template<typename T> void createCodeElement(const Typeset::Selection& sel, CodeItemType type);
+    template<typename T> void createCodeElement(const Typeset::Selection& sel);
+    void createBasicCodeElement(const Typeset::Selection& sel, CodeItemType type);
     template<typename T> T& getCodeElement(CodeItemIndex index);
+    void linkDocumentToCodeModelEntry(const Typeset::Selection& sel, CodeItemIndex index) const;
 
     friend Project;
     friend Symbol;
+
+    class Scanner;
+    friend Scanner;
 };
 
 }

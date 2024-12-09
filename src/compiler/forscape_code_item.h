@@ -3,6 +3,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include "typeset_selection.h"
 
 namespace Forscape {
 
@@ -10,13 +11,14 @@ typedef uint16_t CodeItemType;
 
 inline constexpr CodeItemType CODE_ITEM_TYPE_IDENTIFIER = 0u;
 inline constexpr CodeItemType CODE_ITEM_TYPE_SYMBOL = 1u;
+inline constexpr CodeItemType CODE_ITEM_TYPE_INTEGER = 2u;
+inline constexpr CodeItemType CODE_ITEM_TYPE_NONE = std::numeric_limits<uint16_t>::max();
 
 struct CodeItem {
     CodeItemType type;
+    Typeset::Selection selection;
 
-    #ifndef NDEBUG
-    static CodeItemType expectedType() noexcept;
-    #endif
+    static constexpr CodeItemType expectedType() noexcept { return CODE_ITEM_TYPE_NONE; }
 };
 
 }
