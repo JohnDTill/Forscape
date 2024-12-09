@@ -8,7 +8,6 @@
 
 #include "forscape_code_model.h"
 #include "forscape_scanner.h"
-#include "forscape_parser.h"
 
 namespace Forscape {
 
@@ -32,7 +31,6 @@ public:
     CodeModel code_model = CodeModel(*this);
 
     Code::Scanner scanner = Code::Scanner(this);
-    Code::Parser parser = Code::Parser(scanner, this);
     std::filesystem::path path;
     bool notOnDisk() const noexcept { return path.empty(); }
     bool isSavedToDisk() const noexcept { return !notOnDisk(); }

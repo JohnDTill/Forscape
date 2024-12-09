@@ -3,7 +3,6 @@
 
 #include <forscape_scanner.h>
 #include <forscape_serial.h>
-#include <forscape_parser.h>
 #include <forscape_program.h>
 #include <typeset_line.h>
 #include <typeset_model.h>

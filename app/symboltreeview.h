@@ -5,8 +5,6 @@
 
 #include <QTreeWidget>
 
-#include <forscape_parse_tree.h>
-
 class SymbolTreeView : public QTreeWidget {
 public:
     // DO THIS

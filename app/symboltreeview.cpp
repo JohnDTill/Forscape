@@ -4,8 +4,6 @@
 
 #include <stack>
 
-using Forscape::NONE;
-
 /* DO THIS
 SymbolTreeView::SymbolTreeView(const Forscape::Code::SymbolTable& symbol_table){
     setWindowTitle("Symbol Table");

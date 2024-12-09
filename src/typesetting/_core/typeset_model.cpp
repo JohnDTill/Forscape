@@ -9,7 +9,6 @@
 #include "typeset_text.h"
 
 #include <forscape_scanner.h>
-#include <forscape_parser.h>
 #include <fstream>
 #include <unordered_set>
 
@@ -599,7 +598,8 @@ void Model::paintNumberCommas(Painter& painter, double xL, double yT, double xR,
 
 #ifndef NDEBUG
 std::string Model::parseTreeDot() const {
-    return parser.parse_tree.toGraphviz();
+    // DO THIS
+    //return parser.parse_tree.toGraphviz();
 }
 #endif
 
@@ -631,7 +631,6 @@ void Model::performSemanticFormatting(){
 
     clearCodeModelCaches();
     scanner.scanAll();
-    parser.parseAll();
 }
 
 void Model::premutate() noexcept {

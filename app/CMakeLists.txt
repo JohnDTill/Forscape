@@ -79,8 +79,6 @@ else()
 endif()
 
 set(GEN_FILES
-    ${GEN}/code_ast_fields.cpp
-    ${GEN}/code_ast_fields.h
     ${GEN}/code_error_types.h
     ${GEN}/code_parsenode_ops.h
     ${GEN}/code_settings_constants.cpp
@@ -219,10 +217,6 @@ set(COMPILER_FILES
     # DO THIS: delete
     ${OLD_CODE}/forscape_lexically_scoped_settings.cpp
     ${OLD_CODE}/forscape_lexically_scoped_settings.h
-    ${OLD_CODE}/forscape_parse_tree.cpp
-    ${OLD_CODE}/forscape_parse_tree.h
-    ${OLD_CODE}/forscape_parser.cpp
-    ${OLD_CODE}/forscape_parser.h
     ${OLD_CODE}/forscape_program.cpp
     ${OLD_CODE}/forscape_program.h
     ${OLD_CODE}/forscape_scanner.cpp
