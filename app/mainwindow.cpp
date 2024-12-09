@@ -5,7 +5,6 @@
 #include <forscape_serial.h>
 #include <forscape_parser.h>
 #include <forscape_program.h>
-#include <forscape_symbol_lexical_pass.h>
 #include <typeset_line.h>
 #include <typeset_model.h>
 #include <typeset_painter.h>
@@ -393,8 +392,9 @@ void MainWindow::parseTree() {
 void MainWindow::symbolTable() {
     #ifndef NDEBUG
     Typeset::Model* m = editor->getModel();
-    SymbolTreeView* view = new SymbolTreeView(m->symbol_builder.symbol_table);
-    view->show();
+    // DO THIS
+    //SymbolTreeView* view = new SymbolTreeView(m->symbol_builder.symbol_table);
+    //view->show();
     #endif
 }
 

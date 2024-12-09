@@ -10,7 +10,6 @@
 
 #include <forscape_scanner.h>
 #include <forscape_parser.h>
-#include <forscape_symbol_lexical_pass.h>
 #include <fstream>
 #include <unordered_set>
 
@@ -633,7 +632,6 @@ void Model::performSemanticFormatting(){
     clearCodeModelCaches();
     scanner.scanAll();
     parser.parseAll();
-    symbol_builder.resolveSymbols();
 }
 
 void Model::premutate() noexcept {

@@ -3,6 +3,7 @@
 #include "forscape_code_item_identifier.h"
 #include "forscape_code_item_symbol.h"
 #include "typeset_model.h"
+#include "typeset_text.h"
 
 namespace Forscape {
 

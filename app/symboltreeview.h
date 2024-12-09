@@ -6,11 +6,11 @@
 #include <QTreeWidget>
 
 #include <forscape_parse_tree.h>
-#include <forscape_symbol_table.h>
 
 class SymbolTreeView : public QTreeWidget {
 public:
-    SymbolTreeView(const Forscape::Code::SymbolTable& symbol_table);
+    // DO THIS
+    //SymbolTreeView(const Forscape::Code::SymbolTable& symbol_table);
 };
 
 #endif

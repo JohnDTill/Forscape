@@ -227,10 +227,6 @@ set(COMPILER_FILES
     ${OLD_CODE}/forscape_program.h
     ${OLD_CODE}/forscape_scanner.cpp
     ${OLD_CODE}/forscape_scanner.h
-    ${OLD_CODE}/forscape_symbol_lexical_pass.cpp
-    ${OLD_CODE}/forscape_symbol_lexical_pass.h
-    ${OLD_CODE}/forscape_symbol_table.cpp
-    ${OLD_CODE}/forscape_symbol_table.h
     ${OLD_CODE}/forscape_token.h
 )
 

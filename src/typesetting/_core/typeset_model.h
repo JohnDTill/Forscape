@@ -9,7 +9,6 @@
 #include "forscape_code_model.h"
 #include "forscape_scanner.h"
 #include "forscape_parser.h"
-#include "forscape_symbol_lexical_pass.h"
 
 namespace Forscape {
 
@@ -34,7 +33,6 @@ public:
 
     Code::Scanner scanner = Code::Scanner(this);
     Code::Parser parser = Code::Parser(scanner, this);
-    Code::SymbolLexicalPass symbol_builder = Code::SymbolLexicalPass(parser.parse_tree, this);
     std::filesystem::path path;
     bool notOnDisk() const noexcept { return path.empty(); }
     bool isSavedToDisk() const noexcept { return !notOnDisk(); }

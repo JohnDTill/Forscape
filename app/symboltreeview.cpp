@@ -6,6 +6,7 @@
 
 using Forscape::NONE;
 
+/* DO THIS
 SymbolTreeView::SymbolTreeView(const Forscape::Code::SymbolTable& symbol_table){
     setWindowTitle("Symbol Table");
     constexpr size_t N_FIELDS = 4;
@@ -63,5 +64,6 @@ SymbolTreeView::SymbolTreeView(const Forscape::Code::SymbolTable& symbol_table){
         if(scope_segment.is_end_of_scope) items.pop();
     }
 }
+*/
 
 #endif

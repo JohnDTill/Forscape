@@ -48,8 +48,6 @@ public:
     ParseNode refCapList(ParseNode pn) const noexcept;
     void setSymId(ParseNode pn, size_t sym_id) noexcept;
     size_t getSymId(ParseNode pn) const noexcept;
-    void setSymbol(ParseNode pn, const Symbol* const symbol) noexcept;
-    Symbol* getSymbol(ParseNode pn) const noexcept;
     Typeset::Model* getModel(ParseNode pn) const noexcept;
     void setRefList(ParseNode fn, ParseNode list) noexcept;
     ParseNode paramList(ParseNode pn) const noexcept;

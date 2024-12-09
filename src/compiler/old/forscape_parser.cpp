@@ -5,6 +5,7 @@
 #include <forscape_program.h>
 #include <forscape_unicode.h>
 #include "typeset_model.h"
+#include "typeset_text.h"
 
 #define CONSUME_ASSERT(expected) \
     assert(tokens[index].type == expected); \
@@ -1398,7 +1399,6 @@ ParseNode Parser::integer() alloc_except {
 
 ParseNode Parser::identifier() alloc_except {
     ParseNode id = terminalAndAdvance(OP_IDENTIFIER);
-    parse_tree.setSymbol(id, nullptr);
     return identifierFollowOn(id);
 }
 
@@ -1451,7 +1451,6 @@ ParseNode Parser::identifierFollowOn(ParseNode id) alloc_except {
 ParseNode Parser::isolatedIdentifier() alloc_except {
     if(!peek(IDENTIFIER)) return error(UNRECOGNIZED_SYMBOL);
     ParseNode id = terminalAndAdvance(OP_IDENTIFIER);
-    parse_tree.setSymbol(id, nullptr);
     switch (currentType()) {
         case TOKEN_SUBSCRIPT:
             advance();
