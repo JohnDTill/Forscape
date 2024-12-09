@@ -7,7 +7,9 @@
 #include <vector>
 
 #include "forscape_code_model.h"
-#include "forscape_scanner.h"
+
+// DO THIS: this should not crash when removing QWidget! There is no (intended) dependence
+#include <QWidget>
 
 namespace Forscape {
 
@@ -17,6 +19,7 @@ class CommandLine;
 class Construct;
 class Controller;
 class Line;
+class Marker;
 class Painter;
 class Text;
 class View;
@@ -30,7 +33,6 @@ public:
 
     CodeModel code_model = CodeModel(*this);
 
-    Code::Scanner scanner = Code::Scanner(this);
     std::filesystem::path path;
     bool notOnDisk() const noexcept { return path.empty(); }
     bool isSavedToDisk() const noexcept { return !notOnDisk(); }

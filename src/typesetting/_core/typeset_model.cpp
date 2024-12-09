@@ -8,7 +8,6 @@
 #include "typeset_subphrase.h"
 #include "typeset_text.h"
 
-#include <forscape_scanner.h>
 #include <fstream>
 #include <unordered_set>
 
@@ -630,7 +629,6 @@ void Model::performSemanticFormatting(){
     //EVENTUALLY: this should only run when a change has been made, like the layout calculations
 
     clearCodeModelCaches();
-    scanner.scanAll();
 }
 
 void Model::premutate() noexcept {

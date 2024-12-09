@@ -219,9 +219,6 @@ set(COMPILER_FILES
     ${OLD_CODE}/forscape_lexically_scoped_settings.h
     ${OLD_CODE}/forscape_program.cpp
     ${OLD_CODE}/forscape_program.h
-    ${OLD_CODE}/forscape_scanner.cpp
-    ${OLD_CODE}/forscape_scanner.h
-    ${OLD_CODE}/forscape_token.h
 )
 
 set(UTILITY_FILES

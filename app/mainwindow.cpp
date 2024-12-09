@@ -1,7 +1,6 @@
 #include "mainwindow.h"
 #include "./ui_mainwindow.h"
 
-#include <forscape_scanner.h>
 #include <forscape_serial.h>
 #include <forscape_program.h>
 #include <typeset_line.h>
