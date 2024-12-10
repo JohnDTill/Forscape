@@ -11,7 +11,6 @@ namespace Forscape {
 class Program {
 public:
     static Program* instance() noexcept;
-    bool noErrors() const noexcept;
     void setProgramEntryPoint(std::filesystem::path path, Typeset::Model* model);
     typedef size_t ptr_or_code;
     ptr_or_code openFromAbsolutePath(const std::filesystem::path& path);
@@ -20,7 +19,6 @@ public:
     ptr_or_code openFromRelativePath(std::string_view file_name, std::filesystem::path dir);
     ptr_or_code openFromRelativePath(std::string_view file_name);
     void freeFileMemory() noexcept;
-    const std::vector<Typeset::Model*>& allFiles() const noexcept;
     const std::vector<Typeset::Model*>& getPendingProjectBrowserUpdates() const noexcept;
     void clearPendingProjectBrowserUpdates() noexcept;
     void removeFile(Typeset::Model* model) noexcept;

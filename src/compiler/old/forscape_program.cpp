@@ -13,10 +13,6 @@ Program* Program::instance() noexcept {
     return singleton_instance;
 }
 
-bool Program::noErrors() const noexcept {
-    return true;  // DO THIS
-}
-
 void Program::setProgramEntryPoint(std::filesystem::path path, Typeset::Model* model) {
     assert(path.empty() || path == std::filesystem::canonical(path));
     all_files.clear();
@@ -89,10 +85,6 @@ void Program::freeFileMemory() noexcept {
     for(auto& entry : all_files) delete entry;
     all_files.clear();
     source_files.clear();
-}
-
-const std::vector<Typeset::Model*>& Program::allFiles() const noexcept {
-    return all_files;
 }
 
 const std::vector<Typeset::Model*>& Program::getPendingProjectBrowserUpdates() const noexcept {

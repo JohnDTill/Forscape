@@ -49,15 +49,17 @@ SettingsDialog::~SettingsDialog() {
 void SettingsDialog::updateInherited(const std::array<SettingValue, NUM_CODE_SETTINGS>& inherited) alloc_except {
     if(instance == nullptr) instance = new SettingsDialog;
 
-    const bool no_errors = Program::instance()->noErrors();
+    // DO THIS: since settings are lexically scoped, you must make it to the parse stage to know the
+    //          inherited settings
+    // const bool no_errors = Program::instance()->noErrors();
     for(size_t i = 0; i < NUM_CODE_SETTINGS; i++) {
         QComboBox* combo_box = combo_boxes[i];
-        if(no_errors){
-            const SettingValue value = inherited[i];
-            combo_box->setItemText(0, QString("Unspecified (") + warning_labels[value].data() + ")");
-        }else{
+        //if(no_errors){
+        //    const SettingValue value = inherited[i];
+        //    combo_box->setItemText(0, QString("Unspecified (") + warning_labels[value].data() + ")");
+        //}else{
             combo_box->setItemText(0, QString("Unspecified"));
-        }
+        //}
     }
 }
 
