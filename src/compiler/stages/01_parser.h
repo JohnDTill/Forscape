@@ -1,5 +1,22 @@
+#ifndef FORSCAPE_PARSER_H
+#define FORSCAPE_PARSER_H
+
+#include "forscape_code_item.h"
+
+namespace Forscape {
+
+class Module;
+typedef Module CodeModel;
+
 class Parser {
-    // DO THIS
-    //    Create parse tree from tokens
-    //    Attach operator tokens to children in the code model
+private:
+    CodeModel& code_model;
+
+public:
+    Parser(CodeModel& code_model) noexcept;
+    void parse();
 };
+
+}
+
+#endif  // FORSCAPE_SCANNER_H

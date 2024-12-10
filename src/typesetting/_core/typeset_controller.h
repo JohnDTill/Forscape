@@ -11,9 +11,9 @@
 namespace Forscape {
 
 class Module;
+class Scanner;
 
 namespace Code {
-class Scanner;
 class Parser;
 class SymbolLexicalPass;
 class Interpreter;
@@ -174,7 +174,7 @@ private:
     Controller(const Controller& lhs, const Controller& rhs);
 
     friend Module;
-    friend Code::Scanner;
+    friend Scanner;
     friend Code::Parser;
     friend Code::SymbolLexicalPass;
     friend Code::Interpreter;

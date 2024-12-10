@@ -1,7 +1,9 @@
 #include "forscape_module.h"
 
+#include "forscape_code_item_filepath.h"
 #include "forscape_code_item_identifier.h"
 #include "forscape_code_item_symbol.h"
+#include "typeset_construct.h"
 #include "typeset_model.h"
 #include "typeset_text.h"
 
@@ -9,10 +11,12 @@ namespace Forscape {
 
 // Explicit template instantiations for other source files
 template Symbol& Module::getCodeElement(CodeItemIndex);
-template void Module::createCodeElement<Identifier>(const Typeset::Selection&);
+template Identifier& Module::createCodeElement<Identifier>(const Typeset::Selection&);
 
 Module::Module(Typeset::Model& source_file_document) noexcept
-    : source_file_document(source_file_document) {}
+    : source_file_document(source_file_document),
+      scanner(*this), parser(*this),
+      symbol_lexical_resolver(*this) {}
 
 void Module::discoverDependentModules(std::vector<Module*>& dependentModules) {
     if(identified_dependent) return;
@@ -38,7 +42,9 @@ void Module::resetOnEdit() {
 }
 
 void Module::runCompilerLocalStages() {
-    // DO THIS
+    scanner.scan();
+    parser.parse();
+    symbol_lexical_resolver.resolve();
 }
 
 void Module::runExternalReferenceResolution() {
@@ -57,13 +63,30 @@ void Module::removeSymbolUsagesFromOtherModules() {
     }
 }
 
+void Module::import(const Typeset::Selection& sel) {
+    std::string_view path = sel.strView();
+    if(path.empty()){
+        // DO THIS: handle import without filepath
+    }
+
+    // DO THIS - resolve file path
+    Module* module = nullptr;
+
+    Filepath& element = createCodeElement<Filepath>(sel);
+    element.module = module;
+}
+
+void Module::createSelectionlessCodeElement(CodeItemType type) {
+    indices.push_back(data.size());
+    data.push_back(type);
+}
+
 template<typename T>
 static constexpr size_t word_sizeof() noexcept {
     return sizeof(T)/sizeof(size_t) + (0 != sizeof(T)%sizeof(size_t));
 }
 
-template<typename T> void Module::createCodeElement(const Typeset::Selection& sel, CodeItemType type) {
-    static_assert(sizeof(T) % sizeof(size_t) == 0);
+template<typename T> T& Module::createCodeElement(const Typeset::Selection& sel, CodeItemType type) {
     const CodeItemIndex index = data.size();
     indices.push_back(index);
     linkDocumentToCodeModelEntry(sel, index);
@@ -71,14 +94,27 @@ template<typename T> void Module::createCodeElement(const Typeset::Selection& se
     T& ref = *reinterpret_cast<T*>(&data[index]);
     ref.type = type;
     ref.selection = sel;
+
+    return ref;
 }
 
-template<typename T> void Module::createCodeElement(const Typeset::Selection& sel) {
-    createCodeElement<T>(sel, T::expectedType());
+template<typename T> T& Module::createCodeElement(const Typeset::Selection& sel) {
+    return createCodeElement<T>(sel, T::expectedType());
 }
 
 void Module::createBasicCodeElement(const Typeset::Selection& sel, CodeItemType type) {
     createCodeElement<CodeItem>(sel, type);
+}
+
+void Module::createConstructCodeElement(const Typeset::Selection& sel, CodeItemType type) {
+    const CodeItemIndex index = data.size();
+    indices.push_back(index);
+    linkDocumentToCodeModelEntry(sel, index);
+    data.resize(data.size() + word_sizeof<ConstructCodeItem>());
+    ConstructCodeItem& ref = *reinterpret_cast<ConstructCodeItem*>(&data[index]);
+    ref.type = type;
+    ref.construct = sel.left.text->nextConstructAsserted();
+    ref.construct->code_model_cache.index = index;
 }
 
 template<typename T> T& Module::getCodeElement(CodeItemIndex index) {
@@ -93,6 +129,11 @@ template<typename T> T& Module::getCodeElement(CodeItemIndex index) {
 void Module::linkDocumentToCodeModelEntry(const Typeset::Selection& sel, CodeItemIndex index) const {
     assert(sel.isTextSelection());
     sel.left.text->code_model_cache.addEntry(sel.left.index, sel.right.index, index);
+}
+
+void Module::createError(const Typeset::Selection& sel, const std::string_view msg) {
+    // DO THIS: create quoted error message, with link
+    // Probably create error code element
 }
 
 }

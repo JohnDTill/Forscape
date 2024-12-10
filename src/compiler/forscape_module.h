@@ -2,6 +2,9 @@
 #define FORSCAPE_MODULE_H
 
 #include "forscape_common.h"
+#include "00_scanner.h"
+#include "01_parser.h"
+#include "02_symbol_lexical_resolver.h"
 
 namespace Forscape {
 
@@ -51,17 +54,24 @@ private:
     // For each symbol referenced here and defined in another module, remove usages.
     void removeSymbolUsagesFromOtherModules();
 
-    template<typename T> void createCodeElement(const Typeset::Selection& sel, CodeItemType type);
-    template<typename T> void createCodeElement(const Typeset::Selection& sel);
+    // Make sure a file is in the project
+    void import(const Typeset::Selection& sel);
+
+    void createSelectionlessCodeElement(CodeItemType type);
+    template<typename T> T& createCodeElement(const Typeset::Selection& sel, CodeItemType type);
+    template<typename T> T& createCodeElement(const Typeset::Selection& sel);
     void createBasicCodeElement(const Typeset::Selection& sel, CodeItemType type);
+    void createConstructCodeElement(const Typeset::Selection& sel, CodeItemType type);
     template<typename T> T& getCodeElement(CodeItemIndex index);
     void linkDocumentToCodeModelEntry(const Typeset::Selection& sel, CodeItemIndex index) const;
+    void createError(const Typeset::Selection& sel, const std::string_view msg);
 
     friend Project;
     friend Symbol;
 
-    class Scanner;
-    friend Scanner;
+    Scanner scanner; friend Scanner;
+    Parser parser; friend Parser;
+    SymbolLexicalResolver symbol_lexical_resolver; friend SymbolLexicalResolver;
 };
 
 }

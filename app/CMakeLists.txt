@@ -191,6 +191,7 @@ set(TYPESET_FILES
 )
 
 set(CODE_ITEM_FILES
+    ${CODE_ITEMS}/forscape_code_item_filepath.h
     ${CODE_ITEMS}/forscape_code_item_identifier.h
     ${CODE_ITEMS}/forscape_code_item_symbol.cpp
     ${CODE_ITEMS}/forscape_code_item_symbol.h
@@ -201,6 +202,8 @@ set(CODE_STAGES_FILES
     ${STAGES}/00_scanner.h
     ${STAGES}/01_parser.cpp
     ${STAGES}/01_parser.h
+    ${STAGES}/02_symbol_lexical_resolver.cpp
+    ${STAGES}/02_symbol_lexical_resolver.h
 )
 
 set(COMPILER_FILES

@@ -3,129 +3,109 @@
 #include "../forscape_code_model.h"
 
 #include "../code_items/forscape_code_item_identifier.h"
+#include "construct_codes.h"
+#include "forscape_unicode.h"
 
 namespace Forscape {
 
-Module::Scanner::Scanner(CodeModel& code_model) noexcept
-    : code_model(code_model), controller(&code_model.source_file_document) {
-    controller.moveToStartOfDocument();
-}
+FORSCAPE_STATIC_MAP<std::string_view, CodeItemType> Scanner::keywords
+    = {FORSCAPE_KEYWORD_MAP};
 
-void Module::Scanner::scanAll() noexcept {
+Scanner::Scanner(CodeModel& code_model) noexcept
+    : code_model(code_model) {}
+
+void Scanner::scan() noexcept {
+    controller = Typeset::Controller(&code_model.source_file_document);
+    controller.moveToStartOfDocument();
     assert(controller.atStart());
     while(!controller.atEnd()) scanToken();
-    controller.moveToStartOfDocument();
 }
 
-void Module::Scanner::scanToken() noexcept {
+void Scanner::scanToken() noexcept {
     controller.skipWhitespace();
 
     //EVENTUALLY: look at symbol perfect hashing
     switch (controller.scan()) {
-        // FORSCAPE_SCANNER_CASES  // TODO: big autogen
-
-        case '_': scanKeywordOrIdentifier(); break;
-
-        // case SCANNER_NUMBER_END_CONSTRUCT: close(); break;
-        // case '\n': newline(); break;
+        FORSCAPE_SCANNER_CASES
+        case SCANNER_NUMBER_END_CONSTRUCT: close(); break;
+        case '\n': newline(); break;
         case '\0': break;
-
-        default: break;
-        //    unrecognizedSymbol(code);
+        default: unrecognizedSymbol();
     }
 }
 
-//void Module::Scanner::scanString() noexcept {
-//    if(controller.selectToStringEnd()){
-//        createToken(STRING);
-//    }else{
-//        error(UNTERMINATED_STRING);
-//    }
-//}
+void Scanner::scanString() noexcept {
+    if(controller.selectToStringEnd()) createToken(CODE_ITEM_TYPE_STRING);
+    else code_model.createError(controller.selection(), "Unterminated string");
+}
 
-//void Module::Scanner::forwardSlash() noexcept {
-//    if(controller.peek('/')) comment();
-//    else createToken(FORWARDSLASH);
-//}
+void Scanner::forwardSlash() noexcept {
+    if(controller.peek('/')) comment();
+    else createToken(CODE_ITEM_TYPE_FORWARDSLASH);
+}
 
-//void Module::Scanner::comment() noexcept {
-//    controller.selectEndOfLine();
-//    controller.anchor.index += 2;
+void Scanner::comment() noexcept {
+    controller.selectEndOfLine();
+    createToken(CODE_ITEM_TYPE_COMMENT);
+}
 
-//    createToken(COMMENT);
-//}
+void Scanner::createToken(CodeItemType type) noexcept {
+    code_model.createBasicCodeElement(controller.selection(), type);
+}
 
-void Module::Scanner::scanNumber() noexcept {
+void Scanner::scanNumber() noexcept {
     controller.selectToNumberEnd();
     code_model.createBasicCodeElement(controller.selection(), CODE_ITEM_TYPE_INTEGER);
 }
 
-void Module::Scanner::scanKeywordOrIdentifier() noexcept {
+void Scanner::scanKeywordOrIdentifier() noexcept {
     controller.selectToIdentifierEnd();
 
-    //auto lookup = keywords.find(controller.selectedFlatText());
-    //if(lookup == keywords.end()){
+    auto lookup = keywords.find(controller.selectedFlatText());
+    if(lookup == keywords.end()){
         code_model.createCodeElement<Identifier>(controller.selection());
-    //}else{
-    //    CodeItemType type = lookup->second;
-    //    createToken(type);
+    }else{
+        CodeItemType type = lookup->second;
+        createToken(type);
 
         //Handle special scanning for file paths here
-//        if(type == IMPORT){
-//            scanFilePath();
-//        }else if(type == FROM){
-//            scanFilePath();
-//            controller.skipWhitespace();
-//            controller.selectToIdentifierEnd();
-//            if(controller.selection().strView() == "import"){
-//                createToken(IMPORT);
-//            }
-//        }
-    //}
+        if(type == CODE_ITEM_TYPE_IMPORT){
+            scanFilePath();
+        }else if(type == CODE_ITEM_TYPE_FROM){
+            scanFilePath();
+            controller.skipWhitespace();
+            controller.selectToIdentifierEnd();
+            if(controller.selection().strView() == "import")
+                createToken(CODE_ITEM_TYPE_IMPORT);
+        }
+    }
 }
 
-//void Module::Scanner::unrecognizedSymbol(uint32_t code) noexcept {
-//    if(isZeroWidth(code)){
-//        controller.anchor.decrementCodepoint();
-//    }
+void Scanner::unrecognizedSymbol() noexcept {
+    controller.consolidateToAnchor();
+    controller.selectNextChar();
+    code_model.createError(controller.selection(), "Unrecognised symbol");
+}
 
-//    error(UNRECOGNIZED_SYMBOL);
-//}
+void Scanner::scanConstruct(CodeItemType type) noexcept {
+    code_model.createConstructCodeElement(controller.selection(), type);
+    controller.consolidateToAnchor();
+    controller.moveToNextChar();
+}
 
-//void Module::Scanner::scanConstruct(CodeItemType type) noexcept {
-//    createToken(type);
-//    controller->consolidateToAnchor();
-//    controller->moveToNextChar();
-//}
+void Scanner::close() noexcept {
+    code_model.createSelectionlessCodeElement(CODE_ITEM_TYPE_ARGCLOSE);
+    controller.consolidateToActive();
+}
 
-//void Module::Scanner::close() noexcept {
-//    createToken(ARGCLOSE);
-//    controller.consolidateToActive();
-//}
+void Scanner::newline() noexcept {
+    createToken(CODE_ITEM_TYPE_NEWLINE);
+}
 
-//void Module::Scanner::error(ErrorCode code) noexcept {
-//    createToken(SCANNER_ERROR);
-//    // DO THIS: give error feedback
-//}
-
-//void Module::Scanner::newline() noexcept {
-//    createToken(NEWLINE);
-//}
-
-//void Module::Scanner::scanFilePath() noexcept {
-//    //EVENTUALLY: what are the pros & cons of requiring fully hardcoded import paths?
-//    //e.g. would there be advantages to the import path being calculated by a compile-time expression?
-
-//    controller->skipWhitespace();
-//    controller->selectToPathEnd();
-
-//    if(!controller->hasSelection()){
-//        // DO THIS: give error feedback
-//    }else{
-//        createToken(FILEPATH);
-//    }
-//}
-
-// DO THIS
+void Scanner::scanFilePath() noexcept {
+    controller.skipWhitespace();
+    controller.selectToPathEnd();
+    code_model.import(controller.selection());
+}
 
 }

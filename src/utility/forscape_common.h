@@ -48,6 +48,7 @@ class Settings;
 }
 
 namespace Typeset {
+class Construct;
 class Controller;
 class Model;
 class Selection;
