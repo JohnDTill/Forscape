@@ -3,6 +3,7 @@
 #include "forscape_code_item_filepath.h"
 #include "forscape_code_item_identifier.h"
 #include "forscape_code_item_symbol.h"
+#include "forscape_project.h"
 #include "typeset_construct.h"
 #include "typeset_model.h"
 #include "typeset_text.h"
@@ -13,9 +14,11 @@ namespace Forscape {
 template Symbol& Module::getCodeElement(CodeItemIndex);
 template Identifier& Module::createCodeElement<Identifier>(const Typeset::Selection&);
 
-Module::Module(Typeset::Model& source_file_document) noexcept
+Module::Module(Typeset::Model& source_file_document, Project& project) noexcept
     : source_file_document(source_file_document),
-      scanner(*this), parser(*this),
+      project(project),
+      scanner(*this),
+      parser(*this),
       symbol_lexical_resolver(*this) {}
 
 void Module::discoverDependentModules(std::vector<Module*>& dependentModules) {
@@ -66,14 +69,28 @@ void Module::removeSymbolUsagesFromOtherModules() {
 void Module::import(const Typeset::Selection& sel) {
     std::string_view path = sel.strView();
     if(path.empty()){
-        // DO THIS: handle import without filepath
+        createError(sel.left, "Expected module name or path");
+        return;
     }
 
-    // DO THIS - resolve file path
-    Module* module = nullptr;
+    auto [result, module] = project.getImport(source_file_document.path.root_directory(), path);
+    switch (result) {
+        case Success:
+            module->imported_by.insert(this);
+            imports.insert(module);
+            createCodeElement<Filepath>(sel).module = module;
+            break;
+        case FileNotFound:
+            createQuotedError(sel, "File not found");
+            break;
+        case FileCorrupted:
+            // EVENTUALLY: this is deep into edge case handling, but context interaction to
+            // open the directory or open the file in a text editor would be nice.
+            createQuotedError(sel, "File corrupted");
+            break;
+        default: assert(false);
+    }
 
-    Filepath& element = createCodeElement<Filepath>(sel);
-    element.module = module;
 }
 
 void Module::createSelectionlessCodeElement(CodeItemType type) {
@@ -131,9 +148,13 @@ void Module::linkDocumentToCodeModelEntry(const Typeset::Selection& sel, CodeIte
     sel.left.text->code_model_cache.addEntry(sel.left.index, sel.right.index, index);
 }
 
-void Module::createError(const Typeset::Selection& sel, const std::string_view msg) {
+void Module::createQuotedError(const Typeset::Selection& sel, const std::string_view msg) {
     // DO THIS: create quoted error message, with link
     // Probably create error code element
+}
+
+void Module::createError(const Typeset::Marker& marker, const std::string_view msg) {
+    // DO THIS
 }
 
 }

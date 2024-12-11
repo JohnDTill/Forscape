@@ -24,9 +24,10 @@ private:
     std::vector<CodeItemIndex> symbols;
 
     Typeset::Model& source_file_document;
+    Project& project;
 
 public:
-    Module(Typeset::Model& source_file_document) noexcept;
+    Module(Typeset::Model& source_file_document, Project& project) noexcept;
     // DO THIS: provide access to code model
 
 private:
@@ -64,7 +65,8 @@ private:
     void createConstructCodeElement(const Typeset::Selection& sel, CodeItemType type);
     template<typename T> T& getCodeElement(CodeItemIndex index);
     void linkDocumentToCodeModelEntry(const Typeset::Selection& sel, CodeItemIndex index) const;
-    void createError(const Typeset::Selection& sel, const std::string_view msg);
+    void createQuotedError(const Typeset::Selection& sel, const std::string_view msg);
+    void createError(const Typeset::Marker& marker, const std::string_view msg);
 
     friend Project;
     friend Symbol;

@@ -95,11 +95,6 @@ void Program::clearPendingProjectBrowserUpdates() noexcept {
     pending_project_browser_updates.clear();
 }
 
-static bool notPiFile(const std::string& str) noexcept {
-    if(str.size() < 3) return true;
-    return std::string_view(str.data() + str.size() - 3) != ".π";
-}
-
 void Program::removeFile(Typeset::Model* model) noexcept {
     source_files.erase(model->path);
     all_files.erase(std::remove(all_files.begin(), all_files.end(), model), all_files.end());

@@ -1,12 +1,11 @@
 #ifndef TYPESET_MODEL_H
 #define TYPESET_MODEL_H
 
+#include "forscape_common.h"
 #include "typeset_command.h"
 #include <filesystem>
 #include <string>
 #include <vector>
-
-#include "forscape_code_model.h"
 
 // DO THIS: this should not crash when removing QWidget! There is no (intended) dependence
 #include <QWidget>
@@ -30,8 +29,6 @@ public:
     #ifdef TYPESET_MEMORY_DEBUG
     static FORSCAPE_UNORDERED_SET<Model*> all;
     #endif
-
-    CodeModel code_model = CodeModel(*this);
 
     std::filesystem::path path;
     bool notOnDisk() const noexcept { return path.empty(); }
