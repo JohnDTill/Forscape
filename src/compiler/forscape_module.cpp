@@ -39,6 +39,7 @@ void Module::resetOnAffected() {
 void Module::resetOnEdit() {
     breakImportLinks();
     data.clear();
+    indices.clear();
     symbols.clear();
 
     source_file_document.clearCodeModelCaches();

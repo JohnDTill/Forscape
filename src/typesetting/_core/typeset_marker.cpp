@@ -265,6 +265,30 @@ bool Marker::goToCommandStart() noexcept {
     }
 }
 
+PersistentMarker Marker::getPersistent() const {
+    PersistentMarker marker;
+    if(isTopLevel()){
+        marker.filepath = parentAsLine()->parent->path;
+        marker.line_index = parentAsLine()->id;
+        marker.text_index = text->id;
+        marker.string_index = index;
+    }else{
+        Phrase* p = text->getParent();
+        Construct* c;
+        do {
+            c = static_cast<Subphrase*>(p)->parent;
+            p = c->parent;
+        } while(!p->isLine());
+
+        marker.filepath = p->asLine()->parent->path;
+        marker.line_index = p->id;
+        marker.text_index = c->id;
+        marker.string_index = 0;
+    }
+
+    return marker;
+}
+
 #ifndef NDEBUG
 bool Marker::inValidState() const noexcept {
     return text != nullptr && index != NONE;

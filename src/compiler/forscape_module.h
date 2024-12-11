@@ -15,6 +15,13 @@ class Module {
 private:
     std::vector<size_t> data;
     std::vector<CodeItemIndex> indices;
+    // DO THIS: errors are tricky, since you could have errors during the inter-module linking stage,
+    // so there isn't a clear place to call clear.
+    // * Scanner errors with link to location
+    // * Parser errors with lexical stack trace
+    // * Lexical symbol resolution errors with lexical stack trace
+    // Sort errors by line before displaying, instead of compiler stages
+    // Include warnings
 
     bool identified_dependent = false;
     FORSCAPE_UNORDERED_SET<Module*> imported_by;

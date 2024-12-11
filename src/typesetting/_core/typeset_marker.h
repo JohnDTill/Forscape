@@ -2,6 +2,7 @@
 #define TYPESET_MARKER_H
 
 #include <forscape_common.h>
+#include <filesystem>
 #include <inttypes.h>
 #include <string_view>
 
@@ -14,6 +15,14 @@ class Model;
 class Phrase;
 class Subphrase;
 class Text;
+
+// This is used for persistent links where the source document may change.
+struct PersistentMarker {
+    std::filesystem::path filepath;
+    size_t line_index;
+    size_t text_index;
+    size_t string_index;
+};
 
 struct Marker{
     Marker();
@@ -61,6 +70,7 @@ struct Marker{
     bool compareLeft(const Marker& other) const noexcept;
     Model* getModel() const noexcept;
     bool goToCommandStart() noexcept;
+    PersistentMarker getPersistent() const;
 
     #ifndef FORSCAPE_TYPESET_HEADLESS
     double x() const;
