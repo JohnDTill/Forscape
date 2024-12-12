@@ -18,11 +18,25 @@ struct CodeItem {
     static constexpr CodeItemType expectedType() noexcept { return CODE_ITEM_TYPE_NONE; }
 };
 
-struct ConstructCodeItem : public CodeItem {
+struct ConstructCodeItem {
     CodeItemType type;
     Typeset::Construct* construct;
 
     static constexpr CodeItemType expectedType() noexcept { return CODE_ITEM_TYPE_NONE; }
+};
+
+enum ScannerErrorCode {
+    UnrecognisedCharacter,
+    UnterminatedString,
+    ExpectedModulePath,
+    ModuleNotFound,
+    CorruptedFile,
+};
+
+struct ScannerError : public CodeItem {
+    ScannerErrorCode code;
+
+    static constexpr CodeItemType expectedType() noexcept { return CODE_ITEM_TYPE_SCANNER_ERROR; }
 };
 
 }

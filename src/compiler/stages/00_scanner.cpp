@@ -36,7 +36,7 @@ void Scanner::scanToken() noexcept {
 
 void Scanner::scanString() noexcept {
     if(controller.selectToStringEnd()) createToken(CODE_ITEM_TYPE_STRING);
-    else code_model.createQuotedError(controller.selection(), "Unterminated string");
+    else code_model.createQuotedError(controller.selection(), UnterminatedString);
 }
 
 void Scanner::forwardSlash() noexcept {
@@ -84,7 +84,7 @@ void Scanner::scanKeywordOrIdentifier() noexcept {
 void Scanner::unrecognizedSymbol() noexcept {
     controller.consolidateToAnchor();
     controller.selectNextChar();
-    code_model.createQuotedError(controller.selection(), "Unrecognised symbol");
+    code_model.createQuotedError(controller.selection(), UnrecognisedCharacter);
 }
 
 void Scanner::scanConstruct(CodeItemType type) noexcept {

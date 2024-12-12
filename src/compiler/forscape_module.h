@@ -15,13 +15,7 @@ class Module {
 private:
     std::vector<size_t> data;
     std::vector<CodeItemIndex> indices;
-    // DO THIS: errors are tricky, since you could have errors during the inter-module linking stage,
-    // so there isn't a clear place to call clear.
-    // * Scanner errors with link to location
-    // * Parser errors with lexical stack trace
-    // * Lexical symbol resolution errors with lexical stack trace
-    // Sort errors by line before displaying, instead of compiler stages
-    // Include warnings
+    std::vector<CodeItemIndex> errors;
 
     bool identified_dependent = false;
     FORSCAPE_UNORDERED_SET<Module*> imported_by;
@@ -72,8 +66,8 @@ private:
     void createConstructCodeElement(const Typeset::Selection& sel, CodeItemType type);
     template<typename T> T& getCodeElement(CodeItemIndex index);
     void linkDocumentToCodeModelEntry(const Typeset::Selection& sel, CodeItemIndex index) const;
-    void createQuotedError(const Typeset::Selection& sel, const std::string_view msg);
-    void createError(const Typeset::Marker& marker, const std::string_view msg);
+    void createQuotedError(const Typeset::Selection& sel, ScannerErrorCode code);
+    void createError(const Typeset::Marker& marker, ScannerErrorCode code);
 
     friend Project;
     friend Symbol;

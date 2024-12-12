@@ -40,6 +40,7 @@ void Module::resetOnEdit() {
     breakImportLinks();
     data.clear();
     indices.clear();
+    errors.clear();
     symbols.clear();
 
     source_file_document.clearCodeModelCaches();
@@ -70,7 +71,7 @@ void Module::removeSymbolUsagesFromOtherModules() {
 void Module::import(const Typeset::Selection& sel) {
     std::string_view path = sel.strView();
     if(path.empty()){
-        createError(sel.left, "Expected module name or path");
+        createError(sel.left, ExpectedModulePath);
         return;
     }
 
@@ -82,12 +83,12 @@ void Module::import(const Typeset::Selection& sel) {
             createCodeElement<Filepath>(sel).module = module;
             break;
         case FileNotFound:
-            createQuotedError(sel, "File not found");
+            createQuotedError(sel, ModuleNotFound);
             break;
         case FileCorrupted:
             // EVENTUALLY: this is deep into edge case handling, but context interaction to
             // open the directory or open the file in a text editor would be nice.
-            createQuotedError(sel, "File corrupted");
+            createQuotedError(sel, CorruptedFile);
             break;
         default: assert(false);
     }
@@ -149,13 +150,14 @@ void Module::linkDocumentToCodeModelEntry(const Typeset::Selection& sel, CodeIte
     sel.left.text->code_model_cache.addEntry(sel.left.index, sel.right.index, index);
 }
 
-void Module::createQuotedError(const Typeset::Selection& sel, const std::string_view msg) {
-    // DO THIS: create quoted error message, with link
-    // Probably create error code element
+void Module::createQuotedError(const Typeset::Selection& sel, ScannerErrorCode code) {
+    errors.push_back(data.size());
+    ScannerError& error = createCodeElement<ScannerError>(sel);
+    error.code = code;
 }
 
-void Module::createError(const Typeset::Marker& marker, const std::string_view msg) {
-    // DO THIS
+void Module::createError(const Typeset::Marker& marker, ScannerErrorCode code) {
+    createQuotedError(Typeset::Selection(marker, marker), code);
 }
 
 }
