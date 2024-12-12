@@ -80,6 +80,7 @@ CodeItemIndex Parser::finishNary(CodeItemIndex index) {
 }
 
 void Parser::advance() noexcept {
+    if(had_error_since_recovery) return;
     index++;
     if(hasRemainingTokens()) curr = code_model.getType(code_model.indices[index]);
     else curr = CODE_ITEM_TYPE_ENDOFFILE;
@@ -87,6 +88,7 @@ void Parser::advance() noexcept {
 
 bool Parser::match(CodeItemType type) noexcept {
     if(curr == type){
+        assert(!had_error_since_recovery);
         advance();
         return true;
     }else{
@@ -95,12 +97,15 @@ bool Parser::match(CodeItemType type) noexcept {
 }
 
 CodeItemType Parser::error(LexicalErrorCode code) {
+    if(had_error_since_recovery) return code_model.errors.back();
+
     // DO THIS: some errors have dynamic priority, may be warnings
 
-    if(had_error_since_recovery) return code_model.errors.back();
     had_error_since_recovery = true;
+    // curr = CODE_ITEM_TYPE_ERROR;
     // DO THIS: stack trace through scopes
-    code_model.createCodeElement<LexicalError>(code_model.getSelection(index));
+    code_model.createCodeElement<LexicalError>(code_model.getSelection(index)).code = code;
+
     return code_model.indices.back();
 }
 
@@ -188,7 +193,7 @@ CodeItemIndex Forscape::Parser::printStatement() noexcept {
     /* DO THIS
     do{
         parse_tree.addNaryChild(disjunction());
-    } while(noErrors() && match(COMMA));
+    } while(match(COMMA));
     */
     EXPECT(CODE_ITEM_TYPE_STRING, ExpectOpenParen);
     addNaryChild(code_model.indices[index-1]);
@@ -199,40 +204,6 @@ CodeItemIndex Forscape::Parser::printStatement() noexcept {
 }
 
 /*
-static constexpr uint64_t groupingPairingCode(uint32_t left, uint32_t right) noexcept {
-    return static_cast<uint64_t>(left) | (static_cast<uint64_t>(right) << 32uLL);
-}
-
-static constexpr std::array<uint64_t, 9> RECOGNISED_GROUPINGS = {
-    groupingPairingCode(codepointInt(std::string_view("(")), codepointInt(std::string_view(")"))),
-    groupingPairingCode(codepointInt(std::string_view("[")), codepointInt(std::string_view("]"))),
-    groupingPairingCode(codepointInt(std::string_view("{")), codepointInt(std::string_view("}"))),
-    groupingPairingCode(codepointInt(std::string_view("|")), codepointInt(std::string_view("|"))),
-    groupingPairingCode(codepointInt(std::string_view("‖")), codepointInt(std::string_view("‖"))),
-    groupingPairingCode(codepointInt(std::string_view("⌊")), codepointInt(std::string_view("⌋"))),
-    groupingPairingCode(codepointInt(std::string_view("⌈")), codepointInt(std::string_view("⌉"))),
-    groupingPairingCode(codepointInt(std::string_view("⟨")), codepointInt(std::string_view("⟩"))),
-    groupingPairingCode(codepointInt(std::string_view("⟦")), codepointInt(std::string_view("⟧"))),
-};
-
-void Parser::registerGrouping(const Typeset::Selection& sel) alloc_except {
-    registerGrouping(sel.left, sel.right);
-}
-
-void Parser::registerGrouping(const Typeset::Marker& l, const Typeset::Marker& r) alloc_except {
-    #ifndef FORSCAPE_TYPESET_HEADLESS
-    if(l.atTextEnd() || r.atTextStart()) return;
-
-    const uint64_t grouping_code = groupingPairingCode(l.codepointRight(), r.codepointLeft());
-    const bool validGrouping = RECOGNISED_GROUPINGS.cend() != std::find(
-        RECOGNISED_GROUPINGS.cbegin(), RECOGNISED_GROUPINGS.cend(), grouping_code);
-
-    if(!validGrouping) return;
-    open_symbols[l] = r;
-    close_symbols[r] = l;
-    #endif
-}
-
 ParseNode Parser::ifStatement() alloc_except {
     Typeset::Marker left = lMark();
     advance();
@@ -2099,131 +2070,6 @@ ParseNode Parser::oneArgConstruct(Op type) alloc_except {
     consume(ARGCLOSE);
     return parse_tree.addUnary(type, sel, child);
 }
-
-ParseNode Parser::error(ErrorCode code) alloc_except {
-    return error(code, selection());
-}
-
-ParseNode Parser::error(ErrorCode code, Typeset::Selection c) alloc_except {
-    error_stream.fail(c, code);
-
-    return parse_tree.addError(c);
-}
-
-void Parser::advance() noexcept {
-    index++;
-}
-
-bool Parser::match(ForscapeTokenType type) noexcept {
-    if(tokens[index].type == type){
-        advance();
-        return true;
-    }else{
-        return false;
-    }
-}
-
-bool Parser::peek(ForscapeTokenType type) const noexcept {
-    return tokens[index].type == type;
-}
-
-bool Parser::lookahead(ForscapeTokenType type) const noexcept {
-    assert(index+1 < tokens.size());
-    return tokens[index+1].type == type;
-}
-
-void Parser::require(ForscapeTokenType type) noexcept {
-    if(tokens[index].type != type) error(CONSUME);
-}
-
-void Parser::consume(ForscapeTokenType type) noexcept {
-    if(tokens[index].type == type){
-        advance();
-    }else{
-        error(CONSUME);
-    }
-}
-
-ForscapeTokenType Parser::currentType() const noexcept {
-    return tokens[index].type;
-}
-
-ParseNode Parser::makeTerminalNode(size_t type) alloc_except {
-    return parse_tree.addTerminal(type, selection());
-}
-
-ParseNode Parser::terminalAndAdvance(size_t type) alloc_except {
-    ParseNode pn = parse_tree.addTerminal(type, selection());
-    index++;
-
-    return pn;
-}
-
-const Typeset::Selection Parser::selection() const noexcept {
-    if(tokens[index].type == ARGCLOSE) return Typeset::Selection(tokens[index].sel.left, tokens[index].sel.left);
-    return tokens[index].sel;
-}
-
-const Typeset::Selection Parser::selectionPrev() const noexcept {
-    return tokens[index-1].sel;
-}
-
-const Typeset::Marker& Parser::lMark() const noexcept {
-    return tokens[index].sel.left;
-}
-
-const Typeset::Marker& Parser::rMark() const noexcept {
-    return tokens[index].sel.right;
-}
-
-const Typeset::Marker& Parser::lMarkPrev() const noexcept {
-    return tokens[index-1].sel.left;
-}
-
-const Typeset::Marker& Parser::rMarkPrev() const noexcept {
-    return tokens[index-1].sel.right;
-}
-
-bool Parser::noErrors() const noexcept {
-    return model->errors.empty();
-}
-
-#ifndef FORSCAPE_TYPESET_HEADLESS
-void Parser::registerParseNodeRegion(ParseNode pn, size_t token_index) alloc_except {
-    assert(token_index < tokens.size());
-    assert(parse_tree.isLastAllocatedNode(pn));
-
-    const Typeset::Selection& sel = tokens[token_index].sel;
-    const Typeset::Marker& left = sel.left;
-    left.text->tagParseNode(pn, left.index, sel.right.index);
-}
-
-void Parser::registerParseNodeRegionToPatch(size_t token_index) alloc_except {
-    assert(!token_stack_frames.empty());
-    const Typeset::Selection& sel = tokens[token_index].sel;
-    const Typeset::Marker& left = sel.left;
-    size_t tag_index = left.text->tagParseNode(NONE, left.index, sel.right.index);
-    token_map_stack.push_back(std::make_pair(token_index, tag_index));
-}
-
-void Parser::startPatch() alloc_except {
-    token_stack_frames.push_back(token_map_stack.size());
-}
-
-void Parser::finishPatch(ParseNode pn) noexcept {
-    assert(!token_stack_frames.empty());
-    size_t frame = token_stack_frames.back();
-    token_stack_frames.pop_back();
-
-    for(size_t i = frame; i < token_map_stack.size(); i++){
-        const auto& entry = token_map_stack[i];
-        const Typeset::Marker& m = tokens[entry.first].sel.left;
-        m.text->patchParseNode(pn, entry.second);
-    }
-
-    token_map_stack.resize(frame);
-}
-#endif
 */
 
 }
