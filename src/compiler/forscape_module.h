@@ -17,6 +17,9 @@ private:
     std::vector<CodeItemIndex> indices;
     std::vector<CodeItemIndex> errors;
 
+    // This is a giant staging area for child arguments
+    std::vector<CodeItemIndex> args;
+
     bool identified_dependent = false;
     FORSCAPE_UNORDERED_SET<Module*> imported_by;
     FORSCAPE_UNORDERED_SET<Module*> imports;
@@ -26,6 +29,8 @@ private:
 
     Typeset::Model& source_file_document;
     Project& project;
+
+    CodeItemIndex parse_tree_root;
 
 public:
     Module(Typeset::Model& source_file_document, Project& project) noexcept;
@@ -60,14 +65,19 @@ private:
     void import(const Typeset::Selection& sel);
 
     void createSelectionlessCodeElement(CodeItemType type);
+    template<typename T> T& createCodeElement(CodeItemType type);
     template<typename T> T& createCodeElement(const Typeset::Selection& sel, CodeItemType type);
     template<typename T> T& createCodeElement(const Typeset::Selection& sel);
     void createBasicCodeElement(const Typeset::Selection& sel, CodeItemType type);
     void createConstructCodeElement(const Typeset::Selection& sel, CodeItemType type);
     template<typename T> T& getCodeElement(CodeItemIndex index);
+    template<typename T> const T& getCodeElementConst(CodeItemIndex index) const;
     void linkDocumentToCodeModelEntry(const Typeset::Selection& sel, CodeItemIndex index) const;
     void createQuotedError(const Typeset::Selection& sel, ScannerErrorCode code);
     void createError(const Typeset::Marker& marker, ScannerErrorCode code);
+    CodeItemType getType(CodeItemIndex index) const noexcept;
+    const Typeset::Selection& getSelection(CodeItemIndex index) const noexcept;
+    Typeset::Selection makeSelection(CodeItemIndex left, CodeItemIndex right) const noexcept;
 
     friend Project;
     friend Symbol;

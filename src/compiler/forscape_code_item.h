@@ -18,8 +18,7 @@ struct CodeItem {
     static constexpr CodeItemType expectedType() noexcept { return CODE_ITEM_TYPE_NONE; }
 };
 
-struct ConstructCodeItem {
-    CodeItemType type;
+struct ConstructCodeItem : public CodeItem {
     Typeset::Construct* construct;
 
     static constexpr CodeItemType expectedType() noexcept { return CODE_ITEM_TYPE_NONE; }
@@ -37,6 +36,24 @@ struct ScannerError : public CodeItem {
     ScannerErrorCode code;
 
     static constexpr CodeItemType expectedType() noexcept { return CODE_ITEM_TYPE_SCANNER_ERROR; }
+};
+
+enum LexicalErrorCode {
+    ExpectOpenParen,
+    ExpectCloseParen,
+};
+
+struct LexicalError : public CodeItem {
+    LexicalErrorCode code;
+
+    static constexpr CodeItemType expectedType() noexcept { return CODE_ITEM_TYPE_NONE; }
+};
+
+struct CodeItemNary : public CodeItem {
+    size_t start;
+    size_t end;
+
+    static constexpr CodeItemType expectedType() noexcept { return CODE_ITEM_TYPE_NONE; }
 };
 
 }

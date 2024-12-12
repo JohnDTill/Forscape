@@ -29,10 +29,16 @@ def main():
     header_writer.write("    case '\"': scanString(); break;\\\n")
     for token in [token for token in tokens if token.simple == 'y' and unicode.is_ascii(token.label)]:
         header_writer.write(f"    case '{token.label}':")
-        header_writer.write(f" createToken(CODE_ITEM_TYPE_{token.enum.upper()}); break;\\\n")
+        if token.group:
+            header_writer.write(f" createNaryToken(CODE_ITEM_TYPE_{token.enum.upper()}); break;\\\n")
+        else:
+            header_writer.write(f" createToken(CODE_ITEM_TYPE_{token.enum.upper()}); break;\\\n")
     for token in [token for token in tokens if token.simple == 'y' and not unicode.is_ascii(token.label)]:
         header_writer.write(f"    case {unicode.to_num(token.label)}:")
-        header_writer.write(f" createToken(CODE_ITEM_TYPE_{token.enum.upper()}); break;\\\n")
+        if token.group:
+            header_writer.write(f" createNaryToken(CODE_ITEM_TYPE_{token.enum.upper()}); break;\\\n")
+        else:
+            header_writer.write(f" createToken(CODE_ITEM_TYPE_{token.enum.upper()}); break;\\\n")
     for i in range(0, 10):
         header_writer.write(f"    case '{i}': scanNumber(); break;\\\n")
     for i in range(ord('a'), ord('z') + 1):

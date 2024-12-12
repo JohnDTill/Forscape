@@ -12,7 +12,11 @@ namespace Forscape {
 
 // Explicit template instantiations for other source files
 template Symbol& Module::getCodeElement(CodeItemIndex);
+template CodeItemNary& Module::getCodeElement(CodeItemIndex);
 template Identifier& Module::createCodeElement<Identifier>(const Typeset::Selection&);
+template CodeItemNary& Module::createCodeElement<CodeItemNary>(CodeItemType);
+template CodeItemNary& Module::createCodeElement<CodeItemNary>(const Typeset::Selection&, CodeItemType);
+template LexicalError& Module::createCodeElement<LexicalError>(const Typeset::Selection&);
 
 Module::Module(Typeset::Model& source_file_document, Project& project) noexcept
     : source_file_document(source_file_document),
@@ -34,6 +38,7 @@ void Module::resetDependencyCache() {
 
 void Module::resetOnAffected() {
     removeSymbolUsagesFromOtherModules();
+    // DO THIS: remove relevant whole-project symbol resolution errors
 }
 
 void Module::resetOnEdit() {
@@ -41,6 +46,7 @@ void Module::resetOnEdit() {
     data.clear();
     indices.clear();
     errors.clear();
+    args.clear();
     symbols.clear();
 
     source_file_document.clearCodeModelCaches();
@@ -105,6 +111,16 @@ static constexpr size_t word_sizeof() noexcept {
     return sizeof(T)/sizeof(size_t) + (0 != sizeof(T)%sizeof(size_t));
 }
 
+template<typename T> T& Module::createCodeElement(CodeItemType type) {
+    const CodeItemIndex index = data.size();
+    indices.push_back(index);
+    data.resize(data.size() + word_sizeof<T>());
+    T& ref = *reinterpret_cast<T*>(&data[index]);
+    ref.type = type;
+
+    return ref;
+}
+
 template<typename T> T& Module::createCodeElement(const Typeset::Selection& sel, CodeItemType type) {
     const CodeItemIndex index = data.size();
     indices.push_back(index);
@@ -132,6 +148,7 @@ void Module::createConstructCodeElement(const Typeset::Selection& sel, CodeItemT
     data.resize(data.size() + word_sizeof<ConstructCodeItem>());
     ConstructCodeItem& ref = *reinterpret_cast<ConstructCodeItem*>(&data[index]);
     ref.type = type;
+    ref.selection = sel;
     ref.construct = sel.left.text->nextConstructAsserted();
     ref.construct->code_model_cache.index = index;
 }
@@ -140,6 +157,15 @@ template<typename T> T& Module::getCodeElement(CodeItemIndex index) {
     assert(index + word_sizeof<T>() <= data.size());
 
     T& code_item = *reinterpret_cast<T*>(&data[index]);
+    assert((code_item.type == T::expectedType()) || (T::expectedType() == CODE_ITEM_TYPE_NONE));
+
+    return code_item;
+}
+
+template<typename T> const T& Module::getCodeElementConst(CodeItemIndex index) const {
+    assert(index + word_sizeof<T>() <= data.size());
+
+    const T& code_item = *reinterpret_cast<const T*>(&data[index]);
     assert((code_item.type == T::expectedType()) || (T::expectedType() == CODE_ITEM_TYPE_NONE));
 
     return code_item;
@@ -158,6 +184,18 @@ void Module::createQuotedError(const Typeset::Selection& sel, ScannerErrorCode c
 
 void Module::createError(const Typeset::Marker& marker, ScannerErrorCode code) {
     createQuotedError(Typeset::Selection(marker, marker), code);
+}
+
+CodeItemType Module::getType(CodeItemIndex index) const noexcept {
+    return getCodeElementConst<CodeItem>(index).type;
+}
+
+const Typeset::Selection& Module::getSelection(CodeItemIndex index) const noexcept {
+    return getCodeElementConst<CodeItem>(index).selection;
+}
+
+Typeset::Selection Module::makeSelection(CodeItemIndex left, CodeItemIndex right) const noexcept {
+    return Typeset::Selection(getSelection(left).left, getSelection(right).right);
 }
 
 }

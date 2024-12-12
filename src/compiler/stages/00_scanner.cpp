@@ -47,10 +47,18 @@ void Scanner::forwardSlash() noexcept {
 void Scanner::comment() noexcept {
     controller.selectEndOfLine();
     createToken(CODE_ITEM_TYPE_COMMENT);
+
+    // The comment token includes any newline; comment is a terminator
+    controller.consolidateToActive();
+    controller.moveToNextChar();
 }
 
 void Scanner::createToken(CodeItemType type) noexcept {
     code_model.createBasicCodeElement(controller.selection(), type);
+}
+
+void Scanner::createNaryToken(CodeItemType type) alloc_except {
+    code_model.createCodeElement<CodeItemNary>(controller.selection(), type);
 }
 
 void Scanner::scanNumber() noexcept {

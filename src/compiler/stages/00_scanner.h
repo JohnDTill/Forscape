@@ -28,6 +28,7 @@ private:
     void forwardSlash() alloc_except;
     void comment() alloc_except;
     void createToken(CodeItemType type) alloc_except;
+    void createNaryToken(CodeItemType type) alloc_except;
     void scanNumber() alloc_except;
     void scanKeywordOrIdentifier() alloc_except;
     void unrecognizedSymbol() alloc_except;
