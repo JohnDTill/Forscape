@@ -204,6 +204,7 @@ set(COMPILER_FILES
     ${COMPILER_DIR}/forscape_module.h
     ${COMPILER_DIR}/forscape_project.cpp
     ${COMPILER_DIR}/forscape_project.h
+    ${COMPILER_DIR}/forscape_token.h
     ${COMPILER_DIR}/forscape_symbol.cpp
     ${COMPILER_DIR}/forscape_symbol.h
     ${COMPILER_DIR}/typeset_code_model_cache.h

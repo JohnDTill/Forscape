@@ -2,6 +2,7 @@
 #define FORSCAPE_MODULE_H
 
 #include "forscape_common.h"
+#include "forscape_token.h"
 #include "00_scanner.h"
 #include "01_parser.h"
 #include "02_symbol_lexical_resolver.h"
@@ -22,16 +23,6 @@ private:
     Project& project;
 
     // Scanner
-    typedef Token::TokenType TT;
-    struct Token {
-        Typeset::Selection sel;
-        TT type;
-        ParseNode pn = NONE;
-        size_t flag = NONE;
-
-        Token(const Typeset::Selection& sel, TT type) noexcept
-            : sel(sel), type(type) {}
-    };
     std::vector<Token> tokens;
 
     // Symbol table

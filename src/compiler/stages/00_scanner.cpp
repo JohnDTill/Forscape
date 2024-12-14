@@ -5,13 +5,12 @@
 #include "code_error_types.h"
 #include "construct_codes.h"
 #include "forscape_unicode.h"
-#include "token_tokentype.h"
 
 namespace Forscape {
 
-using namespace Token;
+using namespace TokenTypes;
 
-FORSCAPE_STATIC_MAP<std::string_view, Token::TokenType> Scanner::keywords
+FORSCAPE_STATIC_MAP<std::string_view, TokenType> Scanner::keywords
     = {FORSCAPE_KEYWORD_MAP};
 
 Scanner::Scanner(CodeModel& code_model) noexcept
@@ -56,10 +55,10 @@ void Scanner::comment() noexcept {
     controller.moveToNextChar();
 }
 
-void Scanner::createToken(Token::TokenType type) noexcept {
+void Scanner::createToken(TokenType type) noexcept {
     const Typeset::Selection sel = controller.selection();
     code_model.linkTextToToken(sel);
-    code_model.tokens.push_back(CodeModel::Token(sel, type));
+    code_model.tokens.push_back(Token(sel, type));
 }
 
 void Scanner::scanNumber() noexcept {
@@ -99,14 +98,14 @@ void Scanner::unrecognizedSymbol() noexcept {
 void Scanner::scanConstruct(TokenType type) noexcept {
     const Typeset::Selection sel = controller.selection();
     code_model.linkConstructToToken(sel);
-    code_model.tokens.push_back(CodeModel::Token(sel, type));
+    code_model.tokens.push_back(Token(sel, type));
     controller.consolidateToAnchor();
     controller.moveToNextChar();
 }
 
 void Scanner::close() noexcept {
     controller.consolidateToActive();
-    code_model.tokens.push_back(CodeModel::Token(controller.selection(), ARGCLOSE));
+    code_model.tokens.push_back(Token(controller.selection(), ARGCLOSE));
 }
 
 void Scanner::newline() noexcept {

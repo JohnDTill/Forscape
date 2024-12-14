@@ -15,7 +15,7 @@ def main():
 
     header_writer = cpp.HeaderWriter(
         name="tokentype",
-        inner_namespace="Token",
+        inner_namespace="TokenTypes",
     )
 
     header_writer.write("enum TokenType {\n")
