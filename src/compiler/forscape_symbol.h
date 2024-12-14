@@ -1,23 +1,17 @@
-#ifndef FORSCAPE_CODE_ITEM_SYMBOL_H
-#define FORSCAPE_CODE_ITEM_SYMBOL_H
-
-#include "forscape_code_item.h"
+#ifndef FORSCAPE_SYMBOL_H
+#define FORSCAPE_SYMBOL_H
 
 #include "forscape_common.h"
 
 namespace Forscape {
 
-struct Symbol : public CodeItem {
-    #ifndef NDEBUG
-    static constexpr CodeItemType expectedType() noexcept { return CODE_ITEM_TYPE_SYMBOL; }
-    #endif
-
+struct Symbol {
     // This is used for symbol resolution. It generally points to the document source string,
     // but for scripted identifiers it points to an allocated string in an std::list<std::string>.
     std::string_view str_view;
 
     // The occurences act as a singly-linked list, with each entry point to the tail (this).
-    CodeItemIndex last_occurence;
+    ParseNode last_occurence;
 
     // The contexts act as a single-linked list. The list will be traversed to find appropriate
     // info based on the scope's active context.
@@ -32,9 +26,9 @@ struct Symbol : public CodeItem {
 
     // Double-linked list for project usages, external to the local file
     Module* prev_module = nullptr;
-    CodeItemIndex prev_module_index;
+    size_t prev_module_index;
     Module* next_module = nullptr;
-    CodeItemIndex next_module_index;
+    size_t next_module_index;
 
     void respondToFileAffectedByEdit() noexcept;
 
@@ -49,4 +43,4 @@ private:
 
 }
 
-#endif
+#endif  // FORSCAPE_SYMBOL_H

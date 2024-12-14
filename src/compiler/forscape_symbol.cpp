@@ -1,4 +1,4 @@
-#include "forscape_code_item_symbol.h"
+#include "forscape_symbol.h"
 
 #include "forscape_module.h"
 
@@ -12,12 +12,12 @@ void Symbol::respondToFileAffectedByEdit() noexcept {
 void Symbol::invalidateLink() noexcept {
     // Remove from list by attaching adjacent entries
     if(prev_module){
-        Symbol& prev = prev_module->getCodeElement<Symbol>(prev_module_index);
+        Symbol& prev = prev_module->symbols[prev_module_index];
         prev.next_module = next_module;
         prev.next_module_index = next_module_index;
     }
     if(next_module){
-        Symbol& next = next_module->getCodeElement<Symbol>(next_module_index);
+        Symbol& next = next_module->symbols[next_module_index];
         next.prev_module = prev_module;
         next.prev_module_index = prev_module_index;
     }

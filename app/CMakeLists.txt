@@ -54,11 +54,9 @@ include_directories(${GEN})
 include_directories(${COMMAND})
 
 set(COMPILER_DIR ${SRC}/compiler)
-set(CODE_ITEMS ${COMPILER_DIR}/code_items)
 set(STAGES ${COMPILER_DIR}/stages)
 set(OLD_CODE ${COMPILER_DIR}/old)  # DO THIS: delete
 include_directories(${COMPILER_DIR})
-include_directories(${CODE_ITEMS})
 include_directories(${STAGES})
 include_directories(${OLD_CODE})  # DO THIS: delete
 
@@ -190,13 +188,6 @@ set(TYPESET_FILES
     ${COMMAND_FILES}
 )
 
-set(CODE_ITEM_FILES
-    ${CODE_ITEMS}/forscape_code_item_filepath.h
-    ${CODE_ITEMS}/forscape_code_item_identifier.h
-    ${CODE_ITEMS}/forscape_code_item_symbol.cpp
-    ${CODE_ITEMS}/forscape_code_item_symbol.h
-)
-
 set(CODE_STAGES_FILES
     ${STAGES}/00_scanner.cpp
     ${STAGES}/00_scanner.h
@@ -207,14 +198,14 @@ set(CODE_STAGES_FILES
 )
 
 set(COMPILER_FILES
-    ${CODE_ITEM_FILES}
     ${CODE_STAGES_FILES}
-    ${COMPILER_DIR}/forscape_code_item.h
     ${COMPILER_DIR}/forscape_code_model.h
     ${COMPILER_DIR}/forscape_module.cpp
     ${COMPILER_DIR}/forscape_module.h
     ${COMPILER_DIR}/forscape_project.cpp
     ${COMPILER_DIR}/forscape_project.h
+    ${COMPILER_DIR}/forscape_symbol.cpp
+    ${COMPILER_DIR}/forscape_symbol.h
     ${COMPILER_DIR}/typeset_code_model_cache.h
 
     # DO THIS: delete

@@ -1,8 +1,6 @@
 #ifndef FORSCAPE_SYMBOL_LEXICAL_RESOLVER_H
 #define FORSCAPE_SYMBOL_LEXICAL_RESOLVER_H
 
-#include "forscape_code_item.h"
-
 namespace Forscape {
 
 class Module;

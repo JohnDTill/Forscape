@@ -13,24 +13,40 @@ class Project;
 
 class Module {
 private:
-    std::vector<size_t> data;
-    std::vector<CodeItemIndex> indices;
-    std::vector<CodeItemIndex> errors;
-
-    // This is a giant staging area for child arguments
-    std::vector<CodeItemIndex> args;
-
+    // Module
     bool identified_dependent = false;
     FORSCAPE_UNORDERED_SET<Module*> imported_by;
     FORSCAPE_UNORDERED_SET<Module*> imports;
 
-    // Symbol table
-    std::vector<CodeItemIndex> symbols;
-
     Typeset::Model& source_file_document;
     Project& project;
 
-    CodeItemIndex parse_tree_root;
+    // Scanner
+    typedef Token::TokenType TT;
+    struct Token {
+        Typeset::Selection sel;
+        TT type;
+        ParseNode pn = NONE;
+        size_t flag = NONE;
+
+        Token(const Typeset::Selection& sel, TT type) noexcept
+            : sel(sel), type(type) {}
+    };
+    std::vector<Token> tokens;
+
+    // Symbol table
+    std::vector<Symbol> symbols;
+
+    // Errors
+    struct Error {
+        Typeset::Selection sel;
+        ErrorCode code;
+        size_t flag = NONE;
+
+        Error(const Typeset::Selection& sel, ErrorCode code) noexcept
+            : sel(sel), code(code) {}
+    };
+    std::vector<Error> errors;
 
 public:
     Module(Typeset::Model& source_file_document, Project& project) noexcept;
@@ -62,22 +78,17 @@ private:
     void removeSymbolUsagesFromOtherModules();
 
     // Make sure a file is in the project
-    void import(const Typeset::Selection& sel);
+    Module* import(const Typeset::Selection& sel);
 
-    void createSelectionlessCodeElement(CodeItemType type);
-    template<typename T> T& createCodeElement(CodeItemType type);
-    template<typename T> T& createCodeElement(const Typeset::Selection& sel, CodeItemType type);
-    template<typename T> T& createCodeElement(const Typeset::Selection& sel);
-    void createBasicCodeElement(const Typeset::Selection& sel, CodeItemType type);
-    void createConstructCodeElement(const Typeset::Selection& sel, CodeItemType type);
-    template<typename T> T& getCodeElement(CodeItemIndex index);
-    template<typename T> const T& getCodeElementConst(CodeItemIndex index) const;
-    void linkDocumentToCodeModelEntry(const Typeset::Selection& sel, CodeItemIndex index) const;
-    void createQuotedError(const Typeset::Selection& sel, ScannerErrorCode code);
-    void createError(const Typeset::Marker& marker, ScannerErrorCode code);
-    CodeItemType getType(CodeItemIndex index) const noexcept;
-    const Typeset::Selection& getSelection(CodeItemIndex index) const noexcept;
-    Typeset::Selection makeSelection(CodeItemIndex left, CodeItemIndex right) const noexcept;
+    // Create an access point on the selected text to a token
+    void linkTextToToken(const Typeset::Selection& sel) const;
+
+    // Create an access point on the selected construct to a token
+    void linkConstructToToken(const Typeset::Selection& sel) const;
+
+    // Report an error
+    void error(const Typeset::Selection& sel, ErrorCode code);
+    void error(const Typeset::Marker& marker, ErrorCode code);
 
     friend Project;
     friend Symbol;

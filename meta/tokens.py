@@ -14,31 +14,25 @@ def main():
     )
 
     header_writer = cpp.HeaderWriter(
-        name="code_item_type",
-        includes="cstdint",
+        name="tokentype",
+        inner_namespace="Token",
     )
 
-    header_writer.write("typedef uint16_t CodeItemType;\n\n")
-    for idx, token in enumerate(tokens):
-        header_writer.write(f"inline constexpr uint16_t CODE_ITEM_TYPE_{token.enum.upper()} = {idx}u;\n")
-    for idx, construct in enumerate(constructs):
-        header_writer.write(f"inline constexpr uint16_t CODE_ITEM_TYPE_{construct.name.upper()} = {idx + len(tokens)}u;\n")
-    header_writer.write("\n")
+    header_writer.write("enum TokenType {\n")
+    for token in tokens:
+        header_writer.write(f"    {token.enum.upper()},\n")
+    for construct in constructs:
+        header_writer.write(f"    TOKEN_{construct.name.upper()},\n")
+    header_writer.write("};\n\n")
 
     header_writer.write("#define FORSCAPE_SCANNER_CASES \\\n")
     header_writer.write("    case '\"': scanString(); break;\\\n")
     for token in [token for token in tokens if token.simple == 'y' and unicode.is_ascii(token.label)]:
         header_writer.write(f"    case '{token.label}':")
-        if token.group:
-            header_writer.write(f" createNaryToken(CODE_ITEM_TYPE_{token.enum.upper()}); break;\\\n")
-        else:
-            header_writer.write(f" createToken(CODE_ITEM_TYPE_{token.enum.upper()}); break;\\\n")
+        header_writer.write(f" createToken({token.enum.upper()}); break;\\\n")
     for token in [token for token in tokens if token.simple == 'y' and not unicode.is_ascii(token.label)]:
         header_writer.write(f"    case {unicode.to_num(token.label)}:")
-        if token.group:
-            header_writer.write(f" createNaryToken(CODE_ITEM_TYPE_{token.enum.upper()}); break;\\\n")
-        else:
-            header_writer.write(f" createToken(CODE_ITEM_TYPE_{token.enum.upper()}); break;\\\n")
+        header_writer.write(f" createToken({token.enum.upper()}); break;\\\n")
     for i in range(0, 10):
         header_writer.write(f"    case '{i}': scanNumber(); break;\\\n")
     for i in range(ord('a'), ord('z') + 1):
@@ -49,14 +43,14 @@ def main():
     for i in range(945, 970):  # α-ω
         ch = chr(i)
         header_writer.write(
-            f"    case {unicode.to_num(ch)}: createToken(CODE_ITEM_TYPE_IDENTIFIER); break;\\\n")
+            f"    case {unicode.to_num(ch)}: createToken(IDENTIFIER); break;\\\n")
     for i in range(913, 938):  # Α-Ω
         ch = chr(i)
         header_writer.write(
-            f"    case {unicode.to_num(ch)}: createToken(CODE_ITEM_TYPE_IDENTIFIER); break;\\\n")
+            f"    case {unicode.to_num(ch)}: createToken(IDENTIFIER); break;\\\n")
     for con in constructs:
         header_writer.write(
-            f"    case (1 << 7) | {con.name.upper()}: scanConstruct(CODE_ITEM_TYPE_{con.name.upper()}); break;\\\n")
+            f"    case (1 << 7) | {con.name.upper()}: scanConstruct(TOKEN_{con.name.upper()}); break;\\\n")
     header_writer.write("    case '/': forwardSlash(); break;\n")
     header_writer.write("\n")
 
@@ -72,7 +66,7 @@ def main():
     header_writer.write("#define FORSCAPE_KEYWORD_MAP ")
     for token in tokens:
         if token.keyword == "y":
-            header_writer.write(f"\\\n    {{\"{token.label}\", CODE_ITEM_TYPE_{token.enum.upper()}}},")
+            header_writer.write(f"\\\n    {{\"{token.label}\", {token.enum.upper()}}},")
     header_writer.write("\n\n")
 
     header_writer.finalize()

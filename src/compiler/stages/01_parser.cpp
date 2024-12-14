@@ -23,6 +23,7 @@ Parser::Parser(CodeModel& code_model) noexcept
     : code_model(code_model){}
 
 void Parser::parse() {
+    /*
     index = 0;
     had_error_since_recovery = false;
     //parsing_dims = false;
@@ -38,8 +39,10 @@ void Parser::parse() {
     }
 
     finishNary(code_model.parse_tree_root);
+    */
 }
 
+/*
 bool Parser::hasRemainingTokens() const noexcept {
     return index < num_tokens;
 }
@@ -172,7 +175,7 @@ CodeItemIndex Parser::statement() alloc_except {
         //case LEFTBRACKET: return lexicalScopeStatement();
         //case NAMESPACE: return namespaceStatement();
         //case PLOT: return plotStatement();
-        case CODE_ITEM_TYPE_PRINT: return printStatement();
+        //case PRINT: return printStatement();
         //case RETURN: return returnStatement();
         //case SWITCH: return switchStatement();
         //case TOKEN_SETTINGS: return settingsStatement();
@@ -181,7 +184,9 @@ CodeItemIndex Parser::statement() alloc_except {
         //default: return mathStatement();
     }
 }
+*/
 
+/*
 CodeItemIndex Forscape::Parser::printStatement() noexcept {
     CodeItemIndex print_item = code_model.indices[index];
 
@@ -190,18 +195,15 @@ CodeItemIndex Forscape::Parser::printStatement() noexcept {
 
     prepareNary();
 
-    /* DO THIS
     do{
         parse_tree.addNaryChild(disjunction());
     } while(match(COMMA));
-    */
-    EXPECT(CODE_ITEM_TYPE_STRING, ExpectOpenParen);
-    addNaryChild(code_model.indices[index-1]);
 
     EXPECT_CLOSE(CODE_ITEM_TYPE_RIGHTPAREN, ExpectCloseParen);
 
     return finishNary(print_item);
 }
+*/
 
 /*
 ParseNode Parser::ifStatement() alloc_except {

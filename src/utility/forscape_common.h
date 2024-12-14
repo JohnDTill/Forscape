@@ -19,6 +19,7 @@ inline constexpr T debug_cast(IN_TYPE in) noexcept {
     return static_cast<T>(in);
 }
 
+typedef size_t ErrorCode;
 typedef size_t ParseNode;
 typedef size_t CodeItemIndex;
 typedef uint16_t CodeItemType;
