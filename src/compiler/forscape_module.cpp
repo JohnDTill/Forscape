@@ -16,6 +16,10 @@ Module::Module(Typeset::Model& source_file_document, Project& project) noexcept
       parser(*this),
       symbol_lexical_resolver(*this) {}
 
+const std::filesystem::path& Module::path() const noexcept {
+    return source_file_document.path;
+}
+
 void Module::discoverDependentModules(std::vector<Module*>& dependentModules) {
     if(identified_dependent) return;
     identified_dependent = true;
@@ -43,9 +47,10 @@ void Module::resetOnEdit() {
 }
 
 void Module::runCompilerLocalStages() {
-    scanner.scan();
-    parser.parse();
-    symbol_lexical_resolver.resolve();
+    // DO THIS
+    //scanner.scan();
+    //parser.parse();
+    //symbol_lexical_resolver.resolve();
 }
 
 void Module::runExternalReferenceResolution() {

@@ -6,12 +6,15 @@
 
 namespace Forscape {
 
-void Project::openProject(Typeset::Model* entry_file) {
+void Project::clear() noexcept {
     // No need for cleanup - we can dump everything and start over
     for(auto& it : loaded_modules) delete it.second;
     loaded_modules.clear();
     modules_not_on_disk.clear();
+}
 
+Module* Project::openProject(Typeset::Model* entry_file) {
+    clear();
     project_entry_point = new Module(*entry_file, *this);
     assert(!entry_file->path.empty());
     assert(std::filesystem::canonical(entry_file->path) == entry_file->path);
@@ -19,6 +22,8 @@ void Project::openProject(Typeset::Model* entry_file) {
     // Don't update discovered file list
 
     reparse({project_entry_point});
+
+    return project_entry_point;
 }
 
 void Project::addFiles(const std::vector<Typeset::Model*>& files) {
@@ -47,10 +52,7 @@ void Project::addFileNotOnDisk(Typeset::Model* model) {
 }
 
 void Project::newProject(Typeset::Model* model) {
-    for(auto& it : loaded_modules) delete it.second;
-    loaded_modules.clear();
-    modules_not_on_disk.clear();
-
+    clear();
     Module* module = new Module(*model, *this);
     modules_not_on_disk.insert({model, module});
     project_entry_point = module;
@@ -94,6 +96,8 @@ void Project::removeModules(const std::vector<Module*>& removed_modules) {
     for(Module* module : removed_modules) module->identified_dependent = true;
 
     for(Module* module : removed_modules){
+        assert(!isEntryPoint(module));
+
         // This should not be pending file discovery
         assert(std::find(discovered_files.cbegin(), discovered_files.cend(), &module->source_file_document)
                == discovered_files.cend());
@@ -133,13 +137,25 @@ void Project::removeModules(const std::vector<Module*>& removed_modules) {
                 rescan_list.push_back(affected_module);
             }
         }
-
-        // DO THIS: the project view history has stale references to this module!
-
-        // DO THIS: global undo/redo commands have stale references to this module!
     }
 
     reparse(rescan_list);
+}
+
+const std::vector<Typeset::Model*>& Project::getDiscoveredFiles() const noexcept {
+    return discovered_files;
+}
+
+void Project::clearDiscoveredFileList() noexcept {
+    discovered_files.clear();
+}
+
+bool Project::isEntryPoint(const Module* module) const noexcept {
+    return module == project_entry_point;
+}
+
+const Module& Project::entryPoint() const noexcept {
+    return *project_entry_point;
 }
 
 std::vector<Module*> Project::identifyDependentModules(const std::vector<Module*>& edited_modules) const {

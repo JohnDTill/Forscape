@@ -2,7 +2,6 @@
 #include "./ui_mainwindow.h"
 
 #include <forscape_serial.h>
-#include <forscape_program.h>
 #include <forscape_project.h>
 #include <typeset_line.h>
 #include <typeset_model.h>
@@ -96,7 +95,7 @@ MainWindow::MainWindow(QWidget* parent)
     external_change_timer->start(CHANGE_CHECK_PERIOD_MS);
 
     horizontal_splitter = new Splitter(Qt::Horizontal, this);
-    project_browser = new ProjectBrowser(horizontal_splitter, this);
+    project_browser = new ProjectBrowser(horizontal_splitter, this, project);
 
     ui->actionGoBack->setIcon(QIcon(":/fonts/arrow_back.svg"));
     ui->actionGoForward->setIcon(QIcon(":/fonts/arrow_forward.svg"));
@@ -323,7 +322,8 @@ MainWindow::~MainWindow(){
     delete preferences;
     delete ui;
 
-    Forscape::Program::instance()->freeFileMemory();
+    project->clear();
+    delete project;
 
     #ifdef TYPESET_MEMORY_DEBUG
     assert(Typeset::Model::all.empty());
@@ -429,8 +429,6 @@ void MainWindow::on_actionNew_Project_triggered() {
 
     if(promptForUnsavedChanges("changing project")) return;
 
-    Forscape::Program::instance()->freeFileMemory();
-
     modified_files.clear();
     project_browser->clear();
 
@@ -442,12 +440,11 @@ void MainWindow::on_actionNew_Project_triggered() {
 
     resetViewJumpPointElements();
     Typeset::Model* model = Typeset::Model::fromSerial("");
-    Program::instance()->program_entry_point = model;
+    project->newProject(model);
     setWindowTitle(NEW_SCRIPT_TITLE WINDOW_TITLE_SUFFIX);
     active_file_path.clear();
     project_path.clear();
 
-    Forscape::Program::instance()->setProgramEntryPoint("", model);
     model->performSemanticFormatting();
     editor->setModel(model);
     project_browser->populateWithNewProject(model);
@@ -464,8 +461,7 @@ void MainWindow::on_actionNew_Project_triggered() {
 void MainWindow::on_actionNew_triggered(){
     if(!editor->isEnabled()) return;
     Typeset::Model* model = Typeset::Model::fromSerial("");
-    if(Program::instance()->program_entry_point == nullptr)
-        Program::instance()->program_entry_point = model;
+    project->addFileNotOnDisk(model);
     setWindowTitle(NEW_SCRIPT_TITLE WINDOW_TITLE_SUFFIX);
     active_file_path.clear();
     project_browser->addUnsavedFile(model);
@@ -670,8 +666,7 @@ void MainWindow::openProject(QString path){
     Typeset::Model* model = Typeset::Model::fromSerial(src);
     std_path = std::filesystem::canonical(std_path);
     model->path = std_path;
-    Forscape::Program::instance()->freeFileMemory();
-    Forscape::Program::instance()->setProgramEntryPoint(std_path, model);
+    Module* module = project->openProject(model);
     model->performSemanticFormatting();
     editor->setModel(model);
 
@@ -697,11 +692,12 @@ void MainWindow::openProject(QString path){
     onTextChanged();
 }
 
-void MainWindow::removeFile(Forscape::Typeset::Model* model) noexcept {
-    Forscape::Program::instance()->removeFile(model);
+void MainWindow::removeModule(Forscape::Module* module) noexcept {
+    project->removeModules({module});
 
+    // Remove stale references to the module from the project view history
     auto removed = std::remove_if(viewing_chain.begin(), viewing_chain.end(),
-        [model](const JumpPoint& v) noexcept { return v.model == model; });
+        [module](const JumpPoint& v) noexcept { return v.model == &module->source_file_document; });
 
     while(removed != viewing_chain.end()){
         viewing_chain.erase(removed);
@@ -713,6 +709,8 @@ void MainWindow::removeFile(Forscape::Typeset::Model* model) noexcept {
         removed = std::remove_if(viewing_chain.begin(), viewing_chain.end(),
             [](const JumpPoint& v) noexcept { return v.model == nullptr; });
     }
+
+    // DO THIS: global undo/redo commands (e.g. rename variable) have stale references to this module!
 
     updateViewJumpPointElements();
 }
@@ -1330,7 +1328,7 @@ void MainWindow::toggleFullScreen() {
 }
 
 void MainWindow::on_actionGo_to_main_file_triggered() {
-    Forscape::Typeset::Model* entry_point = Forscape::Program::instance()->program_entry_point;
+    Forscape::Typeset::Model* entry_point = &project->entryPoint().source_file_document;
     if(entry_point != editor->getModel()) viewModel(entry_point, 0);
 }
 

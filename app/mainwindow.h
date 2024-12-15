@@ -37,7 +37,7 @@ public:
     MainWindow(QWidget* parent = nullptr);
     virtual ~MainWindow();
     void openProject(QString path);
-    void removeFile(Forscape::Typeset::Model* model) noexcept;
+    void removeModule(Forscape::Module* module) noexcept;
     QSettings settings;
     Forscape::Typeset::Editor* editor;
     Forscape::Project* project;

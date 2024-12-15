@@ -2,7 +2,7 @@
 
 #include "mainwindow.h"
 
-#include <forscape_program.h>
+#include <forscape_project.h>
 #include <typeset_model.h>
 #include <qt_compatability.h>
 
@@ -76,7 +76,6 @@ const std::filesystem::path& ProjectBrowser::FileEntry::getPath() const noexcept
 
 void ProjectBrowser::FileEntry::deleteFile() noexcept {
     if(isSavedToDisk()) std::filesystem::remove(path);
-    delete model;
     delete this;
 }
 
@@ -109,8 +108,8 @@ public:
     }
 };
 
-ProjectBrowser::ProjectBrowser(QWidget* parent, MainWindow* main_window)
-    : QTreeWidget(parent), main_window(main_window) {
+ProjectBrowser::ProjectBrowser(QWidget* parent, MainWindow* main_window, Project* project)
+    : QTreeWidget(parent), main_window(main_window), project(project) {
     setHeaderHidden(true);
     setIndentation(10);
     setMinimumWidth(120);
@@ -210,11 +209,11 @@ void ProjectBrowser::saveModel(Forscape::Typeset::Model* saved_model, const std:
 }
 
 void ProjectBrowser::updateProjectBrowser() {
-    const auto& parsed_files = Forscape::Program::instance()->getPendingProjectBrowserUpdates();
+    const auto& parsed_files = project->getDiscoveredFiles();
     if(parsed_files.empty()) return;
 
     for(const auto& entry : parsed_files) addProjectEntry(entry);
-    Forscape::Program::instance()->clearPendingProjectBrowserUpdates();
+    project->clearDiscoveredFileList();
     sortByColumn(0, Qt::AscendingOrder);
 }
 
@@ -298,13 +297,11 @@ void ProjectBrowser::onShowInExplorer() {
 
 void ProjectBrowser::onDeleteFile() {
     FileEntry& item = getSelectedFileEntry();
-    assert(item.model != Forscape::Program::instance()->program_entry_point);
     files_in_filesystem.erase(item.path);
     files_in_memory.erase(item.model);
-    main_window->removeFile(item.model);
+    // DO THIS: remove from project
+    //main_window->removeFile(item.model);
     item.deleteFile();
-
-    //PROJECT BROWSER UPDATE: this has implications for the viewing buffer
 
     main_window->reparse();
 }
@@ -336,11 +333,13 @@ void ProjectBrowser::onRightClick(const QPoint& pos) {
         }
 
         auto m = file_item->model;
+        /* DO THIS: sort models
         if(m != Forscape::Program::instance()->program_entry_point){
             QAction* delete_file = menu.addAction(tr("Delete"));
             delete_file->setToolTip(tr("Erase this file"));
             connect(delete_file, SIGNAL(triggered(bool)), this, SLOT(onDeleteFile()));
         }
+        */
 
         QAction* rename_file = menu.addAction(tr("Rename"));
         rename_file->setToolTip(tr("Change the filename"));

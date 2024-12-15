@@ -14,15 +14,17 @@ struct Symbol;
 class Project;
 
 class Module {
+public:
+    Typeset::Model& source_file_document;
+    std::string docstring;
+
 private:
     // Module
     bool identified_dependent = false;
     FORSCAPE_UNORDERED_SET<Module*> imported_by;
     FORSCAPE_UNORDERED_SET<Module*> imports;
 
-    Typeset::Model& source_file_document;
     Project& project;
-    std::string docstring;
 
     // Scanner
     std::vector<Token> tokens;
@@ -46,6 +48,7 @@ private:
 
 public:
     Module(Typeset::Model& source_file_document, Project& project) noexcept;
+    const std::filesystem::path& path() const noexcept;
     // DO THIS: provide access to code model
 
 private:

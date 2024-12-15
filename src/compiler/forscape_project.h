@@ -27,13 +27,18 @@ private:
     Module* project_entry_point;
 
 public:
-    void openProject(Typeset::Model* entry_file);
+    void clear() noexcept;
+    Module* openProject(Typeset::Model* entry_file);
     void addFiles(const std::vector<Typeset::Model*>& files);
     void addFileNotOnDisk(Typeset::Model* model);
     void newProject(Typeset::Model* model);
     void processSavedModel(Typeset::Model* model);
     void reparse(const std::vector<Module*>& edited_modules);
     void removeModules(const std::vector<Module*>& removed_modules);
+    const std::vector<Typeset::Model*>& getDiscoveredFiles() const noexcept;
+    void clearDiscoveredFileList() noexcept;
+    bool isEntryPoint(const Module* module) const noexcept;
+    const Module& entryPoint() const noexcept;
 
     // TODO: handle overwrite by replacing source without changing Model*/Module*, reparsing
 

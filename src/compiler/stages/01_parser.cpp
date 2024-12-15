@@ -4,7 +4,6 @@
 #include "code_error_types.h"
 #include "forscape_code_model.h"
 #include <forscape_common.h>
-#include <forscape_program.h>
 #include <forscape_unicode.h>
 
 namespace Forscape {

@@ -9,11 +9,13 @@ class MainWindow;
 
 namespace Forscape {
 
+class Project;
+
 class ProjectBrowser : public QTreeWidget {
     Q_OBJECT
 
 public:
-    ProjectBrowser(QWidget* parent, MainWindow* main_window);
+    ProjectBrowser(QWidget* parent, MainWindow* main_window, Project* project);
     void setProject(Forscape::Typeset::Model* model);
     void addProject(const std::filesystem::path& entry_point_path);
     void addUnsavedFile(Forscape::Typeset::Model* model);
@@ -50,6 +52,7 @@ private:
     FORSCAPE_UNORDERED_MAP<Typeset::Model*, QTreeWidgetItem*> files_in_memory;
     FileEntry* currently_viewed_file = nullptr; //Used to give affordance
     MainWindow* main_window;
+    Project* project;
 };
 
 }

@@ -2,7 +2,6 @@
 #include "ui_typeset_settings_dialog.h"
 
 #include "forscape_common.h"
-#include "forscape_program.h"
 #include <typeset_themes.h>
 #include <QComboBox>
 #include <QLabel>

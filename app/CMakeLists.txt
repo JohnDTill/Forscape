@@ -55,10 +55,8 @@ include_directories(${COMMAND})
 
 set(COMPILER_DIR ${SRC}/compiler)
 set(STAGES ${COMPILER_DIR}/stages)
-set(OLD_CODE ${COMPILER_DIR}/old)  # DO THIS: delete
 include_directories(${COMPILER_DIR})
 include_directories(${STAGES})
-include_directories(${OLD_CODE})  # DO THIS: delete
 
 set(UTILS ${SRC}/utility)
 include_directories(${UTILS})
@@ -216,10 +214,6 @@ set(COMPILER_FILES
     ${COMPILER_DIR}/forscape_symbol_table.cpp
     ${COMPILER_DIR}/forscape_symbol_table.h
     ${COMPILER_DIR}/typeset_code_model_cache.h
-
-    # DO THIS: delete
-    ${OLD_CODE}/forscape_program.cpp
-    ${OLD_CODE}/forscape_program.h
 )
 
 set(UTILITY_FILES
