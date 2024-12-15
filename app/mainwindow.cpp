@@ -3,6 +3,7 @@
 
 #include <forscape_serial.h>
 #include <forscape_program.h>
+#include <forscape_project.h>
 #include <typeset_line.h>
 #include <typeset_model.h>
 #include <typeset_painter.h>
@@ -87,6 +88,8 @@ MainWindow::MainWindow(QWidget* parent)
     #ifdef FORSCAPE_LOAD_WITHOUT_CACHE_DEBUG
     settings.clear(); // To check a fresh install boots; e.g. loading does not have a cache dependency
     #endif
+
+    project = new Forscape::Project();
 
     external_change_timer = new QTimer(this);
     connect(external_change_timer, &QTimer::timeout, this, &MainWindow::checkForChanges);

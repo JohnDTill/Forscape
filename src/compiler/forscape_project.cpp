@@ -6,7 +6,38 @@
 
 namespace Forscape {
 
-void Project::reparse(const std::vector<Module*> edited_modules) {
+void Project::openProject(Typeset::Model* entry_file) {
+    // No need for cleanup - we can dump everything and start over
+    for(auto& it : loaded_modules) delete it.second;
+    loaded_modules.clear();
+
+    project_entry_point = new Module(*entry_file, *this);
+    assert(std::filesystem::canonical(entry_file->path) == entry_file->path);
+    loaded_modules[entry_file->path] = project_entry_point;
+    // Don't update discovered file list
+
+    reparse({project_entry_point});
+}
+
+void Project::addFiles(std::vector<Typeset::Model*> files) {
+    std::vector<Module*> new_modules;
+    for(Typeset::Model* model : files){
+        assert(std::filesystem::canonical(model->path) == model->path);
+        auto [it, was_inserted] = loaded_modules.insert({model->path, nullptr});
+        if(!was_inserted) continue;
+        auto& module_map_entry = it->second;  // Do a one map operation, and use entry for the remainder of function
+
+        Module* module = new Module(*model, *this);
+        module_map_entry = module;
+        new_modules.push_back(module);
+
+        // Don't update discovered file list
+    }
+
+    if(!new_modules.empty()) reparse(new_modules);
+}
+
+void Project::reparse(const std::vector<Module*>& edited_modules) {
     // Identify modules which import edited files, recursively, and allowing for cyclical imports
     const std::vector<Module*> dependent_modules = identifyDependentModules(edited_modules);
 
@@ -25,6 +56,53 @@ void Project::reparse(const std::vector<Module*> edited_modules) {
 
     // Start a thread for later compiler stages, to run in parallel with the GUI thread
     // DO THIS
+}
+
+void Project::removeModules(const std::vector<Module*>& removed_modules) {
+    std::vector<Module*> rescan_list;
+    for(Module* module : removed_modules) module->identified_dependent = true;
+
+    for(Module* module : removed_modules){
+        // This should not be pending file discovery
+        assert(std::find(discovered_files.cbegin(), discovered_files.cend(), &module->source_file_document)
+               == discovered_files.cend());
+
+        const std::filesystem::path& path = module->source_file_document.path;
+        assert(loaded_modules.find(path) != loaded_modules.end());
+        loaded_modules.erase(path);
+
+        // Erasing modules is pain because of the possibility of stale paths.
+        // We'll clean up now...
+
+        // Delete any non-canonical paths. We could link non-canonical paths
+        // to canonical paths somehow when we build them, but it hardly seems
+        // worth it.
+        for(auto it = loaded_modules.cbegin(); it != loaded_modules.cend();) {
+            if(path == std::filesystem::canonical(it->first)) {
+                it = loaded_modules.erase(it);
+            }else{
+                ++it;
+            }
+        }
+
+        // Other modules scanner stages created references to this module. We could
+        // move module resolution later in the process, but tackling it at the scan
+        // stage is nice. We need to re-scan all impacted files.
+        module->removeSymbolUsagesFromOtherModules();
+        module->breakImportLinks();
+        for(Module* affected_module : module->imported_by){
+            if(affected_module->identified_dependent) continue;
+            affected_module->identified_dependent = true;
+            affected_module->resetOnEdit();
+            rescan_list.push_back(affected_module);
+        }
+
+        // DO THIS: the project view history has stale references to this module!
+
+        // DO THIS: global undo/redo commands have stale references to this module!
+    }
+
+    reparse(rescan_list);
 }
 
 std::vector<Module*> Project::identifyDependentModules(const std::vector<Module*>& edited_modules) const {

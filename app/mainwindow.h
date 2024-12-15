@@ -20,6 +20,7 @@ class QSplitter;
 class Splitter;
 
 namespace Forscape{
+class Project;
 class ProjectBrowser;
 
 namespace Typeset {
@@ -39,6 +40,7 @@ public:
     void removeFile(Forscape::Typeset::Model* model) noexcept;
     QSettings settings;
     Forscape::Typeset::Editor* editor;
+    Forscape::Project* project;
 
 public slots:
     void viewModel(Forscape::Typeset::Model* model, size_t line);

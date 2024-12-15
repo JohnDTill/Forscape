@@ -2,6 +2,7 @@
 #define FORSCAPE_MODULE_H
 
 #include "forscape_common.h"
+#include "forscape_lexically_scoped_settings.h"
 #include "forscape_token.h"
 #include "00_scanner.h"
 #include "01_parser.h"
@@ -21,11 +22,13 @@ private:
 
     Typeset::Model& source_file_document;
     Project& project;
-
     std::string docstring;
 
     // Scanner
     std::vector<Token> tokens;
+
+    // DO THIS: do lexically-scoped settings make sense?
+    Code::Settings settings;
 
     // Symbol table
     std::vector<Symbol> symbols;

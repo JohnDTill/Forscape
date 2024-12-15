@@ -23,8 +23,13 @@ private:
     // shown in the IDE file browser.
     std::vector<Typeset::Model*> discovered_files;
 
+    Module* project_entry_point;
+
 public:
-    void reparse(const std::vector<Module*> edited_modules);
+    void openProject(Typeset::Model* entry_file);
+    void addFiles(std::vector<Typeset::Model*> files);
+    void reparse(const std::vector<Module*>& edited_modules);
+    void removeModules(const std::vector<Module*>& removed_modules);
 
 private:
     std::vector<Module*> identifyDependentModules(const std::vector<Module*>& edited_modules) const;
