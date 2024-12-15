@@ -10,6 +10,7 @@
 #include <QClipboard>
 #include <QDir>
 #include <QFileIconProvider>
+#include <QFontDatabase>
 #include <QGuiApplication>
 #include <QInputDialog>
 #include <QMenu>
@@ -62,7 +63,11 @@ void ProjectBrowser::FileEntry::setModel(Forscape::Typeset::Model& m) noexcept {
     model = &m;
     path = m.path;
     setText(0, isSavedToDisk() ? toQString(path.filename()) : "untitled");
-    if(isSavedToDisk()) setToolTip(0, toQString(path));
+    QString tooltip;
+    if(isSavedToDisk()) tooltip += toQString(path);
+    // DO THIS: tooltip should include module docstring
+
+    setToolTip(0, tooltip);
 }
 
 bool ProjectBrowser::FileEntry::isSavedToDisk() const noexcept {
@@ -122,6 +127,9 @@ ProjectBrowser::ProjectBrowser(QWidget* parent, MainWindow* main_window, Project
 
     connect(this, SIGNAL(itemActivated(QTreeWidgetItem*, int)), this, SLOT(onFileClicked(QTreeWidgetItem*, int)));
     connect(this, SIGNAL(customContextMenuRequested(const QPoint&)), this, SLOT(onRightClick(const QPoint&)));
+
+    QFont font = QFontDatabase().font("JuliaMono", "Regular", 10);
+    setFont(font);
 }
 
 void ProjectBrowser::setProject(Forscape::Typeset::Model* model) {

@@ -49,8 +49,8 @@ void Module::resetOnEdit() {
 void Module::runCompilerLocalStages() {
     // DO THIS
     scanner.scan();
-    //parser.parse();
-    //symbol_lexical_resolver.resolve();
+    parser.parse();
+    symbol_lexical_resolver.resolve();
 }
 
 void Module::runExternalReferenceResolution() {
