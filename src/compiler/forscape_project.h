@@ -18,6 +18,7 @@ private:
     // To resolve imports. Files are added here, and once in memory they are only removed
     // if they are deleted from within the IDE.
     FORSCAPE_UNORDERED_MAP<std::filesystem::path, Module*> loaded_modules;
+    FORSCAPE_UNORDERED_MAP<Typeset::Model*, Module*> modules_not_on_disk;
 
     // A list of files found while following the project entry point imports, to be
     // shown in the IDE file browser.
@@ -27,9 +28,14 @@ private:
 
 public:
     void openProject(Typeset::Model* entry_file);
-    void addFiles(std::vector<Typeset::Model*> files);
+    void addFiles(const std::vector<Typeset::Model*>& files);
+    void addFileNotOnDisk(Typeset::Model* model);
+    void newProject(Typeset::Model* model);
+    void processSavedModel(Typeset::Model* model);
     void reparse(const std::vector<Module*>& edited_modules);
     void removeModules(const std::vector<Module*>& removed_modules);
+
+    // TODO: handle overwrite by replacing source without changing Model*/Module*, reparsing
 
 private:
     std::vector<Module*> identifyDependentModules(const std::vector<Module*>& edited_modules) const;
