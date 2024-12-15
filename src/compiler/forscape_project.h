@@ -15,6 +15,13 @@ enum ImportResult {
 
 class Project {
 private:
+    // DO THIS: what changes if you support multiple projects?
+    // - The module wraps a model, so that is okay to have two modules pointing to one model
+    // - The model => token mapping does not support this... except it is okay
+    //   - The scan/parse/lexical-resolve stages should only happen once. Same with wider lexical resolution.
+    // - Loading models would propably use singleton
+    //   - Global map of path => model, local map of model => module?
+
     // To resolve imports. Files are added here, and once in memory they are only removed
     // if they are deleted from within the IDE.
     FORSCAPE_UNORDERED_MAP<std::filesystem::path, Module*> loaded_modules;

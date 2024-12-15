@@ -128,8 +128,13 @@ ProjectBrowser::ProjectBrowser(QWidget* parent, MainWindow* main_window, Project
     connect(this, SIGNAL(itemActivated(QTreeWidgetItem*, int)), this, SLOT(onFileClicked(QTreeWidgetItem*, int)));
     connect(this, SIGNAL(customContextMenuRequested(const QPoint&)), this, SLOT(onRightClick(const QPoint&)));
 
-    QFont font = QFontDatabase().font("JuliaMono", "Regular", 10);
+    QFont font = QFontDatabase::font("JuliaMono", "Regular", 10);
     setFont(font);
+
+    setDragEnabled(true);
+    viewport()->setAcceptDrops(true);
+    setDropIndicatorShown(true);
+    setDragDropMode(QAbstractItemView::DragDropMode::DragDrop);
 }
 
 void ProjectBrowser::setProject(Forscape::Typeset::Model* model) {
@@ -145,10 +150,7 @@ void ProjectBrowser::setProject(Forscape::Typeset::Model* model) {
     files_in_filesystem[parent_path] = root;
     root->setData(0, Qt::UserRole, toQString(parent_path));
     currently_viewed_file = main_file;
-    QFont normal_font = font();
-    QFont bold_font = normal_font;
-    bold_font.setBold(true);
-    currently_viewed_file->setFont(0, bold_font);
+    currently_viewed_file->setFont(0, QFontDatabase::font("JuliaMono", "Bold", 10));
 }
 
 void ProjectBrowser::addUnsavedFile(Forscape::Typeset::Model* model) {

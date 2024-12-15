@@ -1,0 +1,26 @@
+#ifndef PROJECT_BROWSER_FILE_H
+#define PROJECT_BROWSER_FILE_H
+
+#include "project_browser_item.h"
+
+class ProjectBrowserFile : public ProjectBrowserItem {
+public:
+    virtual ProjectBrowserItemType type() const noexcept override { return ProjectBrowserItemType_File; }
+    ProjectBrowserFile(QTreeWidgetItem* parent, Forscape::Module& module);
+    ProjectBrowserFile(Forscape::Module& module);
+    virtual void showInExplorer() const noexcept override;
+    const std::filesystem::path& getPath() const noexcept;
+    QString getQPath() const;
+    bool isSavedToDisk() const noexcept;
+    bool deleteFile() noexcept;
+
+private:
+    Forscape::Module& module;
+
+private:
+    void onConstruction();
+    void updateTextFromFile();
+    void updateTooltip();
+};
+
+#endif  // PROJECT_BROWSER_FILE_H

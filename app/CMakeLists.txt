@@ -1,7 +1,9 @@
 # DO THIS:
+#   Rework project files / the project files browser
+#   Clean up model / view
+#   Make singleton typeset tooltip easily accessible as the standard tooltip
 #   Rethink identifiers to not use selections
 #   Revise error handling
-#   Rework project files / the project files browser
 #   Implement a modular code model
 #   Implement a new backend :)
 
@@ -60,6 +62,9 @@ include_directories(${STAGES})
 
 set(UTILS ${SRC}/utility)
 include_directories(${UTILS})
+
+set(BROWSER project_file_interaction)
+include_directories(${BROWSER})
 
 find_package(QT NAMES Qt5 Qt6 COMPONENTS Widgets REQUIRED)
 find_package(Qt${QT_VERSION_MAJOR} COMPONENTS Widgets REQUIRED)
@@ -225,7 +230,19 @@ set(UTILITY_FILES
     ${UTILS}/unicode_zerowidth.h
 )
 
+set(BROWSER_FILES
+    ${BROWSER}/project_browser.cpp
+    ${BROWSER}/project_browser.h
+    ${BROWSER}/project_browser_dir.cpp
+    ${BROWSER}/project_browser_dir.h
+    ${BROWSER}/project_browser_file.cpp
+    ${BROWSER}/project_browser_file.h
+    ${BROWSER}/project_browser_item.cpp
+    ${BROWSER}/project_browser_item.h
+)
+
 set(APP_FILES
+    ${BROWSER_FILES}
     keywordsubstitutioneditor.cpp
     keywordsubstitutioneditor.h
     mainwindow.cpp
