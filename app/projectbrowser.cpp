@@ -19,7 +19,6 @@
 
 //PROJECT BROWSER UPDATE: switch to QTreeView/QFileSystemModel, or continue using QTreeWidget w/ std::filesystem?
 
-//PROJECT BROWSER UPDATE: a program should not be singleton
 //PROJECT BROWSER UPDATE: need assurance that the viewing history remains valid as files are deleted, renamed, w/e
 //PROJECT BROWSER UPDATE: the project browser should probably have an undo stack
 //PROJECT BROWSER UPDATE: finish implementing interaction actions
@@ -120,6 +119,7 @@ ProjectBrowser::ProjectBrowser(QWidget* parent, MainWindow* main_window, Project
     setMinimumWidth(120);
     setRootIsDecorated(false); //Hide a universal root entry, so the user has the illusion of multiple "top-level" entries
     setContextMenuPolicy(Qt::CustomContextMenu); //Needed to enable context menu
+    setSelectionMode(SelectionMode::ExtendedSelection);
 
     main_icon = QIcon(":/fonts/anchor.svg");
     file_icon = QIcon(":/fonts/pi_file.svg");
@@ -220,7 +220,7 @@ void ProjectBrowser::updateProjectBrowser() {
     const auto& parsed_files = project->getDiscoveredFiles();
     if(parsed_files.empty()) return;
 
-    for(const auto& entry : parsed_files) addProjectEntry(entry);
+    for(const auto& entry : parsed_files) addProjectEntry(&entry->source_file_document);
     project->clearDiscoveredFileList();
     sortByColumn(0, Qt::AscendingOrder);
 }

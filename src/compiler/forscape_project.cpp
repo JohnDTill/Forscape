@@ -103,7 +103,7 @@ void Project::removeModules(const std::vector<Module*>& removed_modules) {
         assert(!isEntryPoint(module));
 
         // This should not be pending file discovery
-        assert(std::find(discovered_files.cbegin(), discovered_files.cend(), &module->source_file_document)
+        assert(std::find(discovered_files.cbegin(), discovered_files.cend(), module)
                == discovered_files.cend());
 
         module->breakImportLinks();
@@ -146,7 +146,7 @@ void Project::removeModules(const std::vector<Module*>& removed_modules) {
     reparse(rescan_list);
 }
 
-const std::vector<Typeset::Model*>& Project::getDiscoveredFiles() const noexcept {
+const std::vector<Module*>& Project::getDiscoveredFiles() const noexcept {
     return discovered_files;
 }
 
@@ -214,9 +214,9 @@ std::pair<ImportResult, Module*> Project::getImport(
     }else{
         Typeset::Model* model = Typeset::Model::fromSerial(src);
         model->path = canonical_path;
-        discovered_files.push_back(model);
 
         Module* module = new Module(*model, *this);
+        discovered_files.push_back(module);
         module_map_entry = canonical_module_map_entry = module;
 
         return std::make_pair(Success, module);

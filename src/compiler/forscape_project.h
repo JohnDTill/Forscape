@@ -22,7 +22,7 @@ private:
 
     // A list of files found while following the project entry point imports, to be
     // shown in the IDE file browser.
-    std::vector<Typeset::Model*> discovered_files;
+    std::vector<Module*> discovered_files;
 
     Module* project_entry_point;
 
@@ -35,7 +35,7 @@ public:
     void processSavedModel(Typeset::Model* model);
     void reparse(const std::vector<Module*>& edited_modules);
     void removeModules(const std::vector<Module*>& removed_modules);
-    const std::vector<Typeset::Model*>& getDiscoveredFiles() const noexcept;
+    const std::vector<Module*>& getDiscoveredFiles() const noexcept;
     void clearDiscoveredFileList() noexcept;
     bool isEntryPoint(const Module* module) const noexcept;
     const Module& entryPoint() const noexcept;
