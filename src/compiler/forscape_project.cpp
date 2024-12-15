@@ -4,6 +4,10 @@
 #include "typeset_model.h"
 #include <fstream>
 
+#ifndef NDEBUG
+#include <iostream>
+#endif
+
 namespace Forscape {
 
 void Project::clear() noexcept {
@@ -171,6 +175,7 @@ std::pair<ImportResult, Module*> Project::getImport(
     // Absolute path
     std::filesystem::path path = callee_path / std::filesystem::u8path(import_str);
     if(!path.has_extension()) path.replace_extension(".π");
+
     auto [it, was_inserted] = loaded_modules.insert({path, nullptr});
     auto& module_map_entry = it->second;  // Do a one map operation, and use entry for the remainder of function
     if(!was_inserted) return std::make_pair(Success, module_map_entry);

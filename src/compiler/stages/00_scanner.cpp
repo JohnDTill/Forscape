@@ -6,6 +6,10 @@
 #include "construct_codes.h"
 #include "forscape_unicode.h"
 
+#ifndef NDEBUG
+#include <iostream>
+#endif
+
 namespace Forscape {
 
 using namespace TokenTypes;
@@ -21,8 +25,10 @@ void Scanner::scan() noexcept {
     controller.moveToStartOfDocument();
     assert(controller.atStart());
     while(!controller.atEnd()) scanToken();
-    createToken(ENDOFFILE);
-    createToken(ENDOFFILE);
+
+    const Typeset::Selection sel = controller.selection();
+    code_model.tokens.push_back(Token(sel, ENDOFFILE));
+    code_model.tokens.push_back(Token(sel, ENDOFFILE));
 }
 
 void Scanner::scanToken() noexcept {
@@ -153,7 +159,8 @@ void Scanner::close() noexcept {
 }
 
 void Scanner::newline() noexcept {
-    createToken(NEWLINE);
+    Typeset::Marker m = controller.selection().left;
+    code_model.tokens.push_back(Token(Typeset::Selection(m, m), NEWLINE));
 }
 
 void Scanner::scanFilePath() noexcept {

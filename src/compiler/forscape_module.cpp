@@ -48,7 +48,7 @@ void Module::resetOnEdit() {
 
 void Module::runCompilerLocalStages() {
     // DO THIS
-    //scanner.scan();
+    scanner.scan();
     //parser.parse();
     //symbol_lexical_resolver.resolve();
 }
@@ -69,12 +69,13 @@ void Module::removeSymbolUsagesFromOtherModules() {
 
 Module* Module::import(const Typeset::Selection& sel) {
     std::string_view path = sel.strView();
+
     if(path.empty()){
         error(sel.left, Code::EXPECTED_FILEPATH);
         return nullptr;
     }
 
-    auto [result, module] = project.getImport(source_file_document.path.root_directory(), path);
+    auto [result, module] = project.getImport(source_file_document.path.parent_path(), path);
     switch (result) {
         case Success:
             module->imported_by.insert(this);
