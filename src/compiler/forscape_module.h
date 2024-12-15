@@ -22,6 +22,8 @@ private:
     Typeset::Model& source_file_document;
     Project& project;
 
+    std::string docstring;
+
     // Scanner
     std::vector<Token> tokens;
 

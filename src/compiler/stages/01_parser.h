@@ -5,6 +5,7 @@
 #include "code_parsenode_ops.h"
 #include "forscape_common.h"
 #include "forscape_parse_tree.h"
+#include "forscape_token.h"
 #include "tokentypes_tokentype.h"
 #include "typeset_marker.h"
 
@@ -29,18 +30,23 @@ private:
     size_t num_tokens;
     CodeItemType curr;
     ParseNode error_pending;
-    size_t loops;  // DO THIS: update to loop_depth
+    size_t loop_depth;
     bool parsing_dims;
 
     ParseNode comment;
 
+    Token prev;
+    Token current;
+    Token next;
+
     TokenTypes::TokenType currentType() const noexcept;
+    TokenTypes::TokenType nextType() const noexcept;
     void advance() noexcept;
     bool peek(TokenTypes::TokenType type) const noexcept;
     bool lookahead(TokenTypes::TokenType type) const noexcept;
-    bool match(CodeItemType type) noexcept;
-    void consume(TokenTypes::TokenType type) const noexcept;  // DO THIS: delete
-    void CONSUME_ASSERT(TokenTypes::TokenType type) const noexcept;
+    bool match(TokenTypes::TokenType type) noexcept;
+    void assertMatch(TokenTypes::TokenType type) noexcept;
+    ParseNode expectError(TokenTypes::TokenType type) noexcept;
     void skipNewlines() noexcept;
     void skipNewline() noexcept;
     const Typeset::Selection& selection() const noexcept;
@@ -58,6 +64,7 @@ private:
     ParseNode makeTerminalNode(Code::Op type);
     ParseNode terminalAndAdvance(Code::Op type);
     ParseNode leadingComment();
+    void parseModuleDocstring();
 
     void registerGrouping(const Typeset::Marker& left, const Typeset::Marker& right) noexcept;
     void registerGrouping(const Typeset::Selection& sel) noexcept;

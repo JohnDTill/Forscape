@@ -20,9 +20,15 @@ void Parser::parse() {
     index = 0;
     error_pending = NONE;
     parsing_dims = false;
-    loops = 0;
+    loop_depth = 0;
+
+    assert(code_model.tokens.size() >= 2);
+    current = code_model.tokens[0];
+    next = code_model.tokens[1];
 
     // Parse
+    parseModuleDocstring();
+
     parse_tree.prepareNary();
     skipNewlines();
     while (!peek(ENDOFFILE)) {
@@ -35,11 +41,19 @@ void Parser::parse() {
 }
 
 TokenType Parser::currentType() const noexcept {
-    // DO THIS
+    return current.type;
+}
+
+TokenType Parser::nextType() const noexcept {
+    return next.type;
 }
 
 void Parser::advance() noexcept {
-    // DO THIS
+    if(currentType() == ENDOFFILE || inErrorState()) return;
+    index++;
+    prev = current;
+    current = next;
+    next = code_model.tokens[index+1];
 }
 
 bool Parser::peek(TokenTypes::TokenType type) const noexcept {
@@ -47,55 +61,70 @@ bool Parser::peek(TokenTypes::TokenType type) const noexcept {
 }
 
 bool Parser::lookahead(TokenTypes::TokenType type) const noexcept {
-    // DO THIS
+    return type == nextType();
 }
 
-bool Parser::match(CodeItemType type) noexcept {
-    // DO THIS
+bool Parser::match(TokenTypes::TokenType type) noexcept {
+    if(peek(type)){
+        advance();
+        return true;
+    }else{
+        return false;
+    }
 }
 
-void Parser::consume(TokenTypes::TokenType type) const noexcept {
-    // DO THIS
+void Parser::assertMatch(TokenTypes::TokenType type) noexcept {
+    assert(peek(type));
+    advance();
 }
 
-void Parser::CONSUME_ASSERT(TokenTypes::TokenType type) const noexcept {
-    // DO THIS
+ParseNode Parser::expectError(TokenTypes::TokenType type) noexcept {
+    if(inErrorState()) return error_pending;
+
+    ParseNode err = error(EXPECTED_TOKEN);
+    code_model.errors.back().flag = type;
+    return err;
 }
+
+#define CONSUME(type) \
+    if(!match(type)) return expectError(type);
 
 void Parser::skipNewlines() noexcept {
-    // DO THIS
+    if(inErrorState()) return;
+    while(currentType() == NEWLINE || currentType() == COMMENT) advance();
 }
 
 void Parser::skipNewline() noexcept {
-    // DO THIS
+    if(inErrorState()) return;
+    if(currentType() == NEWLINE || currentType() == COMMENT) advance();
 }
 
 const Typeset::Selection& Parser::selection() const noexcept {
-    // DO THIS
+    return current.sel;
 }
 
 const Selection& Parser::selectionPrev() const noexcept {
-    // DO THIS
+    return prev.sel;
 }
 
 Typeset::Construct* Parser::construct() const noexcept {
-    // DO THIS
+    return reinterpret_cast<Typeset::Construct*>(current.flag);
 }
 
 const Typeset::Marker& Parser::lMark() const noexcept {
-    // DO THIS
+    return selection().left;
 }
 
 const Typeset::Marker& Parser::rMark() const noexcept {
-    // DO THIS
+    return selection().right;
 }
 
 const Typeset::Marker& Parser::lMarkPrev() const noexcept {
-    // DO THIS
+    return selectionPrev().left;
 }
 
 const Typeset::Marker& Parser::rMarkPrev() const noexcept {
-    // DO THIS
+    return selectionPrev().right;
 }
 
 bool Parser::inErrorState() const noexcept {
@@ -107,13 +136,27 @@ bool Parser::noErrors() const noexcept {
 }
 
 void Parser::recover() noexcept {
-    // DO THIS
+    TokenType type;
+    do {
+        index++;
+        type = code_model.tokens[index].type;
+    } while(type != NEWLINE && type != COMMENT && type != ENDOFFILE);
+
+    prev = code_model.tokens[index-1];
+    current = code_model.tokens[index];
+    next = code_model.tokens[index+1];
+
+    error_pending = NONE;
 }
 
 ParseNode Parser::error(Code::ErrorCode error_code, const Typeset::Selection& sel, bool propogate) {
     if(inErrorState()) return error_pending;
 
-    // DO THIS
+    if(propogate) code_model.error(sel, error_code);
+
+    error_pending = makeTerminalNode(ERROR);
+
+    return error_pending;
 }
 
 ParseNode Parser::error(ErrorCode error_code, bool propogate) {
@@ -121,15 +164,40 @@ ParseNode Parser::error(ErrorCode error_code, bool propogate) {
 }
 
 ParseNode Parser::makeTerminalNode(Code::Op type) {
-    // DO THIS
+    current.pn = parse_tree.addTerminal(type, selection());
+    return current.pn;
 }
 
 ParseNode Parser::terminalAndAdvance(Code::Op type) {
-    // DO THIS
+    ParseNode pn = makeTerminalNode(type);
+    advance();
+    return pn;
 }
 
 ParseNode Parser::leadingComment() {
-    // DO THIS
+    if(prev.type != COMMENT) return NONE;
+    const Typeset::Marker& comment_end = rMarkPrev();
+    const size_t end = index - 1;
+    size_t start = end;
+    while(start != 0){
+        start--;
+        if(code_model.tokens[start].type == COMMENT) continue;
+        start++;
+        break;
+    }
+    const Typeset::Marker& comment_start = code_model.tokens[start].sel.left;
+
+    return parse_tree.addTerminal(OP_COMMENT, Typeset::Selection(comment_start, comment_end));
+}
+
+void Parser::parseModuleDocstring() {
+    if(!match(COMMENT)) return;
+    code_model.docstring = selectionPrev().str();
+
+    while(match(COMMENT)){
+        code_model.docstring += '\n';
+        code_model.docstring += selectionPrev().str();
+    }
 }
 
 void Parser::registerGrouping(const Typeset::Marker& left, const Typeset::Marker& right) noexcept {
@@ -153,9 +221,9 @@ ParseNode Parser::statement() alloc_except {
     switch (currentType()) {
         case ALGORITHM: return algStatement();
         case ASSERT: return assertStatement();
-        case BREAK: return loops ? terminalAndAdvance(OP_BREAK) : error(BAD_BREAK);
+        case BREAK: return loop_depth ? terminalAndAdvance(OP_BREAK) : error(BAD_BREAK);
         case CLASS: return classStatement();
-        case CONTINUE: return loops ? terminalAndAdvance(OP_CONTINUE) : error(BAD_CONTINUE);
+        case CONTINUE: return loop_depth ? terminalAndAdvance(OP_CONTINUE) : error(BAD_CONTINUE);
         case ENUM: return enumStatement();
         case FOR: return forStatement();
         case FROM: return fromStatement();
@@ -206,9 +274,9 @@ ParseNode Parser::whileStatement() alloc_except {
     Typeset::Marker r_cond = rMark();
     if(!match(RIGHTPAREN)) return error(EXPECT_RPAREN);
     registerGrouping(l_cond, r_cond);
-    loops++;
+    loop_depth++;
     ParseNode body = blockStatement();
-    loops--;
+    loop_depth--;
     Typeset::Marker right = rMark();
     Typeset::Selection c(left, right);
 
@@ -225,20 +293,20 @@ ParseNode Parser::forStatement() alloc_except {
                             statement();
 
     if(match(COLON)) return rangedFor(left, l_cond, initializer);
-    else consume(SEMICOLON);
+    else CONSUME(SEMICOLON);
     ParseNode condition = peek(SEMICOLON) ?
                           makeTerminalNode(OP_TRUE) :
                           disjunction();
-    consume(SEMICOLON);
+    CONSUME(SEMICOLON);
     ParseNode update = peek(RIGHTPAREN) ?
                        makeTerminalNode(OP_BLOCK) :
                        statement();
     Typeset::Marker r_cond = rMark();
     if(!match(RIGHTPAREN)) return error(EXPECT_RPAREN);
     registerGrouping(l_cond, r_cond);
-    loops++;
+    loop_depth++;
     ParseNode body = blockStatement();
-    loops--;
+    loop_depth--;
     Typeset::Marker right = rMark();
     Typeset::Selection c(left, right);
 
@@ -255,9 +323,9 @@ ParseNode Parser::rangedFor(Typeset::Marker stmt_left, Typeset::Marker paren_lef
     if(!match(RIGHTPAREN)) return error(EXPECT_RPAREN);
 
     registerGrouping(paren_left, paren_right);
-    loops++;
+    loop_depth++;
     ParseNode body = blockStatement();
-    loops--;
+    loop_depth--;
     Typeset::Marker stmt_right = rMark();
     Typeset::Selection c(stmt_left, stmt_right);
 
@@ -323,7 +391,7 @@ ParseNode Parser::switchStatement() alloc_except {
             case CASE:{
                 advance();
                 ParseNode case_key = disjunction();
-                consume(COLON);
+                CONSUME(COLON);
                 match(NEWLINE);
                 if(peek(CASE) || peek(DEFAULT) || peek(RIGHTBRACKET)){
                     Typeset::Selection sel(parse_tree.getSelection(case_key));
@@ -339,7 +407,7 @@ ParseNode Parser::switchStatement() alloc_except {
 
             case DEFAULT:{
                 ParseNode default_label = terminalAndAdvance(OP_DEFAULT);
-                consume(COLON);
+                CONSUME(COLON);
                 match(NEWLINE);
                 if(peek(CASE) || peek(DEFAULT) || peek(RIGHTBRACKET)){
                     Typeset::Selection sel(parse_tree.getSelection(default_label));
@@ -419,7 +487,7 @@ ParseNode Parser::blockStatement() alloc_except {
     }
 
     Typeset::Marker left = lMark();
-    CONSUME_ASSERT(LEFTBRACKET);
+    assertMatch(LEFTBRACKET);
     parse_tree.prepareNary();
 
     skipNewlines();
@@ -436,7 +504,7 @@ ParseNode Parser::blockStatement() alloc_except {
 
 ParseNode Parser::lexicalScopeStatement() alloc_except {
     Typeset::Marker left = lMark();
-    CONSUME_ASSERT(LEFTBRACKET);
+    assertMatch(LEFTBRACKET);
     parse_tree.prepareNary();
 
     skipNewlines();
@@ -470,13 +538,13 @@ ParseNode Parser::algStatement() alloc_except {
 
     ParseNode ref_upvalues = NONE;
 
-    consume(LEFTPAREN);
+    CONSUME(LEFTPAREN);
     ParseNode params = paramList();
 
     size_t loops_backup = 0;
-    std::swap(loops_backup, loops);
+    std::swap(loops_backup, loop_depth);
     ParseNode body = blockStatement();
-    std::swap(loops_backup, loops);
+    std::swap(loops_backup, loop_depth);
     Typeset::Selection sel(left, rMarkPrev());
 
     return parse_tree.addNode<5>(OP_ALGORITHM, sel, {val_captures, ref_upvalues, params, body, id});
@@ -492,18 +560,18 @@ ParseNode Parser::plotStatement() alloc_except {
     Typeset::Marker m = lMark();
     advance();
     Typeset::Marker l = lMark();
-    if(!match(LEFTPAREN)) return error(CONSUME);
+    CONSUME(LEFTPAREN);
     ParseNode title = expression();
-    if(!match(COMMA)) return error(CONSUME);
+    CONSUME(COMMA);
     ParseNode x_label = expression();
-    if(!match(COMMA)) return error(CONSUME);
+    CONSUME(COMMA);
     ParseNode x = expression();
-    if(!match(COMMA)) return error(CONSUME);
+    CONSUME(COMMA);
     ParseNode y_label = expression();
-    if(!match(COMMA)) return error(CONSUME);
+    CONSUME(COMMA);
     ParseNode y = expression();
     Typeset::Marker r = rMark();
-    if(!match(RIGHTPAREN)) return error(CONSUME);
+    CONSUME(RIGHTPAREN);
     Typeset::Selection sel(m, r);
     registerGrouping(l, r);
 
@@ -560,7 +628,7 @@ ParseNode Parser::filename() alloc_except {
 ParseNode Parser::unknownsStatement() alloc_except {
     const Typeset::Marker left = lMark();
     advance();
-    consume(COLON);
+    CONSUME(COLON);
     parse_tree.prepareNary();
     parse_tree.addNaryChild(isolatedIdentifier());
     while(match(COMMA)){
@@ -603,7 +671,7 @@ ParseNode Parser::classStatement() alloc_except {
 
     skipNewline();
     Typeset::Marker bracket_left = lMark();
-    consume(LEFTBRACKET);
+    CONSUME(LEFTBRACKET);
     skipNewlines();
 
     parse_tree.prepareNary();
@@ -941,7 +1009,7 @@ ParseNode Parser::call_or_mult(ParseNode n) alloc_except {
     parse_tree.addNaryChild(parenthetical);
 
     while(!match(RIGHTPAREN) && noErrors()){
-        consume(COMMA);
+        CONSUME(COMMA);
         parse_tree.addNaryChild(disjunction());
     }
 
@@ -1124,7 +1192,7 @@ ParseNode Parser::braceGrouping() alloc_except {
         return parse_tree.addUnary(OP_GROUP_BRACKET, sel, nested);
     }
 
-    consume(COMMA);
+    CONSUME(COMMA);
 
     ParseNode end = disjunction();
 
@@ -1137,7 +1205,7 @@ ParseNode Parser::braceGrouping() alloc_except {
 
         Typeset::Marker right = rMark();
         Typeset::Selection sel(left, right);
-        consume(RIGHTBRACE);
+        CONSUME(RIGHTBRACE);
         registerGrouping(sel);
         return parse_tree.finishNary(OP_LIST, sel);
     }else{
@@ -1146,7 +1214,7 @@ ParseNode Parser::braceGrouping() alloc_except {
 
         Op op = OP_INTERVAL_CLOSE_CLOSE;
         if(match(RIGHTPAREN)) op = OP_INTERVAL_CLOSE_OPEN;
-        else consume(RIGHTBRACE);
+        else CONSUME(RIGHTBRACE);
 
         Typeset::Selection sel(left, right);
         registerGrouping(sel);
@@ -1173,7 +1241,7 @@ ParseNode Parser::parenGrouping() alloc_except {
     parse_tree.prepareNary();
     parse_tree.addNaryChild(nested);
     do{
-        consume(COMMA);
+        CONSUME(COMMA);
         match(NEWLINE);
         parse_tree.addNaryChild(disjunction());
         match(NEWLINE);
@@ -1214,7 +1282,7 @@ ParseNode Parser::paramList() alloc_except {
             ParseNode comment = parse_tree.addTerminal(OP_COMMENT, selection());
             parse_tree.setFlag(p, comment);
             advance();
-            consume(NEWLINE);
+            CONSUME(NEWLINE);
         }
         match(NEWLINE);
         p = param();
@@ -1225,10 +1293,10 @@ ParseNode Parser::paramList() alloc_except {
         ParseNode comment = parse_tree.addTerminal(OP_COMMENT, selection());
         parse_tree.setFlag(p, comment);
         advance();
-        consume(NEWLINE);
+        CONSUME(NEWLINE);
     }
     Typeset::Selection sel(left, rMark());
-    consume(RIGHTPAREN);
+    CONSUME(RIGHTPAREN);
 
     registerGrouping(sel);
     return parse_tree.finishNary(OP_LIST, sel);
@@ -1244,7 +1312,7 @@ ParseNode Parser::captureList() alloc_except {
         match(NEWLINE);
     } while(match(COMMA) && noErrors());
     Typeset::Selection sel(left, rMark());
-    consume(RIGHTBRACE);
+    CONSUME(RIGHTBRACE);
 
     registerGrouping(sel);
     return parse_tree.finishNary(OP_LIST, sel);
@@ -1277,7 +1345,7 @@ ParseNode Parser::set() alloc_except {
     if(match(BAR) || match(COLON)){
         //Set builder notation
         ParseNode predicate = disjunction();
-        consume(RIGHTBRACKET);
+        CONSUME(RIGHTBRACKET);
 
         Typeset::Selection sel(left, rMarkPrev());
         registerGrouping(sel);
@@ -1288,7 +1356,7 @@ ParseNode Parser::set() alloc_except {
         parse_tree.addNaryChild(first_element);
 
         while(!match(RIGHTBRACKET) && noErrors()){
-            consume(COMMA);
+            CONSUME(COMMA);
             parse_tree.addNaryChild(expression());
         }
 
@@ -1308,12 +1376,13 @@ ParseNode Parser::setWithSigns() alloc_except {
     switch (currentType()) {
         case PLUS:
             advance();
-            consume(ARGCLOSE);
+            CONSUME(ARGCLOSE);
             return parse_tree.addTerminal(positive, Typeset::Selection(left, rMarkPrev()));
 
         case MINUS:
             if(!lookahead(ARGCLOSE)) break;
-            index += 2;
+            advance();
+            advance();
             return parse_tree.addTerminal(negative, Typeset::Selection(left, rMarkPrev()));
 
         default: break;
@@ -1327,7 +1396,7 @@ ParseNode Parser::setWithSigns() alloc_except {
         pn = parse_tree.addUnary(basic, Typeset::Selection(left, rMarkPrev()), dim1);
     }else{
         ParseNode dim2 = expression();
-        consume(ARGCLOSE);
+        CONSUME(ARGCLOSE);
         pn = parse_tree.addNode<2>(basic, Typeset::Selection(left, rMarkPrev()), {dim1, dim2});
     }
     parsing_dims = false;
@@ -1349,7 +1418,7 @@ ParseNode Parser::generalSet(Op op) alloc_except {
         pn = parse_tree.addUnary(op, Typeset::Selection(left, rMarkPrev()), dim1);
     }else{
         ParseNode dim2 = expression();
-        consume(ARGCLOSE);
+        CONSUME(ARGCLOSE);
         pn = parse_tree.addNode<2>(op, Typeset::Selection(left, rMarkPrev()), {dim1, dim2});
     }
     parsing_dims = false;
@@ -1361,9 +1430,9 @@ Forscape::ParseNode Forscape::Parser::integerRange() alloc_except {
     Typeset::Marker left = lMark();
     advance();
     ParseNode start = expression();
-    consume(COMMA);
+    CONSUME(COMMA);
     ParseNode end = expression();
-    consume(RIGHTDOUBLEBRACE);
+    CONSUME(RIGHTDOUBLEBRACE);
     Typeset::Selection sel(left, rMarkPrev());
     registerGrouping(sel);
 
@@ -1383,21 +1452,21 @@ ParseNode Parser::norm() alloc_except {
         Typeset::Marker right = rMarkPrev();
         Typeset::Selection s(left, right);
         if(match(INFTY)){
-            consume(ARGCLOSE);
+            CONSUME(ARGCLOSE);
             return parse_tree.addUnary(OP_NORM_INFTY, s, nested);
         }else if(peek(INTEGER) && rMark().index - lMark().index == 1){
             if(lMark().charRight() == 1){
                 advance();
-                consume(ARGCLOSE);
+                CONSUME(ARGCLOSE);
                 return parse_tree.addUnary(OP_NORM_1, s, nested);
             }else if(lMark().charRight() == 2){
                 advance();
-                consume(ARGCLOSE);
+                CONSUME(ARGCLOSE);
                 return parse_tree.addUnary(OP_NORM, s, nested);
             }
         }
         ParseNode e = expression();
-        consume(ARGCLOSE);
+        CONSUME(ARGCLOSE);
         return parse_tree.addNode<2>(OP_NORM_p, s, {nested, e});
     }else{
         return parse_tree.addUnary(OP_NORM, sel, nested);
@@ -1408,7 +1477,7 @@ ParseNode Parser::innerProduct() alloc_except {
     Typeset::Marker left = lMark();
     advance();
     ParseNode lhs = expression();
-    if(!match(COMMA)) consume(BAR);
+    if(!match(COMMA)) CONSUME(BAR);
     ParseNode rhs = expression();
     Typeset::Selection sel(left, rMark());
     if(!match(RIGHTANGLE)) return error(EXPECT_RANGLE);
@@ -1461,7 +1530,7 @@ ParseNode Parser::identifierFollowOn(ParseNode id) alloc_except {
                 advance();
                 advance();
                 parse_tree.setRight(id, rMark());
-                consume(ARGCLOSE);
+                CONSUME(ARGCLOSE);
                 return identifierFollowOn(id);
             }
             return id;
@@ -1545,19 +1614,19 @@ ParseNode Parser::fraction() alloc_except {
 ParseNode Parser::fractionDeriv(const Typeset::Selection& c, Op type, TokenType tt) alloc_except {
     advance();
     if(match(ARGCLOSE)){
-        consume(tt);
+        CONSUME(tt);
         ParseNode id = isolatedIdentifier();
-        consume(ARGCLOSE);
+        CONSUME(ARGCLOSE);
         ParseNode expr = multiplication();
         Typeset::Selection sel(c.left, rMarkPrev());
         ParseNode val = parse_tree.addTerminal(OP_IDENTIFIER, Typeset::Selection(parse_tree.getSelection(id)));
         return parse_tree.addNode<3>(type, sel, {expr, id, val});
     }else{
         ParseNode expr = multiplication();
-        consume(ARGCLOSE);
-        consume(tt);
+        CONSUME(ARGCLOSE);
+        CONSUME(tt);
         ParseNode id = isolatedIdentifier();
-        consume(ARGCLOSE);
+        CONSUME(ARGCLOSE);
         ParseNode val = parse_tree.addTerminal(OP_IDENTIFIER, Typeset::Selection(parse_tree.getSelection(id)));
         return parse_tree.addNode<3>(type, c, {expr, id, val});
     }
@@ -1565,9 +1634,9 @@ ParseNode Parser::fractionDeriv(const Typeset::Selection& c, Op type, TokenType 
 
 ParseNode Parser::fractionDefault(const Typeset::Selection& c) alloc_except {
     ParseNode num = expression();
-    consume(ARGCLOSE);
+    CONSUME(ARGCLOSE);
     ParseNode den = expression();
-    consume(ARGCLOSE);
+    CONSUME(ARGCLOSE);
 
     return parse_tree.addNode<2>(OP_FRACTION, c, {num, den});
 }
@@ -1577,9 +1646,9 @@ ParseNode Parser::binomial() alloc_except {
     advance();
 
     ParseNode n = expression();
-    consume(ARGCLOSE);
+    CONSUME(ARGCLOSE);
     ParseNode k = expression();
-    consume(ARGCLOSE);
+    CONSUME(ARGCLOSE);
 
     return parse_tree.addNode<2>(OP_BINOMIAL, c, {n, k});
 }
@@ -1637,7 +1706,7 @@ ParseNode Parser::superscript(ParseNode lhs, Typeset::Marker left) alloc_except 
             parse_tree.setFlag(n, TYPESET_RATHER_THAN_CARET);
     }
 
-    consume(ARGCLOSE);
+    CONSUME(ARGCLOSE);
 
     return n;
 }
@@ -1654,7 +1723,7 @@ ParseNode Parser::subscript(ParseNode lhs, const Typeset::Marker& right) alloc_e
         parse_tree.addNaryChild(first);
         while(match(COMMA)) { parse_tree.addNaryChild(comparison()); }
 
-        consume(ARGCLOSE);
+        CONSUME(ARGCLOSE);
 
         return parse_tree.finishNary(OP_EVAL, selection);
     }
@@ -1664,7 +1733,7 @@ ParseNode Parser::subscript(ParseNode lhs, const Typeset::Marker& right) alloc_e
     parse_tree.addNaryChild(first);
     while(match(COMMA)) { parse_tree.addNaryChild(subExpr()); }
 
-    consume(ARGCLOSE);
+    CONSUME(ARGCLOSE);
 
     return parse_tree.finishNary(OP_SUBSCRIPT_ACCESS, selection);
 }
@@ -1678,28 +1747,28 @@ ParseNode Parser::dualscript(ParseNode lhs) alloc_except {
     switch (currentType()) {
         case TRANSPOSE:{
             advance();
-            CONSUME_ASSERT(ARGCLOSE);
+            assertMatch(ARGCLOSE);
             return parse_tree.addUnary(OP_TRANSPOSE, c, subscript(lhs, right));
         }
         case DAGGER:{
             advance();
-            CONSUME_ASSERT(ARGCLOSE);
+            assertMatch(ARGCLOSE);
             return parse_tree.addUnary(OP_DAGGER, c, subscript(lhs, right));
         }
         case MULTIPLY:{
             parse_tree.setRight(lhs, right);
             advance();
-            CONSUME_ASSERT(ARGCLOSE);
+            assertMatch(ARGCLOSE);
             return subscript(lhs, right);
         }
         case PLUS:{
             advance();
-            CONSUME_ASSERT(ARGCLOSE);
+            assertMatch(ARGCLOSE);
             return parse_tree.addUnary(OP_PSEUDO_INVERSE, c, subscript(lhs, right));
         }
         default:
             ParseNode power = expression();
-            CONSUME_ASSERT(ARGCLOSE);
+            assertMatch(ARGCLOSE);
             return parse_tree.addNode<2>(OP_POWER, c, {subscript(lhs, right), power});
     }
 }
@@ -1743,7 +1812,7 @@ ParseNode Parser::matrix() alloc_except {
     parse_tree.prepareNary();
     for(size_t i = 0; i < argc; i++){
         parse_tree.addNaryChild(expression());
-        consume(ARGCLOSE);
+        CONSUME(ARGCLOSE);
     }
 
     ParseNode m = parse_tree.finishNary(OP_MATRIX, c);
@@ -1761,7 +1830,7 @@ ParseNode Parser::cases() alloc_except {
     parse_tree.prepareNary();
     for(size_t i = 0; i < argc; i++){
         parse_tree.addNaryChild(disjunction());
-        consume(ARGCLOSE);
+        CONSUME(ARGCLOSE);
     }
 
     return parse_tree.finishNary(OP_CASES, c);
@@ -1771,7 +1840,7 @@ ParseNode Parser::squareRoot() alloc_except {
     const Typeset::Selection& c = selection();
     advance();
     ParseNode n = parse_tree.addUnary(OP_SQRT, c, expression());
-    consume(ARGCLOSE);
+    CONSUME(ARGCLOSE);
 
     return n;
 }
@@ -1780,9 +1849,9 @@ ParseNode Parser::nRoot() alloc_except {
     const Typeset::Selection& c = selection();
     advance();
     ParseNode base = expression();
-    consume(ARGCLOSE);
+    CONSUME(ARGCLOSE);
     ParseNode arg = expression();
-    consume(ARGCLOSE);
+    CONSUME(ARGCLOSE);
 
     return parse_tree.addNode<2>(OP_ROOT, c, {arg, base});
 }
@@ -1791,9 +1860,9 @@ ParseNode Parser::limit() alloc_except {
     const Typeset::Marker& left = lMark();
     advance();
     ParseNode id = isolatedIdentifier();
-    consume(ARGCLOSE);
+    CONSUME(ARGCLOSE);
     ParseNode lim = expression();
-    consume(ARGCLOSE);
+    CONSUME(ARGCLOSE);
     ParseNode expr = expression();
     const Typeset::Selection sel(left, rMarkPrev());
 
@@ -1804,7 +1873,7 @@ ParseNode Parser::indefiniteIntegral() alloc_except {
     const Typeset::Marker& left = lMark();
     advance();
     ParseNode kernel = expression();
-    consume(DOUBLESTRUCK_D);
+    CONSUME(DOUBLESTRUCK_D);
     ParseNode var = isolatedIdentifier();
     const Typeset::Selection sel(left, rMarkPrev());
 
@@ -1815,11 +1884,11 @@ ParseNode Parser::definiteIntegral() alloc_except {
     const Typeset::Marker& left = lMark();
     advance();
     ParseNode tf = expression();
-    consume(ARGCLOSE);
+    CONSUME(ARGCLOSE);
     ParseNode t0 = expression();
-    consume(ARGCLOSE);
+    CONSUME(ARGCLOSE);
     ParseNode kernel = expression();
-    consume(DOUBLESTRUCK_D);
+    CONSUME(DOUBLESTRUCK_D);
     ParseNode var = isolatedIdentifier();
     const Typeset::Selection sel(left, rMarkPrev());
 
@@ -1831,7 +1900,7 @@ ParseNode Parser::oneDim(Op type) alloc_except {
     advance();
     parsing_dims = true;
     ParseNode pn = parse_tree.addUnary(type, c, expression());
-    consume(ARGCLOSE);
+    CONSUME(ARGCLOSE);
     parsing_dims = false;
 
     return pn;
@@ -1857,7 +1926,7 @@ ParseNode Parser::trig(Op type) alloc_except {
         case TOKEN_SUPERSCRIPT:{
             advance();
             ParseNode power = expression();
-            consume(ARGCLOSE);
+            CONSUME(ARGCLOSE);
 
             ParseNode fn = parse_tree.addLeftUnary(type, left, arg());
             const Typeset::Marker& right = parse_tree.getRight(fn);
@@ -1878,7 +1947,7 @@ ParseNode Parser::log() alloc_except {
         case TOKEN_SUBSCRIPT:{
             advance();
             ParseNode base = expression();
-            consume(ARGCLOSE);
+            CONSUME(ARGCLOSE);
             ParseNode child_arg = arg();
             const Typeset::Marker& right = parse_tree.getRight(child_arg);
             Typeset::Selection c(left, right);
@@ -1893,9 +1962,9 @@ ParseNode Parser::oneArgRequireParen(Op type) alloc_except {
     Typeset::Marker start = lMark();
     advance();
     Typeset::Marker group_start = lMark();
-    consume(LEFTPAREN);
+    CONSUME(LEFTPAREN);
     ParseNode child = expression();
-    consume(RIGHTPAREN);
+    CONSUME(RIGHTPAREN);
 
     registerGrouping(group_start, rMarkPrev());
 
@@ -1912,12 +1981,12 @@ ParseNode Parser::twoArgs(Op type) alloc_except {
     const Typeset::Marker& left = lMark();
     advance();
     const Typeset::Marker& left_grouping = lMark();
-    consume(LEFTPAREN);
+    CONSUME(LEFTPAREN);
     ParseNode a = expression();
-    consume(COMMA);
+    CONSUME(COMMA);
     ParseNode b = expression();
     const Typeset::Marker& right = rMark();
-    consume(RIGHTPAREN);
+    CONSUME(RIGHTPAREN);
     registerGrouping(left_grouping, right);
     Typeset::Selection c(left, right);
 
@@ -1934,13 +2003,13 @@ ParseNode Parser::big(Op type) alloc_except {
     Typeset::Selection err_sel = selection();
     advance();
     ParseNode end = expression();
-    consume(ARGCLOSE);
+    CONSUME(ARGCLOSE);
     if(!noErrors() || !peek(IDENTIFIER)) return error(UNRECOGNIZED_SYMBOL, err_sel);
     ParseNode id = terminalAndAdvance(OP_IDENTIFIER);
     if(!match(EQUALS) && !match(LEFTARROW)) return error(UNRECOGNIZED_SYMBOL, err_sel);
     ParseNode start = expression();
     ParseNode assign = parse_tree.addNode<2>(OP_ASSIGN, {id, start});
-    consume(ARGCLOSE);
+    CONSUME(ARGCLOSE);
     ParseNode body = expression();
     const Typeset::Marker& right = rMarkPrev();
     Typeset::Selection sel(left, right);
@@ -1952,7 +2021,7 @@ ParseNode Parser::oneArgConstruct(Op type) alloc_except {
     Typeset::Selection sel = selection();
     advance();
     ParseNode child = disjunction();
-    consume(ARGCLOSE);
+    CONSUME(ARGCLOSE);
     return parse_tree.addUnary(type, sel, child);
 }
 

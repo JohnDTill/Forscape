@@ -33,6 +33,7 @@ void Module::resetOnAffected() {
 }
 
 void Module::resetOnEdit() {
+    docstring.clear();
     breakImportLinks();
     tokens.clear();
     symbols.clear();

@@ -21,6 +21,8 @@ void Scanner::scan() noexcept {
     controller.moveToStartOfDocument();
     assert(controller.atStart());
     while(!controller.atEnd()) scanToken();
+    createToken(ENDOFFILE);
+    createToken(ENDOFFILE);
 }
 
 void Scanner::scanToken() noexcept {

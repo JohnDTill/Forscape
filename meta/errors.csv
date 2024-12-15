@@ -6,7 +6,6 @@ EXPECTED_PRIMARY,,Expected value
 UNTERMINATED_STRING,,Unterminated string
 ASSIGN_EXPRESSION,,Cannot assign to expression
 TRAILING_CONSTANT,,Constant must lead implicit mult
-CONSUME,y,Unexpected token
 TRAILING_DOT,,Decimal number must have trailing digits
 LEADING_ZEROES,,Number cannot have leading zeros
 REASSIGN_CONSTANT,y,Reassigning to constant
@@ -92,3 +91,4 @@ EXPECT_CASE,,Expected switch case
 UNSUPPORTED_SWITCH_TYPE,,Switch is not supported on this type
 VALUE_NOT_DETERMINED,,Value could not be determined at compile time
 REDUNDANT_CASE,,Case value is already used
+EXPECTED_TOKEN,,
