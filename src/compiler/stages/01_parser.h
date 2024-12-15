@@ -17,9 +17,9 @@ typedef Module CodeModel;
 class Parser {
 private:
     CodeModel& code_model;
-    Code::ParseTree parse_tree;
 
 public:
+    Code::ParseTree parse_tree;
     Parser(CodeModel& code_model) noexcept;
     void parse();
 
@@ -28,7 +28,6 @@ private:
     std::vector<ParseNode> stack;
     std::vector<size_t> stack_frames;
     size_t num_tokens;
-    CodeItemType curr;
     ParseNode error_pending;
     size_t loop_depth;
     bool parsing_dims;

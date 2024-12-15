@@ -12,10 +12,10 @@ struct TextCodeModelCache {
     struct Entry {
         size_t text_start;
         size_t text_end;
-        CodeItemIndex index;
+        size_t index;
 
         Entry() noexcept = default;
-        Entry(size_t text_start, size_t text_end, CodeItemIndex index) noexcept
+        Entry(size_t text_start, size_t text_end, size_t index) noexcept
             : text_start(text_start), text_end(text_end), index(index) {}
     };
 
@@ -23,7 +23,7 @@ struct TextCodeModelCache {
 
     void clear() noexcept { entries.clear(); }
 
-    void addEntry(size_t text_start, size_t text_end, CodeItemIndex index) {
+    void addEntry(size_t text_start, size_t text_end, size_t index) {
         assert(text_end > text_start);
         assert(entries.empty() || text_start >= entries.back().text_end);
 
@@ -32,7 +32,7 @@ struct TextCodeModelCache {
 };
 
 struct ConstructCodeModelCache {
-    CodeItemIndex index = NONE;
+    size_t index = NONE;
 
     void clear() noexcept { index = NONE; }
 };

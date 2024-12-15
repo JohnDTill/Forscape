@@ -202,6 +202,8 @@ set(CODE_STAGES_FILES
 set(COMPILER_FILES
     ${CODE_STAGES_FILES}
     ${COMPILER_DIR}/forscape_code_model.h
+    ${COMPILER_DIR}/forscape_lexically_scoped_settings.cpp
+    ${COMPILER_DIR}/forscape_lexically_scoped_settings.h
     ${COMPILER_DIR}/forscape_module.cpp
     ${COMPILER_DIR}/forscape_module.h
     ${COMPILER_DIR}/forscape_parse_tree.cpp
@@ -211,11 +213,11 @@ set(COMPILER_FILES
     ${COMPILER_DIR}/forscape_token.h
     ${COMPILER_DIR}/forscape_symbol.cpp
     ${COMPILER_DIR}/forscape_symbol.h
+    ${COMPILER_DIR}/forscape_symbol_table.cpp
+    ${COMPILER_DIR}/forscape_symbol_table.h
     ${COMPILER_DIR}/typeset_code_model_cache.h
 
     # DO THIS: delete
-    ${OLD_CODE}/forscape_lexically_scoped_settings.cpp
-    ${OLD_CODE}/forscape_lexically_scoped_settings.h
     ${OLD_CODE}/forscape_program.cpp
     ${OLD_CODE}/forscape_program.h
 )

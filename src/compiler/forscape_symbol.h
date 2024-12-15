@@ -5,6 +5,17 @@
 
 namespace Forscape {
 
+typedef size_t ScopeSegmentIndex;
+typedef size_t SymbolIndex;
+typedef size_t SymbolUsageIndex;
+
+class SymbolLexicalResolver;
+namespace Code {
+    class SymbolTable;
+    class SymbolTable;
+    struct SymbolUsage;
+}
+
 struct Symbol {
     // This is used for symbol resolution. It generally points to the document source string,
     // but for scripted identifiers it points to an allocated string in an std::list<std::string>.
@@ -15,20 +26,49 @@ struct Symbol {
 
     // The contexts act as a single-linked list. The list will be traversed to find appropriate
     // info based on the scope's active context.
-    CodeItemIndex last_invocation_context_info;
+    //CodeItemIndex last_invocation_context_info;
 
     // This is only used if the symbol is a generic function
     // The contexts act as a single-linked list. Selecting a context from this list is used
     // to decide which context info is displayed. The context chosen here should be consistent
     // with the context of the parent scope, and any child scopes.
-    CodeItemIndex last_invocation_context;
-    CodeItemIndex active_invocation_context;
+    //CodeItemIndex last_invocation_context;
+    //CodeItemIndex active_invocation_context;
 
     // Double-linked list for project usages, external to the local file
     Module* prev_module = nullptr;
     size_t prev_module_index;
     Module* next_module = nullptr;
     size_t next_module_index;
+
+    private: friend SymbolLexicalResolver; friend Code::SymbolTable; //Fields for the lexical pass
+    SymbolIndex index_of_shadowed_var  DEBUG_INIT_UNITIALISED(SymbolIndex);
+    SymbolUsageIndex last_usage_index  DEBUG_INIT_UNITIALISED(SymbolUsageIndex);
+    uint16_t declaration_lexical_depth  DEBUG_INIT_UNITIALISED(uint16_t);
+    const Typeset::Selection& sel(const Code::ParseTree& parse_tree) const noexcept;
+
+public:
+    uint8_t declaration_closure_depth  DEBUG_INIT_UNITIALISED(uint8_t);
+    uint8_t use_level; //EVENTUALLY: could consolidate with is_used?
+    size_t flag  DEBUG_INIT_UNITIALISED(size_t);
+    size_t type = NONE;
+    ParseNode comment  DEBUG_INIT_UNITIALISED(ParseNode);
+    bool is_const;
+    bool is_used = false;
+    bool is_reassigned = false; //Used to determine if parameters are constant
+    bool is_closure_nested = false;
+    bool is_ewise_index = false;
+    bool is_captured_by_value = false;
+
+    Symbol() noexcept;
+    Symbol(size_t pn, size_t lexical_depth, size_t closure_depth, size_t shadowed_var, bool is_const) noexcept;
+    size_t closureIndex() const noexcept;
+    const Typeset::Selection& firstOccurence() const noexcept;
+    const Typeset::Selection& sel() const noexcept;
+    std::string str() const noexcept;
+    Code::SymbolUsage* lastUsage() const noexcept { return reinterpret_cast<Code::SymbolUsage*>(last_usage_index); }
+    Symbol* shadowedVar() const noexcept { return reinterpret_cast<Symbol*>(index_of_shadowed_var); }
+    void setShadowedVar(Symbol* sym) noexcept { index_of_shadowed_var = reinterpret_cast<size_t>(sym); }
 
     void respondToFileAffectedByEdit() noexcept;
 

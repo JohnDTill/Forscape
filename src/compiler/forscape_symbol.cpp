@@ -4,6 +4,8 @@
 
 namespace Forscape {
 
+using namespace Code;
+
 void Symbol::respondToFileAffectedByEdit() noexcept {
     invalidateLink();
     invalidateRuntimeData();
@@ -30,7 +32,42 @@ void Symbol::invalidateLink() noexcept {
 }
 
 void Symbol::invalidateRuntimeData() noexcept {
-    last_invocation_context_info = NONE;
+    // last_invocation_context_info = NONE;
+}
+
+Symbol::Symbol() noexcept
+    : declaration_lexical_depth(0) {}
+
+Symbol::Symbol(size_t pn, size_t lexical_depth, size_t closure_depth, size_t shadowed_var, bool is_const) noexcept
+    : index_of_shadowed_var(shadowed_var),
+      declaration_lexical_depth(lexical_depth),
+      declaration_closure_depth(closure_depth),
+      // DO THIS: settings
+      //use_level(Program::instance()->settings.warningLevel<WARN_UNUSED_VARIABLE>()),
+      flag(pn),
+      is_const(is_const) {}
+
+size_t Symbol::closureIndex() const noexcept {
+    assert(declaration_closure_depth != 0);
+    return declaration_closure_depth - 1;
+}
+
+const Typeset::Selection& Symbol::sel(const ParseTree& parse_tree) const noexcept {
+    return parse_tree.getSelection(flag);
+}
+
+const Typeset::Selection& Symbol::firstOccurence() const noexcept {
+    SymbolUsage* usage = lastUsage();
+    while(SymbolUsage* prev = usage->prevUsage()) usage = prev;
+    return usage->sel;
+}
+
+const Typeset::Selection& Symbol::sel() const noexcept {
+    return lastUsage()->sel;
+}
+
+std::string Symbol::str() const noexcept {
+    return sel().str();
 }
 
 }

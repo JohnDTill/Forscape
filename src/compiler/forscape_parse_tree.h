@@ -24,8 +24,6 @@ using Typeset::Selection; //EVENTUALLY: Selection may depend on environment, e.g
 
 namespace Code {
 
-struct Symbol;
-
 class ParseTree {
 public:
     FORSCAPE_AST_FIELD_CODEGEN_DECLARATIONS

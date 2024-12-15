@@ -1,0 +1,184 @@
+#include "forscape_symbol_table.h"
+
+#include "forscape_lexically_scoped_settings.h"
+#include "forscape_parse_tree.h"
+#include <algorithm>
+#include <cassert>
+#include <unordered_set>
+
+#ifndef NDEBUG
+#include <iostream>
+#endif
+
+namespace Forscape {
+
+namespace Code {
+
+#ifndef NDEBUG
+std::unordered_set<const Symbol*> SymbolTable::all_symbols;
+
+bool SymbolTable::isValidSymbolPtr(const Symbol* const ptr) noexcept {
+    return all_symbols.find(ptr) != all_symbols.cend() || ptr == nullptr;
+}
+
+SymbolTable::~SymbolTable() noexcept {
+    for(Symbol& sym : symbols) all_symbols.erase(&sym);
+}
+#endif
+
+SymbolUsage::SymbolUsage() noexcept
+    : prev_usage_index(NONE), symbol_index(NONE) {}
+
+SymbolUsage::SymbolUsage(
+        SymbolUsageIndex prev_usage_index,
+        SymbolIndex symbol_index,
+        ParseNode pn,
+        const Typeset::Selection& sel) noexcept
+    : sel(sel), prev_usage_index(prev_usage_index), symbol_index(symbol_index), pn(pn) {}
+
+ScopeSegment::ScopeSegment(
+        #ifdef FORSCAPE_USE_SCOPE_NAME
+        size_t name_start, size_t name_size,
+        #endif
+        const Typeset::Marker& start, ParseNode closure, ScopeSegmentIndex parent, ScopeSegmentIndex prev, SymbolIndex sym_begin, size_t usage_begin) noexcept
+    :
+      #ifdef FORSCAPE_USE_SCOPE_NAME
+      name_start(name_start), name_size(name_size),
+      #endif
+      start_of_selection(start), fn(closure), parent_lexical_segment_index(parent), prev_lexical_segment_index(prev), first_sym_index(sym_begin), usage_begin(usage_begin) {}
+
+bool ScopeSegment::isStartOfScope() const noexcept {
+    return prev_lexical_segment_index == NONE;
+}
+
+void SymbolTable::addSymbol(size_t pn, size_t lexical_depth, size_t closure_depth, size_t shadowed, bool is_const) alloc_except {
+    size_t comment = parse_tree.getFlag(pn);
+    if(comment == 0) comment = NONE; //EVENTUALLY: this should be initialised to NONE
+    parse_tree.setSymId(pn, symbols.size());
+    symbols.push_back(Symbol(pn, lexical_depth, closure_depth, shadowed, is_const));
+    symbols.back().comment = comment;
+    symbols.back().last_usage_index = symbol_usages.size();
+
+    symbol_usages.push_back(SymbolUsage(NONE, symbols.size()-1, pn, parse_tree.getSelection(pn)));
+}
+
+size_t SymbolTable::containingScope(const Typeset::Marker& m) const noexcept {
+    auto search_fn = [](const ScopeSegment& scope, const Typeset::Marker& m){
+        return scope.start_of_selection.precedesInclusive(m);
+    };
+    auto lookup = std::lower_bound(scope_segments.begin(), scope_segments.end(), m, search_fn);
+    return lookup - scope_segments.begin() - (lookup != scope_segments.begin());
+}
+
+const Typeset::Selection& SymbolTable::getSel(size_t sym_index) const noexcept {
+    return symbols[sym_index].sel(parse_tree);
+}
+
+void SymbolTable::reset(const Typeset::Marker& doc_start) noexcept {
+    #ifndef NDEBUG
+    for(Symbol& sym : symbols) all_symbols.erase(&sym);
+    #endif
+
+    scope_segments.clear();
+    symbols.clear();
+    symbol_usages.clear();
+    scoped_vars.clear();
+
+    #if !defined(NDEBUG) && !defined(FORSCAPE_TYPESET_HEADLESS)
+    scope_names = "Global";
+    #endif
+
+    scope_segments.push_back(ScopeSegment(SCOPE_NAME(0) SCOPE_NAME(scope_names.size()) doc_start, NONE, NONE, NONE, symbols.size(), symbol_usages.size()));
+}
+
+void SymbolTable::addScope(
+        #ifdef FORSCAPE_USE_SCOPE_NAME
+        const std::string& name,
+        #endif
+        const Typeset::Marker& start, ParseNode closure) alloc_except {
+    ScopeSegment& active_scope = scope_segments.back();
+    active_scope.usage_end = symbol_usages.size();
+    scope_segments.push_back(ScopeSegment(SCOPE_NAME(scope_names.size()) SCOPE_NAME(name.size()) start, closure, scope_segments.size()-1, NONE, symbols.size(), symbol_usages.size()));
+    #ifdef FORSCAPE_USE_SCOPE_NAME
+    scope_names += name;
+    #endif
+}
+
+void SymbolTable::closeScope(const Typeset::Marker& stop) alloc_except {
+    ScopeSegment& closed_scope = scope_segments.back();
+    closed_scope.usage_end = symbol_usages.size();
+    closed_scope.is_end_of_scope = true;
+
+    size_t prev_index = closed_scope.parent_lexical_segment_index;
+    ScopeSegment& prev_scope = scope_segments[prev_index];
+
+    scope_segments.push_back(ScopeSegment(SCOPE_NAME(prev_scope.name_start) SCOPE_NAME(prev_scope.name_size) stop, prev_scope.fn, prev_scope.parent_lexical_segment_index, prev_index, symbols.size(), symbol_usages.size()));
+}
+
+void SymbolTable::finalize() noexcept {
+    ScopeSegment& scope = scope_segments.back();
+    scope.is_end_of_scope = true;
+    scope.usage_end = symbol_usages.size();
+
+    #ifndef NDEBUG
+    for(Symbol& sym : symbols) all_symbols.insert(&sym);
+    #endif
+
+    const Symbol* const symbol_offset = symbols.data();
+    const SymbolUsage* const usage_offset = symbol_usages.data();
+    for(Symbol& sym : symbols){
+        sym.last_usage_index = reinterpret_cast<SymbolUsageIndex>(usage_offset + sym.last_usage_index);
+        sym.index_of_shadowed_var = reinterpret_cast<SymbolIndex>(symbol_offset + sym.index_of_shadowed_var);
+    }
+    for(SymbolUsage& usage : symbol_usages){
+        if(usage.prev_usage_index == NONE) usage.prev_usage_index = reinterpret_cast<SymbolUsageIndex>(nullptr);
+        else usage.prev_usage_index = reinterpret_cast<SymbolUsageIndex>(usage_offset + usage.prev_usage_index);
+
+        //EVENTUALLY: possibility of nullptr is a concession to current namespace scheme
+        if(usage.symbol_index == NONE) usage.symbol_index = reinterpret_cast<SymbolIndex>(nullptr);
+        else usage.symbol_index = reinterpret_cast<SymbolIndex>(symbol_offset + usage.symbol_index);
+
+        // DO THIS
+        //if(usage.symbol())
+        //    parse_tree.setSymbol(usage.pn, usage.symbol());
+        //else
+        //    parse_tree.setFlag(usage.pn, reinterpret_cast<size_t>(&usage));
+    }
+    for(auto& entry : lexical_map) entry.second = reinterpret_cast<SymbolIndex>(symbol_offset + entry.second);
+
+    //EVENTUALLY: this is nested alloc, but the current namespace scheme can probably be erased
+    //            Likely make this decision when implementing OOP
+    FORSCAPE_UNORDERED_MAP<ScopedVarKey, SymbolIndex, HashScopedVarKey> scoped_vars;
+    for(const auto& entry : this->scoped_vars){
+        auto key = entry.first;
+        key.symbol_index = reinterpret_cast<SymbolIndex>(symbol_offset + key.symbol_index);
+        scoped_vars[key] = reinterpret_cast<SymbolIndex>(symbol_offset + entry.second);
+    }
+    this->scoped_vars = scoped_vars;
+}
+
+#ifndef NDEBUG
+void SymbolTable::verifyIdentifier(ParseNode pn) const noexcept {
+    assert(parse_tree.getOp(pn) == OP_IDENTIFIER);
+    size_t sym_id = parse_tree.getSymId(pn);
+    assert(sym_id < symbols.size());
+    const Symbol& sym = symbols[sym_id];
+    assert(parse_tree.getSelection(pn) == sym.sel(parse_tree));
+}
+#endif
+
+void SymbolTable::resolveReference(ParseNode pn, size_t sym_id, size_t closure_depth) alloc_except {
+    assert(parse_tree.getOp(pn) == OP_IDENTIFIER);
+    Symbol& sym = symbols[sym_id];
+    parse_tree.setSymId(pn, sym_id);
+    sym.is_used = true;
+
+    sym.is_closure_nested |= sym.declaration_closure_depth && (closure_depth != sym.declaration_closure_depth);
+
+    symbol_usages.push_back(SymbolUsage(sym.last_usage_index, sym_id, pn, parse_tree.getSelection(pn)));
+    sym.last_usage_index = symbol_usages.size()-1;
+}
+
+}
+
+}
