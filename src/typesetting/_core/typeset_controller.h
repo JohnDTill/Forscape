@@ -12,9 +12,9 @@ namespace Forscape {
 
 class Module;
 class Scanner;
+class Parser;
 
 namespace Code {
-class Parser;
 class SymbolLexicalPass;
 class Interpreter;
 }
@@ -175,7 +175,7 @@ private:
 
     friend Module;
     friend Scanner;
-    friend Code::Parser;
+    friend Parser;
     friend Code::SymbolLexicalPass;
     friend Code::Interpreter;
     friend CommandLine;

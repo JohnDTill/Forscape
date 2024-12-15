@@ -1,7 +1,11 @@
 #ifndef FORSCAPE_PARSER_H
 #define FORSCAPE_PARSER_H
 
+#include "code_error_types.h"
+#include "code_parsenode_ops.h"
 #include "forscape_common.h"
+#include "forscape_parse_tree.h"
+#include "tokentypes_tokentype.h"
 #include "typeset_marker.h"
 
 namespace Forscape {
@@ -12,41 +16,54 @@ typedef Module CodeModel;
 class Parser {
 private:
     CodeModel& code_model;
+    Code::ParseTree parse_tree;
 
 public:
     Parser(CodeModel& code_model) noexcept;
     void parse();
 
-    /*
 private:
     size_t index = 0;  // The token (code item) to be processed next
     std::vector<ParseNode> stack;
     std::vector<size_t> stack_frames;
     size_t num_tokens;
     CodeItemType curr;
-    bool had_error_since_recovery = false;
+    ParseNode error_pending;
+    size_t loops;  // DO THIS: update to loop_depth
+    bool parsing_dims;
 
-    std::vector<ParseNode> stack_open;
+    ParseNode comment;
 
-    bool hasRemainingTokens() const noexcept;
-    bool atEnd() const noexcept;
-    ParseNode createNary(CodeItemType type);
-    void prepareNary();
-    void addNaryChild(ParseNode index);
-    ParseNode finishNary(ParseNode index);
-
+    TokenTypes::TokenType currentType() const noexcept;
     void advance() noexcept;
+    bool peek(TokenTypes::TokenType type) const noexcept;
+    bool lookahead(TokenTypes::TokenType type) const noexcept;
     bool match(CodeItemType type) noexcept;
-    CodeItemType error(ErrorCode code);
+    void consume(TokenTypes::TokenType type) const noexcept;  // DO THIS: delete
+    void CONSUME_ASSERT(TokenTypes::TokenType type) const noexcept;
     void skipNewlines() noexcept;
     void skipNewline() noexcept;
+    const Typeset::Selection& selection() const noexcept;
+    const Typeset::Selection& selectionPrev() const noexcept;
+    Typeset::Construct* construct() const noexcept;
+    const Typeset::Marker& lMark() const noexcept;
+    const Typeset::Marker& rMark() const noexcept;
+    const Typeset::Marker& lMarkPrev() const noexcept;
+    const Typeset::Marker& rMarkPrev() const noexcept;
+    bool inErrorState() const noexcept;
+    bool noErrors() const noexcept;  // DO THIS: delete
     void recover() noexcept;
+    ParseNode error(Code::ErrorCode error_code, const Typeset::Selection& sel, bool propogate=true);
+    ParseNode error(Code::ErrorCode error_code, bool propogate=true);
+    ParseNode makeTerminalNode(Code::Op type);
+    ParseNode terminalAndAdvance(Code::Op type);
+    ParseNode leadingComment();
 
-    void registerGrouping(ParseNode left, ParseNode right) noexcept;
+    void registerGrouping(const Typeset::Marker& left, const Typeset::Marker& right) noexcept;
+    void registerGrouping(const Typeset::Selection& sel) noexcept;
 
     ParseNode checkedStatement() alloc_except;
     ParseNode statement() alloc_except;
-
     ParseNode ifStatement() alloc_except;
     ParseNode whileStatement() alloc_except;
     ParseNode forStatement() alloc_except;
@@ -64,7 +81,6 @@ private:
     ParseNode importStatement() alloc_except;
     ParseNode fromStatement() alloc_except;
     ParseNode filename() alloc_except;
-    ParseNode namespaceStatement() alloc_except; //EVENTUALLY: namespaces don't serve much purpose with modules
     ParseNode unknownsStatement() alloc_except;
     ParseNode classStatement() alloc_except;
     ParseNode mathStatement() alloc_except;
@@ -86,14 +102,15 @@ private:
     ParseNode rightUnary() alloc_except;
     ParseNode rightUnary(ParseNode n) alloc_except;
     ParseNode primary() alloc_except;
+    ParseNode string() alloc_except;
     ParseNode braceGrouping() alloc_except;
     ParseNode parenGrouping() alloc_except;
     ParseNode paramList() alloc_except;
     ParseNode captureList() alloc_except;
-    ParseNode grouping(size_t type, CodeItemType close) alloc_except;
+    ParseNode grouping(size_t type, TokenTypes::TokenType close) alloc_except;
     ParseNode set() alloc_except;
-    //template<Op basic, Op positive, Op negative> ParseNode setWithSigns() alloc_except;
-    //ParseNode generalSet(Op op) alloc_except;
+    template<Code::Op basic, Code::Op positive, Code::Op negative> ParseNode setWithSigns() alloc_except;
+    ParseNode generalSet(Code::Op op) alloc_except;
     ParseNode integerRange() alloc_except;
     ParseNode norm() alloc_except;
     ParseNode innerProduct() alloc_except;
@@ -104,7 +121,7 @@ private:
     ParseNode param() alloc_except;
     ParseNode lambda(ParseNode params) alloc_except;
     ParseNode fraction() alloc_except;
-    //ParseNode fractionDeriv(const Typeset::Selection& c, Op type, ForscapeTokenType tt) alloc_except;
+    ParseNode fractionDeriv(const Typeset::Selection& c, Code::Op type, TokenTypes::TokenType tt) alloc_except;
     ParseNode fractionDefault(const Typeset::Selection& c) alloc_except;
     ParseNode binomial() alloc_except;
     ParseNode superscript(ParseNode lhs, Typeset::Marker left) alloc_except;
@@ -118,17 +135,16 @@ private:
     ParseNode limit() alloc_except;
     ParseNode indefiniteIntegral() alloc_except;
     ParseNode definiteIntegral() alloc_except;
-    //ParseNode oneDim(Op type) alloc_except;
-    //ParseNode twoDims(Op type) alloc_except;
-    //ParseNode trig(Op type) alloc_except;
+    ParseNode oneDim(Code::Op type) alloc_except;
+    ParseNode twoDims(Code::Op type) alloc_except;
+    ParseNode trig(Code::Op type) alloc_except;
     ParseNode log() alloc_except;
-    //ParseNode oneArgRequireParen(Op type) alloc_except;
-    //ParseNode oneArg(Op type) alloc_except;
-    //ParseNode twoArgs(Op type) alloc_except;
-    //ParseNode arg() alloc_except;
-    //ParseNode big(Op type) alloc_except;
-    //ParseNode oneArgConstruct(Op type) alloc_except;
-    */
+    ParseNode oneArgRequireParen(Code::Op type) alloc_except;
+    ParseNode oneArg(Code::Op type) alloc_except;
+    ParseNode twoArgs(Code::Op type) alloc_except;
+    ParseNode arg() alloc_except;
+    ParseNode big(Code::Op type) alloc_except;
+    ParseNode oneArgConstruct(Code::Op type) alloc_except;
 };
 
 }

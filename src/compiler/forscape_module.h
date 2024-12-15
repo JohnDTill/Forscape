@@ -31,10 +31,10 @@ private:
     // Errors
     struct Error {
         Typeset::Selection sel;
-        ErrorCode code;
+        Code::ErrorCode code;
         size_t flag = NONE;
 
-        Error(const Typeset::Selection& sel, ErrorCode code) noexcept
+        Error(const Typeset::Selection& sel, Code::ErrorCode code) noexcept
             : sel(sel), code(code) {}
     };
     std::vector<Error> errors;
@@ -75,11 +75,14 @@ private:
     void linkTextToToken(const Typeset::Selection& sel) const;
 
     // Create an access point on the selected construct to a token
-    void linkConstructToToken(const Typeset::Selection& sel) const;
+    void linkConstructToToken(const Typeset::Selection& sel);
 
     // Report an error
-    void error(const Typeset::Selection& sel, ErrorCode code);
-    void error(const Typeset::Marker& marker, ErrorCode code);
+    void error(const Typeset::Selection& sel, Code::ErrorCode code);
+    void error(const Typeset::Marker& marker, Code::ErrorCode code);
+
+    // Register a comma separated number
+    void registerCommaSeparatedNumber(const Typeset::Selection& sel);
 
     friend Project;
     friend Symbol;

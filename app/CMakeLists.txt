@@ -77,6 +77,8 @@ else()
 endif()
 
 set(GEN_FILES
+    ${GEN}/code_ast_fields.cpp
+    ${GEN}/code_ast_fields.h
     ${GEN}/code_error_types.h
     ${GEN}/code_parsenode_ops.h
     ${GEN}/code_settings_constants.cpp
@@ -202,6 +204,8 @@ set(COMPILER_FILES
     ${COMPILER_DIR}/forscape_code_model.h
     ${COMPILER_DIR}/forscape_module.cpp
     ${COMPILER_DIR}/forscape_module.h
+    ${COMPILER_DIR}/forscape_parse_tree.cpp
+    ${COMPILER_DIR}/forscape_parse_tree.h
     ${COMPILER_DIR}/forscape_project.cpp
     ${COMPILER_DIR}/forscape_project.h
     ${COMPILER_DIR}/forscape_token.h

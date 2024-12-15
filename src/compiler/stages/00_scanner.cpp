@@ -31,6 +31,7 @@ void Scanner::scanToken() noexcept {
         FORSCAPE_SCANNER_CASES
         case SCANNER_NUMBER_END_CONSTRUCT: close(); break;
         case '\n': newline(); break;
+        case '.': period(); break;
         case '\0': break;
         default: unrecognizedSymbol();
     }
@@ -62,8 +63,49 @@ void Scanner::createToken(TokenType type) noexcept {
 }
 
 void Scanner::scanNumber() noexcept {
+    TokenType type = INTEGER;
     controller.selectToNumberEnd();
-    createToken(INTEGER);
+
+    code_model.registerCommaSeparatedNumber(controller.selection());
+
+    if(controller.notAtTextEnd() && controller.charRight() == '.'){
+        controller.selectNextChar();
+        controller.selectToNumberEnd();
+        type = DECIMAL;
+    }
+
+    checkForScientificNotation(type);
+}
+
+void Scanner::checkForScientificNotation(TokenTypes::TokenType type) {
+    if(controller.notAtTextEnd() && controller.charRight() == 'e'){
+        controller.selectNextChar();
+        const size_t index = controller.active.index;
+        controller.selectToNumberEnd();
+        const bool moved = (controller.active.index != index);
+        if(!moved){
+            controller.active.index = index - 1;
+        }else{
+            type = (type == DECIMAL) ? DECIMALSCIENTIFIC : INTEGERSCIENTIFIC;
+        }
+    }
+
+    createToken(type);
+}
+
+void Scanner::period() noexcept {
+    // Numbers with a leading decimal are not preferred, e.g. ".5" instead of "0.5".
+    // This is handled later with a warning.
+
+    const size_t index = controller.active.index;
+    controller.selectToNumberEnd();
+    const bool moved = (controller.active.index != index);
+
+    if(!moved){
+        createToken(PERIOD);
+    }else{
+        checkForScientificNotation(DECIMAL);
+    }
 }
 
 void Scanner::scanKeywordOrIdentifier() noexcept {
@@ -97,8 +139,8 @@ void Scanner::unrecognizedSymbol() noexcept {
 
 void Scanner::scanConstruct(TokenType type) noexcept {
     const Typeset::Selection sel = controller.selection();
-    code_model.linkConstructToToken(sel);
     code_model.tokens.push_back(Token(sel, type));
+    code_model.linkConstructToToken(sel);
     controller.consolidateToAnchor();
     controller.moveToNextChar();
 }
@@ -123,7 +165,7 @@ void Scanner::scanFilePath() noexcept {
     }
 }
 
-void Scanner::error(ErrorCode error_code) {
+void Scanner::error(Code::ErrorCode error_code) {
     createToken(SCANNER_ERROR);
     code_model.tokens.back().flag = code_model.errors.size();
     code_model.error(controller.selection(), error_code);

@@ -34,6 +34,7 @@ def main():
         return
     shutil.rmtree("../src/generated", ignore_errors=True)
     os.makedirs("../src/generated", exist_ok=True)
+    execfile('ast_fields.py')
     execfile('construct_codes.py')
     execfile('tokens.py')
     execfile('parse_nodes.py')

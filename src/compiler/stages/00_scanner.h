@@ -1,6 +1,7 @@
 #ifndef FORSCAPE_SCANNER_H
 #define FORSCAPE_SCANNER_H
 
+#include "code_error_types.h"
 #include <tokentypes_tokentype.h>
 #include "typeset_controller.h"
 
@@ -28,13 +29,15 @@ private:
     void comment() alloc_except;
     void createToken(TokenTypes::TokenType type) alloc_except;
     void scanNumber() alloc_except;
+    void checkForScientificNotation(TokenTypes::TokenType type);
+    void period() alloc_except;
     void scanKeywordOrIdentifier() alloc_except;
     void unrecognizedSymbol() alloc_except;
     void scanConstruct(TokenTypes::TokenType type) alloc_except;
     void close() alloc_except;
     void newline() alloc_except;
     void scanFilePath() alloc_except;
-    void error(ErrorCode error_code);
+    void error(Code::ErrorCode error_code);
 };
 
 }

@@ -92,16 +92,22 @@ void Module::linkTextToToken(const Typeset::Selection& sel) const {
     sel.left.text->code_model_cache.addEntry(sel.left.index, sel.right.index, tokens.size());
 }
 
-void Module::linkConstructToToken(const Typeset::Selection& sel) const {
-    sel.left.text->nextConstructAsserted()->code_model_cache.index = tokens.size();
+void Module::linkConstructToToken(const Typeset::Selection& sel) {
+    Typeset::Construct* con = sel.left.text->nextConstructAsserted();
+    con->code_model_cache.index = tokens.size() - 1;
+    tokens.back().flag = reinterpret_cast<size_t>(con);
 }
 
-void Module::error(const Typeset::Selection& sel, ErrorCode code) {
+void Module::error(const Typeset::Selection& sel, Code::ErrorCode code) {
     errors.push_back(Error(sel, code));
 }
 
-void Module::error(const Typeset::Marker& marker, ErrorCode code) {
+void Module::error(const Typeset::Marker& marker, Code::ErrorCode code) {
     error(Typeset::Selection(marker, marker), code);
+}
+
+void Module::registerCommaSeparatedNumber(const Typeset::Selection& sel) {
+    // DO THIS
 }
 
 }
