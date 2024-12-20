@@ -2,6 +2,7 @@
 
 #include "forscape_common.h"
 #include "mainwindow.h"
+#include "project_browser_file.h"
 #include "project_browser_item.h"
 #include "qt_compatability.h"
 #include <QClipboard>
@@ -12,11 +13,10 @@
 #include <QMessageBox>
 
 ProjectBrowser::ProjectBrowser(QWidget* parent, Forscape::Project& project, MainWindow& main_window)
-    : QTreeWidget(parent), project(project), main_window(main_window) {
+    : QTreeWidget(parent), layout(*this), project(project), main_window(main_window) {
     setHeaderHidden(true);
     setIndentation(10);
     setMinimumWidth(120);
-    setRootIsDecorated(false); //Hide a universal root entry, so the user has the illusion of multiple "top-level" entries
     setContextMenuPolicy(Qt::CustomContextMenu); //Needed to enable context menu
     setSelectionMode(SelectionMode::ExtendedSelection);
     setFont(QFontDatabase::font("JuliaMono", "Regular", 10));
@@ -45,14 +45,14 @@ ProjectBrowser::ProjectBrowser(QWidget* parent, Forscape::Project& project, Main
     setDragDropMode(QAbstractItemView::DragDropMode::InternalMove);
 }
 
-void ProjectBrowser::setCurrentlyViewed(Forscape::Typeset::Model* model) {
+void ProjectBrowser::setCurrentlyViewed(const Forscape::Module& module) {
     //Remove highlighting on the old item
     if(currently_viewed) currently_viewed->setFont(0, QFont());
 
-    ProjectBrowserItem* item;
-    item->setFont(0, QFontDatabase::font("JuliaMono", "Bold", 10));
-    setCurrentItem(item);
-    currently_viewed = item;
+    ProjectBrowserFile* entry = layout.getFile(module);
+    entry->setFont(0, QFontDatabase::font("JuliaMono", "Bold", 10));
+    setCurrentItem(entry);
+    currently_viewed = entry;
 }
 
 void ProjectBrowser::onItemActivated(QTreeWidgetItem* item, int) {

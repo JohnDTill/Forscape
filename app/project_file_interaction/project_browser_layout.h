@@ -5,6 +5,7 @@
 #include <filesystem>
 
 class ProjectBrowserDirectory;
+class ProjectBrowserFile;
 class ProjectBrowserItem;
 class QTreeWidget;
 class QTreeWidgetItem;
@@ -16,18 +17,24 @@ private:
     typedef QTreeWidgetItem InvisibleRoot;
     typedef union { ProjectBrowserDirectory* dir; InvisibleRoot* root; QTreeWidgetItem* either; } TreeEntry;
     FORSCAPE_UNORDERED_MAP<std::filesystem::path, TreeEntry> directories;
+    FORSCAPE_UNORDERED_MAP<Forscape::Module*, ProjectBrowserFile*> source_files;
     QTreeWidget& widget;
 
 public:
+    ProjectBrowserLayout(QTreeWidget& browser) noexcept;
+    ProjectBrowserFile* getFile(const Forscape::Module& module) const noexcept;
     void reset(Forscape::Module& main_file);
     void add(const std::vector<Forscape::Module*> modules);
 
 private:
-    void setRootPath(const std::filesystem::path& path);
+    void updateRootPath(const std::filesystem::path& path);
     const char* getRootPath() const noexcept;
-    bool isSpanningMultipleDrives();
-    void linkToAncestor(Forscape::Module& module);
-    void linkItemToExistingAncestor(ProjectBrowserItem* orphan_item, const std::filesystem::path& item_path);
+    void setSpanningMultipleDrives();
+    bool isSpanningMultipleDrives() const noexcept;
+    void discoverAncestry(const std::filesystem::path& path);
+    void linkToAncestorWithDiscovery(Forscape::Module& module);
+    void linkToExistingAncestor(ProjectBrowserItem* orphan_item, const std::filesystem::path& item_path);
+    void sortItems();
 };
 
 #endif  // PROJECT_BROWSER_LAYOUT_H

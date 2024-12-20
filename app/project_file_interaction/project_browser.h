@@ -3,6 +3,8 @@
 
 #include <QTreeWidget>
 
+#include "project_browser_layout.h"
+
 class MainWindow;
 class ProjectBrowserItem;
 namespace Forscape {
@@ -16,14 +18,15 @@ class ProjectBrowser : public QTreeWidget {
     Q_OBJECT
 
 private:
+    ProjectBrowserLayout layout;
     Forscape::Project& project;
     MainWindow& main_window;
 
-    ProjectBrowserItem* currently_viewed = nullptr; // Used to give affordance
+    ProjectBrowserFile* currently_viewed = nullptr; // Used to give affordance
 
 public:
     ProjectBrowser(QWidget* parent, Forscape::Project& project, MainWindow& main_window);
-    void setCurrentlyViewed(Forscape::Typeset::Model* model);
+    void setCurrentlyViewed(const Forscape::Module& module);
 
 private slots:
     void onItemActivated(QTreeWidgetItem* item, int column);
