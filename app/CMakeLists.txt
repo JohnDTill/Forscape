@@ -239,6 +239,8 @@ set(BROWSER_FILES
     ${BROWSER}/project_browser_file.h
     ${BROWSER}/project_browser_item.cpp
     ${BROWSER}/project_browser_item.h
+    ${BROWSER}/project_browser_layout.cpp
+    ${BROWSER}/project_browser_layout.h
 )
 
 set(APP_FILES

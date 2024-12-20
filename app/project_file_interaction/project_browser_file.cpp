@@ -3,8 +3,14 @@
 #include "forscape_module.h"
 #include "typeset_model.h"
 #include <qt_compatability.h>
+#include <QDesktopServices>
 #include <QDir>
 #include <QProcess>
+#include <QUrl>
+
+#ifndef NDEBUG
+#include <iostream>
+#endif
 
 ProjectBrowserFile::ProjectBrowserFile(QTreeWidgetItem* parent, Forscape::Module& module)
     : ProjectBrowserItem(parent), module(module) {
@@ -16,23 +22,45 @@ ProjectBrowserFile::ProjectBrowserFile(Forscape::Module& module)
     onConstruction();
 }
 
-void ProjectBrowserFile::showInExplorer() const noexcept {
-    assert(isSavedToDisk());
-    QStringList args;
-    args << "/select," << QDir::toNativeSeparators(getQPath());
-    QProcess::execute("explorer.exe", args);
+Forscape::Typeset::Model* ProjectBrowserFile::getModel() const noexcept {
+    return &module.source_file_document;
+}
+
+bool ProjectBrowserFile::isFile() const noexcept {
+    return true;
+}
+
+bool ProjectBrowserFile::isOnDisk() const noexcept {
+    return !getPath().empty();
+}
+
+bool ProjectBrowserFile::isRemoveable() const noexcept {
+    return !module.isProjectEntryPoint();
 }
 
 const std::filesystem::path& ProjectBrowserFile::getPath() const noexcept {
     return module.source_file_document.path;
 }
 
-QString ProjectBrowserFile::getQPath() const {
-    return toQString(getPath());
+void ProjectBrowserFile::showInExplorer() const noexcept {
+    assert(isOnDisk());
+    const auto path = QDir::toNativeSeparators(getQPath());
+
+    // First try to open the directory with the file highlighted
+    #ifdef Q_OS_LINUX
+    const bool running = QProcess::startDetached("nautilus", {"--select", path});
+    #elif def(Q_OS_WIN)
+    const bool running = QProcess::startDetached("explorer.exe", {"/select", path}});
+    #else
+    const bool running = false;
+    #endif
+
+    // Give up an open the directory without selecting the file
+    if(!running) QDesktopServices::openUrl(path);
 }
 
-bool ProjectBrowserFile::isSavedToDisk() const noexcept {
-    return !getPath().empty();
+QString ProjectBrowserFile::getQPath() const {
+    return toQString(getPath());
 }
 
 void ProjectBrowserFile::onConstruction() {
@@ -50,7 +78,7 @@ void ProjectBrowserFile::updateTooltip() {
 
     // DO THIS: this needs to use a typeset tooltip, so that any formatted maths will display
 
-    if(isSavedToDisk()) tooltip += getQPath();
+    if(isOnDisk()) tooltip += getQPath();
     if(!module.docstring.empty()){
         if(!tooltip.isEmpty()) tooltip += '\n';
         tooltip += toQString(module.docstring);

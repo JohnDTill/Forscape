@@ -20,6 +20,10 @@ const std::filesystem::path& Module::path() const noexcept {
     return source_file_document.path;
 }
 
+bool Module::isProjectEntryPoint() const noexcept {
+    return project.isEntryPoint(this);
+}
+
 void Module::discoverDependentModules(std::vector<Module*>& dependentModules) {
     if(identified_dependent) return;
     identified_dependent = true;

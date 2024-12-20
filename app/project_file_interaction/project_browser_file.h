@@ -6,12 +6,16 @@
 class ProjectBrowserFile : public ProjectBrowserItem {
 public:
     virtual ProjectBrowserItemType type() const noexcept override { return ProjectBrowserItemType_File; }
+    virtual QString getTypeStr() const noexcept override { return "file"; };
     ProjectBrowserFile(QTreeWidgetItem* parent, Forscape::Module& module);
     ProjectBrowserFile(Forscape::Module& module);
+    virtual bool isFile() const noexcept override;
+    virtual bool isOnDisk() const noexcept override;
+    virtual bool isRemoveable() const noexcept override;
+    virtual const std::filesystem::path& getPath() const noexcept override;
     virtual void showInExplorer() const noexcept override;
-    const std::filesystem::path& getPath() const noexcept;
+    virtual Forscape::Typeset::Model* getModel() const noexcept override;
     QString getQPath() const;
-    bool isSavedToDisk() const noexcept;
     bool deleteFile() noexcept;
 
 private:

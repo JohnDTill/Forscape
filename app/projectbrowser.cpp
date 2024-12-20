@@ -3,11 +3,13 @@
 #include "mainwindow.h"
 
 #include <forscape_project.h>
+#include <iostream>
 #include <typeset_model.h>
 #include <qt_compatability.h>
 
 #include <QAction>
 #include <QClipboard>
+#include <QDesktopServices>
 #include <QDir>
 #include <QFileIconProvider>
 #include <QFontDatabase>
@@ -296,9 +298,23 @@ void ProjectBrowser::onShowInExplorer() {
         const FileEntry& file_item = getSelectedFileEntry();
         assert(file_item.isSavedToDisk());
         args << "/select," << QDir::toNativeSeparators(toQString(file_item.path));
+        args.clear();
+        args << "xdg-open --select " << QDir::toNativeSeparators(toQString(file_item.path));
+
+        const int exit_code = QProcess::execute("nautilus", {"--select", QDir::toNativeSeparators(toQString(file_item.path))});
+
+        //QProcess::execute("nautilus", {"--select", QDir::toNativeSeparators(toQString(file_item.path))});
+
+        //QDesktopServices::openUrl(QDir::toNativeSeparators(toQString(file_item.path)));
     }else{
         const DirectoryEntry& directory_item = getSelectedDirectory();
         args << QDir::toNativeSeparators(toQString(directory_item.getPath()));
+
+        std::cout << QDir::toNativeSeparators("/home/lightcipher/Documents/GitHub/Forscape/test/interpreter_scripts/in/hello_world.π").toStdString() << std::endl;
+
+        //QProcess::execute("./xdg-select-file", {QDir::toNativeSeparators("/home/lightcipher/Documents/GitHub/Forscape/test/interpreter_scripts/in/hello_world.π")});
+        std::cout << QProcess::execute("dbus-send --session --print-reply --dest=org.freedesktop.FileManager1 --type=method_call /org/freedesktop/FileManager1 org.freedesktop.FileManager1.ShowItems array:string:\""
+            "file:///home/lightcipher/Documents/GitHub/Forscape/test/interpreter_scripts/in/hello_world.π\" string:\"\"");
     }
 
     QProcess* process = new QProcess(this);

@@ -1,9 +1,11 @@
 #include "project_browser_dir.h"
 
 #include <qt_compatability.h>
+#include <QDesktopServices>
 #include <QDir>
 #include <QFileIconProvider>
 #include <QProcess>
+#include <QUrl>
 
 ProjectBrowserDirectory::ProjectBrowserDirectory(QTreeWidgetItem* parent, const std::filesystem::path& path)
     : ProjectBrowserItem(parent), path(path) {
@@ -15,10 +17,29 @@ ProjectBrowserDirectory::ProjectBrowserDirectory(const std::filesystem::path& pa
     onConstruction();
 }
 
+bool ProjectBrowserDirectory::isFile() const noexcept {
+    return false;
+}
+
+bool ProjectBrowserDirectory::isOnDisk() const noexcept {
+    return true;
+}
+
+bool ProjectBrowserDirectory::isRemoveable() const noexcept {
+    // EVENTUALLY: this is rather inefficient
+    bool removeable = true;
+    for(int i = childCount(); i-->0;)
+        removeable &= reinterpret_cast<ProjectBrowserItem*>(child(i))->isRemoveable();
+
+    return removeable;
+}
+
+const std::filesystem::path& ProjectBrowserDirectory::getPath() const noexcept {
+    return path;
+}
+
 void ProjectBrowserDirectory::showInExplorer() const noexcept {
-    QStringList args;
-    args << QDir::toNativeSeparators(toQString(path));
-    QProcess::execute("explorer.exe", args);
+    QDesktopServices::openUrl(QDir::toNativeSeparators(toQString(path)));
 }
 
 void ProjectBrowserDirectory::onConstruction() {

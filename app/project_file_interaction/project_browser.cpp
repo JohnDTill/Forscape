@@ -1,12 +1,18 @@
 #include "project_browser.h"
 
 #include "forscape_common.h"
+#include "mainwindow.h"
 #include "project_browser_item.h"
+#include "qt_compatability.h"
+#include <QClipboard>
 #include <QFontDatabase>
+#include <QGuiApplication>
+#include <QInputDialog>
 #include <QMenu>
+#include <QMessageBox>
 
-ProjectBrowser::ProjectBrowser(QWidget* parent, Forscape::Project& project)
-    : QTreeWidget(parent), project(project){
+ProjectBrowser::ProjectBrowser(QWidget* parent, Forscape::Project& project, MainWindow& main_window)
+    : QTreeWidget(parent), project(project), main_window(main_window) {
     setHeaderHidden(true);
     setIndentation(10);
     setMinimumWidth(120);
@@ -20,6 +26,18 @@ ProjectBrowser::ProjectBrowser(QWidget* parent, Forscape::Project& project)
     connect(this, SIGNAL(customContextMenuRequested(QPoint)),
             this, SLOT(onCustomContextMenuRequested(QPoint)));
 
+    connect(action_create_file, SIGNAL(triggered(bool)), &main_window, SLOT(on_actionNew_triggered()));
+    action_create_file->setToolTip(tr("Create a new file for the project"));
+    connect(action_hide_project_browser, SIGNAL(triggered(bool)), &main_window, SLOT(hideProjectBrowser()));
+    action_hide_project_browser->setToolTip(tr("Remove the project browser from view"));
+    connect(action_open_selected_file, SIGNAL(triggered(bool)), this, SLOT(onActionOpenFile()));
+    connect(action_expand_collapse_dir, SIGNAL(triggered(bool)), this, SLOT(onActionExpandCollapseDir()));
+    connect(action_show_in_explorer, SIGNAL(triggered(bool)), this, SLOT(onActionShowInExplorer()));
+    connect(action_delete, SIGNAL(triggered(bool)), this, SLOT(onActionDelete()));
+    connect(action_rename, SIGNAL(triggered(bool)), this, SLOT(onActionRename()));
+    connect(action_copy_name, SIGNAL(triggered(bool)), this, SLOT(onActionCopyName()));
+    connect(action_copy_full_path, SIGNAL(triggered(bool)), this, SLOT(onActionCopyFullPath()));
+
     // DO THIS: whatever drag-and-drop you want to support
     setDragEnabled(true);
     viewport()->setAcceptDrops(true);
@@ -27,8 +45,21 @@ ProjectBrowser::ProjectBrowser(QWidget* parent, Forscape::Project& project)
     setDragDropMode(QAbstractItemView::DragDropMode::InternalMove);
 }
 
-void ProjectBrowser::onItemActivated(QTreeWidgetItem* item, int column) {
-    // DO THIS
+void ProjectBrowser::setCurrentlyViewed(Forscape::Typeset::Model* model) {
+    //Remove highlighting on the old item
+    if(currently_viewed) currently_viewed->setFont(0, QFont());
+
+    ProjectBrowserItem* item;
+    item->setFont(0, QFontDatabase::font("JuliaMono", "Bold", 10));
+    setCurrentItem(item);
+    currently_viewed = item;
+}
+
+void ProjectBrowser::onItemActivated(QTreeWidgetItem* item, int) {
+    assert(item != nullptr);
+    ProjectBrowserItem* entry = Forscape::debug_cast<ProjectBrowserItem*>(item);
+    if(entry->type() != ProjectBrowserItemType_File) return;
+    main_window.viewModel(entry->getModel());
 }
 
 void ProjectBrowser::onCustomContextMenuRequested(const QPoint& point) {
@@ -38,80 +69,107 @@ void ProjectBrowser::onCustomContextMenuRequested(const QPoint& point) {
     menu.setToolTipsVisible(true);
 
     QTreeWidgetItem* item = itemAt(point);
+
     if(item == nullptr){
-        /*
-        QAction* new_file = menu.addAction(tr("Add New File"));
-        new_file->setToolTip(tr("Create a new file for the project"));
-        connect(new_file, SIGNAL(triggered(bool)), main_window, SLOT(on_actionNew_triggered()));
-
-        QAction* hide = menu.addAction(tr("Hide project browser"));
-        hide->setToolTip(tr("Remove the project browser from view"));
-        connect(hide, SIGNAL(triggered(bool)), main_window, SLOT(hideProjectBrowser()));
-        */
+        menu.addAction(action_create_file);
+        menu.addAction(action_hide_project_browser);
+        return;
     }
 
-    /*else if(itemIsFile(item)){
-        //Item is file
-        FileEntry* file_item = debug_cast<FileEntry*>(item);
-        QAction* open_file = menu.addAction(tr("Open File"));
-        open_file->setToolTip(tr("Open the selected file in the editor"));
-        connect(open_file, SIGNAL(triggered(bool)), this, SLOT(onFileClicked()));
+    const bool clicked_on_selection = (selected.size() > 1) && selected.contains(item);
+    if(!clicked_on_selection) selected = {item};
+    const bool single_selection = (selected.size() == 1);
 
-        if(file_item->isSavedToDisk()){
-            QAction* show_in_explorer = menu.addAction(tr("Show in Explorer"));
-            show_in_explorer->setToolTip(tr("Show in the OS file browser"));
-            connect(show_in_explorer, SIGNAL(triggered(bool)), this, SLOT(onShowInExplorer()));
-        }
-
-        auto m = file_item->model;
-        if(m != Forscape::Program::instance()->program_entry_point){
-            QAction* delete_file = menu.addAction(tr("Delete"));
-            delete_file->setToolTip(tr("Erase this file"));
-            connect(delete_file, SIGNAL(triggered(bool)), this, SLOT(onDeleteFile()));
-        }
-
-        QAction* rename_file = menu.addAction(tr("Rename"));
-        rename_file->setToolTip(tr("Change the filename"));
-        connect(rename_file, SIGNAL(triggered(bool)), this, SLOT(onFileRenamed()));
-
-        menu.addSeparator();
-        QAction* copy_name = menu.addAction(tr("Copy file name"));
-        copy_name->setToolTip(tr("Copy the file name to the clipboard"));
-        connect(copy_name, SIGNAL(triggered(bool)), this, SLOT(onCopyFileName()));
-
-        if( file_item->isSavedToDisk() ){
-            QAction* copy_full_path = menu.addAction(tr("Copy full path"));
-            copy_full_path->setToolTip(tr("Copy the full path to the clipboard"));
-            connect(copy_full_path, SIGNAL(triggered(bool)), this, SLOT(onCopyFilePath()));
-        }
-    }else{
-        QAction* show_in_explorer = menu.addAction(tr("Show in Explorer"));
-        show_in_explorer->setToolTip(tr("Show in the OS file browser"));
-        connect(show_in_explorer, SIGNAL(triggered(bool)), this, SLOT(onShowInExplorer()));
-
-        QAction* rename_folder = menu.addAction(tr("Rename"));
-        rename_folder->setToolTip(tr("Change the directory name"));
-        connect(rename_folder, SIGNAL(triggered(bool)), this, SLOT(onDirectoryRenamed()));
-
-        QAction* expand = menu.addAction(item->isExpanded() ? tr("Collapse") : tr("Expand"));
-        connect(expand, SIGNAL(triggered(bool)), this, SLOT(expandDirectory()));
-
-        menu.addSeparator();
-        QAction* copy_name = menu.addAction(tr("Copy directory name"));
-        copy_name->setToolTip(tr("Copy the directory name to the clipboard"));
-        connect(copy_name, SIGNAL(triggered(bool)), this, SLOT(onCopyDirName()));
-
-        QAction* copy_full_path = menu.addAction(tr("Copy full path"));
-        copy_full_path->setToolTip(tr("Copy the full path to the clipboard"));
-        connect(copy_full_path, SIGNAL(triggered(bool)), this, SLOT(onCopyDirPath()));
+    bool enable_delete = true;
+    for(QTreeWidgetItem* item : selected){
+        const ProjectBrowserItem* entry = Forscape::debug_cast<ProjectBrowserItem*>(item);
+        enable_delete &= entry->isRemoveable();
     }
-    */
+
+    const ProjectBrowserItem* entry = Forscape::debug_cast<ProjectBrowserItem*>(item);
+    const QString type = clicked_on_selection ? "selected" : entry->getTypeStr();
+
+    #define ADD(action, enable, tooltip_start, tooltip_end) \
+    if(enable) { \
+        menu.addAction(action); \
+        action->setToolTip(tooltip_start " " + type + " " tooltip_end); \
+    }
+
+    ADD(action_open_selected_file, single_selection&&entry->isFile(), "Open the selected", "in the editor");
+    if(single_selection && !entry->isFile()){
+        action_expand_collapse_dir->setText(entry->isExpanded() ? tr("Collapse") : tr("Expand"));
+        menu.addAction(action_expand_collapse_dir);
+    }
+    ADD(action_show_in_explorer, single_selection&&entry->isOnDisk(), "Show", "in the OS file browser");
+    ADD(action_delete, enable_delete, "Erase", "from the project and filesystem");
+    ADD(action_rename, single_selection, "Rename", "");
+    menu.addSeparator();
+    ADD(action_copy_name, single_selection, "Copy the", "name to the clipboard");
+    ADD(action_copy_full_path, single_selection&&entry->isOnDisk(), "Copy the full", "path to the clipboard");
 
     menu.exec(mapToGlobal(point));
 }
 
-void ProjectBrowser::onShowSelectedItemInExplorer() {
+void ProjectBrowser::onActionOpenFile() {
+    onItemActivated(currentItem(), 0);
+}
+
+void ProjectBrowser::onActionExpandCollapseDir() {
+    ProjectBrowserItem* item = currentItem();
+    item->setExpanded(!item->isExpanded());
+}
+
+void ProjectBrowser::onActionShowInExplorer() {
     currentItem()->showInExplorer();
+}
+
+void ProjectBrowser::onActionDelete() {
+    // DO THIS: remove from the project and reparse the project
+    // files_in_filesystem.erase(item.path);
+    // files_in_memory.erase(item.model);
+    // main_window.removeFile(item.model);
+    currentItem()->deleteInFilesystem();
+    // main_window->reparse();
+}
+
+void ProjectBrowser::onActionRename() {
+    ProjectBrowserItem* item = currentItem();
+    const QString old_name = currentItem()->text(0);
+
+    QInputDialog dialog(this);
+    dialog.setWindowFlags(dialog.windowFlags() & ~Qt::WindowContextHelpButtonHint);
+    dialog.setWindowTitle(tr("Rename ") + item->getTypeStr() + " \"" + old_name + '"');
+    dialog.setLabelText(tr("New name:"));
+    dialog.setInputMode(QInputDialog::TextInput);
+    if(dialog.exec() != QDialog::Accepted) return;
+
+    const QString text = dialog.textValue();
+    const std::filesystem::path old_path = item->getPath();
+    std::filesystem::path new_path = old_path;
+    new_path.replace_filename(toCppString(text));
+    new_path.replace_extension(old_path.extension());
+    std::error_code rename_error;
+    std::filesystem::rename(old_path, new_path, rename_error);
+
+    if(rename_error){
+        QMessageBox messageBox;
+        messageBox.critical(nullptr, tr("Error"), tr("Failed to rename file ") + '"' + old_name + '"');
+        messageBox.setFixedSize(500,200);
+        return;
+    }
+
+    item->setText(0, text);
+    //entry.path = new_path;
+
+    //PROJECT BROWSER UPDATE: update paths in the code
+}
+
+void ProjectBrowser::onActionCopyName() {
+    QGuiApplication::clipboard()->setText(currentItem()->text(0));
+}
+
+void ProjectBrowser::onActionCopyFullPath() {
+    QGuiApplication::clipboard()->setText(toQString(currentItem()->getPath()));
 }
 
 ProjectBrowserItem* ProjectBrowser::currentItem() const {

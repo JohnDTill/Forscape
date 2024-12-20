@@ -3,9 +3,13 @@
 
 #include <QTreeWidget>
 
+class MainWindow;
 class ProjectBrowserItem;
 namespace Forscape {
 class Project;
+namespace Typeset {
+class Model;
+}
 }
 
 class ProjectBrowser : public QTreeWidget {
@@ -13,21 +17,35 @@ class ProjectBrowser : public QTreeWidget {
 
 private:
     Forscape::Project& project;
+    MainWindow& main_window;
+
+    ProjectBrowserItem* currently_viewed = nullptr; // Used to give affordance
 
 public:
-    ProjectBrowser(QWidget* parent, Forscape::Project& project);
+    ProjectBrowser(QWidget* parent, Forscape::Project& project, MainWindow& main_window);
+    void setCurrentlyViewed(Forscape::Typeset::Model* model);
 
 private slots:
     void onItemActivated(QTreeWidgetItem* item, int column);
     void onCustomContextMenuRequested(const QPoint& point);
-    void onShowSelectedItemInExplorer();
+    void onActionOpenFile();
+    void onActionExpandCollapseDir();
+    void onActionShowInExplorer();
+    void onActionDelete();
+    void onActionRename();
+    void onActionCopyName();
+    void onActionCopyFullPath();
 
 private:
-    QAction* create_file = new QAction(tr("Add new file"), this);
-    QAction* hide_project_browser = new QAction(tr("Hide project browser"), this);
-    QAction* show_in_explorer = new QAction(tr("Show in explorer"), this);
-    QAction* open_file = new QAction(tr("Open file"), this);
+    QAction* action_create_file = new QAction(tr("Add new file"), this);
+    QAction* action_hide_project_browser = new QAction(tr("Hide project browser"), this);
+    QAction* action_open_selected_file = new QAction(tr("Open file"), this);
+    QAction* action_expand_collapse_dir = new QAction(tr("Expand"), this);
+    QAction* action_show_in_explorer = new QAction(tr("Show in explorer"), this);
+    QAction* action_delete = new QAction(tr("Delete"), this);
     QAction* action_rename = new QAction(tr("Rename"), this);
+    QAction* action_copy_name = new QAction(tr("Copy name"), this);
+    QAction* action_copy_full_path = new QAction(tr("Copy full path"), this);
 
     ProjectBrowserItem* currentItem() const;
 
