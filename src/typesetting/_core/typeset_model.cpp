@@ -622,15 +622,6 @@ void Model::clearCodeModelCaches() noexcept {
 }
 #endif
 
-// DO THIS: delete
-void Model::performSemanticFormatting(){
-    if(is_output) return;
-
-    //EVENTUALLY: this should only run when a change has been made, like the layout calculations
-
-    clearCodeModelCaches();
-}
-
 void Model::premutate() noexcept {
     clearRedo();
     if(is_output) return;
@@ -638,7 +629,6 @@ void Model::premutate() noexcept {
 }
 
 void Model::postmutate(){
-    performSemanticFormatting();
     needs_update = true;
 }
 

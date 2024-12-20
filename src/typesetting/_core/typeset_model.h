@@ -89,7 +89,6 @@ public:
     size_t serialChars() const noexcept;
     Line* nearestLine(double y) const noexcept;
     void postmutate();
-    void performSemanticFormatting();
 
     static constexpr double LINE_VERTICAL_PADDING = 5;
 

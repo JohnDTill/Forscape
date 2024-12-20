@@ -451,8 +451,6 @@ void MainWindow::on_actionNew_Project_triggered() {
     active_file_path.clear();
     project_path.clear();
 
-    model->performSemanticFormatting();
-
     if(recent_projects.empty()) recent_projects.push_back(project_path);
 
     recent_projects.push_front(project_path);
@@ -477,12 +475,6 @@ void MainWindow::on_actionNew_triggered(){
 void MainWindow::hideProjectBrowser() noexcept {
     horizontal_splitter->setSizes({0, width()});
     ui->actionShow_project_browser->setChecked(false);
-}
-
-void MainWindow::reparse() {
-    editor->getModel()->performSemanticFormatting();
-    editor->updateModel();
-    onTextChanged();
 }
 
 #ifdef FORSCAPE_WORKAROUND_QT_LINUX_FILETYPE_FILTER_BUG
@@ -675,7 +667,6 @@ void MainWindow::openProject(QString path){
     const std::vector<Module*>& discovered_files = project->openProject(*model);
     project_browser->openProject(discovered_files);
     project_browser->setCurrentlyViewed(project->entryPoint());
-    model->performSemanticFormatting();
     editor->setModel(model);
 
     modified_files.clear();

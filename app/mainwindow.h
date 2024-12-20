@@ -49,7 +49,6 @@ public slots:
     void viewModel(Forscape::Typeset::Model* model);
     void on_actionNew_triggered();
     void hideProjectBrowser() noexcept;
-    void reparse();
 
 private:
     SearchDialog* search;
