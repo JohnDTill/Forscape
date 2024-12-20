@@ -36,11 +36,6 @@ private:
     Module* project_entry_point;
 
 public:
-    static QAction* action_go_to_file;
-    static Module* action_go_to_file_reference;
-    Project();
-
-public:
     void clear() noexcept;
     const std::vector<Module*>& openProject(Typeset::Model& entry_file);
     void addFiles(const std::vector<Typeset::Model*>& files);

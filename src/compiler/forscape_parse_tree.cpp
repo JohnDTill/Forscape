@@ -183,6 +183,7 @@ template<typename T> ParseNode ParseTree::addNode(Op type, const Selection& sel,
     #endif
     data.resize(data.size() + FIXED_FIELDS);
     setOp(pn, type);
+    setFlag(pn, NONE);
     setSelection(pn, sel);
     setNumArgs(pn, children.size());
 

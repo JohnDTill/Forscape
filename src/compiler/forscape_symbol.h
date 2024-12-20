@@ -42,8 +42,9 @@ struct Symbol {
     size_t next_module_index;
 
     private: friend SymbolLexicalResolver; friend Code::SymbolTable; //Fields for the lexical pass
+public:
     SymbolIndex index_of_shadowed_var  DEBUG_INIT_UNITIALISED(SymbolIndex);
-    SymbolUsageIndex last_usage_index  DEBUG_INIT_UNITIALISED(SymbolUsageIndex);
+    SymbolUsageIndex last_usage_index = NONE;
     uint16_t declaration_lexical_depth  DEBUG_INIT_UNITIALISED(uint16_t);
     const Typeset::Selection& sel(const Code::ParseTree& parse_tree) const noexcept;
 

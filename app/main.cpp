@@ -1,5 +1,6 @@
 #include "mainwindow.h"
 
+#include <forscape_code_model.h>
 #include <typeset_themes.h>
 #include <QApplication>
 #include <QFileInfo>
@@ -39,6 +40,8 @@ int main(int argc, char* argv[]){
         a.installTranslator(&translator);
 
     Forscape::Typeset::setPreset(Forscape::Typeset::PRESET_DEFAULT);
+    CodeAction::init();
+
     MainWindow w;
     if(file_supplied){
         #ifdef _MSC_VER

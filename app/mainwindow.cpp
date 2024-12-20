@@ -1,6 +1,7 @@
 #include "mainwindow.h"
 #include "./ui_mainwindow.h"
 
+#include <forscape_code_model.h>
 #include <forscape_serial.h>
 #include <forscape_project.h>
 #include <typeset_line.h>
@@ -308,7 +309,8 @@ MainWindow::MainWindow(QWidget* parent)
     connect(escape_action, SIGNAL(triggered()), this, SLOT(exitFullScreen()));
     addAction(escape_action);
 
-    connect(Project::action_go_to_file, SIGNAL(triggered(bool)), this, SLOT(onCodeModelGoToFile()));
+    // Setup code model
+    connect(&CodeAction::actionGoToFile(), SIGNAL(triggered(bool)), this, SLOT(onCodeModelGoToFile()));
 }
 
 MainWindow::~MainWindow(){
@@ -480,7 +482,7 @@ void MainWindow::hideProjectBrowser() noexcept {
 }
 
 void MainWindow::onCodeModelGoToFile() noexcept {
-    viewModel(&Project::action_go_to_file_reference->source_file_document);
+    viewModel(&CodeAction::goToFileDestination().source_file_document);
 }
 
 #ifdef FORSCAPE_WORKAROUND_QT_LINUX_FILETYPE_FILTER_BUG

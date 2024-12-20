@@ -582,6 +582,7 @@ ParseNode Parser::importStatement() alloc_except {
     advance();
 
     ParseNode file = filename();
+    code_model.tokens[index-1].pn = file;
     ParseNode alias = match(AS) ? isolatedIdentifier() : NONE;
     ParseNode import_stmt = parse_tree.addUnary(OP_IMPORT, Typeset::Selection(left, rMarkPrev()), file);
     parse_tree.setFlag(import_stmt, alias);
@@ -1505,6 +1506,7 @@ ParseNode Parser::integer() alloc_except {
 
 ParseNode Parser::identifier() alloc_except {
     ParseNode id = terminalAndAdvance(OP_IDENTIFIER);
+    code_model.tokens[index-1].flag = id;
     return identifierFollowOn(id);
 }
 
@@ -1557,6 +1559,7 @@ ParseNode Parser::identifierFollowOn(ParseNode id) alloc_except {
 ParseNode Parser::isolatedIdentifier() alloc_except {
     if(!peek(IDENTIFIER)) return error(UNRECOGNIZED_SYMBOL);
     ParseNode id = terminalAndAdvance(OP_IDENTIFIER);
+    code_model.tokens[index-1].flag = id;
     switch (currentType()) {
         case TOKEN_SUBSCRIPT:
             advance();

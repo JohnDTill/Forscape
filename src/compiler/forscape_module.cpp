@@ -1,14 +1,12 @@
 #include "forscape_module.h"
 
 #include "code_error_types.h"
+#include "forscape_code_model.h"
 #include "forscape_project.h"
 #include "forscape_symbol.h"
 #include "typeset_construct.h"
 #include "typeset_model.h"
 #include "typeset_text.h"
-
-#include <QMenu>
-#include <QTranslator>
 
 namespace Forscape {
 
@@ -37,11 +35,42 @@ void Module::populateContextMenu(QMenu& menu, size_t index) {
     const auto& token = tokens[index];
 
     switch(token.type){
-        case TokenTypes::FILEPATH:{
-            menu.addAction(Project::action_go_to_file);
-            Project::action_go_to_file_reference = reinterpret_cast<Module*>(token.flag);
+        case TokenTypes::FILEPATH:
+            CodeAction::setupGoToFile(menu, *reinterpret_cast<Module*>(token.flag));
+            break;
+        default: break;
+    }
+}
+
+void Module::populateHighlightWords(std::vector<Typeset::Selection>& highlighted, const Typeset::Marker& marker) {
+    const auto indices = marker.cacheIndices();
+    populateHighlightWords(highlighted, indices.second);
+    if(highlighted.empty()) populateHighlightWords(highlighted, indices.first);
+}
+
+void Module::populateHighlightWords(std::vector<Typeset::Selection>& highlighted, size_t index) {
+    if(index == NONE) return;
+
+    const auto& token = tokens[index];
+    switch (token.type) {
+        case TokenTypes::FILEPATH:
+            highlighted.push_back(token.sel);
+            break;
+
+        case TokenTypes::IDENTIFIER: {
+            const ParseNode pn = token.flag;
+            assert(pn != NONE);
+            const size_t symbol_index = parser.parse_tree.getFlag(pn);
+            if(symbol_index == NONE) return;
+            const Symbol& symbol = symbol_lexical_resolver.symbol_table.symbols[symbol_index];
+            for(size_t usage_index = symbol.last_usage_index; usage_index != NONE;){
+                const Code::SymbolUsage& usage = symbol_lexical_resolver.symbol_table.symbol_usages[usage_index];
+                highlighted.push_back(usage.sel);
+                usage_index = usage.prev_usage_index;
+            }
             break;
         }
+
         default: break;
     }
 }
@@ -81,7 +110,6 @@ void Module::resetOnEdit() {
 }
 
 void Module::runCompilerLocalStages() {
-    // DO THIS
     scanner.scan();
     parser.parse();
     symbol_lexical_resolver.resolve();
@@ -148,7 +176,7 @@ void Module::error(const Typeset::Marker& marker, Code::ErrorCode code) {
 }
 
 void Module::registerCommaSeparatedNumber(const Typeset::Selection& sel) {
-    // DO THIS
+    source_file_document.registerCommaSeparatedNumber(sel);
 }
 
 }

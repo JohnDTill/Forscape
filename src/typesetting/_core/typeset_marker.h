@@ -78,6 +78,9 @@ struct Marker{
     double yBot() const noexcept;
     void setToPointOf(Text* t, double setpoint);
     void setToLeftOf(Text* t, double setpoint);
+    std::pair<size_t, size_t> cacheIndices() const noexcept;
+    size_t cacheIndexLeft() const noexcept;
+    size_t cacheIndexRight() const noexcept;
     #endif
 
     #ifndef NDEBUG

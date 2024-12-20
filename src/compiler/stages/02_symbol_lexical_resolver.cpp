@@ -16,7 +16,21 @@ SymbolLexicalResolver::SymbolLexicalResolver(CodeModel& code_model) noexcept
       symbol_usages(symbol_table.symbol_usages) {}
 
 void SymbolLexicalResolver::resolve() {
-    // DO THIS
+    // Reset
+    symbol_table.reset(parse_tree.getLeft(parse_tree.root));
+    //assert(map.empty()); //Not necessarily empty due to errors
+    lexical_map.clear();
+    assert(refs.empty());
+    processed_refs.clear();
+    assert(ref_frames.empty());
+    lexical_depth = GLOBAL_DEPTH;
+    closure_depth = 0;
+    active_scope_id = 0;
+
+    // Note: symbol resolution runs DESPITE parse errors, because the editor needs it
+    if(!parse_tree.empty()) resolveBlock(parse_tree.root);
+
+    symbol_table.finalize();
 }
 
 FORSCAPE_STATIC_MAP<std::string_view, Op> SymbolLexicalResolver::predef {
@@ -841,10 +855,12 @@ void SymbolLexicalResolver::resolveScopeAccess(ParseNode pn) alloc_except {
     }
 
     //Create a usage for the RHS which will be patched later
+    /*
     ParseNode rhs = parse_tree.arg<1>(pn);
     parse_tree.setFlag(rhs, symbol_usages.size());
     parse_tree.setOp(rhs, OP_ERROR); //Proxy to prevent attempting to read this before it is validated
     symbol_usages.push_back(SymbolUsage(NONE, NONE, rhs, parse_tree.getSelection(rhs)));
+    */
 }
 
 bool SymbolLexicalResolver::defineLocalScope(ParseNode pn, bool immutable, bool warn_on_shadow) alloc_except {

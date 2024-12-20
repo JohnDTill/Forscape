@@ -123,38 +123,6 @@ void SymbolTable::finalize() noexcept {
     #ifndef NDEBUG
     for(Symbol& sym : symbols) all_symbols.insert(&sym);
     #endif
-
-    const Symbol* const symbol_offset = symbols.data();
-    const SymbolUsage* const usage_offset = symbol_usages.data();
-    for(Symbol& sym : symbols){
-        sym.last_usage_index = reinterpret_cast<SymbolUsageIndex>(usage_offset + sym.last_usage_index);
-        sym.index_of_shadowed_var = reinterpret_cast<SymbolIndex>(symbol_offset + sym.index_of_shadowed_var);
-    }
-    for(SymbolUsage& usage : symbol_usages){
-        if(usage.prev_usage_index == NONE) usage.prev_usage_index = reinterpret_cast<SymbolUsageIndex>(nullptr);
-        else usage.prev_usage_index = reinterpret_cast<SymbolUsageIndex>(usage_offset + usage.prev_usage_index);
-
-        //EVENTUALLY: possibility of nullptr is a concession to current namespace scheme
-        if(usage.symbol_index == NONE) usage.symbol_index = reinterpret_cast<SymbolIndex>(nullptr);
-        else usage.symbol_index = reinterpret_cast<SymbolIndex>(symbol_offset + usage.symbol_index);
-
-        // DO THIS
-        //if(usage.symbol())
-        //    parse_tree.setSymbol(usage.pn, usage.symbol());
-        //else
-        //    parse_tree.setFlag(usage.pn, reinterpret_cast<size_t>(&usage));
-    }
-    for(auto& entry : lexical_map) entry.second = reinterpret_cast<SymbolIndex>(symbol_offset + entry.second);
-
-    //EVENTUALLY: this is nested alloc, but the current namespace scheme can probably be erased
-    //            Likely make this decision when implementing OOP
-    FORSCAPE_UNORDERED_MAP<ScopedVarKey, SymbolIndex, HashScopedVarKey> scoped_vars;
-    for(const auto& entry : this->scoped_vars){
-        auto key = entry.first;
-        key.symbol_index = reinterpret_cast<SymbolIndex>(symbol_offset + key.symbol_index);
-        scoped_vars[key] = reinterpret_cast<SymbolIndex>(symbol_offset + entry.second);
-    }
-    this->scoped_vars = scoped_vars;
 }
 
 #ifndef NDEBUG

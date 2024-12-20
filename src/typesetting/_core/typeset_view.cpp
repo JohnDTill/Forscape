@@ -616,7 +616,9 @@ void View::stopCursorBlink() noexcept {
 void View::updateHighlightingFromCursorLocation(){
     highlighted_words.clear();
 
-    // DO THIS
+    // DO THIS - this is atrocious! Clean up the View and subclasses already
+    if(Editor* editor = dynamic_cast<Editor*>(this))
+        editor->project.getModule(model)->populateHighlightWords(highlighted_words, controller.active);
 
     update();
     updateAfterHighlightChange();

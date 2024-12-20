@@ -204,6 +204,7 @@ set(CODE_STAGES_FILES
 
 set(COMPILER_FILES
     ${CODE_STAGES_FILES}
+    ${COMPILER_DIR}/forscape_code_model.cpp
     ${COMPILER_DIR}/forscape_code_model.h
     ${COMPILER_DIR}/forscape_lexically_scoped_settings.cpp
     ${COMPILER_DIR}/forscape_lexically_scoped_settings.h

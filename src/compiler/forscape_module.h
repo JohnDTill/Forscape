@@ -56,8 +56,10 @@ public:
 
     // DO THIS: provide access to code model
     void populateContextMenu(QMenu& menu, size_t index);
+    void populateHighlightWords(std::vector<Typeset::Selection>& highlighted, const Typeset::Marker& marker);
 
 private:
+    void populateHighlightWords(std::vector<Typeset::Selection>& highlighted, size_t index);
     size_t tokenIndex(const Typeset::Marker& marker) const noexcept;
 
     // Recursively discover modules which depend on this, allowing for cyclical imports

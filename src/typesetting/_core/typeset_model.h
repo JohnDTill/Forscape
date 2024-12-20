@@ -66,6 +66,8 @@ public:
     void paintNumberCommas(Painter& painter, double xL, double yT, double xR, double yB, const Selection& sel) const;
     #endif
 
+    void registerCommaSeparatedNumber(const Selection& sel) alloc_except;
+
     #ifndef NDEBUG
     std::string parseTreeDot() const;
     #endif
@@ -122,6 +124,8 @@ private:
     void premutate() noexcept;
 
     void rename(const std::vector<Selection>& targets, const std::string& name, Controller& c);
+
+    std::vector<Typeset::Selection> comma_separated_numbers;
 };
 
 }

@@ -10,13 +10,6 @@
 
 namespace Forscape {
 
-QAction* Project::action_go_to_file = nullptr;
-Module* Project::action_go_to_file_reference = nullptr;
-
-Project::Project() {
-    Project::action_go_to_file = new QAction(QAction::tr("Go to file"));
-}
-
 void Project::clear() noexcept {
     // No need for cleanup - we can dump everything and start over
     for(auto& it : loaded_modules) delete it.second;

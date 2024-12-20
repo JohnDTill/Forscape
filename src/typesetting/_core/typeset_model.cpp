@@ -432,7 +432,6 @@ void Model::clearRedo(){
 
 void Model::undo(Controller& controller){
     if(!undo_stack.empty()){
-        clearCodeModelCaches();
         Command* cmd = undo_stack.back();
         undo_stack.pop_back();
 
@@ -460,7 +459,6 @@ void Model::undo(Controller& controller){
 
 void Model::redo(Controller& controller){
     if(!redo_stack.empty()){
-        clearCodeModelCaches();
         Command* cmd = redo_stack.back();
         redo_stack.pop_back();
 
@@ -577,7 +575,6 @@ void Model::paintGroupings(Painter& painter, const Marker& loc) const {
 }
 
 void Model::paintNumberCommas(Painter& painter, double xL, double yT, double xR, double yB, const Selection& sel) const {
-    /* DO THIS
     for(const Selection& comma_sel : comma_separated_numbers){
         Marker m = comma_sel.right;
         const size_t num_chars = m.index - comma_sel.left.index;
@@ -594,9 +591,12 @@ void Model::paintNumberCommas(Painter& painter, double xL, double yT, double xR,
             if(x < xR) painter.drawComma(x, y, sel.contains(x, y));
         }
     }
-    */
 }
 #endif
+
+void Model::registerCommaSeparatedNumber(const Selection& sel) alloc_except {
+    comma_separated_numbers.push_back(sel);
+}
 
 #ifndef NDEBUG
 std::string Model::parseTreeDot() const {
@@ -631,6 +631,7 @@ void Model::premutate() noexcept {
     clearRedo();
     if(is_output) return;
     clearCodeModelCaches();
+    comma_separated_numbers.clear();
 }
 
 void Model::postmutate(){

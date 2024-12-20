@@ -318,6 +318,22 @@ void Marker::setToLeftOf(Text* t, double setpoint) {
     index = text->charIndexLeft(setpoint);
 }
 
+std::pair<ParseNode, ParseNode> Marker::cacheIndices() const noexcept {
+    return std::make_pair(cacheIndexLeft(), cacheIndexRight());
+}
+
+ParseNode Marker::cacheIndexLeft() const noexcept {
+    if(index > 0) return text->cacheAtIndex(index-1);
+    else if(text->id > 0) return text->prevConstructAsserted()->code_model_cache.index;
+    else return NONE;
+}
+
+ParseNode Marker::cacheIndexRight() const noexcept {
+    if(index < text->numChars()) return text->cacheAtIndex(index);
+    else if(const Construct* c = text->nextConstructInPhrase()) return c->code_model_cache.index;
+    else return NONE;
+}
+
 size_t Marker::absoluteIndexInPhrase() const noexcept {
     size_t absolute_index = index;
     for(size_t i = text->id; i-->0;) absolute_index += phrase()->text(i)->numChars();
