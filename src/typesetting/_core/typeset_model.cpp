@@ -349,6 +349,10 @@ Construct* Model::constructAt(double x, double y) const noexcept {
     return nearestLine(y)->constructAt(x, y);
 }
 
+size_t Model::cacheAt(double x, double y) const noexcept {
+    return nearestLine(y)->cacheAt(x, y);
+}
+
 void Model::updateWidth() noexcept {
     width = 0;
     for(Line* l : lines) width = std::max(width, l->width);

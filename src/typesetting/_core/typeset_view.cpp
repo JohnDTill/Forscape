@@ -1,5 +1,6 @@
 #include <typeset_view.h>
 
+#include "forscape_project.h"
 #include "forscape_serial.h"
 #include "forscape_unicode.h"
 #include "qt_compatability.h"
@@ -1225,6 +1226,9 @@ void Forscape::Typeset::LineEdit::fitToContentsVertically() noexcept {
     v_scroll->setValue(0);
 }
 
+Editor::Editor(Project& project)
+    : View(), project(project) {}
+
 void Editor::clickLink(Model* model, size_t line) {
     emit goToModel(model, line);
 }
@@ -1244,6 +1248,12 @@ void Forscape::Typeset::Editor::wheelEvent(QWheelEvent* e) {
     auto old_zoom = zoom;
     View::wheelEvent(e);
     if(v_scroll_val == v_scroll->value() && old_zoom == zoom) return;
+}
+
+void Editor::populateContextMenuFromModel(QMenu& menu, double x, double y) {
+    const size_t index = model->cacheAt(x, y);
+    if(index == NONE) return;
+    project.getModule(model)->populateContextMenu(menu, index);
 }
 
 void Editor::showCommasInLargeNumbers() {

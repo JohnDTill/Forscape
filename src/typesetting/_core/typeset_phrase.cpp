@@ -279,6 +279,22 @@ Construct* Phrase::constructAt(double x, double y) const noexcept {
     else return *search;
 }
 
+size_t Phrase::cacheAt(double x, double y) const noexcept {
+    if(x < this->x || x > this->x + width || !containsY(y)) return NONE;
+
+        Text* t = textLeftOf(x);
+
+        if(t->containsX(x)){
+            if(t->containsY(y)) return t->cacheAtX(x);
+            else return NONE;
+        }else if(Construct* c = t->nextConstructInPhrase()){
+            if(c->contains(x, y)) return c->cacheAt(x, y);
+            else return NONE;
+        }else{
+            return NONE;
+        }
+}
+
 void Phrase::updateSize() noexcept {
     text(0)->updateWidth();
     width = texts[0]->getWidth();

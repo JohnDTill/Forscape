@@ -16,6 +16,8 @@ class QScrollBar;
 
 namespace Forscape {
 
+class Project;
+
 namespace Typeset {
 
 class MarkerLink;
@@ -220,8 +222,10 @@ class Editor : public View {
 
 public:
     Console* console = nullptr;
+    Project& project;
 
 public:
+    Editor(Project& project);
     void clickLink(Forscape::Typeset::Model* model, size_t line);
 
     //EVENTUALLY: define hierarchy
@@ -229,6 +233,7 @@ protected: TEST_PUBLIC
     virtual void keyPressEvent(QKeyEvent* e) override final;
     virtual void mousePressEvent(QMouseEvent* e) override;
     virtual void wheelEvent(QWheelEvent* e) override;
+    virtual void populateContextMenuFromModel(QMenu& menu, double x, double y) override;
     bool recommend_without_hint = false;
     const Typeset::Marker* filename_start = nullptr;
 

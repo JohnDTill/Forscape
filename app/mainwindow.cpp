@@ -107,7 +107,7 @@ MainWindow::MainWindow(QWidget* parent)
     horizontal_splitter->addWidget(vertical_splitter);
     setCentralWidget(horizontal_splitter);
 
-    editor = new Typeset::Editor();
+    editor = new Typeset::Editor(*project);
     setWindowTitle(NEW_SCRIPT_TITLE WINDOW_TITLE_SUFFIX);
     vertical_splitter->addWidget(editor);
 
@@ -307,6 +307,8 @@ MainWindow::MainWindow(QWidget* parent)
     escape_action->setShortcut(Qt::Key_Escape);
     connect(escape_action, SIGNAL(triggered()), this, SLOT(exitFullScreen()));
     addAction(escape_action);
+
+    connect(Project::action_go_to_file, SIGNAL(triggered(bool)), this, SLOT(onCodeModelGoToFile()));
 }
 
 MainWindow::~MainWindow(){
@@ -475,6 +477,10 @@ void MainWindow::on_actionNew_triggered(){
 void MainWindow::hideProjectBrowser() noexcept {
     horizontal_splitter->setSizes({0, width()});
     ui->actionShow_project_browser->setChecked(false);
+}
+
+void MainWindow::onCodeModelGoToFile() noexcept {
+    viewModel(&Project::action_go_to_file_reference->source_file_document);
 }
 
 #ifdef FORSCAPE_WORKAROUND_QT_LINUX_FILETYPE_FILTER_BUG

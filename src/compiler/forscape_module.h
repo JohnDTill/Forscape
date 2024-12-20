@@ -8,6 +8,8 @@
 #include "01_parser.h"
 #include "02_symbol_lexical_resolver.h"
 
+class QMenu;
+
 namespace Forscape {
 
 struct Symbol;
@@ -51,9 +53,13 @@ public:
     const std::filesystem::path& path() const noexcept;
     bool isProjectEntryPoint() const noexcept;
     bool hasUnsavedChanges() const noexcept;
+
     // DO THIS: provide access to code model
+    void populateContextMenu(QMenu& menu, size_t index);
 
 private:
+    size_t tokenIndex(const Typeset::Marker& marker) const noexcept;
+
     // Recursively discover modules which depend on this, allowing for cyclical imports
     void discoverDependentModules(std::vector<Module*>& dependentModules);
     void resetDependencyCache();

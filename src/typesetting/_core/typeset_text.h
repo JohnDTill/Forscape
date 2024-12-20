@@ -109,6 +109,8 @@ class Text {
 
         // Not used by the typeset document- solely used to let the code model cache links/info
         TextCodeModelCache code_model_cache;
+        size_t cacheAtIndex(size_t index) const noexcept;
+        size_t cacheAtX(double x) const noexcept;
         #endif
 
     private:

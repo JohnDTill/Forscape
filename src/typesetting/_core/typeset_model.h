@@ -103,6 +103,7 @@ private:
     #ifndef FORSCAPE_TYPESET_HEADLESS
     Line* nearestAbove(double y) const noexcept;
     Construct* constructAt(double x, double y) const noexcept;
+    size_t cacheAt(double x, double y) const noexcept;
     #endif
     void clearRedo();
     void remove(size_t start, size_t stop) noexcept;

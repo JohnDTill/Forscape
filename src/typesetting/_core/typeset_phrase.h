@@ -70,6 +70,7 @@ public:
     Text* textLeftOf(double x) const noexcept;
     Text* textRightOf(double x) const noexcept;
     Construct* constructAt(double x, double y) const noexcept;
+    size_t cacheAt(double x, double y) const noexcept;
     double height() const noexcept {return above_center + under_center;}
     double yBottom() const noexcept {return y + height();}
     void updateSize() noexcept;

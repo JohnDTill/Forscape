@@ -133,6 +133,15 @@ void Construct::onDoubleClick(Controller&, double, double) noexcept {
     //DO NOTHING
 }
 
+size_t Construct::cacheAt(double x, double y) const noexcept {
+    if(Subphrase* s = argAt(x, y)){
+        ParseNode pn_from_child = s->cacheAt(x, y);
+        if(pn_from_child != NONE) return pn_from_child;
+    }
+
+    return code_model_cache.index;
+}
+
 bool Construct::contains(double x, double y) const noexcept {
     return (x >= this->x) & (x <= this->x + width) & (y >= this->y) & (y <= this->y + height());
 }

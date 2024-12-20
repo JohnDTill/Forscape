@@ -5,6 +5,8 @@
 #include "forscape_module.h"
 #include <filesystem>
 
+#include <QAction>
+
 namespace Forscape {
 
 enum ImportResult {
@@ -32,6 +34,11 @@ private:
     std::vector<Module*> discovered_files;
 
     Module* project_entry_point;
+
+public:
+    static QAction* action_go_to_file;
+    static Module* action_go_to_file_reference;
+    Project();
 
 public:
     void clear() noexcept;

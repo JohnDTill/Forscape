@@ -7,6 +7,9 @@
 #include "typeset_model.h"
 #include "typeset_text.h"
 
+#include <QMenu>
+#include <QTranslator>
+
 namespace Forscape {
 
 Module::Module(Typeset::Model& source_file_document, Project& project) noexcept
@@ -26,6 +29,29 @@ bool Module::isProjectEntryPoint() const noexcept {
 
 bool Module::hasUnsavedChanges() const noexcept {
     return !source_file_document.isSavedDeepComparison();
+}
+
+void Module::populateContextMenu(QMenu& menu, size_t index) {
+    assert(index != NONE);
+
+    const auto& token = tokens[index];
+
+    switch(token.type){
+        case TokenTypes::FILEPATH:{
+            menu.addAction(Project::action_go_to_file);
+            Project::action_go_to_file_reference = reinterpret_cast<Module*>(token.flag);
+            break;
+        }
+        default: break;
+    }
+}
+
+size_t Module::tokenIndex(const Typeset::Marker& marker) const noexcept {
+    const auto& cache = marker.text->code_model_cache.entries;
+    for(const auto& entry : cache)
+        if(entry.text_end >= marker.index) return NONE;
+        else if(entry.text_start >= marker.index) return entry.index;
+    return NONE;
 }
 
 void Module::discoverDependentModules(std::vector<Module*>& dependentModules) {

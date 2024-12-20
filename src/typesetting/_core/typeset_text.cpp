@@ -543,6 +543,26 @@ bool Text::containsXInBounds(double x_test, size_t start, size_t stop) const noe
     return x_test >= xGlobal(start) && x_test <= xGlobal(stop);
 }
 
+size_t Text::cacheAtIndex(size_t index) const noexcept {
+    assert(index <= numChars());
+
+    const auto search = std::upper_bound(
+        code_model_cache.entries.begin(),
+        code_model_cache.entries.end(),
+        index,
+        [](size_t index, const auto& entry){return index < entry.text_end;}
+    );
+
+    return (search == code_model_cache.entries.end() || search->text_start > index) ?
+        NONE :
+        search->index;
+}
+
+size_t Text::cacheAtX(double x) const noexcept {
+    assert(containsX(x));
+    return cacheAtIndex( charIndexLeft(x) );
+}
+
 #endif
 
 }
