@@ -320,6 +320,56 @@ Construct* Text::prevConstructAsserted() const noexcept {
     return parent->prevConstructAsserted(this);
 }
 
+SemanticType Text::getTypeLeftOf(size_t index) const noexcept {
+    if(tags.empty() || tags.front().index > index){
+        return getTypePrev();
+    }else{
+        for(auto tag = tags.rbegin(); tag != tags.rend(); tag++)
+            if(tag->index <= index) return tag->type;
+        assert(false);
+        return SEM_DEFAULT;
+    }
+}
+
+SemanticType Text::getTypePrev() const noexcept {
+    for(Text* t = prevTextInPhrase(); t != nullptr; t = t->prevTextInPhrase()){
+        assert(t->parent == parent);
+        if(!t->tags.empty())
+            return t->tags.back().type;
+    }
+
+    return SEM_DEFAULT;
+}
+
+void Text::tag(SemanticType type, size_t start, size_t stop) alloc_except {
+    assert(std::is_sorted(tags.begin(), tags.end(), [](auto& a, auto& b){return a.index < b.index;}));
+
+    SemanticType type_after = getTypeLeftOf(stop);
+
+    auto it = std::remove_if(
+                 tags.begin(),
+                 tags.end(),
+                 [start, stop](const SemanticTag& tag) {
+                     return tag.index >= start && tag.index <= stop;
+                 }
+            );
+
+    tags.erase(it, tags.end());
+
+    assert(std::is_sorted(tags.begin(), tags.end(), [](auto& a, auto& b){return a.index < b.index;}));
+
+    it = tags.begin();
+    while(it != tags.end() && it->index < start) it++;
+    tags.insert(it, {SemanticTag(start, type), SemanticTag(stop, type_after)});
+
+    assert(std::is_sorted(tags.begin(), tags.end(), [](auto& a, auto& b){return a.index < b.index;}));
+}
+
+void Text::tagBack(SemanticType type) alloc_except {
+    assert(tags.empty() || tags.back().index != numChars());
+    tags.push_back( SemanticTag(numChars(), type) );
+}
+
 #ifndef FORSCAPE_TYPESET_HEADLESS
 double Text::aboveCenter() const noexcept {
     return ABOVE_CENTER[scriptDepth()];
@@ -391,10 +441,7 @@ void Text::paint(Painter& painter) const {
     size_t start = 0;
     double x = this->x;
     double char_width = CHARACTER_WIDTHS[scriptDepth()];
-    painter.setType(SEM_DEFAULT);
-
-    // DO THIS
-    /*
+    painter.setType(getTypeLeftOf(0));
     for(const SemanticTag& tag : tags){
         std::string_view substr(&str[start], tag.index-start);
         painter.drawText(x, y, substr);
@@ -402,8 +449,6 @@ void Text::paint(Painter& painter) const {
         start = tag.index;
         painter.setType(tag.type);
     }
-    */
-
     painter.drawText(x, y, std::string_view(&str[start], numChars()-start));
 }
 
@@ -411,9 +456,6 @@ void Text::paintUntil(Painter& painter, size_t stop) const {
     size_t start = 0;
     double x = this->x;
     double char_width = CHARACTER_WIDTHS[scriptDepth()];
-
-    // DO THIS
-    /*
     for(const SemanticTag& tag : tags){
         if(tag.index >= stop) break;
         std::string_view substr(&str[start], tag.index-start);
@@ -422,18 +464,14 @@ void Text::paintUntil(Painter& painter, size_t stop) const {
         start = tag.index;
         painter.setType(tag.type);
     }
-    */
-
     painter.drawText(x, y, std::string_view(&str[start], stop-start));
 }
 
 void Text::paintAfter(Painter& painter, size_t start) const {
     double x = this->x + xLocal(start);
-    painter.setType(SEM_DEFAULT);
+    painter.setType(getTypeLeftOf(start));
     double char_width = CHARACTER_WIDTHS[scriptDepth()];
 
-    // DO THIS
-    /*
     for(const SemanticTag& tag : tags){
         if(tag.index > start){
             std::string_view substr(&str[start], tag.index-start);
@@ -443,7 +481,6 @@ void Text::paintAfter(Painter& painter, size_t start) const {
             painter.setType(tag.type);
         }
     }
-    */
 
     painter.drawText(x, y, std::string_view(&str[start], numChars()-start));
 }
@@ -451,11 +488,9 @@ void Text::paintAfter(Painter& painter, size_t start) const {
 void Text::paintMid(Painter& painter, size_t start, size_t stop) const {
     painter.setScriptLevel(scriptDepth());
     double x = this->x + xLocal(start);
-    painter.setType(SEM_DEFAULT);
+    painter.setType(getTypeLeftOf(start));
     double char_width = CHARACTER_WIDTHS[scriptDepth()];
 
-    // DO THIS
-    /*
     for(const SemanticTag& tag : tags){
         if(tag.index > start){
             if(tag.index >= stop) break;
@@ -466,7 +501,6 @@ void Text::paintMid(Painter& painter, size_t start, size_t stop) const {
             painter.setType(tag.type);
         }
     }
-    */
 
     painter.drawText(x, y, std::string_view(&str[start], stop-start));
 }
@@ -477,8 +511,20 @@ void Text::paintGrouping(Painter& painter, size_t start) const {
 
     painter.setScriptLevel(scriptDepth());
     double x = this->x + xLocal(start);
-    painter.setType(SEM_DEFAULT);
+    painter.setType(getTypeLeftOf(start));
     double char_width = CHARACTER_WIDTHS[scriptDepth()];
+
+    for(const SemanticTag& tag : tags){
+        if(tag.index > start){
+            if(tag.index >= stop) break;
+            std::string_view substr(&str[start], tag.index-start);
+            double width = char_width * countGraphemes(substr);
+            painter.drawHighlightedGrouping(x, y, width, substr);
+            x += width;
+            start = tag.index;
+            painter.setType(tag.type);
+        }
+    }
 
     std::string_view substr(&str[start], stop-start);
     double width = char_width * countGraphemes(substr);

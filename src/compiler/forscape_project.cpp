@@ -85,7 +85,12 @@ void Project::reparse(const std::vector<Module*>& edited_modules) {
     for(Module* edited_module : edited_modules) edited_module->resetOnEdit();
 
     // Reparse edited modules
+    const size_t discovered_before_reparse = discovered_files.size();
     for(Module* edited_module : edited_modules) edited_module->runCompilerLocalStages();
+
+    // Parse discovered files (this can grow while iterating)
+    for(size_t i = discovered_before_reparse; i < discovered_files.size(); i++)
+        discovered_files[i]->runCompilerLocalStages();
 
     // Repeat module reference resolution
     for(Module* affected_module : dependent_modules) affected_module->runExternalReferenceResolution();

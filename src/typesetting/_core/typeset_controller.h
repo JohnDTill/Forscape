@@ -172,6 +172,14 @@ private:
     void selectToPathEnd() noexcept;
     std::string_view selectedFlatText() const noexcept;
     Controller(const Controller& lhs, const Controller& rhs);
+    void formatBasicIdentifier() const noexcept;
+    void formatComment() const noexcept;
+    void formatKeyword() const noexcept;
+    void formatNumber() const noexcept;
+    void formatMutableId() const noexcept;
+    void formatString() const noexcept;
+    void format(SemanticType type) const noexcept;
+    void formatSimple(SemanticType type) const noexcept;
 
     friend Module;
     friend Scanner;

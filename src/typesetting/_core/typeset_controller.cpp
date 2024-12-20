@@ -930,6 +930,43 @@ std::string_view Controller::selectedFlatText() const noexcept {
 Controller::Controller(const Controller& lhs, const Controller& rhs)
     : active(rhs.active), anchor(lhs.anchor) {}
 
+void Controller::formatBasicIdentifier() const noexcept {
+    formatSimple(SEM_ID);
+}
+
+void Controller::formatComment() const noexcept {
+    formatSimple(SEM_COMMENT);
+}
+
+void Controller::formatKeyword() const noexcept {
+    formatSimple(SEM_KEYWORD);
+}
+
+void Controller::formatNumber() const noexcept {
+    active.text->tag(SEM_NUMBER, anchor.index, active.index);
+}
+
+void Controller::formatMutableId() const noexcept {
+    active.text->tag(SEM_ID_FUN_IMPURE, anchor.index, active.index);
+}
+
+void Controller::formatString() const noexcept {
+    formatSimple(SEM_STRING);
+}
+
+void Controller::format(SemanticType type) const noexcept {
+    active.text->tag(type, anchor.index, active.index);
+}
+
+void Controller::formatSimple(SemanticType type) const noexcept {
+    if(!anchor.text->tags.empty() && anchor.text->tags.back().index == anchor.index)
+        anchor.text->tags.back().type = type;
+    else
+        anchor.text->tags.push_back( SemanticTag(anchor.index, type) );
+
+    active.text->tags.push_back( SemanticTag(active.index, SEM_DEFAULT) );
+}
+
 }
 
 }

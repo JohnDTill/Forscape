@@ -46,7 +46,9 @@ void Scanner::scanToken() noexcept {
 }
 
 void Scanner::scanString() noexcept {
-    if(controller.selectToStringEnd()) createToken(STRING);
+    const bool terminated = controller.selectToStringEnd();
+    controller.formatString();
+    if(terminated) createToken(STRING);
     else error(Code::UNTERMINATED_STRING);
 }
 
@@ -57,6 +59,7 @@ void Scanner::forwardSlash() noexcept {
 
 void Scanner::comment() noexcept {
     controller.selectEndOfLine();
+    controller.formatComment();
     createToken(COMMENT);
 
     // The comment token includes any newline; comment is a terminator
@@ -98,6 +101,7 @@ void Scanner::checkForScientificNotation(TokenTypes::TokenType type) {
         }
     }
 
+    controller.formatNumber();
     createToken(type);
 }
 
@@ -121,9 +125,11 @@ void Scanner::scanKeywordOrIdentifier() noexcept {
 
     auto lookup = keywords.find(controller.selectedFlatText());
     if(lookup == keywords.end()){
+        controller.formatBasicIdentifier();
         createToken(IDENTIFIER);
     }else{
         TokenType type = lookup->second;
+        controller.formatKeyword();
         createToken(type);
 
         //Handle special scanning for file paths here
@@ -133,8 +139,10 @@ void Scanner::scanKeywordOrIdentifier() noexcept {
             scanFilePath();
             controller.skipWhitespace();
             controller.selectToIdentifierEnd();
-            if(controller.selection().strView() == "import")
+            if(controller.selection().strView() == "import"){
+                controller.formatKeyword();
                 createToken(IMPORT);
+            }
         }
     }
 }
@@ -167,6 +175,7 @@ void Scanner::scanFilePath() noexcept {
     controller.skipWhitespace();
     controller.selectToPathEnd();
     if(Module* module = code_model.import(controller.selection())){
+        controller.formatSimple(SEM_FILE);
         createToken(FILEPATH);
         code_model.tokens.back().flag = reinterpret_cast<size_t>(module);
     }else{

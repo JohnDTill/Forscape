@@ -234,6 +234,9 @@ std::string View::toSerial() const alloc_except {
 }
 
 void View::fullUpdate() {
+    emit textChanged();
+    qApp->processEvents();
+
     updateModel();
     handleResize();
     updateHighlightingFromCursorLocation();
@@ -243,8 +246,6 @@ void View::fullUpdate() {
 
     v_scroll->update();
     qApp->processEvents();
-
-    emit textChanged();
 }
 
 Model* View::getModel() const noexcept {

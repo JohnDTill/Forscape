@@ -606,6 +606,7 @@ void Model::clearCodeModelCaches() noexcept {
     // Traverse the document, clearing all code model caches
     Text* t = firstText();
     for(;;){
+        t->tags.clear();
         t->code_model_cache.clear();
         if(Construct* c = t->nextConstructInPhrase()){
             c->code_model_cache.clear();

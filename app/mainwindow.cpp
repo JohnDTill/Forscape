@@ -918,6 +918,7 @@ void MainWindow::onTextChanged(){
     ui->actionSave->setEnabled(saveable);
 
     // DO THIS: code update
+    project->reparse({project->getModule(model)});
     project_browser->updateAppearance();
 
     if(changed_from_save) modified_files.insert(model);

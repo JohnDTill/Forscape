@@ -76,6 +76,12 @@ class Text {
 
         size_t id;
 
+        SemanticType getTypeLeftOf(size_t index) const noexcept;
+        SemanticType getTypePrev() const noexcept;
+        void tag(SemanticType type, size_t start, size_t stop) alloc_except;
+        void tagBack(SemanticType type) alloc_except;
+        std::vector<SemanticTag> tags;
+
         #ifndef FORSCAPE_TYPESET_HEADLESS
         double aboveCenter() const noexcept;
         double underCenter() const noexcept;
