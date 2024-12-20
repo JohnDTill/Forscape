@@ -23,12 +23,13 @@ private:
 public:
     ProjectBrowserLayout(QTreeWidget& browser) noexcept;
     ProjectBrowserFile* getFile(const Forscape::Module& module) const noexcept;
-    void reset(Forscape::Module& main_file);
-    void add(const std::vector<Forscape::Module*> modules);
+    void reset(const std::vector<Forscape::Module*>& modules);
+    void add(const std::vector<Forscape::Module*>& modules);
+    void indicateSaveState() const;
 
 private:
     void updateRootPath(const std::filesystem::path& path);
-    const char* getRootPath() const noexcept;
+    std::filesystem::path getRootPath() const noexcept;
     void setSpanningMultipleDrives();
     bool isSpanningMultipleDrives() const noexcept;
     void discoverAncestry(const std::filesystem::path& path);

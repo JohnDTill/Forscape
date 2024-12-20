@@ -29,7 +29,7 @@
 
 #include "mathtoolbar.h"
 #include "preferences.h"
-#include "projectbrowser.h"
+#include "project_browser.h"
 #include "searchdialog.h"
 #include "splitter.h"
 #include "symboltreeview.h"
@@ -95,7 +95,7 @@ MainWindow::MainWindow(QWidget* parent)
     external_change_timer->start(CHANGE_CHECK_PERIOD_MS);
 
     horizontal_splitter = new Splitter(Qt::Horizontal, this);
-    project_browser = new ProjectBrowser(horizontal_splitter, this, project);
+    project_browser = new ProjectBrowser(horizontal_splitter, *project, *this);
 
     ui->actionGoBack->setIcon(QIcon(":/fonts/arrow_back.svg"));
     ui->actionGoForward->setIcon(QIcon(":/fonts/arrow_forward.svg"));
@@ -332,6 +332,10 @@ MainWindow::~MainWindow(){
     #endif
 }
 
+Module& MainWindow::viewedModule() const noexcept {
+    return *project->getModule(editor->getModel());
+}
+
 void MainWindow::loadGeometry(){
     if(settings.contains(WINDOW_STATE)){
         auto win_state = settings.value(WINDOW_STATE).toList();
@@ -430,7 +434,6 @@ void MainWindow::on_actionNew_Project_triggered() {
     if(promptForUnsavedChanges("changing project")) return;
 
     modified_files.clear();
-    project_browser->clear();
 
     ui->actionSave->setEnabled(false);
     ui->actionSave_All->setEnabled(false);
@@ -440,14 +443,15 @@ void MainWindow::on_actionNew_Project_triggered() {
 
     resetViewJumpPointElements();
     Typeset::Model* model = Typeset::Model::fromSerial("");
-    project->newProject(model);
+    editor->setModel(model);
+    const std::vector<Module*>& discovered = project->openProject(*model);
+    project_browser->openProject(discovered);
+    project_browser->setCurrentlyViewed(project->entryPoint());
     setWindowTitle(NEW_SCRIPT_TITLE WINDOW_TITLE_SUFFIX);
     active_file_path.clear();
     project_path.clear();
 
     model->performSemanticFormatting();
-    editor->setModel(model);
-    project_browser->populateWithNewProject(model);
 
     if(recent_projects.empty()) recent_projects.push_back(project_path);
 
@@ -461,10 +465,11 @@ void MainWindow::on_actionNew_Project_triggered() {
 void MainWindow::on_actionNew_triggered(){
     if(!editor->isEnabled()) return;
     Typeset::Model* model = Typeset::Model::fromSerial("");
-    project->addFileNotOnDisk(model);
+    Module& module = project->addFileNotOnDisk(*model);
+    project_browser->addFiles({&module});
+    project_browser->setCurrentlyViewed(module);
     setWindowTitle(NEW_SCRIPT_TITLE WINDOW_TITLE_SUFFIX);
     active_file_path.clear();
-    project_browser->addUnsavedFile(model);
 
     viewModel(model, 0);
 }
@@ -618,10 +623,11 @@ bool MainWindow::saveAs(QString path, Forscape::Typeset::Model* saved_model) {
     out.flush();
     settings.setValue(LAST_DIRECTORY, QFileInfo(path).absoluteDir().absolutePath());
 
-    //Re-jig the project browser
+    // Re-jig the project browser
     std::filesystem::path std_path = std::filesystem::canonical(toCppPath(active_file_path));
     saved_model->write_time = std::filesystem::file_time_type::clock::now();
-    project_browser->saveModel(saved_model, std_path);
+    // DO THIS: project browser
+    // project_browser->saveModel(saved_model, std_path);
 
     updateRecentProjectsFromCurrent();
 
@@ -666,12 +672,13 @@ void MainWindow::openProject(QString path){
     Typeset::Model* model = Typeset::Model::fromSerial(src);
     std_path = std::filesystem::canonical(std_path);
     model->path = std_path;
-    Module* module = project->openProject(model);
+    const std::vector<Module*>& discovered_files = project->openProject(*model);
+    project_browser->openProject(discovered_files);
+    project_browser->setCurrentlyViewed(project->entryPoint());
     model->performSemanticFormatting();
     editor->setModel(model);
 
     modified_files.clear();
-    project_browser->setProject(model);
 
     setWindowTitle(QFile(path).fileName() + WINDOW_TITLE_SUFFIX);
     settings.setValue(PROJECT_ROOT_FILE, path);
@@ -727,7 +734,7 @@ QString MainWindow::getLastDir(){
 void MainWindow::setEditorToModelAndLine(Forscape::Typeset::Model* model, size_t line){
     editor->setModel(model);
     editor->goToLine(line);
-    project_browser->setCurrentlyViewed(model);
+    project_browser->updateAppearance();
 
     if(search->isVisible()) search->updateSelection();
 }
@@ -919,7 +926,8 @@ void MainWindow::onTextChanged(){
 
     ui->actionSave->setEnabled(saveable);
 
-    project_browser->updateProjectBrowser();
+    // DO THIS: code update
+    project_browser->updateAppearance();
 
     if(changed_from_save) modified_files.insert(model);
     else modified_files.erase(model);
@@ -1146,7 +1154,7 @@ void MainWindow::viewModel(Forscape::Typeset::Model* model, size_t line) {
     viewing_index = viewing_chain.size()-1;
     setEditorToModelAndLine(model, line);
     updateViewJumpPointElements();
-    project_browser->setCurrentlyViewed(model);
+    project_browser->updateAppearance();
 }
 
 void MainWindow::viewModel(Forscape::Typeset::Model* model) {

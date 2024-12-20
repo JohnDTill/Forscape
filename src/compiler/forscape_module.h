@@ -50,6 +50,7 @@ public:
     Module(Typeset::Model& source_file_document, Project& project) noexcept;
     const std::filesystem::path& path() const noexcept;
     bool isProjectEntryPoint() const noexcept;
+    bool hasUnsavedChanges() const noexcept;
     // DO THIS: provide access to code model
 
 private:

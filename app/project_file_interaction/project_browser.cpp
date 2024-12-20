@@ -6,18 +6,24 @@
 #include "project_browser_item.h"
 #include "qt_compatability.h"
 #include <QClipboard>
+#include <QFocusEvent>
 #include <QFontDatabase>
 #include <QGuiApplication>
 #include <QInputDialog>
 #include <QMenu>
 #include <QMessageBox>
 
+#ifndef NDEBUG
+#include <iostream>
+#include <QDebug>
+#endif
+
 ProjectBrowser::ProjectBrowser(QWidget* parent, Forscape::Project& project, MainWindow& main_window)
     : QTreeWidget(parent), layout(*this), project(project), main_window(main_window) {
     setHeaderHidden(true);
     setIndentation(10);
     setMinimumWidth(120);
-    setContextMenuPolicy(Qt::CustomContextMenu); //Needed to enable context menu
+    setContextMenuPolicy(Qt::CustomContextMenu); // Needed to enable context menu
     setSelectionMode(SelectionMode::ExtendedSelection);
     setFont(QFontDatabase::font("JuliaMono", "Regular", 10));
 
@@ -45,14 +51,27 @@ ProjectBrowser::ProjectBrowser(QWidget* parent, Forscape::Project& project, Main
     setDragDropMode(QAbstractItemView::DragDropMode::InternalMove);
 }
 
+void ProjectBrowser::openProject(const std::vector<Forscape::Module*>& modules) {
+    layout.reset(modules);
+    currently_viewed = nullptr;
+}
+
+void ProjectBrowser::addFiles(const std::vector<Forscape::Module*>& modules) {
+    layout.add(modules);
+}
+
 void ProjectBrowser::setCurrentlyViewed(const Forscape::Module& module) {
     //Remove highlighting on the old item
     if(currently_viewed) currently_viewed->setFont(0, QFont());
 
     ProjectBrowserFile* entry = layout.getFile(module);
     entry->setFont(0, QFontDatabase::font("JuliaMono", "Bold", 10));
-    setCurrentItem(entry);
     currently_viewed = entry;
+}
+
+void ProjectBrowser::updateAppearance() {
+    layout.indicateSaveState();
+    setCurrentlyViewed(main_window.viewedModule());
 }
 
 void ProjectBrowser::onItemActivated(QTreeWidgetItem* item, int) {
@@ -73,11 +92,15 @@ void ProjectBrowser::onCustomContextMenuRequested(const QPoint& point) {
     if(item == nullptr){
         menu.addAction(action_create_file);
         menu.addAction(action_hide_project_browser);
+        menu.exec(mapToGlobal(point));
         return;
     }
 
     const bool clicked_on_selection = (selected.size() > 1) && selected.contains(item);
-    if(!clicked_on_selection) selected = {item};
+    if(!clicked_on_selection){
+        selected = {item};
+        setCurrentItem(item);
+    }
     const bool single_selection = (selected.size() == 1);
 
     bool enable_delete = true;
@@ -101,7 +124,9 @@ void ProjectBrowser::onCustomContextMenuRequested(const QPoint& point) {
         menu.addAction(action_expand_collapse_dir);
     }
     ADD(action_show_in_explorer, single_selection&&entry->isOnDisk(), "Show", "in the OS file browser");
-    ADD(action_delete, enable_delete, "Erase", "from the project and filesystem");
+    ADD(action_delete, true, "Erase", "from the project and filesystem");
+    action_delete->setEnabled(enable_delete);
+    if(!enable_delete) action_delete->setToolTip("Project entry point cannot be deleted");
     ADD(action_rename, single_selection, "Rename", "");
     menu.addSeparator();
     ADD(action_copy_name, single_selection, "Copy the", "name to the clipboard");
@@ -134,11 +159,12 @@ void ProjectBrowser::onActionDelete() {
 
 void ProjectBrowser::onActionRename() {
     ProjectBrowserItem* item = currentItem();
+    const QString type_str = item->getTypeStr();
     const QString old_name = currentItem()->text(0);
 
     QInputDialog dialog(this);
     dialog.setWindowFlags(dialog.windowFlags() & ~Qt::WindowContextHelpButtonHint);
-    dialog.setWindowTitle(tr("Rename ") + item->getTypeStr() + " \"" + old_name + '"');
+    dialog.setWindowTitle(tr("Rename ") + type_str + " \"" + old_name + '"');
     dialog.setLabelText(tr("New name:"));
     dialog.setInputMode(QInputDialog::TextInput);
     if(dialog.exec() != QDialog::Accepted) return;
@@ -153,12 +179,13 @@ void ProjectBrowser::onActionRename() {
 
     if(rename_error){
         QMessageBox messageBox;
-        messageBox.critical(nullptr, tr("Error"), tr("Failed to rename file ") + '"' + old_name + '"');
+        messageBox.critical(nullptr, tr("Error"), tr("Failed to rename ") + type_str + '"' + old_name + '"');
         messageBox.setFixedSize(500,200);
         return;
     }
 
     item->setText(0, text);
+    // DO THIS: all the updates for layout, model.path variables, project, source file import statements, reparse
     //entry.path = new_path;
 
     //PROJECT BROWSER UPDATE: update paths in the code
@@ -170,6 +197,12 @@ void ProjectBrowser::onActionCopyName() {
 
 void ProjectBrowser::onActionCopyFullPath() {
     QGuiApplication::clipboard()->setText(toQString(currentItem()->getPath()));
+}
+
+void ProjectBrowser::focusOutEvent(QFocusEvent* event) {
+    QTreeWidget::focusOutEvent(event);
+    if(event->reason() != Qt::FocusReason::PopupFocusReason)
+        clearSelection();
 }
 
 ProjectBrowserItem* ProjectBrowser::currentItem() const {

@@ -15,19 +15,23 @@ void Project::clear() noexcept {
     for(auto& it : loaded_modules) delete it.second;
     loaded_modules.clear();
     modules_not_on_disk.clear();
+    discovered_files.clear();
 }
 
-Module* Project::openProject(Typeset::Model* entry_file) {
+const std::vector<Module*>& Project::openProject(Typeset::Model& entry_file) {
     clear();
-    project_entry_point = new Module(*entry_file, *this);
-    assert(!entry_file->path.empty());
-    assert(std::filesystem::canonical(entry_file->path) == entry_file->path);
-    loaded_modules[entry_file->path] = project_entry_point;
-    // Don't update discovered file list
+    project_entry_point = new Module(entry_file, *this);
+    if(entry_file.isSavedToDisk()){
+        assert(std::filesystem::canonical(entry_file.path) == entry_file.path);
+        loaded_modules[entry_file.path] = project_entry_point;
+    }else{
+        modules_not_on_disk.insert({&entry_file, project_entry_point});
+    }
 
+    discovered_files.push_back(project_entry_point);
     reparse({project_entry_point});
 
-    return project_entry_point;
+    return discovered_files;
 }
 
 void Project::addFiles(const std::vector<Typeset::Model*>& files) {
@@ -49,17 +53,12 @@ void Project::addFiles(const std::vector<Typeset::Model*>& files) {
     if(!new_modules.empty()) reparse(new_modules);
 }
 
-void Project::addFileNotOnDisk(Typeset::Model* model) {
-    Module* module = new Module(*model, *this);
-    assert(modules_not_on_disk.find(model) == modules_not_on_disk.end());
-    modules_not_on_disk.insert({model, module});
-}
+Module& Project::addFileNotOnDisk(Typeset::Model& model) {
+    Module* module = new Module(model, *this);
+    assert(modules_not_on_disk.find(&model) == modules_not_on_disk.end());
+    modules_not_on_disk.insert({&model, module});
 
-void Project::newProject(Typeset::Model* model) {
-    clear();
-    Module* module = new Module(*model, *this);
-    modules_not_on_disk.insert({model, module});
-    project_entry_point = module;
+    return *module;
 }
 
 void Project::processSavedModel(Typeset::Model* model) {
@@ -160,6 +159,18 @@ bool Project::isEntryPoint(const Module* module) const noexcept {
 
 const Module& Project::entryPoint() const noexcept {
     return *project_entry_point;
+}
+
+Module* Project::getModule(const std::filesystem::path& path) const noexcept {
+    assert(!path.empty());
+    const auto it = loaded_modules.find(path);
+    return (it == loaded_modules.end()) ? nullptr : it->second;
+}
+
+Module* Project::getModule(Typeset::Model* model) const noexcept {
+    if(model->isSavedToDisk()) return getModule(model->path);
+    assert(modules_not_on_disk.find(model) != modules_not_on_disk.end());
+    return modules_not_on_disk.find(model)->second;
 }
 
 std::vector<Module*> Project::identifyDependentModules(const std::vector<Module*>& edited_modules) const {

@@ -63,14 +63,19 @@ QString ProjectBrowserFile::getQPath() const {
     return toQString(getPath());
 }
 
-void ProjectBrowserFile::onConstruction() {
-    setIcon(0, QIcon(":/fonts/anchor.svg"));
-    updateTextFromFile();
+void ProjectBrowserFile::updateTextFromFile(bool indicate_save) {
+    const std::filesystem::path& path = getPath();
+    const bool unsaved_changes = indicate_save && module.hasUnsavedChanges();
+    const QString save_indication = unsaved_changes ? "*" : "";
+    const QString title = path.empty() ? "untitled" : toQString(path.filename());
+    // DO THIS: change colour?
+    // if(unsaved_changes) setForeground(0, ...);
+    setText(0, save_indication + title);
 }
 
-void ProjectBrowserFile::updateTextFromFile() {
-    const std::filesystem::path& path = getPath();
-    setText(0, path.empty() ? "untitled" : toQString(path.filename()));
+void ProjectBrowserFile::onConstruction() {
+    setIcon(0, module.isProjectEntryPoint() ? QIcon(":/fonts/anchor.svg") : QIcon(":/fonts/pi_file.svg"));
+    updateTextFromFile(false);
 }
 
 void ProjectBrowserFile::updateTooltip() {

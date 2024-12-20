@@ -16,14 +16,13 @@ public:
     virtual void showInExplorer() const noexcept override;
     virtual Forscape::Typeset::Model* getModel() const noexcept override;
     QString getQPath() const;
-    bool deleteFile() noexcept;
+    void updateTextFromFile(bool indicate_save);
 
 private:
     Forscape::Module& module;
 
 private:
     void onConstruction();
-    void updateTextFromFile();
     void updateTooltip();
 };
 

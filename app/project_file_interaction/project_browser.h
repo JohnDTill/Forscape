@@ -26,7 +26,10 @@ private:
 
 public:
     ProjectBrowser(QWidget* parent, Forscape::Project& project, MainWindow& main_window);
+    void openProject(const std::vector<Forscape::Module*>& modules);
+    void addFiles(const std::vector<Forscape::Module*>& modules);
     void setCurrentlyViewed(const Forscape::Module& module);
+    void updateAppearance();
 
 private slots:
     void onItemActivated(QTreeWidgetItem* item, int column);
@@ -38,6 +41,9 @@ private slots:
     void onActionRename();
     void onActionCopyName();
     void onActionCopyFullPath();
+
+protected:
+    virtual void focusOutEvent(QFocusEvent* event) override;
 
 private:
     QAction* action_create_file = new QAction(tr("Add new file"), this);

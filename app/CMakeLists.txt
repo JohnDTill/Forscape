@@ -255,8 +255,6 @@ set(APP_FILES
     preferences.cpp
     preferences.h
     preferences.ui
-    projectbrowser.cpp
-    projectbrowser.h
     qgraphvizcall.h
     searchdialog.cpp
     searchdialog.h

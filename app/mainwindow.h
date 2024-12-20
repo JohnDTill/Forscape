@@ -19,9 +19,10 @@ class QGroupBox;
 class QSplitter;
 class Splitter;
 
+class ProjectBrowser;
+
 namespace Forscape{
 class Project;
-class ProjectBrowser;
 
 namespace Typeset {
 class Console;
@@ -36,6 +37,7 @@ class MainWindow : public QMainWindow{
 public:
     MainWindow(QWidget* parent = nullptr);
     virtual ~MainWindow();
+    Forscape::Module& viewedModule() const noexcept;
     void openProject(QString path);
     void removeModule(Forscape::Module* module) noexcept;
     QSettings settings;
@@ -56,7 +58,7 @@ private:
     QGroupBox* group_box;
     MathToolbar* math_toolbar;
     QToolBar* action_toolbar;
-    Forscape::ProjectBrowser* project_browser;
+    ProjectBrowser* project_browser;
     Splitter* horizontal_splitter;
     Splitter* vertical_splitter;
     Preferences* preferences;

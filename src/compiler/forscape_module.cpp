@@ -24,6 +24,10 @@ bool Module::isProjectEntryPoint() const noexcept {
     return project.isEntryPoint(this);
 }
 
+bool Module::hasUnsavedChanges() const noexcept {
+    return !source_file_document.isSavedDeepComparison();
+}
+
 void Module::discoverDependentModules(std::vector<Module*>& dependentModules) {
     if(identified_dependent) return;
     identified_dependent = true;

@@ -622,6 +622,7 @@ void Model::clearCodeModelCaches() noexcept {
 }
 #endif
 
+// DO THIS: delete
 void Model::performSemanticFormatting(){
     if(is_output) return;
 
