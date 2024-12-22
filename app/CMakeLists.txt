@@ -44,16 +44,19 @@ set(META ${BASE}/meta)
 set(SRC ${BASE}/src)
 include_directories(${SRC})
 
+set(GEN ${SRC}/generated)
+include_directories(${GEN})
+
 set(TYPESETTING ${SRC}/typesetting)
 set(TYPE_CORE ${TYPESETTING}/_core)
 set(CONSTRUCT ${TYPESETTING}/constructs)
-set(GEN ${SRC}/generated)
 set(COMMAND ${TYPESETTING}/commands)
+set(WIDGETS ${TYPESETTING}/widgets)
 include_directories(${TYPESETTING})
 include_directories(${TYPE_CORE})
 include_directories(${CONSTRUCT})
-include_directories(${GEN})
 include_directories(${COMMAND})
+include_directories(${WIDGETS})
 
 set(COMPILER_DIR ${SRC}/compiler)
 set(STAGES ${COMPILER_DIR}/stages)
@@ -125,8 +128,6 @@ set(TYPESET_CORE_FILES
     ${TYPE_CORE}/typeset_syntax.h
     ${TYPE_CORE}/typeset_text.cpp
     ${TYPE_CORE}/typeset_text.h
-    ${TYPE_CORE}/typeset_view.cpp
-    ${TYPE_CORE}/typeset_view.h
 )
 
 set(CONSTRUCT_FILES
@@ -187,10 +188,30 @@ set(COMMAND_FILES
     ${COMMAND}/typeset_remove_chars.h
 )
 
+set(WIDGET_FILES
+    ${WIDGETS}/typeset_console.cpp
+    ${WIDGETS}/typeset_console.h
+    ${WIDGETS}/typeset_editor.cpp
+    ${WIDGETS}/typeset_editor.h
+    ${WIDGETS}/typeset_editor_scrollbar.cpp
+    ${WIDGETS}/typeset_editor_scrollbar.h
+    ${WIDGETS}/typeset_label.cpp
+    ${WIDGETS}/typeset_label.h
+    ${WIDGETS}/typeset_line_edit.cpp
+    ${WIDGETS}/typeset_line_edit.h
+    ${WIDGETS}/typeset_recommender.cpp
+    ${WIDGETS}/typeset_recommender.h
+    ${WIDGETS}/typeset_tooltip.cpp
+    ${WIDGETS}/typeset_tooltip.h
+    ${WIDGETS}/typeset_view.cpp
+    ${WIDGETS}/typeset_view.h
+)
+
 set(TYPESET_FILES
     ${TYPESET_CORE_FILES}
     ${CONSTRUCT_FILES}
     ${COMMAND_FILES}
+    ${WIDGET_FILES}
 )
 
 set(CODE_STAGES_FILES
