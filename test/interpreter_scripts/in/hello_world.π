@@ -1,3 +1,6 @@
+// This is a module to write "Hello world!"
+// Let's mix things up with⁜f⏴a construct⏵⏴in the docstring⏵
+
 alg helloWorld(){
     print("Hello world!")
 }

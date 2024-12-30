@@ -14,9 +14,10 @@ public:
     virtual bool isRemoveable() const noexcept override;
     virtual const std::filesystem::path& getPath() const noexcept override;
     virtual void showInExplorer() const noexcept override;
+    virtual void respondToTooltip(const QPoint& point) const override;
     virtual Forscape::Typeset::Model* getModel() const noexcept override;
     QString getQPath() const;
-    void updateTextFromFile(bool indicate_save);
+    void updateTextFromFile(bool indicate_save);    
 
 private:
     Forscape::Module& module;

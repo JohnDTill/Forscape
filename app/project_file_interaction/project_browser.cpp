@@ -5,6 +5,7 @@
 #include "project_browser_file.h"
 #include "project_browser_item.h"
 #include "qt_compatability.h"
+#include "typeset_tooltip.h"
 #include <QClipboard>
 #include <QFocusEvent>
 #include <QFontDatabase>
@@ -17,6 +18,8 @@
 #include <iostream>
 #include <QDebug>
 #endif
+
+#include <QToolTip>
 
 ProjectBrowser::ProjectBrowser(QWidget* parent, Forscape::Project& project, MainWindow& main_window)
     : QTreeWidget(parent), layout(*this), project(project), main_window(main_window) {
@@ -197,6 +200,22 @@ void ProjectBrowser::onActionCopyName() {
 
 void ProjectBrowser::onActionCopyFullPath() {
     QGuiApplication::clipboard()->setText(toQString(currentItem()->getPath()));
+}
+
+bool ProjectBrowser::event(QEvent* ev) {
+    if (ev->type() == QEvent::ToolTip) {
+        QHelpEvent *helpEvent = static_cast<QHelpEvent*>(ev);
+        if(QTreeWidgetItem* element = itemAt(helpEvent->pos())) {
+            const ProjectBrowserItem* entry = Forscape::debug_cast<ProjectBrowserItem*>(element);
+            entry->respondToTooltip(helpEvent->pos());
+        }else{
+            Forscape::Typeset::Tooltip::hideText();
+            ev->ignore();
+        }
+
+        return true;
+    }
+    return QTreeWidget::event(ev);
 }
 
 void ProjectBrowser::focusOutEvent(QFocusEvent* event) {

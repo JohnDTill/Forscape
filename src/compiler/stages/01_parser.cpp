@@ -45,6 +45,7 @@ void Parser::parse() {
 }
 
 TokenType Parser::currentType() const noexcept {
+    if(inErrorState()) return TokenTypes::SCANNER_ERROR;
     return current.type;
 }
 

@@ -48,7 +48,7 @@ void Scanner::scanToken() noexcept {
 void Scanner::scanString() noexcept {
     const bool terminated = controller.selectToStringEnd();
     controller.formatString();
-    if(terminated) createToken(STRING);
+    if(terminated) createToken(STRING);  // DO THIS: may include phrase
     else error(Code::UNTERMINATED_STRING);
 }
 
@@ -60,7 +60,11 @@ void Scanner::forwardSlash() noexcept {
 void Scanner::comment() noexcept {
     controller.selectEndOfLine();
     controller.formatComment();
-    createToken(COMMENT);
+    // createToken(COMMENT);
+
+    // DO THIS: a comment may include a phrase
+    const Typeset::Selection sel = controller.selection();
+    code_model.tokens.push_back(Token(sel, COMMENT));
 
     // The comment token includes any newline; comment is a terminator
     controller.consolidateToActive();

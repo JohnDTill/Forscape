@@ -2,6 +2,7 @@
 
 #include "forscape_module.h"
 #include "typeset_model.h"
+#include "typeset_tooltip.h"
 #include <qt_compatability.h>
 #include <QDesktopServices>
 #include <QDir>
@@ -57,6 +58,12 @@ void ProjectBrowserFile::showInExplorer() const noexcept {
 
     // Give up an open the directory without selecting the file
     if(!running) QDesktopServices::openUrl(path);
+}
+
+void ProjectBrowserFile::respondToTooltip(const QPoint& point) const {
+    Forscape::Typeset::Tooltip::showText(
+        point, getPath(), treeWidget(), treeWidget()->visualItemRect(this), module.docstring);
+    // DO THIS
 }
 
 QString ProjectBrowserFile::getQPath() const {

@@ -42,6 +42,10 @@ void ProjectBrowserDirectory::showInExplorer() const noexcept {
     QDesktopServices::openUrl(QDir::toNativeSeparators(toQString(path)));
 }
 
+void ProjectBrowserDirectory::respondToTooltip(const QPoint& point) const {
+    // DO THIS
+}
+
 void ProjectBrowserDirectory::onConstruction() {
     setExpanded(true);
     setIcon(0, QFileIconProvider().icon(QFileIconProvider::Folder));

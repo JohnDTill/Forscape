@@ -43,6 +43,7 @@ private slots:
     void onActionCopyFullPath();
 
 protected:
+    virtual bool event(QEvent* ev) override;
     virtual void focusOutEvent(QFocusEvent* event) override;
 
 private:

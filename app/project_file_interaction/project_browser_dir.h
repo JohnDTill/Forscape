@@ -14,6 +14,7 @@ public:
     virtual bool isRemoveable() const noexcept override;
     virtual const std::filesystem::path& getPath() const noexcept override;
     virtual void showInExplorer() const noexcept override;
+    virtual void respondToTooltip(const QPoint& point) const override;
     QString getQPath() const;
     bool deleteFile() noexcept;
 
