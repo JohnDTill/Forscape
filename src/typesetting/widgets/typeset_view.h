@@ -126,6 +126,7 @@ protected: TEST_PUBLIC
     Controller controller;
     double x_setpoint = 0;
     bool allow_new_line = true;
+    bool allow_zoom = false;
     bool show_line_nums = true;
     bool allow_write = true;
     bool insert_mode = false;

@@ -21,6 +21,8 @@ Editor::Editor(Project& project, QAction* show_line_number_action)
     View::v_scroll = v_scroll;
     connect(v_scroll, SIGNAL(valueChanged(int)), this, SLOT(update()));
     v_scroll->setCursor(Qt::ArrowCursor);
+
+    allow_zoom = true;
 }
 
 void Editor::clickLink(Model* model, size_t line) {

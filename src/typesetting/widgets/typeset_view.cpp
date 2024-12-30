@@ -478,10 +478,12 @@ double View::yScreen(double yModel) const noexcept {
 }
 
 void View::zoomIn() noexcept {
+    if(!allow_zoom) return;
     zoom = std::min(ZOOM_MAX, zoom*ZOOM_DELTA);
 }
 
 void View::zoomOut() noexcept {
+    if(!allow_zoom) return;
     zoom = std::max(ZOOM_MIN, zoom/ZOOM_DELTA);
 }
 
