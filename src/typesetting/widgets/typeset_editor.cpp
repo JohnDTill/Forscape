@@ -3,6 +3,7 @@
 #include "forscape_project.h"
 #include "typeset_editor_scrollbar.h"
 #include <typeset_integral_preference.h>
+#include "typeset_line.h"
 #include "typeset_model.h"
 #include <typeset_settings.h>
 #include <QScrollBar>
@@ -24,8 +25,47 @@ void Editor::populateContextMenuFromModel(QMenu& menu, double x, double y) {
     project.getModule(model)->populateContextMenu(menu, index);
 }
 
+void Editor::updateHighlightingFromCursorLocation(){
+    highlighted_words.clear();
+
+    // DO THIS - this is atrocious! Clean up the View and subclasses already
+    //if(Editor* editor = dynamic_cast<Editor*>(this))
+    //    editor->project.getModule(model)->populateHighlightWords(highlighted_words, controller.active);
+
+    update();
+    updateAfterHighlightChange();
+}
+
+void Editor::paintEvent(QPaintEvent* event) {
+
+    // DO THIS: show cursor/hover/search highlights
+    /*
+    if(!search_selection.isEmpty())
+        if(search_selection.overlapsY(yT, yB))
+            search_selection.paintError(painter);
+
+    for(const Selection& c : highlighted_words)
+        if(c.getModel() == model && c.overlapsY(yT, yB))
+            c.paintHighlight(painter);
+    */
+
+    View::paintEvent(event);
+}
+
 void Editor::showCommasInLargeNumbers() {
     emit setCommasInLargeNumbers(!display_commas_in_numbers);
+}
+
+void Editor::goToLine(size_t line_num){
+    if(line_num > model->lines.size()) return;
+    controller.setBothToBackOf(model->lines[line_num]->back());
+    updateXSetpoint();
+    fullUpdate();
+}
+
+void Editor::updateAfterHighlightChange() noexcept {
+    update();
+    v_scroll->update();
 }
 
 }

@@ -1,3 +1,26 @@
+// Painting
+//   Editor has lots of specific behaviour
+//     Highlighting (might be worth applying to console)
+//       Errors/Warnings
+//       Identifiers under cursor
+//       Identifiers hovered
+//       Searched words
+//       Vertical scrollbar
+//     Line numbers (probably not worth applying to console)
+// Keyboard input
+//   Editor has lots of specific behaviour
+//     Comment
+//     Newline
+//   Editor and line edit accept input, others don't
+//     Both use typesetting shortcuts
+//     Only editor uses identifier/file recommendations
+//   Zooming w/ Ctrl- and Ctrl+
+//     Is it global? It seems like it should be (QtCreator isn't)
+// Context menu
+//   Editor has lots of specific behaviour
+//   Others have some behaviour, especially relating to constructs
+//   Should variables be linked in the console and plot labels?
+
 #ifndef TYPESET_VIEW_H
 #define TYPESET_VIEW_H
 
@@ -20,7 +43,6 @@ class Project;
 
 namespace Typeset {
 
-class MarkerLink;
 class Model;
 
 class View : public QFrame {
@@ -44,21 +66,14 @@ public:
     void zoomIn() noexcept;
     void zoomOut() noexcept;
     void resetZoom() noexcept;
-    void updateHighlightingFromCursorLocation();
     bool lineNumbersShown() const noexcept;
     void insertText(const std::string& str);
     void insertSerial(const std::string& str);
     size_t numLines() const noexcept;
     size_t currentLine() const noexcept;
-    void goToLine(size_t line_num);
     void clearModel() noexcept;
-    void comment();
-
-    std::vector<Typeset::Selection> highlighted_words;
+    void comment();  // TODO: this doesn't belong here
     void updateBackgroundColour() noexcept;
-    void updateAfterHighlightChange() noexcept;
-
-    Typeset::Selection search_selection;
 
 protected: TEST_PUBLIC
     void dispatchClick(double x, double y, int xScreen, int yScreen, bool right_click, bool shift_held) alloc_except;
@@ -107,7 +122,7 @@ protected: TEST_PUBLIC
     static constexpr double MARGIN_BOT = 10;
     static constexpr double CURSOR_MARGIN = 10;
 
-    Model* model;
+    Model* model = nullptr;
     Controller controller;
     double x_setpoint = 0;
     bool allow_new_line = true;
@@ -115,19 +130,12 @@ protected: TEST_PUBLIC
     bool allow_write = true;
     bool insert_mode = false;
     bool show_cursor = false;
-    friend MarkerLink;
     public: double zoom = ZOOM_DEFAULT;
-    bool is_running = false;
-    bool mock_focus = false;  // Continue acting like the widget has focus, despite not having it.
-
-    #ifndef NDEBUG
-    size_t model_undo_stack_size = 0;
-    #endif
 
 //Qt specific code
 protected:
     QPainter qpainter;
-    void paintEvent(QPaintEvent* event) Q_DECL_OVERRIDE;
+    virtual void paintEvent(QPaintEvent* event) override;
     virtual void keyPressEvent(QKeyEvent* e) override;
     virtual void mousePressEvent(QMouseEvent* e) override;
     virtual void mouseDoubleClickEvent(QMouseEvent* e) override;
@@ -152,8 +160,6 @@ protected:
     void handleResize(int w, int h);
     void scrollUp();
     void scrollDown();
-    virtual void recommend(){}
-    virtual void recommendTypeset(std::string_view){}
 
     QScrollBar* v_scroll;
     QScrollBar* h_scroll;

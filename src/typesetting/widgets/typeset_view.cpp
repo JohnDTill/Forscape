@@ -96,7 +96,6 @@ View::View() noexcept
     updateBackgroundColour();
     setAutoFillBackground(true);
     all_views.push_back(this);
-    search_selection = controller.selection();
 
     setAcceptDrops(true);
 }
@@ -123,7 +122,6 @@ void View::fullUpdate() {
 
     updateModel();
     handleResize();
-    updateHighlightingFromCursorLocation();
     ensureCursorVisible();
     if(hasFocus()) restartCursorBlink();
     update();
@@ -137,7 +135,6 @@ Model* View::getModel() const noexcept {
 }
 
 void View::setModel(Model* m) noexcept {
-    highlighted_words.clear();
     model = m;
     controller = Controller(model);
     updateXSetpoint();
@@ -496,17 +493,6 @@ void View::stopCursorBlink() noexcept {
     cursor_blink_timer->stop();
 }
 
-void View::updateHighlightingFromCursorLocation(){
-    highlighted_words.clear();
-
-    // DO THIS - this is atrocious! Clean up the View and subclasses already
-    //if(Editor* editor = dynamic_cast<Editor*>(this))
-    //    editor->project.getModule(model)->populateHighlightWords(highlighted_words, controller.active);
-
-    update();
-    updateAfterHighlightChange();
-}
-
 bool View::lineNumbersShown() const noexcept {
     return show_line_nums;
 }
@@ -561,23 +547,11 @@ void View::updateModel() noexcept {
     update();
 }
 
-void View::goToLine(size_t line_num){
-    if(line_num > model->lines.size()) return;
-    controller.setBothToBackOf(model->lines[line_num]->back());
-    updateXSetpoint();
-    fullUpdate();
-}
-
 void View::updateBackgroundColour() noexcept {
     QPalette pal = QPalette();
     pal.setColor(QPalette::Window, getColour(COLOUR_BACKGROUND));
     setPalette(pal);
     repaint();
-}
-
-void View::updateAfterHighlightChange() noexcept {
-    update();
-    v_scroll->update();
 }
 
 double View::xOrigin() const noexcept {
@@ -641,11 +615,6 @@ void View::focusOutEvent(QFocusEvent* e){
         setFocus(Qt::BacktabFocusReason);
         if(allow_write) controller.detab();
         fullUpdate();
-    }else if(!mock_focus){
-        stopCursorBlink();
-        mouse_hold_state = Hover;
-        //EVENTUALLY: why was this here?
-        //assert(mouse_hold_state == Hover);
     }
 }
 
@@ -696,7 +665,7 @@ void View::dragMoveEvent(QDragMoveEvent* event) {
 }
 
 void View::onBlink() noexcept {
-    show_cursor = !show_cursor && (hasFocus() || mock_focus);
+    show_cursor = !show_cursor && hasFocus();
     update();
     cursor_blink_timer->start(CURSOR_BLINK_INTERVAL);
 }
@@ -770,14 +739,6 @@ void View::drawModel(double xL, double yT, double xR, double yB) {
     Painter painter(qpainter, xL, yT, xR, yB);
     painter.setZoom(zoom);
     painter.setOffset(xOrigin(), yOrigin());
-
-    if(!search_selection.isEmpty())
-        if(search_selection.overlapsY(yT, yB))
-            search_selection.paintError(painter);
-
-    for(const Selection& c : highlighted_words)
-        if(c.getModel() == model && c.overlapsY(yT, yB))
-            c.paintHighlight(painter);
 
     const Typeset::Marker& cursor = getController().active;
 
@@ -937,7 +898,7 @@ void View::handleKey(int key, int modifiers, const std::string& str){
         case Qt::Key_PageDown|Qt::ShiftModifier: controller.selectNextPage(x_setpoint, height()/zoom); break;
         case Qt::Key_PageUp|Qt::ShiftModifier: controller.selectPrevPage(x_setpoint, height()/zoom); break;
         case Qt::Key_A|Ctrl: controller.selectAll(); update(); break;
-        case 61|Qt::ControlModifier: zoomIn(); break;
+        case Qt::Key_Equal|Qt::ControlModifier: zoomIn(); break;
         case Qt::Key_Minus|Qt::ControlModifier: zoomOut(); break;
         case Qt::Key_Insert: insert_mode = !insert_mode; break;
         case Qt::Key_Slash|Ctrl: comment(); break;
@@ -991,11 +952,8 @@ void View::handleKey(int key, int modifiers, const std::string& str){
             if(!allow_write || alt_or_ctrl_pressed || str.empty()) return;
 
             if(insert_mode) controller.selectNextChar();
-            std::string_view typeset_cmd = controller.keystroke(str);
+            controller.keystroke(str);
             updateXSetpoint();
-
-            if(typeset_cmd.empty()) recommend();
-            else recommendTypeset(typeset_cmd.substr(1));
     }
 
     fullUpdate();

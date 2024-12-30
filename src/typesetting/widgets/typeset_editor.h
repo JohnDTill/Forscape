@@ -19,8 +19,12 @@ public:
 public:
     Editor(Project& project);
     void clickLink(Forscape::Typeset::Model* model, size_t line);
+    void goToLine(size_t line_num);
+    void updateAfterHighlightChange() noexcept;
 
-    //EVENTUALLY: define hierarchy
+    std::vector<Typeset::Selection> highlighted_words;
+    Typeset::Selection search_selection;
+
 protected: TEST_PUBLIC
     virtual void populateContextMenuFromModel(QMenu& menu, double x, double y) override;
     bool recommend_without_hint = false;
@@ -28,6 +32,10 @@ protected: TEST_PUBLIC
 
     class VerticalScrollBar;
     VerticalScrollBar* v_scroll;
+
+    void updateHighlightingFromCursorLocation();
+
+    virtual void paintEvent(QPaintEvent* event) override;
 
 private slots:
     void showCommasInLargeNumbers();

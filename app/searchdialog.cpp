@@ -4,11 +4,11 @@
 #include <mainwindow.h>
 #include <forscape_serial.h>
 #include <forscape_unicode.h>
+#include <typeset_editor.h>
 #include <typeset_markerlink.h>
 #include <typeset_model.h>
 #include <typeset_phrase.h>
 #include <typeset_text.h>
-#include <typeset_view.h>
 #include <qt_compatability.h>
 #include <QBitArray>
 
@@ -23,7 +23,7 @@ enum Setting {
     InSelection,
 };
 
-SearchDialog::SearchDialog(QWidget* parent, Typeset::View* in, Typeset::View* out, QSettings& settings) :
+SearchDialog::SearchDialog(QWidget* parent, Typeset::Editor* in, Typeset::View* out, QSettings& settings) :
     QDialog(parent, Qt::WindowSystemMenuHint), ui(new Ui::SearchDialog), in(in), out(out), hits(in->highlighted_words) {
     ui->setupUi(this);
     setWindowFlag(Qt::WindowCloseButtonHint);
@@ -206,7 +206,11 @@ void SearchDialog::on_findAllButton_clicked(){
         for(const Typeset::Selection& sel : hits){
             m->appendLine();
             Typeset::Text* t = m->lastText();
-            t->getParent()->appendConstruct( new Typeset::MarkerLink(sel.getStartLine(), in, in->getModel()) );
+
+            // TODO: how do link constructs work?
+            // TODO: Ctrl+Shift+F shortcut for search all
+            // TODO: Ctrl+R shortcut for replace
+            // t->getParent()->appendConstruct( new Typeset::MarkerLink(sel.getStartLine(), in, in->getModel()) );
         }
     }
 

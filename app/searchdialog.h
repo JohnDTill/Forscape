@@ -12,6 +12,7 @@ class SearchDialog;
 
 namespace Forscape {
 namespace Typeset {
+    class Editor;
     class View;
 }
 }
@@ -22,7 +23,7 @@ class SearchDialog : public QDialog {
     Q_OBJECT
 
 public:
-    explicit SearchDialog(QWidget* parent, Typeset::View* in, Typeset::View* out, QSettings& settings);
+    explicit SearchDialog(QWidget* parent, Typeset::Editor* in, Typeset::View* out, QSettings& settings);
     ~SearchDialog();
     void setWord(QString fill_word);
     void updateSelection();
@@ -55,7 +56,7 @@ private:
     void updateInfo();
 
     Ui::SearchDialog* ui;
-    Typeset::View* in;
+    Typeset::Editor* in;
     Typeset::View* out;
     Typeset::Selection sel;
     std::vector<Forscape::Typeset::Selection>& hits;
