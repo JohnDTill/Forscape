@@ -50,7 +50,7 @@ class View : public QFrame {
 
 public:
     static std::list<View*> all_views;
-    View() noexcept;
+    View(QAction* show_line_number_action = nullptr) noexcept;
     virtual ~View() noexcept override;
     void setFromSerial(const std::string& src, bool is_output = false);
     std::string toSerial() const alloc_except;
@@ -72,7 +72,6 @@ public:
     size_t numLines() const noexcept;
     size_t currentLine() const noexcept;
     void clearModel() noexcept;
-    void comment();  // TODO: this doesn't belong here
     void updateBackgroundColour() noexcept;
 
 protected: TEST_PUBLIC
@@ -91,6 +90,7 @@ protected: TEST_PUBLIC
     virtual void populateContextMenuFromModel(QMenu&, double, double) {}
     void resolveSelectionDrag(double x, double y);
     bool isInLineBox(double x) const noexcept;
+    bool isInLineBoxOrLeftMargin(double x) const noexcept;
     void drawModel(double xL, double yT, double xR, double yB);
     void updateXSetpoint() noexcept;
     double xModel(double xScreen) const noexcept;
@@ -130,7 +130,12 @@ protected: TEST_PUBLIC
     bool allow_write = true;
     bool insert_mode = false;
     bool show_cursor = false;
+    QAction* show_line_number_action;
     public: double zoom = ZOOM_DEFAULT;
+
+    // Stubs for child classes
+    virtual void commentStub() {}
+    virtual void drawBackgroundStub(Painter& painter, double yT, double yB) {}
 
 //Qt specific code
 protected:

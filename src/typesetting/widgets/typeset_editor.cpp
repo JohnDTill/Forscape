@@ -12,8 +12,16 @@ namespace Forscape {
 
 namespace Typeset {
 
-Editor::Editor(Project& project)
-    : View(), project(project) {}
+Editor::Editor(Project& project, QAction* show_line_number_action)
+    : View(show_line_number_action),
+      project(project) {
+
+    delete View::v_scroll;
+    v_scroll = new VerticalScrollBar(Qt::Vertical, this, *this);
+    View::v_scroll = v_scroll;
+    connect(v_scroll, SIGNAL(valueChanged(int)), this, SLOT(update()));
+    v_scroll->setCursor(Qt::ArrowCursor);
+}
 
 void Editor::clickLink(Model* model, size_t line) {
     emit goToModel(model, line);
@@ -36,22 +44,6 @@ void Editor::updateHighlightingFromCursorLocation(){
     updateAfterHighlightChange();
 }
 
-void Editor::paintEvent(QPaintEvent* event) {
-
-    // DO THIS: show cursor/hover/search highlights
-    /*
-    if(!search_selection.isEmpty())
-        if(search_selection.overlapsY(yT, yB))
-            search_selection.paintError(painter);
-
-    for(const Selection& c : highlighted_words)
-        if(c.getModel() == model && c.overlapsY(yT, yB))
-            c.paintHighlight(painter);
-    */
-
-    View::paintEvent(event);
-}
-
 void Editor::showCommasInLargeNumbers() {
     emit setCommasInLargeNumbers(!display_commas_in_numbers);
 }
@@ -66,6 +58,27 @@ void Editor::goToLine(size_t line_num){
 void Editor::updateAfterHighlightChange() noexcept {
     update();
     v_scroll->update();
+}
+
+void Editor::comment() {
+    commentStub();
+}
+
+void Editor::commentStub() {
+    if(allow_write){
+        controller.comment();
+        updateXSetpoint();
+    }
+}
+
+void Editor::drawBackgroundStub(Painter& painter, double yT, double yB) {
+    if(!search_selection.isEmpty())
+        if(search_selection.overlapsY(yT, yB))
+            search_selection.paintError(painter);
+
+    for(const Selection& c : highlighted_words)
+        if(c.getModel() == model && c.overlapsY(yT, yB))
+            c.paintHighlight(painter);
 }
 
 }

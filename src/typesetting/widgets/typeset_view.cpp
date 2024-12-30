@@ -75,9 +75,10 @@ static void updateDoubleClickTime() noexcept {
 
 std::list<View*> View::all_views;
 
-View::View() noexcept
+View::View(QAction* show_line_number_action) noexcept
     : model(Model::fromSerial("")),
-      controller(model) {
+      controller(model),
+      show_line_number_action(show_line_number_action) {
     setFocusPolicy(Qt::ClickFocus);
     cursor_blink_timer = new QTimer(this);
     connect(cursor_blink_timer, &QTimer::timeout, this, QOverload<>::of(&View::onBlink));
@@ -268,7 +269,7 @@ void View::resolveShiftClick(double x, double y) noexcept {
 void View::resolveRightClick(double x, double y, int xScreen, int yScreen){
     QMenu menu;
 
-    bool clicked_on_selection = controller.contains(x,y);
+    const bool clicked_on_selection = controller.contains(x,y);
 
     if(!clicked_on_selection) resolveClick(x, y);
 
@@ -278,6 +279,9 @@ void View::resolveRightClick(double x, double y, int xScreen, int yScreen){
         connect(action, SIGNAL(triggered()), this, SLOT(cmd())); \
         action->setEnabled(enabled); \
         }
+
+    if(show_line_number_action && isInLineBoxOrLeftMargin(x))
+        menu.addAction(show_line_number_action);
 
     if(Construct* con = model->constructAt(x, y)){
         Subphrase* child = con->argAt(x, y);
@@ -449,6 +453,10 @@ bool View::isInLineBox(double x) const noexcept {
     return x-h_scroll->value()/zoom < -MARGIN_LEFT;
 }
 
+bool View::isInLineBoxOrLeftMargin(double x) const noexcept {
+    return x-h_scroll->value()/zoom < 0.0;
+}
+
 void View::updateXSetpoint() noexcept {
     x_setpoint = controller.xActive();
 }
@@ -525,8 +533,8 @@ void View::ensureCursorVisible() noexcept {
     double yBotScreen = (yBotModel+yOrigin())*zoom;
 
     double translate_x = 0;
-    if(xScreen < LINEBOX_WIDTH*zoom + MARGIN_LEFT + CURSOR_MARGIN){
-        translate_x = xScreen - (LINEBOX_WIDTH*zoom + MARGIN_LEFT + CURSOR_MARGIN);
+    if(xScreen < getLineboxWidth()*zoom + MARGIN_LEFT + CURSOR_MARGIN){
+        translate_x = xScreen - (getLineboxWidth()*zoom + MARGIN_LEFT + CURSOR_MARGIN);
     }else if(xScreen > width() - v_scroll->width() - CURSOR_MARGIN){
         translate_x = xScreen - (width() - v_scroll->width() - CURSOR_MARGIN);
     }
@@ -717,13 +725,6 @@ void View::clearModel() noexcept {
     updateModel();
 }
 
-void View::comment() {
-    if(allow_write){
-        controller.comment();
-        updateXSetpoint();
-    }
-}
-
 void View::setCursorAppearance(double x, double y) {
     Construct* con = model->constructAt(x, y);
     if(con && con->constructCode() == MARKERLINK){
@@ -742,6 +743,7 @@ void View::drawModel(double xL, double yT, double xR, double yB) {
 
     const Typeset::Marker& cursor = getController().active;
 
+    drawBackgroundStub(painter, yT, yB);
     model->paint(painter, xL, yT, xR, yB);
     if(allow_write) model->paintGroupings(painter, cursor);
     controller.paintSelection(painter, xL, yT, xR, yB);
@@ -901,7 +903,7 @@ void View::handleKey(int key, int modifiers, const std::string& str){
         case Qt::Key_Equal|Qt::ControlModifier: zoomIn(); break;
         case Qt::Key_Minus|Qt::ControlModifier: zoomOut(); break;
         case Qt::Key_Insert: insert_mode = !insert_mode; break;
-        case Qt::Key_Slash|Ctrl: comment(); break;
+        case Qt::Key_Slash|Ctrl: commentStub(); break;
         case Qt::Key_Delete:
         case Qt::Key_Delete|Shift:
         if(allow_write){
@@ -972,20 +974,11 @@ void View::paintEvent(QPaintEvent* event){
     qpainter.begin(this);
     qpainter.setRenderHints(QPainter::Antialiasing|QPainter::TextAntialiasing);
 
-    #ifdef _MSC_VER
     QRect r = event->rect();
     double xL = xModel(r.x());
     double yT = yModel(r.y());
     double xR = xModel(r.x() + r.width());
     double yB = yModel(r.y() + r.height());
-    #else
-    //EVENTUALLY: why doesn't event->rect() work on linux?
-    double xL = xModel(0);
-    double yT = yModel(0);
-    double xR = xModel(width());
-    double yB = yModel(height());
-    #endif
-
 
     drawModel(xL, yT, xR, yB);
     drawLinebox(yT, yB);

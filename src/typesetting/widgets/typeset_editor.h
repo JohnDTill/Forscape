@@ -17,10 +17,11 @@ public:
     Project& project;
 
 public:
-    Editor(Project& project);
+    Editor(Project& project, QAction* show_line_number_action);
     void clickLink(Forscape::Typeset::Model* model, size_t line);
     void goToLine(size_t line_num);
     void updateAfterHighlightChange() noexcept;
+    void comment();
 
     std::vector<Typeset::Selection> highlighted_words;
     Typeset::Selection search_selection;
@@ -35,7 +36,9 @@ protected: TEST_PUBLIC
 
     void updateHighlightingFromCursorLocation();
 
-    virtual void paintEvent(QPaintEvent* event) override;
+    // Implemented stubs
+    virtual void commentStub() override;
+    virtual void drawBackgroundStub(Painter& painter, double yT, double yB) override;
 
 private slots:
     void showCommasInLargeNumbers();

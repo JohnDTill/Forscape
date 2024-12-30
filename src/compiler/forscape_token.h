@@ -8,7 +8,7 @@ namespace Forscape {
 
 struct Token {
     Typeset::Selection sel;
-    TokenTypes::TokenType type;
+    TokenTypes::TokenType type = TokenTypes::SCANNER_ERROR;
     ParseNode pn = NONE;
     size_t flag = NONE;
 

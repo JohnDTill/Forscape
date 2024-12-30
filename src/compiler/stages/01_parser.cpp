@@ -6,6 +6,10 @@
 #include <forscape_common.h>
 #include <forscape_unicode.h>
 
+#ifndef NDEBUG
+#include <iostream>
+#endif
+
 namespace Forscape {
 
 using namespace Code;
@@ -24,6 +28,7 @@ void Parser::parse() {
     assert(code_model.tokens.size() >= 2);
     current = code_model.tokens[0];
     next = code_model.tokens[1];
+    prev = Token();
 
     // Parse
     parseModuleDocstring();
@@ -176,6 +181,7 @@ ParseNode Parser::terminalAndAdvance(Code::Op type) {
 ParseNode Parser::leadingComment() {
     if(prev.type != COMMENT) return NONE;
     const Typeset::Marker& comment_end = rMarkPrev();
+    assert(index != 0);
     const size_t end = index - 1;
     size_t start = end;
     while(start != 0){

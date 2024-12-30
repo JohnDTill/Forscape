@@ -109,7 +109,7 @@ MainWindow::MainWindow(QWidget* parent)
     horizontal_splitter->addWidget(vertical_splitter);
     setCentralWidget(horizontal_splitter);
 
-    editor = new Typeset::Editor(*project);
+    editor = new Typeset::Editor(*project, ui->actionShow_line_numbers);
     setWindowTitle(NEW_SCRIPT_TITLE WINDOW_TITLE_SUFFIX);
     vertical_splitter->addWidget(editor);
 
