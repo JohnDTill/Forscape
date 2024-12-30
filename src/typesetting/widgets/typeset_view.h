@@ -45,8 +45,6 @@ public:
     void zoomOut() noexcept;
     void resetZoom() noexcept;
     void updateHighlightingFromCursorLocation();
-    bool scrolledToBottom() const noexcept;
-    void scrollToBottom();
     bool lineNumbersShown() const noexcept;
     void insertText(const std::string& str);
     void insertSerial(const std::string& str);
@@ -157,8 +155,7 @@ protected:
     virtual void recommend(){}
     virtual void recommendTypeset(std::string_view){}
 
-    class VerticalScrollBar;
-    VerticalScrollBar* v_scroll;
+    QScrollBar* v_scroll;
     QScrollBar* h_scroll;
 
 signals:
@@ -181,70 +178,6 @@ private:  TEST_PUBLIC
 
 public:
     QImage toPng() const;
-};
-
-class Console : public View {
-    //EVENTUALLY: define hierarchy
-public:
-    Console() : View() {
-        setLineNumbersVisible(false);
-        setReadOnly(true);
-
-        setFrameStyle(QFrame::StyledPanel | QFrame::Sunken);
-    }
-
-    void appendSerial(const std::string& src){
-        controller.moveToEndOfDocument();
-        controller.insertSerial(src);
-    }
-
-protected:
-    void paintEvent(QPaintEvent* event) Q_DECL_OVERRIDE final;
-};
-
-class LineEdit : public View {
-    Q_OBJECT
-
-    //EVENTUALLY: define hierarchy
-public:
-    LineEdit();
-
-protected:
-    void paintEvent(QPaintEvent* event) Q_DECL_OVERRIDE final;
-    virtual void wheelEvent(QWheelEvent* e) override final;
-
-private slots:
-    void fitToContentsVertically() noexcept;
-};
-
-class Editor : public View {
-    Q_OBJECT
-
-public:
-    Console* console = nullptr;
-    Project& project;
-
-public:
-    Editor(Project& project);
-    void clickLink(Forscape::Typeset::Model* model, size_t line);
-
-    //EVENTUALLY: define hierarchy
-protected: TEST_PUBLIC
-    virtual void keyPressEvent(QKeyEvent* e) override final;
-    virtual void mousePressEvent(QMouseEvent* e) override;
-    virtual void wheelEvent(QWheelEvent* e) override;
-    virtual void populateContextMenuFromModel(QMenu& menu, double x, double y) override;
-    bool recommend_without_hint = false;
-    const Typeset::Marker* filename_start = nullptr;
-
-private slots:
-    void showCommasInLargeNumbers();
-
-signals:
-    void goToModel(Forscape::Typeset::Model* model, size_t line);
-    void goToSelection(const Forscape::Typeset::Selection& sel);
-    void setCommasInLargeNumbers(bool show);
-    void modelChanged(Forscape::Typeset::Model* model);
 };
 
 }

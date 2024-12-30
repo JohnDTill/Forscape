@@ -1,0 +1,46 @@
+#ifndef TYPESET_EDITOR_H
+#define TYPESET_EDITOR_H
+
+#include "typeset_view.h"
+
+namespace Forscape {
+
+namespace Typeset {
+
+class Console;
+
+class Editor : public View {
+    Q_OBJECT
+
+public:
+    Console* console = nullptr;
+    Project& project;
+
+public:
+    Editor(Project& project);
+    void clickLink(Forscape::Typeset::Model* model, size_t line);
+
+    //EVENTUALLY: define hierarchy
+protected: TEST_PUBLIC
+    virtual void populateContextMenuFromModel(QMenu& menu, double x, double y) override;
+    bool recommend_without_hint = false;
+    const Typeset::Marker* filename_start = nullptr;
+
+    class VerticalScrollBar;
+    VerticalScrollBar* v_scroll;
+
+private slots:
+    void showCommasInLargeNumbers();
+
+signals:
+    void goToModel(Forscape::Typeset::Model* model, size_t line);
+    void goToSelection(const Forscape::Typeset::Selection& sel);
+    void setCommasInLargeNumbers(bool show);
+    void modelChanged(Forscape::Typeset::Model* model);
+};
+
+}
+
+}
+
+#endif  // TYPESET_EDITOR_H

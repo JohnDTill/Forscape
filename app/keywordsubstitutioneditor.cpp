@@ -2,7 +2,7 @@
 
 #include <forscape_common.h>
 #include <typeset_keywords.h>
-#include <typeset_view.h>
+#include <typeset_line_edit.h>
 #include <qt_compatability.h>
 #include <cassert>
 #include <QFormLayout>

@@ -6,7 +6,7 @@
 #include "typeset_model.h"
 
 #ifndef FORSCAPE_TYPESET_HEADLESS
-#include "typeset_view.h"
+#include "typeset_editor.h"
 #endif
 
 namespace Forscape {

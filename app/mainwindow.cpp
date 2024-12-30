@@ -4,11 +4,12 @@
 #include <forscape_code_model.h>
 #include <forscape_serial.h>
 #include <forscape_project.h>
+#include <typeset_console.h>
+#include <typeset_editor.h>
 #include <typeset_line.h>
 #include <typeset_model.h>
 #include <typeset_painter.h>
 #include <typeset_settings.h>
-#include <typeset_view.h>
 #include <qt_compatability.h>
 #include <QBuffer>
 #include <QClipboard>

@@ -1,0 +1,117 @@
+#include "typeset_editor_scrollbar.h"
+
+#include "typeset_model.h"
+
+namespace Forscape {
+
+namespace Typeset {
+
+static constexpr int MAX_ERROR_HEIGHT = 10;
+static constexpr size_t V_PADDING = 15;
+static constexpr size_t H_PADDING = 6;
+
+bool Editor::VerticalScrollBar::vScrollActive() const noexcept {
+    return singleStep() < maximum();
+}
+
+int Editor::VerticalScrollBar::errorRegionPixelHeight() const noexcept {
+    return height() - 2*V_PADDING;
+}
+
+int Editor::VerticalScrollBar::errorRegionPixelWidth() const noexcept {
+    return width() - 2*H_PADDING;
+}
+
+template<typename T>
+static void paintProportionally(
+        QPainter& painter,
+        const std::vector<T>& errors,
+        const int error_region_height,
+        const double model_height,
+        const double w) alloc_except {
+    //When the editor is tall, we determine which rows to paint before painting
+    static std::vector<bool> pixels; //GUI is single-threaded, so make this static
+    if(error_region_height < 0) return;
+    pixels.resize(error_region_height+V_PADDING);
+    std::fill(pixels.begin(), pixels.end(), 0);
+
+    const double scaling = error_region_height / model_height;
+    for(const T& err : errors){
+        const size_t pixel_start = err.yTopPhrase() * scaling + V_PADDING;
+        const size_t pixel_end = std::min(std::min(
+                                              static_cast<size_t>(err.yBotPhrase() * scaling) + V_PADDING,
+                                              pixel_start+MAX_ERROR_HEIGHT), pixels.size()-1);
+        for(size_t i = pixel_start; i <= pixel_end; i++) pixels[i] = true;
+    }
+
+    size_t start = 0;
+    while(start < pixels.size()){
+        if(pixels[start++]){
+            size_t end = start;
+            while(end < pixels.size() && pixels[end]) end++;
+            painter.drawRect(H_PADDING, static_cast<int>(start), w, static_cast<int>(end-start));
+            start = end+1;
+        }
+    }
+}
+
+void Editor::VerticalScrollBar::paintErrorsProportional(QPainter &painter) const {
+    const Model& m = *editor.getModel();
+    const double model_height = m.height; //m.getHeight(); //EVENTUALLY: can make resizing smarter
+    const int error_region_height = errorRegionPixelHeight();
+    const int w = errorRegionPixelWidth();
+
+    painter.setBrush(getColour(COLOUR_WARNINGBORDER));
+    painter.setPen(getColour(COLOUR_WARNINGBORDER));
+    //paintProportionally(painter, m.warnings, error_region_height, model_height, w);
+
+    painter.setBrush(getColour(COLOUR_ERRORBORDER));
+    painter.setPen(getColour(COLOUR_ERRORBORDER));
+    //paintProportionally(painter, m.errors, error_region_height, model_height, w);
+
+    painter.setBrush(getColour(COLOUR_HIGHLIGHTBORDER));
+    painter.setPen(getColour(COLOUR_HIGHLIGHTBORDER));
+    paintProportionally(painter, editor.highlighted_words, error_region_height, model_height, w);
+}
+
+template<typename T>
+void Editor::VerticalScrollBar::paintAbsolute(QPainter& painter, const std::vector<T>& errors, const double w) const {
+    for(const T& err : errors){
+        int y = editor.yScreen( err.yTopPhrase() );
+        int h = std::max(1, std::min<int>(MAX_ERROR_HEIGHT, editor.yScreen(err.yBotPhrase()) - y));
+        painter.drawRect(H_PADDING, y, w, h);
+    }
+}
+
+void Editor::VerticalScrollBar::paintErrorsAbsolute(QPainter& painter) const {
+    const Model& m = *editor.getModel();
+    const int w = errorRegionPixelWidth();
+
+    painter.setBrush(getColour(COLOUR_WARNINGBORDER));
+    painter.setPen(getColour(COLOUR_WARNINGBORDER));
+    //paintAbsolute(painter, m.warnings, w);
+
+    painter.setBrush(getColour(COLOUR_ERRORBORDER));
+    painter.setPen(getColour(COLOUR_ERRORBORDER));
+    //paintAbsolute(painter, m.errors, w);
+
+    painter.setBrush(getColour(COLOUR_HIGHLIGHTBORDER));
+    painter.setPen(getColour(COLOUR_HIGHLIGHTBORDER));
+    paintAbsolute(painter, editor.highlighted_words, w);
+}
+
+Editor::VerticalScrollBar::VerticalScrollBar(
+        Qt::Orientation orientation, QWidget* parent, const Editor& editor) noexcept
+    : QScrollBar(orientation, parent), editor(editor){}
+
+void Editor::VerticalScrollBar::paintEvent(QPaintEvent* event) {
+    QScrollBar::paintEvent(event);
+
+    QPainter painter(this);
+    if(vScrollActive()) paintErrorsProportional(painter);
+    else paintErrorsAbsolute(painter);
+}
+
+}
+
+}

@@ -1,6 +1,5 @@
 #include <typeset_view.h>
 
-#include "forscape_project.h"
 #include "forscape_serial.h"
 #include "forscape_unicode.h"
 #include "qt_compatability.h"
@@ -11,7 +10,6 @@
 #include <typeset_line.h>
 #include <typeset_markerlink.h>
 #include <typeset_model.h>
-#include <typeset_settings.h>
 #include <typeset_themes.h>
 
 #include <chrono>
@@ -48,121 +46,6 @@ static constexpr auto THROTTLE_WINDOW = std::chrono::milliseconds(200);
 namespace Forscape {
 
 namespace Typeset {
-
-class View::VerticalScrollBar : public QScrollBar {
-private:
-    const View& view;
-    bool vScrollActive() const noexcept {
-        return singleStep() < maximum();
-    }
-
-    static constexpr int MAX_ERROR_HEIGHT = 10;
-    static constexpr size_t V_PADDING = 15;
-    static constexpr size_t H_PADDING = 6;
-
-    int errorRegionPixelHeight() const noexcept {
-        return height() - 2*V_PADDING;
-    }
-
-    int errorRegionPixelWidth() const noexcept {
-        return width() - 2*H_PADDING;
-    }
-
-    static const Selection& getSelection(const Selection& sel) noexcept {
-        return sel;
-    }
-
-    template<typename T>
-    static void paintProportionally(
-                QPainter& painter,
-                const std::vector<T>& errors,
-                const int error_region_height,
-                const double model_height,
-                const double w) alloc_except {
-        //When the view is tall, we determine which rows to paint before painting
-        static std::vector<bool> pixels; //GUI is single-threaded, so make this static
-        if(error_region_height < 0) return;
-        pixels.resize(error_region_height+V_PADDING);
-        std::fill(pixels.begin(), pixels.end(), 0);
-
-        const double scaling = error_region_height / model_height;
-        for(const T& err : errors){
-            const size_t pixel_start = getSelection(err).yTopPhrase() * scaling + V_PADDING;
-            const size_t pixel_end = std::min(std::min(
-                static_cast<size_t>(getSelection(err).yBotPhrase() * scaling) + V_PADDING,
-                pixel_start+MAX_ERROR_HEIGHT), pixels.size()-1);
-            for(size_t i = pixel_start; i <= pixel_end; i++) pixels[i] = true;
-        }
-
-        size_t start = 0;
-        while(start < pixels.size()){
-            if(pixels[start++]){
-                size_t end = start;
-                while(end < pixels.size() && pixels[end]) end++;
-                painter.drawRect(H_PADDING, static_cast<int>(start), w, static_cast<int>(end-start));
-                start = end+1;
-            }
-        }
-    }
-
-    void paintErrorsProportional(QPainter& painter) const {
-        const Model& m = *view.getModel();
-        const double model_height = m.height; //m.getHeight(); //EVENTUALLY: can make resizing smarter
-        const int error_region_height = errorRegionPixelHeight();
-        const int w = errorRegionPixelWidth();
-
-        painter.setBrush(getColour(COLOUR_WARNINGBORDER));
-        painter.setPen(getColour(COLOUR_WARNINGBORDER));
-        //paintProportionally(painter, m.warnings, error_region_height, model_height, w);
-
-        painter.setBrush(getColour(COLOUR_ERRORBORDER));
-        painter.setPen(getColour(COLOUR_ERRORBORDER));
-        //paintProportionally(painter, m.errors, error_region_height, model_height, w);
-
-        painter.setBrush(getColour(COLOUR_HIGHLIGHTBORDER));
-        painter.setPen(getColour(COLOUR_HIGHLIGHTBORDER));
-        paintProportionally(painter, view.highlighted_words, error_region_height, model_height, w);
-    }
-
-    template<typename T>
-    void paintAbsolute(QPainter& painter, const std::vector<T>& errors, const double w) const {
-        for(const T& err : errors){
-            int y = view.yScreen( getSelection(err).yTopPhrase() );
-            int h = std::max(1, std::min<int>(MAX_ERROR_HEIGHT, view.yScreen(getSelection(err).yBotPhrase()) - y));
-            painter.drawRect(H_PADDING, y, w, h);
-        }
-    }
-
-    void paintErrorsAbsolute(QPainter& painter) const {
-        const Model& m = *view.getModel();
-        const int w = errorRegionPixelWidth();
-
-        painter.setBrush(getColour(COLOUR_WARNINGBORDER));
-        painter.setPen(getColour(COLOUR_WARNINGBORDER));
-        //paintAbsolute(painter, m.warnings, w);
-
-        painter.setBrush(getColour(COLOUR_ERRORBORDER));
-        painter.setPen(getColour(COLOUR_ERRORBORDER));
-        //paintAbsolute(painter, m.errors, w);
-
-        painter.setBrush(getColour(COLOUR_HIGHLIGHTBORDER));
-        painter.setPen(getColour(COLOUR_HIGHLIGHTBORDER));
-        paintAbsolute(painter, view.highlighted_words, w);
-    }
-
-public:
-    VerticalScrollBar(Qt::Orientation orientation, QWidget* parent, const View& view) noexcept
-        : QScrollBar(orientation, parent), view(view){}
-
-protected:
-    void paintEvent(QPaintEvent* event) Q_DECL_OVERRIDE{
-        QScrollBar::paintEvent(event);
-
-        QPainter painter(this);
-        if(vScrollActive()) paintErrorsProportional(painter);
-        else paintErrorsAbsolute(painter);
-    }
-};
 
 enum MouseHoldState{
     Hover,
@@ -202,7 +85,7 @@ View::View() noexcept
     else show_cursor = false;
     setMouseTracking(true);
 
-    v_scroll = new VerticalScrollBar(Qt::Vertical, this, *this);
+    v_scroll = new QScrollBar(Qt::Vertical, this);
     h_scroll = new QScrollBar(Qt::Horizontal, this);
     connect(v_scroll, SIGNAL(valueChanged(int)), this, SLOT(update()));
     connect(h_scroll, SIGNAL(valueChanged(int)), this, SLOT(update()));
@@ -430,7 +313,7 @@ void View::resolveRightClick(double x, double y, int xScreen, int yScreen){
                         integral_bounds_vertical ? "Show integral scripts to side" : "Show integral scripts vertically"),
                     &QAction::triggered,
                     this,
-                    &Editor::changeIntegralPreference);
+                    &View::changeIntegralPreference);
                 break;
             default: break;
         }
@@ -617,20 +500,11 @@ void View::updateHighlightingFromCursorLocation(){
     highlighted_words.clear();
 
     // DO THIS - this is atrocious! Clean up the View and subclasses already
-    if(Editor* editor = dynamic_cast<Editor*>(this))
-        editor->project.getModule(model)->populateHighlightWords(highlighted_words, controller.active);
+    //if(Editor* editor = dynamic_cast<Editor*>(this))
+    //    editor->project.getModule(model)->populateHighlightWords(highlighted_words, controller.active);
 
     update();
     updateAfterHighlightChange();
-}
-
-bool View::scrolledToBottom() const noexcept {
-    return v_scroll->value() == v_scroll->maximum();
-}
-
-void View::scrollToBottom(){
-    v_scroll->setValue(v_scroll->maximum());
-    update();
 }
 
 bool View::lineNumbersShown() const noexcept {
@@ -695,7 +569,6 @@ void View::goToLine(size_t line_num){
 }
 
 void View::updateBackgroundColour() noexcept {
-    if(dynamic_cast<LineEdit*>(this)) return; //EVENTUALLY: redesign themes to avoid this dumb hack
     QPalette pal = QPalette();
     pal.setColor(QPalette::Window, getColour(COLOUR_BACKGROUND));
     setPalette(pal);
@@ -1165,101 +1038,6 @@ void View::paintEvent(QPaintEvent* event){
 
 QImage View::toPng() const {
     return controller.selection().toPng();
-}
-
-void Console::paintEvent(QPaintEvent* event){
-    View::paintEvent(event);
-    QFrame::paintEvent(event);
-}
-
-LineEdit::LineEdit() : View() {
-    allow_new_line = false;
-    setLineNumbersVisible(false);
-    v_scroll->hide();
-    h_scroll->hide();
-    v_scroll->setDisabled(true);
-    h_scroll->setDisabled(true);
-    model->is_output = true;
-
-    setFrameStyle(QFrame::StyledPanel | QFrame::Sunken);
-
-    zoom = 1;
-
-    connect(this, SIGNAL(textChanged()), this, SLOT(fitToContentsVertically()));
-    v_scroll->setVisible(false);
-    h_scroll->setVisible(false);
-
-    //EVENTUALLY: redesign the theme to avoid this dumb hack
-    std::array<QColor, NUM_COLOUR_ROLES> backup = getColours();
-    setPreset(PRESET_DEFAULT);
-
-    QPalette pal = QPalette();
-    pal.setColor(QPalette::Window, getColour(COLOUR_BACKGROUND));
-    setPalette(pal);
-    setColours(backup);
-}
-
-void LineEdit::paintEvent(QPaintEvent* event){
-    //EVENTUALLY: redesign the theme to avoid this dumb hack
-    std::array<QColor, NUM_COLOUR_ROLES> backup = getColours();
-    setPreset(PRESET_DEFAULT);
-
-    QPalette pal = QPalette();
-    pal.setColor(QPalette::Window, getColour(COLOUR_BACKGROUND));
-    setPalette(pal);
-
-    v_scroll->setVisible(false);
-    h_scroll->setVisible(false);
-
-    View::paintEvent(event);
-    QFrame::paintEvent(event);
-
-    setColours(backup);
-}
-
-void LineEdit::wheelEvent(QWheelEvent* e){
-    QWidget::wheelEvent(e);
-}
-
-void Forscape::Typeset::LineEdit::fitToContentsVertically() noexcept {
-    QWidget::setFixedHeight(yScreen(model->getHeight()) + MARGIN_BOT);
-    v_scroll->setVisible(false);
-    h_scroll->setVisible(false);
-    v_scroll->setValue(0);
-}
-
-Editor::Editor(Project& project)
-    : View(), project(project) {}
-
-void Editor::clickLink(Model* model, size_t line) {
-    emit goToModel(model, line);
-}
-
-void Editor::keyPressEvent(QKeyEvent* e) {
-    auto v_scroll_val = v_scroll->value();
-    View::keyPressEvent(e);
-    if(v_scroll_val == v_scroll->value()) return;
-}
-
-void Editor::mousePressEvent(QMouseEvent* e){
-    View::mousePressEvent(e);
-}
-
-void Forscape::Typeset::Editor::wheelEvent(QWheelEvent* e) {
-    auto v_scroll_val = v_scroll->value();
-    auto old_zoom = zoom;
-    View::wheelEvent(e);
-    if(v_scroll_val == v_scroll->value() && old_zoom == zoom) return;
-}
-
-void Editor::populateContextMenuFromModel(QMenu& menu, double x, double y) {
-    const size_t index = model->cacheAt(x, y);
-    if(index == NONE) return;
-    project.getModule(model)->populateContextMenu(menu, index);
-}
-
-void Editor::showCommasInLargeNumbers() {
-    emit setCommasInLargeNumbers(!display_commas_in_numbers);
 }
 
 }
