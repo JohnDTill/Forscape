@@ -964,6 +964,24 @@ void Controller::formatSimple(SemanticType type) const noexcept {
     else
         anchor.text->tags.push_back( SemanticTag(anchor.index, type) );
 
+    // Phrase handling
+    if(anchor.text != active.text){
+        for(Text* t = anchor.text; t != active.text;){
+            if(Construct* c = t->nextConstructInPhrase()){
+                Text* candidate = c->frontText();
+                t = candidate ? candidate : t->nextTextAsserted();
+            }else if(t->isNested()){
+                t = t->getParent()->asSubphrase()->textRightOfSubphrase();
+            }else if(Line* l = t->getParent()->asLine()->next()){
+                t = l->front();
+            }else{
+                break;
+            }
+
+            t->tags.push_back(SemanticTag(0, type));
+        }
+    }
+
     active.text->tags.push_back( SemanticTag(active.index, SEM_DEFAULT) );
 }
 
