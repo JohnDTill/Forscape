@@ -102,6 +102,8 @@ private slots:
     void on_actionSave_As_triggered();
     void on_actionExit_triggered();
     void on_actionFind_Replace_triggered();
+    void on_actionFind_all_triggered();
+    void on_actionReplace_triggered();
     void on_actionUndo_triggered();
     void on_actionRedo_triggered();
     void on_actionCut_triggered();

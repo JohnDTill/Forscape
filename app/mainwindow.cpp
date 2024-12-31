@@ -749,6 +749,20 @@ void MainWindow::on_actionFind_Replace_triggered(){
     search->show();
 }
 
+void MainWindow::on_actionFind_all_triggered() {
+    if(!editor->isEnabled()) return;
+
+    search->updateSelection();
+    Typeset::Controller& c = editor->getController();
+    std::string simple_word = c.isTextSelection() ? c.selectedText() : "";
+    search->findAll(toQString(simple_word));
+}
+
+void MainWindow::on_actionReplace_triggered() {
+    on_actionFind_Replace_triggered();
+    search->setReplaceActive();
+}
+
 void MainWindow::on_actionUndo_triggered(){
     if(!editor->isEnabled()) return;
 
@@ -1351,4 +1365,3 @@ void MainWindow::on_actionToggle_line_comment_triggered() {
     editor->updateModel();
     onTextChanged();
 }
-

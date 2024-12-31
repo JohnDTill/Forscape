@@ -57,6 +57,8 @@ public:
     // DO THIS: provide access to code model
     void populateContextMenu(QMenu& menu, size_t index);
     void populateHighlightWords(std::vector<Typeset::Selection>& highlighted, const Typeset::Marker& marker);
+    void followSymbol(const Typeset::Marker& marker);
+    bool followSymbol(size_t index);
 
 private:
     void populateHighlightWords(std::vector<Typeset::Selection>& highlighted, size_t index);

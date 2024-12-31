@@ -83,6 +83,10 @@ void Editor::drawBackgroundStub(Painter& painter, double yT, double yB) {
             c.paintHighlight(painter);
 }
 
+void Editor::goToDefinitionStub() {
+    project.getModule(model)->followSymbol(controller.active);
+}
+
 }
 
 }

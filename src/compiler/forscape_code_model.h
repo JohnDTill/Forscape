@@ -13,6 +13,7 @@ namespace CodeAction {
 void init();
 QAction& actionGoToFile() noexcept;
 void setupGoToFile(QMenu& menu, Forscape::Module& module);
+void goToFile(Forscape::Module& module);
 Forscape::Module& goToFileDestination() noexcept;
 
 };

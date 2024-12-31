@@ -48,6 +48,27 @@ void Module::populateHighlightWords(std::vector<Typeset::Selection>& highlighted
     if(highlighted.empty()) populateHighlightWords(highlighted, indices.first);
 }
 
+void Module::followSymbol(const Typeset::Marker& marker) {
+    const auto indices = marker.cacheIndices();
+    if(followSymbol(indices.second)) return;
+    followSymbol(indices.first);
+}
+
+bool Module::followSymbol(size_t index) {
+    if(index == NONE) return false;
+
+    const auto& token = tokens[index];
+    switch (token.type) {
+        case TokenTypes::FILEPATH:
+            CodeAction::goToFile(*reinterpret_cast<Module*>(token.flag));
+            return true;
+
+        default: break;
+    }
+
+    return false;
+}
+
 void Module::populateHighlightWords(std::vector<Typeset::Selection>& highlighted, size_t index) {
     if(index == NONE) return;
 

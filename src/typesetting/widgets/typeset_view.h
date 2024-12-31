@@ -117,6 +117,7 @@ protected: TEST_PUBLIC
     // Stubs for child classes
     virtual void commentStub() {}
     virtual void drawBackgroundStub(Painter& painter, double yT, double yB) {}
+    virtual void goToDefinitionStub() {}
 
 //Qt specific code
 protected:

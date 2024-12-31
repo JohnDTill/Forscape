@@ -48,7 +48,13 @@ SearchDialog::~SearchDialog(){
 
 void SearchDialog::setWord(QString fill_word){
     ui->findEdit->setText(fill_word);
+    ui->findEdit->setFocus();
     populateHits();
+}
+
+void SearchDialog::findAll(QString fill_word) {
+    ui->findEdit->setText(fill_word);
+    on_findAllButton_clicked();
 }
 
 void SearchDialog::updateSelection(){
@@ -67,10 +73,13 @@ void SearchDialog::saveSettings(QSettings& settings) const {
     settings.setValue(SEARCH_SETTINGS, to_save);
 }
 
+void SearchDialog::setReplaceActive() {
+    ui->replaceEdit->setFocus();
+}
+
 void SearchDialog::on_closeButton_clicked(){
     accept();
 }
-
 
 void SearchDialog::on_findNextButton_clicked(){
     goToNext();

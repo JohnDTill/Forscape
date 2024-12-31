@@ -39,6 +39,7 @@ protected: TEST_PUBLIC
     // Implemented stubs
     virtual void commentStub() override;
     virtual void drawBackgroundStub(Painter& painter, double yT, double yB) override;
+    virtual void goToDefinitionStub() override;
 
 private slots:
     void showCommasInLargeNumbers();

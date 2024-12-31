@@ -930,6 +930,7 @@ void View::handleKey(int key, int modifiers, const std::string& str){
         case Qt::Key_Minus|Qt::ControlModifier: zoomOut(); break;
         case Qt::Key_Insert: insert_mode = !insert_mode; break;
         case Qt::Key_Slash|Ctrl: commentStub(); break;
+        case Qt::Key_F12: goToDefinitionStub(); break;
         case Qt::Key_Delete:
         case Qt::Key_Delete|Shift:
         if(allow_write){

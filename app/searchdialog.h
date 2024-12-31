@@ -26,8 +26,10 @@ public:
     explicit SearchDialog(QWidget* parent, Typeset::Editor* in, Typeset::View* out, QSettings& settings);
     ~SearchDialog();
     void setWord(QString fill_word);
+    void findAll(QString fill_word);
     void updateSelection();
     void saveSettings(QSettings& settings) const;
+    void setReplaceActive();
 
 private slots:
     void on_closeButton_clicked();
