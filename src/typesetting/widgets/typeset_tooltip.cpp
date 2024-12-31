@@ -1,7 +1,7 @@
 #include "typeset_tooltip.h"
 
 #include "typeset_label.h"
-#include <QVBoxLayout>
+#include <QTimer>
 
 #ifndef NDEBUG
 #include <QDebug>
@@ -23,6 +23,9 @@ Tooltip::Tooltip() {
     //tooltip->setAttribute(Qt::WA_TransparentForMouseEvents);
 
     tooltip->zoom = 0.85;
+
+    timer = new QTimer();
+    connect(timer, SIGNAL(timeout()), this, SLOT(checkForExit()));
 }
 
 void Tooltip::singletonShowText(
@@ -37,7 +40,6 @@ void Tooltip::singletonShowText(
     tooltip->appendSerial(text);
 
     if(!comment.empty()){
-        // DO THIS: appendLine command or similar
         // DO THIS: keyboard Ctrl+C does not work with tooltip
         // DO THIS: this really needs to poll for closing, or similar
         tooltip->insertSerial("\n\n");
@@ -53,6 +55,8 @@ void Tooltip::singletonShowText(
     const QPoint global_position = (w == nullptr) ? pos : w->mapToGlobal(pos);
     tooltip->move(global_position);
     tooltip->show();
+
+    timer->start(1);
 }
 
 void Tooltip::init() {
@@ -63,7 +67,9 @@ void Tooltip::init() {
 void Tooltip::hideText() {
     singleton->tooltip->hide();
     singleton->active_rect = QRect();
+    if(singleton->cached_widget) singleton->cached_widget->setFocus();
     singleton->cached_widget = nullptr;
+    singleton->timer->stop();
 }
 
 void Tooltip::showText(
@@ -73,6 +79,13 @@ void Tooltip::showText(
     const QRect& rect,
     const std::string& comment) {
     singleton->singletonShowText(pos, text, w, rect, comment);
+}
+
+void Tooltip::checkForExit() {
+    QPoint global_cursor_pos = QCursor::pos();
+    const bool active = active_rect.contains(global_cursor_pos) ||
+        QRect(tooltip->mapToGlobal(QPoint(0, 0)), tooltip->size()).contains(global_cursor_pos);
+    if(!active) hideText();
 }
 
 }

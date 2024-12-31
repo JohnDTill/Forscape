@@ -210,9 +210,9 @@ bool ProjectBrowser::event(QEvent* ev) {
             entry->respondToTooltip(helpEvent->pos());
         }else{
             Forscape::Typeset::Tooltip::hideText();
-            ev->ignore();
         }
 
+        ev->ignore();
         return true;
     }
     return QTreeWidget::event(ev);
