@@ -6,6 +6,10 @@
 #include <parallel_hashmap/phmap.h>
 #include <unordered_set>
 
+#ifndef NDEBUG
+#include <iostream>
+#endif
+
 #define FORSCAPE_UNORDERED_MAP phmap::flat_hash_map
 #define FORSCAPE_STATIC_MAP const phmap::flat_hash_map
 #define FORSCAPE_UNORDERED_SET std::unordered_set

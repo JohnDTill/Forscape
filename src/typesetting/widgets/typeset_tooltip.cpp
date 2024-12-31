@@ -38,7 +38,6 @@ void Tooltip::singletonShowText(
 
     if(!comment.empty()){
         // DO THIS: appendLine command or similar
-        // DO THIS: semantic formatting to work across lines
         // DO THIS: keyboard Ctrl+C does not work with tooltip
         // DO THIS: this really needs to poll for closing, or similar
         tooltip->insertSerial("\n\n");

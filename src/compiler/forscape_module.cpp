@@ -156,9 +156,24 @@ Module* Module::import(const Typeset::Selection& sel) {
 }
 
 void Module::linkTextToToken(const Typeset::Selection& sel) const {
-    assert(sel.isTextSelection());
     assert(!sel.isEmpty());
-    sel.left.text->code_model_cache.addEntry(sel.left.index, sel.right.index, tokens.size());
+
+    const size_t token_index = tokens.size();
+
+    if(sel.isTextSelection()){
+        sel.left.text->code_model_cache.addEntry(sel.left.index, sel.right.index, token_index);
+    }else{
+        assert(sel.isPhraseSelection());
+
+        sel.left.text->code_model_cache.addEntry(sel.left.index, sel.left.text->getString().size(), token_index);
+        sel.left.text->nextConstructAsserted()->code_model_cache.index = token_index;
+        sel.right.text->code_model_cache.addEntry(0, sel.right.index, token_index);
+
+        for(Typeset::Text* t = sel.left.text->nextTextAsserted(); t != sel.right.text; t = t->nextTextAsserted()){
+            t->code_model_cache.addEntry(0, t->getString().size(), token_index);
+            t->nextConstructAsserted()->code_model_cache.index = token_index;
+        }
+    }
 }
 
 void Module::linkConstructToToken(const Typeset::Selection& sel) {

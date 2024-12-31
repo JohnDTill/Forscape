@@ -24,6 +24,7 @@ struct TextCodeModelCache {
     void clear() noexcept { entries.clear(); }
 
     void addEntry(size_t text_start, size_t text_end, size_t index) {
+        if(text_end == text_start) return;
         assert(text_end > text_start);
         assert(entries.empty() || text_start >= entries.back().text_end);
 
