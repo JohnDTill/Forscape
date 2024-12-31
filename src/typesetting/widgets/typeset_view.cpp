@@ -214,7 +214,7 @@ void View::dispatchHover(double x, double y){
     setCursorAppearance(x, y);
 
     switch(mouse_hold_state){
-        case Hover: break; // DO THIS resolveTooltip(x, y); break;
+        case Hover: resolveHoverStub(x, y); break;
         case SingleClick:
             resolveShiftClick(x, y); update(); break;
         case DoubleClick: resolveWordDrag(x, y); update(); break;

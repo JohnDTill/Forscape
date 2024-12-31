@@ -15,6 +15,15 @@ namespace Forscape {
 struct Symbol;
 class Project;
 
+struct Error {
+    Typeset::Selection sel;
+    Code::ErrorCode code;
+    size_t flag = NONE;
+
+    Error(const Typeset::Selection& sel, Code::ErrorCode code) noexcept
+        : sel(sel), code(code) {}
+};
+
 class Module {
 public:
     Typeset::Model& source_file_document;
@@ -38,14 +47,6 @@ private:
     std::vector<Symbol> symbols;
 
     // Errors
-    struct Error {
-        Typeset::Selection sel;
-        Code::ErrorCode code;
-        size_t flag = NONE;
-
-        Error(const Typeset::Selection& sel, Code::ErrorCode code) noexcept
-            : sel(sel), code(code) {}
-    };
     std::vector<Error> errors;
 
 public:
@@ -57,8 +58,10 @@ public:
     // DO THIS: provide access to code model
     void populateContextMenu(QMenu& menu, size_t index);
     void populateHighlightWords(std::vector<Typeset::Selection>& highlighted, const Typeset::Marker& marker);
+    void resolveTooptip(QPoint pt, size_t index, Typeset::Editor* w);
     void followSymbol(const Typeset::Marker& marker);
     bool followSymbol(size_t index);
+    const std::vector<Error>& getErrors() const noexcept;
 
 private:
     void populateHighlightWords(std::vector<Typeset::Selection>& highlighted, size_t index);

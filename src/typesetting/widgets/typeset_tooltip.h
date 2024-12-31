@@ -33,15 +33,26 @@ private:
         const QRect& rect = {},
         const std::string& comment = "");
 
+    void singletonShowError(
+        const QPoint& pos,
+        const std::string& text,
+        QWidget* w,
+        const QRect& rect);
+
 public:
     static void init();
     static void hideText();
     static void showText(
         const QPoint& pos,
         const std::string& text,
-        QWidget* w = nullptr,
+        QWidget* w,
         const QRect& rect = {},
         const std::string& comment = "");
+    static void showError(
+        const QPoint& pos,
+        const std::string& text,
+        QWidget* w,
+        const QRect& rect);
 
 protected:
     virtual void keyPressEvent(QKeyEvent* event) override;

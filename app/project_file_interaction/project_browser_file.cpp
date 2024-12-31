@@ -61,9 +61,9 @@ void ProjectBrowserFile::showInExplorer() const noexcept {
 }
 
 void ProjectBrowserFile::respondToTooltip(const QPoint& point) const {
+    const std::string title = isOnDisk() ? getPath() : "Not saved";
     Forscape::Typeset::Tooltip::showText(
-        point, getPath(), treeWidget(), treeWidget()->visualItemRect(this), module.docstring);
-    // DO THIS
+        point, title, treeWidget(), treeWidget()->visualItemRect(this), module.docstring);
 }
 
 QString ProjectBrowserFile::getQPath() const {
@@ -83,18 +83,4 @@ void ProjectBrowserFile::updateTextFromFile(bool indicate_save) {
 void ProjectBrowserFile::onConstruction() {
     setIcon(0, module.isProjectEntryPoint() ? QIcon(":/fonts/anchor.svg") : QIcon(":/fonts/pi_file.svg"));
     updateTextFromFile(false);
-}
-
-void ProjectBrowserFile::updateTooltip() {
-    QString tooltip;
-
-    // DO THIS: this needs to use a typeset tooltip, so that any formatted maths will display
-
-    if(isOnDisk()) tooltip += getQPath();
-    if(!module.docstring.empty()){
-        if(!tooltip.isEmpty()) tooltip += '\n';
-        tooltip += toQString(module.docstring);
-    }
-
-    if(!tooltip.isEmpty()) setToolTip(0, tooltip);
 }

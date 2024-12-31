@@ -25,9 +25,12 @@ public:
     virtual void fullUpdate() override;
 
     std::vector<Typeset::Selection> highlighted_words;
+    std::vector<Typeset::Selection> hovered_words;
     Typeset::Selection search_selection;
 
 protected: TEST_PUBLIC
+    virtual bool event(QEvent* ev) override;
+
     virtual void populateContextMenuFromModel(QMenu& menu, double x, double y) override;
     bool recommend_without_hint = false;
     const Typeset::Marker* filename_start = nullptr;
@@ -35,12 +38,13 @@ protected: TEST_PUBLIC
     class VerticalScrollBar;
     VerticalScrollBar* v_scroll;
 
-    void updateHighlightingFromCursorLocation();
+    void updateHighlightingFromTextCursorLocation();
 
     // Implemented stubs
     virtual void commentStub() override;
     virtual void drawBackgroundStub(Painter& painter, double yT, double yB) override;
     virtual void goToDefinitionStub() override;
+    virtual void resolveHoverStub(double x, double y) override;
 
 private slots:
     void showCommasInLargeNumbers();

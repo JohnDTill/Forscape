@@ -52,6 +52,10 @@ public:
     size_t currentLine() const noexcept;
     void clearModel() noexcept;
     void updateBackgroundColour() noexcept;
+    double xModel(double xScreen) const noexcept;
+    double yModel(double yScreen) const noexcept;
+    double xScreen(double xModel) const noexcept;
+    double yScreen(double yModel) const noexcept;
 
 protected: TEST_PUBLIC
     void dispatchClick(double x, double y, int xScreen, int yScreen, bool right_click, bool shift_held) alloc_except;
@@ -72,10 +76,6 @@ protected: TEST_PUBLIC
     bool isInLineBoxOrLeftMargin(double x) const noexcept;
     void drawModel(double xL, double yT, double xR, double yB);
     void updateXSetpoint() noexcept;
-    double xModel(double xScreen) const noexcept;
-    double yModel(double yScreen) const noexcept;
-    double xScreen(double xModel) const noexcept;
-    double yScreen(double yModel) const noexcept;
     void restartCursorBlink() noexcept;
     void stopCursorBlink() noexcept;
     double xOrigin() const noexcept;
@@ -118,6 +118,7 @@ protected: TEST_PUBLIC
     virtual void commentStub() {}
     virtual void drawBackgroundStub(Painter& painter, double yT, double yB) {}
     virtual void goToDefinitionStub() {}
+    virtual void resolveHoverStub(double x, double y) {}
 
 //Qt specific code
 protected:

@@ -1,11 +1,15 @@
 #include "typeset_editor.h"
 
+#include "code_error_types.h"
 #include "forscape_project.h"
 #include "typeset_editor_scrollbar.h"
 #include <typeset_integral_preference.h>
 #include "typeset_line.h"
 #include "typeset_model.h"
 #include <typeset_settings.h>
+#include "typeset_tooltip.h"
+#include <QEvent>
+#include <QHelpEvent>
 #include <QScrollBar>
 
 namespace Forscape {
@@ -23,6 +27,8 @@ Editor::Editor(Project& project, QAction* show_line_number_action)
     v_scroll->setCursor(Qt::ArrowCursor);
 
     allow_zoom = true;
+
+    setObjectName("Editor");
 }
 
 void Editor::clickLink(Model* model, size_t line) {
@@ -35,7 +41,7 @@ void Editor::populateContextMenuFromModel(QMenu& menu, double x, double y) {
     project.getModule(model)->populateContextMenu(menu, index);
 }
 
-void Editor::updateHighlightingFromCursorLocation(){
+void Editor::updateHighlightingFromTextCursorLocation(){
     highlighted_words.clear();
     project.getModule(model)->populateHighlightWords(highlighted_words, controller.active);
     updateAfterHighlightChange();
@@ -62,8 +68,20 @@ void Editor::comment() {
 }
 
 void Editor::fullUpdate() {
-    updateHighlightingFromCursorLocation();
+    updateHighlightingFromTextCursorLocation();
     View::fullUpdate();
+}
+
+bool Editor::event(QEvent* ev) {
+    if (ev->type() == QEvent::ToolTip) {
+        const QPoint screen_pos = static_cast<QHelpEvent*>(ev)->pos();
+        const size_t index = model->cacheAt(xModel(screen_pos.x()), yModel(screen_pos.y()));
+        project.getModule(model)->resolveTooptip(screen_pos, index, this);
+
+        ev->ignore();
+        return true;
+    }
+    return View::event(ev);
 }
 
 void Editor::commentStub() {
@@ -74,17 +92,60 @@ void Editor::commentStub() {
 }
 
 void Editor::drawBackgroundStub(Painter& painter, double yT, double yB) {
+    // DO THIS: search hits
+    /*
     if(!search_selection.isEmpty())
         if(search_selection.overlapsY(yT, yB))
             search_selection.paintError(painter);
+    */
 
-    for(const Selection& c : highlighted_words)
-        if(c.getModel() == model && c.overlapsY(yT, yB))
-            c.paintHighlight(painter);
+    // Paint warnings
+    // DO THIS
+
+    // Paint errors
+    // DO THIS- introduce appropriate delay
+    // This is harder than you'd think, because you don't want to ignore earlier errors
+    for(const auto& error : project.getModule(model)->getErrors()){
+        assert(error.sel.getModel() == model);
+        error.sel.paintError(painter);
+    }
+
+    // Paint occurences of identifier under text cursor
+    for(const Selection& c : highlighted_words){
+        assert(c.getModel() == model);
+        if(c.overlapsY(yT, yB)) c.paintHighlight(painter);
+    }
+
+    // Paint occurences of hovered identifier
+    for(const Selection& c : hovered_words){
+        assert(c.getModel() == model);
+        if(c.overlapsY(yT, yB)) c.paintHighlight(painter);
+    }
 }
 
 void Editor::goToDefinitionStub() {
     project.getModule(model)->followSymbol(controller.active);
+}
+
+void Editor::resolveHoverStub(double x, double y) {
+    // Report error reason
+    for(const auto& err : project.getModule(model)->getErrors()){
+        if(err.sel.containsWithEmptyMargin(x, y)){
+            const QPoint msg_pos = QPoint(xScreen(x), yScreen(y));
+            const double x_left = xScreen(err.sel.left.x());
+            const double x_right = xScreen(err.sel.right.x());
+            const double y_top = yScreen(err.sel.yTop());
+            const double y_bot = yScreen(err.sel.yBot());
+            const QRect bounds(QPoint(x_left, y_top), QSize(x_right-x_left, y_bot - y_top));
+            Tooltip::showError(msg_pos, std::string(getMessage(err.code)), this, bounds);
+            return;
+        }
+    }
+
+    // Report warning reason
+    // DO THIS
+
+    // Other tooltips are shown with a delay, not here
 }
 
 }

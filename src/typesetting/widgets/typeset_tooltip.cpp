@@ -1,5 +1,6 @@
 #include "typeset_tooltip.h"
 
+#include "typeset_editor.h"
 #include "typeset_label.h"
 #include <QApplication>
 #include <QKeyEvent>
@@ -26,8 +27,6 @@ Tooltip::Tooltip() {
     tooltip->setFocusPolicy(Qt::NoFocus);
     tooltip->setAttribute(Qt::WA_TransparentForMouseEvents);
 
-    tooltip->setFontSize(8.5);
-
     timer = new QTimer();
     connect(timer, SIGNAL(timeout()), this, SLOT(checkForExit()));
 }
@@ -37,6 +36,11 @@ void Tooltip::singletonHideText() {
 
     releaseKeyboard();
     releaseMouse();
+
+    if(cached_widget && cached_widget->objectName() == "Editor"){
+        dynamic_cast<Editor*>(cached_widget)->hovered_words.clear();
+        cached_widget->update();
+    }
 
     tooltip->hide();
     active_rect = QRect();
@@ -60,6 +64,31 @@ void Tooltip::singletonShowText(
         tooltip->appendSerial(comment, SEM_COMMENT);
     }
 
+    tooltip->setFontSize(8.5);
+    tooltip->updateModel();
+    tooltip->fitToContents();
+
+    active_rect = QRect(w->mapToGlobal(rect.topLeft()), rect.size());
+    cached_widget = w;
+    focused_widget = QApplication::focusWidget();
+
+    const QPoint global_position = (w == nullptr) ? pos : w->mapToGlobal(pos);
+    tooltip->move(global_position);
+    tooltip->show();
+
+    timer->start(1);
+
+    grabKeyboard();
+    grabMouse();
+}
+
+void Tooltip::singletonShowError(const QPoint& pos, const std::string& text, QWidget* w, const QRect& rect) {
+    if(w == cached_widget && active_rect.contains(w->mapToGlobal(pos))) return;
+
+    tooltip->clear();
+    tooltip->appendSerial("Error: " + text, SEM_ERROR);
+
+    tooltip->setFontSize(10.0);
     tooltip->updateModel();
     tooltip->fitToContents();
 
@@ -93,6 +122,10 @@ void Tooltip::showText(
     const QRect& rect,
     const std::string& comment) {
     singleton->singletonShowText(pos, text, w, rect, comment);
+}
+
+void Tooltip::showError(const QPoint& pos, const std::string& text, QWidget* w, const QRect& rect) {
+    singleton->singletonShowError(pos, text, w, rect);
 }
 
 void Tooltip::keyPressEvent(QKeyEvent* event) {

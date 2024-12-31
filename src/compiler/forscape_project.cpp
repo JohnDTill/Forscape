@@ -172,7 +172,7 @@ Module* Project::getModule(const std::filesystem::path& path) const noexcept {
     return (it == loaded_modules.end()) ? nullptr : it->second;
 }
 
-Module* Project::getModule(Typeset::Model* model) const noexcept {
+Module* Project::getModule(const Typeset::Model* model) const noexcept {
     if(model->isSavedToDisk()) return getModule(model->path);
     assert(modules_not_on_disk.find(model) != modules_not_on_disk.end());
     return modules_not_on_disk.find(model)->second;

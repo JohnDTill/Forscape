@@ -48,7 +48,7 @@ public:
     bool isEntryPoint(const Module* module) const noexcept;
     const Module& entryPoint() const noexcept;
     Module* getModule(const std::filesystem::path& path) const noexcept;
-    Module* getModule(Typeset::Model* model) const noexcept;
+    Module* getModule(const Typeset::Model* model) const noexcept;
 
     // TODO: handle overwrite by replacing source without changing Model*/Module*, reparsing
 

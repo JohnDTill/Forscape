@@ -1,5 +1,6 @@
 #include "typeset_editor_scrollbar.h"
 
+#include "forscape_project.h"
 #include "typeset_model.h"
 
 namespace Forscape {
@@ -22,14 +23,22 @@ int Editor::VerticalScrollBar::errorRegionPixelWidth() const noexcept {
     return width() - 2*H_PADDING;
 }
 
+static const Selection& getSelection(const Error& err) noexcept {
+    return err.sel;
+}
+
+static const Selection& getSelection(const Selection& sel) noexcept {
+    return sel;
+}
+
 template<typename T>
 static void paintProportionally(
-        QPainter& painter,
-        const std::vector<T>& errors,
-        const int error_region_height,
-        const double model_height,
-        const double w) alloc_except {
-    //When the editor is tall, we determine which rows to paint before painting
+            QPainter& painter,
+            const std::vector<T>& errors,
+            const int error_region_height,
+            const double model_height,
+            const double w) alloc_except {
+    //When the view is tall, we determine which rows to paint before painting
     static std::vector<bool> pixels; //GUI is single-threaded, so make this static
     if(error_region_height < 0) return;
     pixels.resize(error_region_height+V_PADDING);
@@ -37,10 +46,10 @@ static void paintProportionally(
 
     const double scaling = error_region_height / model_height;
     for(const T& err : errors){
-        const size_t pixel_start = err.yTopPhrase() * scaling + V_PADDING;
+        const size_t pixel_start = getSelection(err).yTopPhrase() * scaling + V_PADDING;
         const size_t pixel_end = std::min(std::min(
-                                              static_cast<size_t>(err.yBotPhrase() * scaling) + V_PADDING,
-                                              pixel_start+MAX_ERROR_HEIGHT), pixels.size()-1);
+            static_cast<size_t>(getSelection(err).yBotPhrase() * scaling) + V_PADDING,
+            pixel_start+MAX_ERROR_HEIGHT), pixels.size()-1);
         for(size_t i = pixel_start; i <= pixel_end; i++) pixels[i] = true;
     }
 
@@ -67,18 +76,19 @@ void Editor::VerticalScrollBar::paintErrorsProportional(QPainter &painter) const
 
     painter.setBrush(getColour(COLOUR_ERRORBORDER));
     painter.setPen(getColour(COLOUR_ERRORBORDER));
-    //paintProportionally(painter, m.errors, error_region_height, model_height, w);
+    paintProportionally(painter, editor.project.getModule(&m)->getErrors(), error_region_height, model_height, w);
 
     painter.setBrush(getColour(COLOUR_HIGHLIGHTBORDER));
     painter.setPen(getColour(COLOUR_HIGHLIGHTBORDER));
     paintProportionally(painter, editor.highlighted_words, error_region_height, model_height, w);
+    paintProportionally(painter, editor.hovered_words, error_region_height, model_height, w);
 }
 
 template<typename T>
 void Editor::VerticalScrollBar::paintAbsolute(QPainter& painter, const std::vector<T>& errors, const double w) const {
     for(const T& err : errors){
-        int y = editor.yScreen( err.yTopPhrase() );
-        int h = std::max(1, std::min<int>(MAX_ERROR_HEIGHT, editor.yScreen(err.yBotPhrase()) - y));
+        int y = editor.yScreen( getSelection(err).yTopPhrase() );
+        int h = std::max(1, std::min<int>(MAX_ERROR_HEIGHT, editor.yScreen(getSelection(err).yBotPhrase()) - y));
         painter.drawRect(H_PADDING, y, w, h);
     }
 }
@@ -93,11 +103,12 @@ void Editor::VerticalScrollBar::paintErrorsAbsolute(QPainter& painter) const {
 
     painter.setBrush(getColour(COLOUR_ERRORBORDER));
     painter.setPen(getColour(COLOUR_ERRORBORDER));
-    //paintAbsolute(painter, m.errors, w);
+    paintAbsolute(painter, editor.project.getModule(&m)->getErrors(), w);
 
     painter.setBrush(getColour(COLOUR_HIGHLIGHTBORDER));
     painter.setPen(getColour(COLOUR_HIGHLIGHTBORDER));
     paintAbsolute(painter, editor.highlighted_words, w);
+    paintAbsolute(painter, editor.hovered_words, w);
 }
 
 Editor::VerticalScrollBar::VerticalScrollBar(

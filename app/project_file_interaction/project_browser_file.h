@@ -24,7 +24,6 @@ private:
 
 private:
     void onConstruction();
-    void updateTooltip();
 };
 
 #endif  // PROJECT_BROWSER_FILE_H

@@ -5,8 +5,10 @@
 #include "forscape_project.h"
 #include "forscape_symbol.h"
 #include "typeset_construct.h"
+#include "typeset_editor.h"
 #include "typeset_model.h"
 #include "typeset_text.h"
+#include "typeset_tooltip.h"
 
 namespace Forscape {
 
@@ -48,6 +50,52 @@ void Module::populateHighlightWords(std::vector<Typeset::Selection>& highlighted
     if(highlighted.empty()) populateHighlightWords(highlighted, indices.first);
 }
 
+void Module::resolveTooptip(QPoint pt, size_t index, Typeset::Editor* w) {
+    if(index != NONE){
+        const auto& token = tokens[index];
+        switch(token.type){
+            case TokenTypes::FILEPATH:{
+                Module& module = *reinterpret_cast<Module*>(token.flag);
+                const double xL = w->xScreen(token.sel.left.x());
+                const double xR = w->xScreen(token.sel.right.x());
+                const double yT = w->yScreen(token.sel.yTop());
+                const double yB = w->yScreen(token.sel.yBot());
+                const QRect bounds(xL, yT, xR-xL, yB-yT);
+                const std::string title = module.path().empty() ? "Not saved" : module.path();
+                Typeset::Tooltip::showText(pt, title, w, bounds, module.docstring);
+                return;
+            }
+
+            case TokenTypes::IDENTIFIER: {
+                const double xL = w->xScreen(token.sel.left.x());
+                const double xR = w->xScreen(token.sel.right.x());
+                const double yT = w->yScreen(token.sel.yTop());
+                const double yB = w->yScreen(token.sel.yBot());
+                const QRect bounds(xL, yT, xR-xL, yB-yT);
+                // DO THIS: what gets shown here?
+                Typeset::Tooltip::showText(pt, token.sel.str(), w, bounds);
+
+                const ParseNode pn = token.flag;
+                assert(pn != NONE);
+                const size_t symbol_index = parser.parse_tree.getFlag(pn);
+                if(symbol_index == NONE) return;
+                const Symbol& symbol = symbol_lexical_resolver.symbol_table.symbols[symbol_index];
+                for(size_t usage_index = symbol.last_usage_index; usage_index != NONE;){
+                    const Code::SymbolUsage& usage = symbol_lexical_resolver.symbol_table.symbol_usages[usage_index];
+                    w->hovered_words.push_back(usage.sel);
+                    usage_index = usage.prev_usage_index;
+                }
+                w->update();
+                return;
+            }
+
+            default: break;
+        }
+    }
+
+    Forscape::Typeset::Tooltip::hideText();
+}
+
 void Module::followSymbol(const Typeset::Marker& marker) {
     const auto indices = marker.cacheIndices();
     if(followSymbol(indices.second)) return;
@@ -67,6 +115,10 @@ bool Module::followSymbol(size_t index) {
     }
 
     return false;
+}
+
+const std::vector<Error>& Module::getErrors() const noexcept {
+    return errors;
 }
 
 void Module::populateHighlightWords(std::vector<Typeset::Selection>& highlighted, size_t index) {
