@@ -92,6 +92,7 @@ void Scanner::checkForScientificNotation(TokenTypes::TokenType type) {
     if(controller.notAtTextEnd() && controller.charRight() == 'e'){
         controller.selectNextChar();
         const size_t index = controller.active.index;
+        if(controller.notAtTextEnd() && controller.charRight() == '-') controller.selectNextChar();
         controller.selectToNumberEnd();
         const bool moved = (controller.active.index != index);
         if(!moved){

@@ -754,6 +754,8 @@ ParseNode Parser::mathStatement() alloc_except {
         default: n = parse_tree.addUnary(OP_EXPR_STMT, n);
     }
 
+    if(prev.type == COMMENT) return n;
+
     switch (currentType()) {
         case NEWLINE:
         case COMMENT:
@@ -1001,7 +1003,11 @@ ParseNode Parser::implicitMult() alloc_except {
             ParseNode pn = collectImplicitMult(n);
             return parse_tree.getNumArgs(pn) != 1 ? pn : parse_tree.child(pn);
         }
-        case INTEGER: return error(TRAILING_CONSTANT);
+        case INTEGER:
+        case INTEGERSCIENTIFIC:
+        case DECIMAL:
+        case DECIMALSCIENTIFIC:
+            return error(TRAILING_CONSTANT);
         default: return n;
     }
 }
@@ -1024,6 +1030,9 @@ ParseNode Parser::collectImplicitMult(ParseNode n) alloc_except {
                 parse_tree.addNaryChild( call_or_mult(parse_tree.popNaryChild()) );
                 break;
             case INTEGER:
+            case INTEGERSCIENTIFIC:
+            case DECIMAL:
+            case DECIMALSCIENTIFIC:
                 return error(TRAILING_CONSTANT);
             default:
                 return parse_tree.finishNary(OP_IMPLICIT_MULTIPLY);
@@ -1120,6 +1129,9 @@ ParseNode Parser::rightUnary(ParseNode n) alloc_except {
 ParseNode Parser::primary() alloc_except {
     switch (currentType()) {
         case INTEGER: return integer();
+        case INTEGERSCIENTIFIC: return terminalAndAdvance(OP_INTEGER_LITERAL);
+        case DECIMAL: return terminalAndAdvance(OP_DECIMAL_LITERAL);
+        case DECIMALSCIENTIFIC: return terminalAndAdvance(OP_DECIMAL_LITERAL);
         case IDENTIFIER: return identifier();
         case STRING: return string();
         case DOUBLESTRUCK_R: return setWithSigns<OP_REALS, OP_POSITIVE_REALS, OP_NEGATIVE_REALS>();

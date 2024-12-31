@@ -76,19 +76,24 @@ void Module::resolveTooptip(QPoint pt, size_t index, Typeset::Editor* w) {
             }
 
             case TokenTypes::IDENTIFIER: {
+                const ParseNode pn = token.flag;
+                if(pn == NONE || parser.parse_tree.getOp(pn) != Code::OP_IDENTIFIER) return;
+                const size_t symbol_index = parser.parse_tree.getFlag(pn);
+                if(symbol_index == NONE) return;
+                const Symbol& symbol = symbol_lexical_resolver.symbol_table.symbols[symbol_index];
+                std::string comment;
+                if(symbol.comment != NONE)
+                    comment = parser.parse_tree.getSelection(symbol.comment).str();
+
                 const double xL = w->xScreen(token.sel.left.x());
                 const double xR = w->xScreen(token.sel.right.x());
                 const double yT = w->yScreen(token.sel.yTop());
                 const double yB = w->yScreen(token.sel.yBot());
                 const QRect bounds(xL, yT, xR-xL, yB-yT);
                 // DO THIS: what gets shown here?
-                Typeset::Tooltip::showText(pt, token.sel.str(), w, bounds);
+                Typeset::Tooltip::showText(pt, token.sel.str(), w, bounds, comment);
 
-                const ParseNode pn = token.flag;
-                assert(pn != NONE);
-                const size_t symbol_index = parser.parse_tree.getFlag(pn);
-                if(symbol_index == NONE) return;
-                const Symbol& symbol = symbol_lexical_resolver.symbol_table.symbols[symbol_index];
+
                 for(size_t usage_index = symbol.last_usage_index; usage_index != NONE;){
                     const Code::SymbolUsage& usage = symbol_lexical_resolver.symbol_table.symbol_usages[usage_index];
                     w->hovered_words.push_back(usage.sel);
@@ -222,12 +227,6 @@ void Module::populateGroupings(
 
         default: break;
     }
-
-    // DO THIS: refer to the code model to paint groupings
-    // Most groupings follow the open/close pattern, e.g. (), {}, []
-    // Some have separators, e.g. inner product ⟨x | y⟩ or set builder {x | y}
-    // Some have constructs, e.g. ∫ x ⅆx
-    // Whether the cursor is left/right of an open/close/mid grouping matters
 }
 
 size_t Module::tokenIndex(const Typeset::Marker& marker) const noexcept {

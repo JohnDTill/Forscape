@@ -51,9 +51,9 @@ public:
 public:
     uint8_t declaration_closure_depth  DEBUG_INIT_UNITIALISED(uint8_t);
     uint8_t use_level; //EVENTUALLY: could consolidate with is_used?
-    size_t flag  DEBUG_INIT_UNITIALISED(size_t);
+    size_t flag = NONE;
     size_t type = NONE;
-    ParseNode comment  DEBUG_INIT_UNITIALISED(ParseNode);
+    ParseNode comment = NONE;
     bool is_const;
     bool is_used = false;
     bool is_reassigned = false; //Used to determine if parameters are constant

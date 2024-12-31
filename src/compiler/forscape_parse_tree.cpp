@@ -251,6 +251,7 @@ ParseNode ParseTree::finishNary(Op type, const Selection& sel) alloc_except {
     #endif
     data.resize(data.size() + FIXED_FIELDS);
     setOp(pn, type);
+    setFlag(pn, NONE);
     setSelection(pn, sel);
     setNumArgs(pn, N);
     data.insert(data.end(), nary_construction_stack.end()-N, nary_construction_stack.end());
