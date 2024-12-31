@@ -50,6 +50,15 @@ void Module::populateHighlightWords(std::vector<Typeset::Selection>& highlighted
     if(highlighted.empty()) populateHighlightWords(highlighted, indices.first);
 }
 
+void Module::populateGroupings(
+        const Typeset::Marker& marker,
+        std::vector<Typeset::Selection>& groupings,
+        std::vector<Typeset::Construct*>& construct_groupings) {
+    const auto indices = marker.cacheIndices();
+    populateGroupings(indices.first, false, groupings, construct_groupings);
+    populateGroupings(indices.second, true, groupings, construct_groupings);
+}
+
 void Module::resolveTooptip(QPoint pt, size_t index, Typeset::Editor* w) {
     if(index != NONE){
         const auto& token = tokens[index];
@@ -132,7 +141,7 @@ void Module::populateHighlightWords(std::vector<Typeset::Selection>& highlighted
 
         case TokenTypes::IDENTIFIER: {
             const ParseNode pn = token.flag;
-            assert(pn != NONE);
+            if(pn == NONE) return;  // Parser error means the ID token was not linked
             const size_t symbol_index = parser.parse_tree.getFlag(pn);
             if(symbol_index == NONE) return;
             const Symbol& symbol = symbol_lexical_resolver.symbol_table.symbols[symbol_index];
@@ -146,6 +155,79 @@ void Module::populateHighlightWords(std::vector<Typeset::Selection>& highlighted
 
         default: break;
     }
+}
+
+void Module::populateGroupings(
+        size_t index,
+        bool cursor_is_left,
+        std::vector<Typeset::Selection>& groupings,
+        std::vector<Typeset::Construct*>& construct_groupings) {
+    if(index == NONE) return;
+
+    const Token token = tokens[index];
+
+    switch (token.type) {
+        case TokenTypes::TOKEN_BINOMIAL:
+        case TokenTypes::TOKEN_MATRIX:
+            construct_groupings.push_back(token.sel.left.text->nextConstructAsserted());
+            break;
+
+        case TokenTypes::TOKEN_INTEGRAL0:
+        case TokenTypes::TOKEN_INTEGRAL1:
+        case TokenTypes::TOKEN_INTEGRAL2:
+        case TokenTypes::TOKEN_DOUBLEINTEGRALCONV0:
+        case TokenTypes::TOKEN_DOUBLEINTEGRALCONV1:
+            if(!cursor_is_left || token.flag == NONE) return;
+            construct_groupings.push_back(token.sel.left.text->nextConstructAsserted());
+            groupings.push_back(tokens[token.flag].sel);
+            break;
+
+        case TokenTypes::DOUBLESTRUCK_D:
+            if(cursor_is_left || token.flag == NONE) return;
+            construct_groupings.push_back(tokens[token.flag].sel.left.text->nextConstructAsserted());
+            groupings.push_back(token.sel);
+            break;
+
+        case TokenTypes::RIGHTPAREN:
+        case TokenTypes::RIGHTBRACKET:
+        case TokenTypes::RIGHTBRACE:
+        case TokenTypes::RIGHTANGLE:
+        case TokenTypes::RIGHTCEIL:
+        case TokenTypes::RIGHTFLOOR:
+        case TokenTypes::RIGHTDOUBLEBRACE:
+        case TokenTypes::RIGHTDOUBLEANGLE:
+            if(cursor_is_left || token.flag == NONE) return;
+            groupings.push_back(token.sel);
+            groupings.push_back(tokens[token.flag].sel);
+            break;
+
+        case TokenTypes::LEFTPAREN:
+        case TokenTypes::LEFTBRACKET:
+        case TokenTypes::LEFTBRACE:
+        case TokenTypes::LEFTANGLE:
+        case TokenTypes::LEFTCEIL:
+        case TokenTypes::LEFTFLOOR:
+        case TokenTypes::LEFTDOUBLEBRACE:
+        case TokenTypes::LEFTDOUBLEANGLE:
+            if(!cursor_is_left || token.flag == NONE) return;
+            groupings.push_back(token.sel);
+            groupings.push_back(tokens[token.flag].sel);
+            break;
+
+        case TokenTypes::BAR:
+            if(token.flag == NONE || cursor_is_left != (index < token.flag)) return;
+            groupings.push_back(token.sel);
+            groupings.push_back(tokens[token.flag].sel);
+            break;
+
+        default: break;
+    }
+
+    // DO THIS: refer to the code model to paint groupings
+    // Most groupings follow the open/close pattern, e.g. (), {}, []
+    // Some have separators, e.g. inner product ⟨x | y⟩ or set builder {x | y}
+    // Some have constructs, e.g. ∫ x ⅆx
+    // Whether the cursor is left/right of an open/close/mid grouping matters
 }
 
 size_t Module::tokenIndex(const Typeset::Marker& marker) const noexcept {

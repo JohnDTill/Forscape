@@ -93,6 +93,7 @@ void KeywordSubstitutionEditor::updateKeyword(){
 
 void KeywordSubstitutionEditor::updateResult(){
     QWidget* sender = focusWidget();
+    if(sender == nullptr || sender->parentWidget() != this) return;
     auto result_edit = debug_cast<Forscape::Typeset::LineEdit*>(sender);
     auto upcast_label = form->labelForField(sender);
     KeywordSubstitutionLabel* label = debug_cast<KeywordSubstitutionLabel*>(upcast_label);

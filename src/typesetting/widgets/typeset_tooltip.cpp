@@ -135,7 +135,22 @@ void Tooltip::keyPressEvent(QKeyEvent* event) {
 
 void Tooltip::mousePressEvent(QMouseEvent* event) {
     singletonHideText();
-    QApplication::sendEvent(QApplication::activeWindow(), event);
+    QWidget* clicked = QApplication::widgetAt(event->pos());
+    if(clicked == nullptr) return;
+    const QPoint global_pos = event->pos();
+    const QPoint local_pos = clicked->mapFromGlobal(global_pos);
+
+    event = new QMouseEvent(
+        event->type(),
+        local_pos,
+        local_pos,
+        global_pos,
+        event->button(),
+        event->buttons(),
+        event->modifiers(),
+        event->pointingDevice());
+
+    QApplication::sendEvent(clicked, event);
 }
 
 void Tooltip::checkForExit() {

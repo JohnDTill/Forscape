@@ -123,6 +123,19 @@ void Editor::drawBackgroundStub(Painter& painter, double yT, double yB) {
     }
 }
 
+void Editor::drawGroupingStub(Painter& painter, double yT, double yB) {
+    const Typeset::Marker loc = controller.active;
+    std::vector<Typeset::Selection> groupings;
+    std::vector<Construct*> construct_groupings;
+    project.getModule(model)->populateGroupings(loc, groupings, construct_groupings);
+
+    for(const Typeset::Selection& sel : groupings)
+        sel.left.text->paintGrouping(painter, sel.left.index);
+
+    for(Construct* con : construct_groupings)
+        con->paintGrouping(painter);
+}
+
 void Editor::goToDefinitionStub() {
     project.getModule(model)->followSymbol(controller.active);
 }

@@ -545,35 +545,6 @@ void Model::paint(Painter& painter, double xL, double yT, double xR, double yB) 
     }
 }
 
-void Model::paintGroupings(Painter& painter, const Marker& loc) const {
-    // DO THIS
-    /*
-    auto open_lookup = parser.open_symbols.find(loc);
-    if(open_lookup != parser.open_symbols.end()){
-        loc.text->paintGrouping(painter, loc.index);
-        Typeset::Marker right = open_lookup->second;
-        right.decrementCodepoint();
-        right.text->paintGrouping(painter, right.index);
-    }
-
-    auto close_lookup = parser.close_symbols.find(loc);
-    if(close_lookup != parser.close_symbols.end()){
-        Typeset::Marker rstart = loc;
-        rstart.decrementCodepoint();
-        loc.text->paintGrouping(painter, rstart.index);
-        Typeset::Marker left = close_lookup->second;
-        left.text->paintGrouping(painter, left.index);
-    }
-    */
-
-    if(loc.atTextEnd())
-        if(Construct* con = loc.text->nextConstructInPhrase())
-            con->paintGrouping(painter);
-    if(loc.atTextStart())
-        if(Construct* con = loc.text->prevConstructInPhrase())
-            con->paintGrouping(painter);
-}
-
 void Model::paintNumberCommas(Painter& painter, double xL, double yT, double xR, double yB, const Selection& sel) const {
     for(const Selection& comma_sel : comma_separated_numbers){
         Marker m = comma_sel.right;

@@ -43,6 +43,7 @@ protected: TEST_PUBLIC
     // Implemented stubs
     virtual void commentStub() override;
     virtual void drawBackgroundStub(Painter& painter, double yT, double yB) override;
+    virtual void drawGroupingStub(Painter& painter, double yT, double yB) override;
     virtual void goToDefinitionStub() override;
     virtual void resolveHoverStub(double x, double y) override;
 

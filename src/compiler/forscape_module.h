@@ -58,6 +58,10 @@ public:
     // DO THIS: provide access to code model
     void populateContextMenu(QMenu& menu, size_t index);
     void populateHighlightWords(std::vector<Typeset::Selection>& highlighted, const Typeset::Marker& marker);
+    void populateGroupings(
+        const Typeset::Marker& marker,
+        std::vector<Typeset::Selection>& groupings,
+        std::vector<Typeset::Construct*>& construct_groupings);
     void resolveTooptip(QPoint pt, size_t index, Typeset::Editor* w);
     void followSymbol(const Typeset::Marker& marker);
     bool followSymbol(size_t index);
@@ -65,6 +69,11 @@ public:
 
 private:
     void populateHighlightWords(std::vector<Typeset::Selection>& highlighted, size_t index);
+    void populateGroupings(
+        size_t index,
+        bool cursor_is_left,
+        std::vector<Typeset::Selection>& groupings,
+        std::vector<Typeset::Construct*>& construct_groupings);
     size_t tokenIndex(const Typeset::Marker& marker) const noexcept;
 
     // Recursively discover modules which depend on this, allowing for cyclical imports

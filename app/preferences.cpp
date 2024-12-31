@@ -163,8 +163,10 @@ void Preferences::on_symbolsAddButton_clicked(){
 void Preferences::on_integralCheckBox_toggled(bool checked){
     Forscape::Typeset::integral_bounds_vertical = checked;
 
-    for(Forscape::Typeset::View* view : Forscape::Typeset::View::all_views)
-        view->updateModel();
+    for(Forscape::Typeset::View* view : Forscape::Typeset::View::all_views){
+        view->updateModelForce();
+        view->update();
+    }
 }
 
 

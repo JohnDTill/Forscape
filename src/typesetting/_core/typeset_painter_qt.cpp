@@ -212,6 +212,20 @@ void Painter::drawSymbol(double x, double y, std::string_view text){
     painter.drawText(x, y, QString::fromUtf8(text.data(), static_cast<int>(text.size())));
 }
 
+void Painter::drawHighlightedGroupingSymbol(double x, double y, std::string_view text) {
+    if(x >= xR ||
+       y >= yB ||
+       (y + BIG_SYM_SCALE*CAPHEIGHT[depth]) <= yT ||
+       x + BIG_SYM_SCALE*CHARACTER_WIDTHS[depth] < xL) return;
+    drawHighlightBox(x, y, BIG_SYM_SCALE*CHARACTER_WIDTHS[depth], BIG_SYM_SCALE*ASCENT[depth]);
+    painter.setPen(getColour(COLOUR_GROUPINGHIGHLIGHT));
+
+    drawSymbol(x, y, text);
+
+    painter.setPen(getColour(COLOUR_CURSOR));
+    painter.setBrush(getColour(COLOUR_CURSOR));
+}
+
 void Painter::drawLine(double x, double y, double w, double h){
     QPen pen = painter.pen();
     static constexpr double THICKNESS = 1.0;

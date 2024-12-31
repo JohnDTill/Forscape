@@ -66,8 +66,9 @@ public:
         painter.drawSymbol(x, y, getBigIntegralString(type));
     }
 
-    // EVENTUALLY: it would be nice to highlight groupings for integrals, e.g. in ∫ x ⅆx
-    // treat the '∫' like an opening symbol and ⅆx like a closing one.
+    virtual void paintGrouping(Painter& painter) const override {
+        painter.drawHighlightedGroupingSymbol(x, y, getBigIntegralString(type));
+    }
 
     static void modifyFirstScript(Construct* con, Controller& c, Subphrase*);
 
@@ -129,6 +130,15 @@ public:
             painter.drawSymbol(symbol_x, y, getBigIntegralString(type));
         }else{
             painter.drawSymbol(x, y, getBigIntegralString(type));
+        }
+    }
+
+    virtual void paintGrouping(Painter& painter) const override {
+        if(integral_bounds_vertical){
+            double symbol_x = x + (width - symbol_width) / 2;
+            painter.drawHighlightedGroupingSymbol(symbol_x, y, getBigIntegralString(type));
+        }else{
+            painter.drawHighlightedGroupingSymbol(x, y, getBigIntegralString(type));
         }
     }
 
@@ -207,6 +217,16 @@ public:
         }else{
             double symbol_y = y + first()->height()*INTEGRAL_RATIO;
             painter.drawSymbol(x, symbol_y, getBigIntegralString(type));
+        }
+    }
+
+    virtual void paintGrouping(Painter& painter) const override {
+        if(integral_bounds_vertical){
+            double symbol_x = x + (width - symbol_width) / 2;
+            painter.drawHighlightedGroupingSymbol(symbol_x, y + second()->height(), getBigIntegralString(type));
+        }else{
+            double symbol_y = y + first()->height()*INTEGRAL_RATIO;
+            painter.drawHighlightedGroupingSymbol(x, symbol_y, getBigIntegralString(type));
         }
     }
 

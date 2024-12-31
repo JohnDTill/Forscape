@@ -581,6 +581,11 @@ void View::updateModel() noexcept {
     update();
 }
 
+void View::updateModelForce() noexcept {
+    model->needs_update = true;
+    updateModel();
+}
+
 void View::updateBackgroundColour() noexcept {
     QPalette pal = QPalette();
     pal.setColor(QPalette::Window, getColour(COLOUR_BACKGROUND));
@@ -607,13 +612,14 @@ void View::keyPressEvent(QKeyEvent* e){
 void View::mousePressEvent(QMouseEvent* e){
     if(focusWidget() != this) return;
 
-    auto pos = e->pos();
+    const auto pos = e->pos();
     double click_x = xModel(pos.x());
     double click_y = yModel(pos.y());
     bool right_click = e->buttons() == Qt::RightButton;
     bool shift_held = e->modifiers().testFlag(Qt::KeyboardModifier::ShiftModifier);
 
-    auto global_pos = e->globalPosition();
+    const auto global_pos = e->globalPosition();
+
     dispatchClick(click_x, click_y, global_pos.x(), global_pos.y(), right_click, shift_held);
 }
 
@@ -767,11 +773,9 @@ void View::drawModel(double xL, double yT, double xR, double yB) {
     painter.setZoom(zoom);
     painter.setOffset(xOrigin(), yOrigin());
 
-    const Typeset::Marker& cursor = getController().active;
-
     drawBackgroundStub(painter, yT, yB);
     model->paint(painter, xL, yT, xR, yB);
-    if(allow_write) model->paintGroupings(painter, cursor);
+    drawGroupingStub(painter, yT, yB);
     controller.paintSelection(painter, xL, yT, xR, yB);
     if(display_commas_in_numbers) model->paintNumberCommas(painter, xL, yT, xR, yB, controller.selection());
     if(show_cursor){

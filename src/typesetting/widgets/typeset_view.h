@@ -41,6 +41,7 @@ public:
     void ensureCursorVisible() noexcept;
     void fitToContents() noexcept;
     void updateModel() noexcept;
+    void updateModelForce() noexcept;
     void zoomIn() noexcept;
     void zoomOut() noexcept;
     void resetZoom() noexcept;
@@ -117,6 +118,7 @@ protected: TEST_PUBLIC
     // Stubs for child classes
     virtual void commentStub() {}
     virtual void drawBackgroundStub(Painter& painter, double yT, double yB) {}
+    virtual void drawGroupingStub(Painter& painter, double yT, double yB) {}
     virtual void goToDefinitionStub() {}
     virtual void resolveHoverStub(double x, double y) {}
 

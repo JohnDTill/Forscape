@@ -62,7 +62,6 @@ public:
     void calculateSizes();
     void updateLayout();
     void paint(Painter& painter, double xL, double yT, double xR, double yB) const;
-    void paintGroupings(Painter& painter, const Typeset::Marker& loc) const;
     void paintNumberCommas(Painter& painter, double xL, double yT, double xR, double yB, const Selection& sel) const;
     #endif
 
