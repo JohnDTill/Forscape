@@ -31,7 +31,7 @@ public:
     virtual ~View() noexcept override;
     void setFromSerial(const std::string& src, bool is_output = false);
     std::string toSerial() const alloc_except;
-    void fullUpdate();
+    virtual void fullUpdate();
     Model* getModel() const noexcept;
     void setModel(Model* m) noexcept;
     void setLineNumbersVisible(bool show) noexcept;

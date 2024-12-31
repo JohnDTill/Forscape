@@ -37,12 +37,7 @@ void Editor::populateContextMenuFromModel(QMenu& menu, double x, double y) {
 
 void Editor::updateHighlightingFromCursorLocation(){
     highlighted_words.clear();
-
-    // DO THIS - this is atrocious! Clean up the View and subclasses already
-    //if(Editor* editor = dynamic_cast<Editor*>(this))
-    //    editor->project.getModule(model)->populateHighlightWords(highlighted_words, controller.active);
-
-    update();
+    project.getModule(model)->populateHighlightWords(highlighted_words, controller.active);
     updateAfterHighlightChange();
 }
 
@@ -64,6 +59,11 @@ void Editor::updateAfterHighlightChange() noexcept {
 
 void Editor::comment() {
     commentStub();
+}
+
+void Editor::fullUpdate() {
+    updateHighlightingFromCursorLocation();
+    View::fullUpdate();
 }
 
 void Editor::commentStub() {

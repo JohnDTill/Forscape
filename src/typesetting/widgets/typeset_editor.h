@@ -22,6 +22,7 @@ public:
     void goToLine(size_t line_num);
     void updateAfterHighlightChange() noexcept;
     void comment();
+    virtual void fullUpdate() override;
 
     std::vector<Typeset::Selection> highlighted_words;
     Typeset::Selection search_selection;
