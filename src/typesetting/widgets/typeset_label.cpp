@@ -21,6 +21,8 @@ Label::Label() {
 
     zoomOut();
     zoomOut();
+
+    expanding = true;
 }
 
 void Label::clear() noexcept {
@@ -41,20 +43,6 @@ void Label::appendSerial(const std::string& src, SemanticType type) {
     appendSerial(src);
     t->tags.push_back(SemanticTag(index, type));
     model->lastText()->tagBack(SEM_DEFAULT);
-}
-
-void Label::fitToContents() noexcept {
-    //EVENTUALLY: this spams logs, and you need to fix the class hierarchy so that the label
-    // doesn't have scrollbars
-    #ifndef TEST_QT
-    QWidget::resize(
-        xScreen(model->getWidth()) + MARGIN_RIGHT,
-        yScreen(model->getHeight()) + MARGIN_BOT
-    );
-    #endif
-
-    v_scroll->setVisible(false);
-    h_scroll->setVisible(false);
 }
 
 bool Label::empty() const noexcept {

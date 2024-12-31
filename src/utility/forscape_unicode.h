@@ -6,6 +6,10 @@
 #include <string>
 #include <unicode_zerowidth.h>
 
+#ifndef NDEBUG
+#include <iostream>
+#endif
+
 #define SCANNER_NUMBER_END_CONSTRUCT 3
 
 namespace Forscape {

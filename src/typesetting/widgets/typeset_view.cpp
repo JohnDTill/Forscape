@@ -524,6 +524,11 @@ size_t View::currentLine() const noexcept {
 }
 
 void View::ensureCursorVisible() noexcept {
+    if(expanding){
+        fitToContents();
+        return;
+    }
+
     handleResize();
 
     double xModel = controller.xActive();
@@ -551,6 +556,20 @@ void View::ensureCursorVisible() noexcept {
     v_scroll->setValue(v_scroll->value() + translate_y);
     h_scroll->setValue(h_scroll->value() + translate_x);
 }
+
+void View::fitToContents() noexcept {
+    //assert(expanding);
+
+    //EVENTUALLY: this spams logs, and you need to fix the class hierarchy so that the label
+    // doesn't have scrollbars
+    #ifndef TEST_QT
+    QWidget::resize(
+        xScreen(model->getWidth()) + MARGIN_RIGHT,
+        yScreen(model->getHeight()) + MARGIN_BOT
+    );
+    #endif
+}
+
 
 void View::updateModel() noexcept {
     model->updateLayout();

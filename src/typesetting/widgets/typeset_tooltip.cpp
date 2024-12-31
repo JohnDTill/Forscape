@@ -33,22 +33,15 @@ void Tooltip::singletonShowText(
         const std::string& comment) {
     if(w == cached_widget && active_rect.contains(w->mapToGlobal(pos))) return;
 
-    qDebug() << active_rect;
-    qDebug() << w->mapToGlobal(pos);
-    qDebug() << active_rect.contains(w->mapToGlobal(pos));
-
     tooltip->clear();
     tooltip->appendSerial(text);
 
     if(!comment.empty()){
         // DO THIS: appendLine command or similar
         // DO THIS: semantic formatting to work across lines
-        // DO THIS: line IDs are not set correctly!
         // DO THIS: keyboard Ctrl+C does not work with tooltip
-        // DO THIS: selecting right causes movement, when it was already sized
         // DO THIS: this really needs to poll for closing, or similar
-        tooltip->insertSerial("\n");
-        tooltip->insertSerial("\n");
+        tooltip->insertSerial("\n\n");
         tooltip->appendSerial(comment, SEM_COMMENT);
     }
 

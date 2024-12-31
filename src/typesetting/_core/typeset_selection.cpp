@@ -579,12 +579,14 @@ void Selection::paintSelectionText(Painter& painter, double xLeft, double xRight
         double w = std::min(tR->xGlobal(iR), xRight) - x;
         painter.drawSelection(x, y, w, h);
 
-        const size_t lborder_char = tL->charIndexLeft(xLeft);
+        const size_t lborder_char = std::min(iR, tL->charIndexLeft(xLeft));
         Typeset::Marker m(tR, tR->charIndexLeft(xRight));
         if(!m.atTextEnd()) m.incrementGrapheme();
         const size_t rborder_char = m.index;
 
-        tR->paintMid(painter, std::max(iL, lborder_char), std::min(iR, rborder_char));
+        const size_t start = std::max(iL, lborder_char);
+        const size_t stop = std::min(iR, rborder_char);
+        tR->paintMid(painter, start, stop);
     }
 }
 
@@ -648,7 +650,7 @@ void Selection::paintSelectionLines(Painter& painter, double xLeft, double yT, d
     Line* l = lL->nextAsserted();
     Line* candidate = l->nearestAbove(yT);
     if(candidate->id > l->id) l = candidate;
-    for(; l != lR; l = l->nextAsserted()){
+    for(; l->id < lR->id; l = l->nextAsserted()){
         if(l->y > yB) return;
         painter.drawSelection(l->x, l->y, l->width + NEWLINE_EXTRA, l->height());
         l->paint(painter, xLeft, xRight);

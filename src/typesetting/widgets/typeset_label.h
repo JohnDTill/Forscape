@@ -13,7 +13,6 @@ public:
     void clear() noexcept;
     void appendSerial(const std::string& src);
     void appendSerial(const std::string& src, SemanticType type);
-    void fitToContents() noexcept;
     bool empty() const noexcept;
 
 private:

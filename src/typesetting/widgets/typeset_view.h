@@ -1,26 +1,3 @@
-// Painting
-//   Editor has lots of specific behaviour
-//     Highlighting (might be worth applying to console)
-//       Errors/Warnings
-//       Identifiers under cursor
-//       Identifiers hovered
-//       Searched words
-//       Vertical scrollbar
-//     Line numbers (probably not worth applying to console)
-// Keyboard input
-//   Editor has lots of specific behaviour
-//     Comment
-//     Newline
-//   Editor and line edit accept input, others don't
-//     Both use typesetting shortcuts
-//     Only editor uses identifier/file recommendations
-//   Zooming w/ Ctrl- and Ctrl+
-//     Is it global? It seems like it should be (QtCreator isn't)
-// Context menu
-//   Editor has lots of specific behaviour
-//   Others have some behaviour, especially relating to constructs
-//   Should variables be linked in the console and plot labels?
-
 #ifndef TYPESET_VIEW_H
 #define TYPESET_VIEW_H
 
@@ -62,6 +39,7 @@ public:
     void setReadOnly(bool read_only) noexcept;
     void replaceAll(const std::vector<Selection>& targets, const std::string& name) alloc_except;
     void ensureCursorVisible() noexcept;
+    void fitToContents() noexcept;
     void updateModel() noexcept;
     void zoomIn() noexcept;
     void zoomOut() noexcept;
@@ -131,6 +109,7 @@ protected: TEST_PUBLIC
     bool allow_write = true;
     bool insert_mode = false;
     bool show_cursor = false;
+    bool expanding = false;
     QAction* show_line_number_action;
     public: double zoom = ZOOM_DEFAULT;
 

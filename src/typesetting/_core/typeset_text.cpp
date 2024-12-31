@@ -486,6 +486,8 @@ void Text::paintAfter(Painter& painter, size_t start) const {
 }
 
 void Text::paintMid(Painter& painter, size_t start, size_t stop) const {
+    assert(stop >= start);
+
     painter.setScriptLevel(scriptDepth());
     double x = this->x + xLocal(start);
     painter.setType(getTypeLeftOf(start));
