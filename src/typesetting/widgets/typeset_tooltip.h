@@ -11,7 +11,7 @@ namespace Typeset {
 
 class Label;
 
-class Tooltip : public QObject {
+class Tooltip : public QWidget {
     Q_OBJECT
 
 private:
@@ -20,8 +20,11 @@ private:
 
     Label* tooltip;
     QWidget* cached_widget = nullptr;
+    QWidget* focused_widget = nullptr;
     QRect active_rect;
     QTimer* timer;
+
+    void singletonHideText();
 
     void singletonShowText(
         const QPoint& pos,
@@ -39,6 +42,10 @@ public:
         QWidget* w = nullptr,
         const QRect& rect = {},
         const std::string& comment = "");
+
+protected:
+    virtual void keyPressEvent(QKeyEvent* event) override;
+    virtual void mousePressEvent(QMouseEvent* event) override;
 
 private slots:
     void checkForExit();

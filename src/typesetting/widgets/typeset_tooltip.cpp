@@ -1,6 +1,8 @@
 #include "typeset_tooltip.h"
 
 #include "typeset_label.h"
+#include <QApplication>
+#include <QKeyEvent>
 #include <QTimer>
 
 #ifndef NDEBUG
@@ -20,12 +22,26 @@ Tooltip::Tooltip() {
     tooltip = new Label();
 
     tooltip->setWindowFlags(Qt::ToolTip);
-    //tooltip->setAttribute(Qt::WA_TransparentForMouseEvents);
+    tooltip->setDisabled(true);
+    tooltip->setFocusPolicy(Qt::NoFocus);
+    tooltip->setAttribute(Qt::WA_TransparentForMouseEvents);
 
-    tooltip->zoom = 0.85;
+    tooltip->setFontSize(8.5);
 
     timer = new QTimer();
     connect(timer, SIGNAL(timeout()), this, SLOT(checkForExit()));
+}
+
+void Tooltip::singletonHideText() {
+    timer->stop();
+
+    releaseKeyboard();
+    releaseMouse();
+
+    tooltip->hide();
+    active_rect = QRect();
+    cached_widget = nullptr;
+    focused_widget = nullptr;
 }
 
 void Tooltip::singletonShowText(
@@ -40,8 +56,6 @@ void Tooltip::singletonShowText(
     tooltip->appendSerial(text);
 
     if(!comment.empty()){
-        // DO THIS: keyboard Ctrl+C does not work with tooltip
-        // DO THIS: this really needs to poll for closing, or similar
         tooltip->insertSerial("\n\n");
         tooltip->appendSerial(comment, SEM_COMMENT);
     }
@@ -51,12 +65,16 @@ void Tooltip::singletonShowText(
 
     active_rect = QRect(w->mapToGlobal(rect.topLeft()), rect.size());
     cached_widget = w;
+    focused_widget = QApplication::focusWidget();
 
     const QPoint global_position = (w == nullptr) ? pos : w->mapToGlobal(pos);
     tooltip->move(global_position);
     tooltip->show();
 
     timer->start(1);
+
+    grabKeyboard();
+    grabMouse();
 }
 
 void Tooltip::init() {
@@ -65,11 +83,7 @@ void Tooltip::init() {
 }
 
 void Tooltip::hideText() {
-    singleton->tooltip->hide();
-    singleton->active_rect = QRect();
-    if(singleton->cached_widget) singleton->cached_widget->setFocus();
-    singleton->cached_widget = nullptr;
-    singleton->timer->stop();
+    singleton->singletonHideText();
 }
 
 void Tooltip::showText(
@@ -81,10 +95,23 @@ void Tooltip::showText(
     singleton->singletonShowText(pos, text, w, rect, comment);
 }
 
+void Tooltip::keyPressEvent(QKeyEvent* event) {
+    singletonHideText();
+    QApplication::sendEvent(QApplication::focusObject(), event);
+}
+
+void Tooltip::mousePressEvent(QMouseEvent* event) {
+    singletonHideText();
+    QApplication::sendEvent(QApplication::activeWindow(), event);
+}
+
 void Tooltip::checkForExit() {
+    const bool has_focus = QApplication::focusWidget() == focused_widget;
+
     QPoint global_cursor_pos = QCursor::pos();
-    const bool active = active_rect.contains(global_cursor_pos) ||
-        QRect(tooltip->mapToGlobal(QPoint(0, 0)), tooltip->size()).contains(global_cursor_pos);
+    const bool active = (active_rect.contains(global_cursor_pos) ||
+        QRect(tooltip->mapToGlobal(QPoint(0, 0)), tooltip->size()).contains(global_cursor_pos))
+            && has_focus;
     if(!active) hideText();
 }
 

@@ -23,9 +23,6 @@ Label::Label() {
 
     setFrameStyle(QFrame::StyledPanel | QFrame::Sunken);
 
-    zoomOut();
-    zoomOut();
-
     expanding = true;
 }
 

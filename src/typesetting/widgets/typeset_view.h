@@ -44,6 +44,7 @@ public:
     void zoomIn() noexcept;
     void zoomOut() noexcept;
     void resetZoom() noexcept;
+    void setFontSize(double font_size) noexcept;
     bool lineNumbersShown() const noexcept;
     void insertText(const std::string& str);
     void insertSerial(const std::string& str);

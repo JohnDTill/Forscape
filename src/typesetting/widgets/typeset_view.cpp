@@ -491,6 +491,11 @@ void View::resetZoom() noexcept {
     zoom = ZOOM_DEFAULT;
 }
 
+void View::setFontSize(double font_size) noexcept {
+    constexpr size_t default_font_size = 10;
+    zoom = font_size / default_font_size;
+}
+
 void View::restartCursorBlink() noexcept {
     if(!allow_write) return;
     show_cursor = true;
