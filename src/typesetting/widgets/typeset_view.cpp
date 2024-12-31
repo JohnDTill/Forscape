@@ -14,6 +14,7 @@
 
 #include <chrono>
 
+#include <QApplication>
 #include <QClipboard>
 #include <QDrag>
 #include <QGuiApplication>
@@ -632,6 +633,9 @@ void View::mouseReleaseEvent(QMouseEvent* e){
 }
 
 void View::mouseMoveEvent(QMouseEvent* e){
+    if(mouse_hold_state != Hover && QApplication::mouseButtons() == Qt::NoButton)
+        dispatchRelease(e->x(), e->y());
+
     dispatchHover(xModel(e->x()), yModel(e->y()));
 }
 

@@ -143,7 +143,7 @@ void Tooltip::mousePressEvent(QMouseEvent* event) {
     event = new QMouseEvent(
         event->type(),
         local_pos,
-        local_pos,
+        event->scenePosition(),
         global_pos,
         event->button(),
         event->buttons(),

@@ -1,5 +1,6 @@
 #include "project_browser_dir.h"
 
+#include "typeset_tooltip.h"
 #include <qt_compatability.h>
 #include <QDesktopServices>
 #include <QDir>
@@ -43,12 +44,12 @@ void ProjectBrowserDirectory::showInExplorer() const noexcept {
 }
 
 void ProjectBrowserDirectory::respondToTooltip(const QPoint& point) const {
-    // DO THIS
+    Forscape::Typeset::Tooltip::showText(
+        point, path, treeWidget(), treeWidget()->visualItemRect(this));
 }
 
 void ProjectBrowserDirectory::onConstruction() {
     setExpanded(true);
     setIcon(0, QFileIconProvider().icon(QFileIconProvider::Folder));
     setText(0, toQString(path.filename()));
-    setToolTip(0, toQString(path));
 }
