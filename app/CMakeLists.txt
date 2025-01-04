@@ -67,7 +67,9 @@ set(UTILS ${SRC}/utility)
 include_directories(${UTILS})
 
 set(BROWSER project_file_interaction)
+set(TREEREPORT tree_report)
 include_directories(${BROWSER})
+include_directories(${TREEREPORT})
 
 find_package(QT NAMES Qt5 Qt6 COMPONENTS Widgets REQUIRED)
 find_package(Qt${QT_VERSION_MAJOR} COMPONENTS Widgets REQUIRED)
@@ -265,8 +267,22 @@ set(BROWSER_FILES
     ${BROWSER}/project_browser_layout.h
 )
 
+set(TREE_REPORT_FILES
+    ${TREEREPORT}/file_search.cpp
+    ${TREEREPORT}/file_search.h
+    ${TREEREPORT}/project_search.cpp
+    ${TREEREPORT}/project_search.h
+    ${TREEREPORT}/search_hit.cpp
+    ${TREEREPORT}/search_hit.h
+    ${TREEREPORT}/tree_report_entry.cpp
+    ${TREEREPORT}/tree_report_entry.h
+    ${TREEREPORT}/tree_report_widget.cpp
+    ${TREEREPORT}/tree_report_widget.h
+)
+
 set(APP_FILES
     ${BROWSER_FILES}
+    ${TREE_REPORT_FILES}
     keywordsubstitutioneditor.cpp
     keywordsubstitutioneditor.h
     mainwindow.cpp

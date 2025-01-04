@@ -41,6 +41,7 @@ protected: TEST_PUBLIC
     void updateHighlightingFromTextCursorLocation();
 
     // Implemented stubs
+    virtual void changeModelStub() override;
     virtual void commentStub() override;
     virtual void drawBackgroundStub(Painter& painter, double yT, double yB) override;
     virtual void drawGroupingStub(Painter& painter, double yT, double yB) override;

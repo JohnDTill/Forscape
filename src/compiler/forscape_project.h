@@ -29,6 +29,9 @@ private:
     FORSCAPE_UNORDERED_MAP<std::filesystem::path, Module*> loaded_modules;
     FORSCAPE_UNORDERED_MAP<Typeset::Model*, Module*> modules_not_on_disk;
 
+    // A dependent list used for easy access - should be consistent with the above
+    FORSCAPE_UNORDERED_SET<Module*> all_modules;
+
     // A list of files found while following the project entry point imports, to be
     // shown in the IDE file browser.
     std::vector<Module*> discovered_files;
@@ -49,6 +52,8 @@ public:
     const Module& entryPoint() const noexcept;
     Module* getModule(const std::filesystem::path& path) const noexcept;
     Module* getModule(const Typeset::Model* model) const noexcept;
+    bool doesModuleExist(Module* module) const noexcept;
+    const FORSCAPE_UNORDERED_SET<Module*>& allModules() const noexcept;
 
     // TODO: handle overwrite by replacing source without changing Model*/Module*, reparsing
 

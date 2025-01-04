@@ -15,6 +15,7 @@ class MathToolbar;
 class Plot;
 class Preferences;
 class SearchDialog;
+class TreeReportWidget;
 class QGroupBox;
 class QSplitter;
 class Splitter;
@@ -49,13 +50,16 @@ public slots:
     void viewModel(Forscape::Typeset::Model* model);
     void on_actionNew_triggered();
     void hideProjectBrowser() noexcept;
+    void hideOutputPane() noexcept;
     void onCodeModelGoToFile() noexcept;
 
 private:
     SearchDialog* search;
     Ui::MainWindow* ui;
+    QTabWidget* tab_widget;
     Forscape::Typeset::Console* console;
-    QGroupBox* group_box;
+    TreeReportWidget* search_report;
+    TreeReportWidget* compiler_report;
     MathToolbar* math_toolbar;
     QToolBar* action_toolbar;
     ProjectBrowser* project_browser;
@@ -130,11 +134,13 @@ private slots:
     void on_actionShow_action_toolbar_toggled(bool show);
     void on_actionShow_typesetting_toolbar_toggled(bool show);
     void on_actionShow_project_browser_toggled(bool show);
+    void on_actionShow_output_pane_toggled(bool show);
     void checkForChanges();
     void on_actionPreferences_triggered();
     void onColourChanged();
     void on_actionGo_to_line_triggered();
     void onSplitterResize(int pos, int index);
+    void onVSplitterResize(int pos, int index);
     void setHSplitterDefaultWidth();
     void setVSplitterDefaultHeight();
     void on_actionGoBack_triggered();
@@ -151,6 +157,9 @@ private slots:
     void toggleFullScreen();
     void on_actionFull_Screen_triggered();
     void on_actionToggle_line_comment_triggered();
+    void onFindAllRequested(std::string str);
+    void onFindInProjectRequested(std::string str);
+    void onReplaceInProjectRequested(std::string str);
 
 protected:
     virtual void closeEvent(QCloseEvent* event) override;

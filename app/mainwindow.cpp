@@ -35,6 +35,7 @@
 #include "searchdialog.h"
 #include "splitter.h"
 #include "symboltreeview.h"
+#include "tree_report_widget.h"
 
 #include <chrono>
 #include <filesystem>
@@ -80,6 +81,7 @@ static constexpr int CHANGE_CHECK_PERIOD_MS = 500;
 
 static constexpr int FILE_BROWSER_WIDTH = 200;
 static bool program_control_of_hsplitter = false;
+static bool program_control_of_vsplitter = false;
 
 MainWindow::MainWindow(QWidget* parent)
     : QMainWindow(parent)
@@ -113,20 +115,25 @@ MainWindow::MainWindow(QWidget* parent)
     setWindowTitle(NEW_SCRIPT_TITLE WINDOW_TITLE_SUFFIX);
     vertical_splitter->addWidget(editor);
 
-    group_box = new QGroupBox(this);
-    group_box->setTitle("Console");
+    tab_widget = new QTabWidget(this);
 
-    QVBoxLayout* vbox = new QVBoxLayout();
-    group_box->setLayout(vbox);
-    group_box->resize(width(), height()*0.7);
-    vertical_splitter->addWidget(group_box);
+    vertical_splitter->addWidget(tab_widget);
     vertical_splitter->setStretchFactor(0, 2);
     vertical_splitter->setStretchFactor(1, 1);
+    connect(vertical_splitter, SIGNAL(splitterMoved(int, int)), this, SLOT(onVSplitterResize(int, int)));
     connect(vertical_splitter, SIGNAL(splitterDoubleClicked(int)), this, SLOT(setVSplitterDefaultHeight()));
 
     console = new Typeset::Console();
     console->setMinimumHeight(40);
-    vbox->addWidget(console);
+    tab_widget->addTab(console, "Console");
+
+    search_report = new TreeReportWidget(*project, this);
+    connect(search_report, SIGNAL(viewRequest(Forscape::Typeset::Model*, size_t)),
+            this, SLOT(viewModel(Forscape::Typeset::Model*, size_t)));
+    tab_widget->addTab(search_report, "Search");
+
+    compiler_report = new TreeReportWidget(*project, this);
+    tab_widget->addTab(compiler_report, "Compiler");
 
     editor->console = console;
 
@@ -271,7 +278,13 @@ MainWindow::MainWindow(QWidget* parent)
     connect(editor, SIGNAL(setCommasInLargeNumbers(bool)), preferences, SLOT(on_numberCommaCheckBox_toggled(bool)));
     onColourChanged();
 
-    search = new SearchDialog(this, editor, console, settings);
+    search = new SearchDialog(this, editor, settings);
+    connect(search, SIGNAL(findAllRequested(std::string)),
+            this, SLOT(onFindAllRequested(std::string)));
+    connect(search, SIGNAL(findInProjectRequested(std::string)),
+            this, SLOT(onFindInProjectRequested(std::string)));
+    connect(search, SIGNAL(replaceInProjectRequested(std::string)),
+            this, SLOT(onReplaceInProjectRequested(std::string)));
 
     loadGeometry();
 
@@ -462,6 +475,8 @@ void MainWindow::on_actionNew_Project_triggered() {
     if(recent_projects.size() > MAX_STORED_RECENT_PROJECTS) recent_projects.pop_back();
     updateRecentProjectsFromList();
 
+    search_report->clear();
+
     //onTextChanged();
 }
 
@@ -480,6 +495,11 @@ void MainWindow::on_actionNew_triggered(){
 void MainWindow::hideProjectBrowser() noexcept {
     horizontal_splitter->setSizes({0, width()});
     ui->actionShow_project_browser->setChecked(false);
+}
+
+void MainWindow::hideOutputPane() noexcept {
+    vertical_splitter->setSizes({height(), 0});
+    ui->actionShow_output_pane->setChecked(false);
 }
 
 void MainWindow::onCodeModelGoToFile() noexcept {
@@ -695,6 +715,8 @@ void MainWindow::openProject(QString path){
 
     updateRecentProjectsFromCurrent();
     console->clearModel();
+
+    search_report->clear();
 
     onTextChanged();
 }
@@ -1055,6 +1077,12 @@ void MainWindow::on_actionShow_project_browser_toggled(bool show){
     else hideProjectBrowser();
 }
 
+void MainWindow::on_actionShow_output_pane_toggled(bool show){
+    if(program_control_of_vsplitter) return;
+    else if(show) setVSplitterDefaultHeight();
+    else hideOutputPane();
+}
+
 void MainWindow::checkForChanges(){
     if(active_file_path.isEmpty()) return;
 
@@ -1103,7 +1131,7 @@ void MainWindow::onColourChanged(){
     //p.setColor(QPalette::Midlight, Forscape::Typeset::getColour(Forscape::Typeset::COLOUR_LINEBOXFILL));
     //p.setColor(QPalette::Shadow, Forscape::Typeset::getColour(Forscape::Typeset::COLOUR_LINEBOXFILL));
     //p.setColor(QPalette::AlternateBase, Forscape::Typeset::getColour(Forscape::Typeset::COLOUR_LINEBOXFILL));
-    group_box->setPalette(p);
+    tab_widget->setPalette(p);
     action_toolbar->setPalette(p);
     math_toolbar->setPalette(p);
     //preferences->setPalette(p); //EVENTUALLY: get themes to work with popup windows
@@ -1137,6 +1165,12 @@ void MainWindow::onSplitterResize(int pos, int) {
     program_control_of_hsplitter = false;
 }
 
+void MainWindow::onVSplitterResize(int pos, int) {
+    program_control_of_vsplitter = true;
+    ui->actionShow_output_pane->setChecked(vertical_splitter->sizes().at(1) != 0);
+    program_control_of_vsplitter = false;
+}
+
 void MainWindow::setHSplitterDefaultWidth() {
     horizontal_splitter->setSizes({FILE_BROWSER_WIDTH, width()-FILE_BROWSER_WIDTH});
     ui->actionShow_project_browser->setChecked(true);
@@ -1146,6 +1180,7 @@ void MainWindow::setVSplitterDefaultHeight() {
     const int h = vertical_splitter->height();
     const int console_height = h/3;
     vertical_splitter->setSizes({h-console_height, console_height});
+    ui->actionShow_output_pane->setChecked(true);
 }
 
 void MainWindow::on_actionGoBack_triggered() {
@@ -1170,6 +1205,7 @@ void MainWindow::viewModel(Forscape::Typeset::Model* model, size_t line) {
     setEditorToModelAndLine(model, line);
     updateViewJumpPointElements();
     project_browser->updateAppearance();
+    editor->setFocus();
 }
 
 void MainWindow::viewModel(Forscape::Typeset::Model* model) {
@@ -1364,4 +1400,22 @@ void MainWindow::on_actionToggle_line_comment_triggered() {
     editor->comment();
     editor->updateModel();
     onTextChanged();
+}
+
+void MainWindow::onFindAllRequested(std::string str) {
+    tab_widget->setCurrentWidget(search_report);
+    Module* module = project->getModule(editor->getModel());
+    search_report->search(*module, str, search->caseSensitiveActive(), search->wholeWordActive());
+}
+
+void MainWindow::onFindInProjectRequested(std::string str) {
+    tab_widget->setCurrentWidget(search_report);
+    search_report->search(str, search->caseSensitiveActive(), search->wholeWordActive());
+}
+
+void MainWindow::onReplaceInProjectRequested(std::string str) {
+    // DO THIS
+
+    // DO THIS: the coupled nature of source file undo/redo stacks is not well understood.
+    //          how do you maintain valid state?
 }

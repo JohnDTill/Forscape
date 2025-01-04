@@ -99,6 +99,7 @@
     <addaction name="actionShow_action_toolbar"/>
     <addaction name="actionShow_typesetting_toolbar"/>
     <addaction name="actionShow_project_browser"/>
+    <addaction name="actionShow_output_pane"/>
     <addaction name="separator"/>
     <addaction name="actionGoBack"/>
     <addaction name="actionGoForward"/>
@@ -417,6 +418,20 @@
    </property>
    <property name="shortcut">
     <string>Ctrl+Shift+F</string>
+   </property>
+  </action>
+  <action name="actionShow_output_pane">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
+   <property name="checked">
+    <bool>true</bool>
+   </property>
+   <property name="text">
+    <string>Show output pane</string>
+   </property>
+   <property name="toolTip">
+    <string>Show pane or hide below editor</string>
    </property>
   </action>
  </widget>

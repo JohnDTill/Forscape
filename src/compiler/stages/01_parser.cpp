@@ -1365,7 +1365,7 @@ ParseNode Parser::parenGrouping() alloc_except {
 }
 
 ParseNode Parser::paramList() alloc_except {
-    const size_t open_index = index;
+    const size_t open_index = index-1;
     Typeset::Marker left = lMarkPrev();
 
     if(peek(RIGHTPAREN)){

@@ -15,6 +15,7 @@ void Project::clear() noexcept {
     for(auto& it : loaded_modules) delete it.second;
     loaded_modules.clear();
     modules_not_on_disk.clear();
+    all_modules.clear();
     discovered_files.clear();
 }
 
@@ -28,6 +29,7 @@ const std::vector<Module*>& Project::openProject(Typeset::Model& entry_file) {
         modules_not_on_disk.insert({&entry_file, project_entry_point});
     }
 
+    all_modules.insert(project_entry_point);
     discovered_files.push_back(project_entry_point);
     reparse({project_entry_point});
 
@@ -45,6 +47,7 @@ void Project::addFiles(const std::vector<Typeset::Model*>& files) {
 
         Module* module = new Module(*model, *this);
         module_map_entry = module;
+        all_modules.insert(module);
         new_modules.push_back(module);
 
         // Don't update discovered file list
@@ -57,6 +60,7 @@ Module& Project::addFileNotOnDisk(Typeset::Model& model) {
     Module* module = new Module(model, *this);
     assert(modules_not_on_disk.find(&model) == modules_not_on_disk.end());
     modules_not_on_disk.insert({&model, module});
+    all_modules.insert(module);
 
     return *module;
 }
@@ -71,6 +75,8 @@ void Project::processSavedModel(Typeset::Model* model) {
     assert(std::filesystem::canonical(model->path) == model->path);
     auto [_, was_inserted] = loaded_modules.insert({model->path, module});
     assert(was_inserted);
+
+    assert(doesModuleExist(module));
 }
 
 void Project::reparse(const std::vector<Module*>& edited_modules) {
@@ -178,6 +184,14 @@ Module* Project::getModule(const Typeset::Model* model) const noexcept {
     return modules_not_on_disk.find(model)->second;
 }
 
+bool Project::doesModuleExist(Module* module) const noexcept {
+    return all_modules.find(module) != all_modules.cend();
+}
+
+const std::unordered_set<Module*>& Project::allModules() const noexcept {
+    return all_modules;
+}
+
 std::vector<Module*> Project::identifyDependentModules(const std::vector<Module*>& edited_modules) const {
     std::vector<Module*> dependent_modules;
     for(Module* module : edited_modules) module->discoverDependentModules(dependent_modules);
@@ -232,6 +246,7 @@ std::pair<ImportResult, Module*> Project::getImport(
         model->path = canonical_path;
 
         Module* module = new Module(*model, *this);
+        all_modules.insert(module);
         discovered_files.push_back(module);
         module_map_entry = canonical_module_map_entry = module;
 

@@ -47,6 +47,11 @@ void Editor::updateHighlightingFromTextCursorLocation(){
     updateAfterHighlightChange();
 }
 
+void Editor::changeModelStub() {
+    highlighted_words.clear();
+    hovered_words.clear();
+}
+
 void Editor::showCommasInLargeNumbers() {
     emit setCommasInLargeNumbers(!display_commas_in_numbers);
 }

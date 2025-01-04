@@ -12,6 +12,8 @@
 #include <qt_compatability.h>
 #include <QBitArray>
 
+#include <typeset_line.h>
+
 #ifndef NDEBUG
 #include <iostream>
 #endif
@@ -23,8 +25,8 @@ enum Setting {
     InSelection,
 };
 
-SearchDialog::SearchDialog(QWidget* parent, Typeset::Editor* in, Typeset::View* out, QSettings& settings) :
-    QDialog(parent, Qt::WindowSystemMenuHint), ui(new Ui::SearchDialog), in(in), out(out), hits(in->highlighted_words) {
+SearchDialog::SearchDialog(QWidget* parent, Typeset::Editor* in, QSettings& settings) :
+    QDialog(parent, Qt::WindowSystemMenuHint), ui(new Ui::SearchDialog), in(in), hits(in->highlighted_words) {
     ui->setupUi(this);
     setWindowFlag(Qt::WindowCloseButtonHint);
 
@@ -39,7 +41,8 @@ SearchDialog::SearchDialog(QWidget* parent, Typeset::Editor* in, Typeset::View* 
     setSizePolicy(QSizePolicy::Policy::Preferred, QSizePolicy::Policy::Minimum);
     resize(width(), 1);
 
-    //EVENTUALLY: support multi-file search, e.g. find in project
+    ui->findNextButton->setShortcut(QKeySequence(Qt::ALT|Qt::Key_Right));
+    ui->findPrevButton->setShortcut(QKeySequence(Qt::ALT|Qt::Key_Left));
 }
 
 SearchDialog::~SearchDialog(){
@@ -77,25 +80,32 @@ void SearchDialog::setReplaceActive() {
     ui->replaceEdit->setFocus();
 }
 
+bool SearchDialog::caseSensitiveActive() const noexcept {
+    return ui->caseBox->isChecked();
+}
+
+bool SearchDialog::wholeWordActive() const noexcept {
+    return ui->wordBox->isChecked();
+}
+
 void SearchDialog::on_closeButton_clicked(){
     accept();
 }
 
 void SearchDialog::on_findNextButton_clicked(){
-    goToNext();
+    if(ui->findEdit->text().isEmpty()) ui->infoLabel->setText("No input");
+    else goToNext();
 }
-
 
 void SearchDialog::on_findPrevButton_clicked(){
-    goToPrev();
-}
-
-void SearchDialog::on_replaceAllButton_clicked(){
-    replaceAll(replaceStr());
+    if(ui->findEdit->text().isEmpty()) ui->infoLabel->setText("No input");
+    else goToPrev();
 }
 
 void SearchDialog::on_replaceButton_clicked(){
-    if(!hits.empty()) replace(replaceStr());
+    if(ui->findEdit->text().isEmpty()) ui->infoLabel->setText("No input");
+    else if(ui->findEdit->text() == ui->replaceEdit->text()) ui->infoLabel->setText("No change");
+    else if(!hits.empty()) replace(replaceStr());
 }
 
 void SearchDialog::populateHits(){
@@ -131,7 +141,7 @@ void SearchDialog::populateHits(const std::string& str){
     }
 
     updateInfo();
-    in->fullUpdate();
+    in->updateWithoutSignal();
 }
 
 void SearchDialog::replace(const std::string& str){
@@ -143,6 +153,7 @@ void SearchDialog::replace(const std::string& str){
     in->getController().insertText(str);
 
     size_t backup = index-1;
+    in->fullUpdate();
     populateHits(); //Repopulate instead of erase because maybe substitution causes hits
     index = backup;
     goToNext();
@@ -151,6 +162,7 @@ void SearchDialog::replace(const std::string& str){
 void SearchDialog::replaceAll(const std::string& str){
     assert(isValidSerial(str));
 
+    std::reverse(hits.begin(), hits.end());
     in->replaceAll(hits, str);
     populateHits();
 }
@@ -195,36 +207,32 @@ void SearchDialog::on_replaceEdit_textChanged(const QString&) {
     ui->infoLabel->setPalette(pal);
 }
 
+void SearchDialog::on_replaceAllButton_clicked(){
+    if(ui->findEdit->text().isEmpty()) ui->infoLabel->setText("No input");
+    else if(ui->findEdit->text() == ui->replaceEdit->text()) ui->infoLabel->setText("No change");
+    else replaceAll(replaceStr());
+}
+
 void SearchDialog::on_findAllButton_clicked(){
-    out->setFromSerial("");
-    std::string search_str = searchStr();
+    const std::string search_str = searchStr();
 
-    Typeset::Model* m = out->getModel();
-    if(search_str.empty()){
-        m->lastText()->setString("No input for search");
-    }else{
-        static constexpr std::string_view lead = "Search results for \"";
-        m->lastText()->setString(lead.data() + search_str + "\":");
+    if(search_str.empty()) ui->infoLabel->setText("No input");
+    else emit findAllRequested(search_str);
+}
 
-        if(hits.empty()){
-            m->appendLine();
-            Typeset::Text* t = m->lastText();
-            t->setString("NO RESULTS");
-        }
+void SearchDialog::on_findInProjectButton_clicked(){
+    const std::string search_str = searchStr();
 
-        for(const Typeset::Selection& sel : hits){
-            m->appendLine();
-            Typeset::Text* t = m->lastText();
+    if(search_str.empty()) ui->infoLabel->setText("No input");
+    else emit findInProjectRequested(search_str);
+}
 
-            // TODO: how do link constructs work?
-            // TODO: Ctrl+Shift+F shortcut for search all
-            // TODO: Ctrl+R shortcut for replace
-            // t->getParent()->appendConstruct( new Typeset::MarkerLink(sel.getStartLine(), in, in->getModel()) );
-        }
-    }
+void SearchDialog::on_replaceInProjectButton_clicked(){
+    const std::string search_str = searchStr();
 
-    out->getController().moveToStartOfDocument();
-    out->updateModel();
+    if(search_str.empty()) ui->infoLabel->setText("No input");
+    else if(ui->findEdit->text() == ui->replaceEdit->text()) ui->infoLabel->setText("No change");
+    else emit replaceInProjectRequested(search_str);
 }
 
 std::string SearchDialog::searchStr() const {
@@ -240,7 +248,7 @@ void SearchDialog::goToNext(){
         if(++index >= hits.size()) index = 0;
         updateInfo();
         in->getController() = hits[index];
-        in->fullUpdate();
+        in->updateWithoutSignal();
     }
 }
 
@@ -249,7 +257,7 @@ void SearchDialog::goToPrev(){
         if(index-- == 0) index = hits.size()-1;
         updateInfo();
         in->getController() = hits[index];
-        in->fullUpdate();
+        in->updateWithoutSignal();
     }
 }
 

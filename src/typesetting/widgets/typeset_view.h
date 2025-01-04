@@ -32,6 +32,7 @@ public:
     void setFromSerial(const std::string& src, bool is_output = false);
     std::string toSerial() const alloc_except;
     virtual void fullUpdate();
+    void updateWithoutSignal();
     Model* getModel() const noexcept;
     void setModel(Model* m) noexcept;
     void setLineNumbersVisible(bool show) noexcept;
@@ -67,6 +68,7 @@ protected: TEST_PUBLIC
     void resolveClick(double x, double y) noexcept;
     void resolveShiftClick(double x, double y) noexcept;
     void resolveRightClick(double x, double y, int xScreen, int yScreen);
+    void populateContextMenu(QMenu& menu, double x, double y);
     void resolveWordClick(double x, double y);
     void resolveWordDrag(double x, double y) noexcept;
     void resolveTripleClick(double y) noexcept;
@@ -116,6 +118,7 @@ protected: TEST_PUBLIC
     public: double zoom = ZOOM_DEFAULT;
 
     // Stubs for child classes
+    virtual void changeModelStub() {}
     virtual void commentStub() {}
     virtual void drawBackgroundStub(Painter& painter, double yT, double yB) {}
     virtual void drawGroupingStub(Painter& painter, double yT, double yB) {}

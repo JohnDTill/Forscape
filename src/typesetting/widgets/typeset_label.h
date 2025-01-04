@@ -14,10 +14,12 @@ public:
     void appendSerial(const std::string& src);
     void appendSerial(const std::string& src, SemanticType type);
     bool empty() const noexcept;
+    void populateContextMenu(QMenu& menu);
 
 private:
+    virtual void mousePressEvent(QMouseEvent* e) override;
     void paintEvent(QPaintEvent* event) Q_DECL_OVERRIDE final;
-    virtual void wheelEvent(QWheelEvent*) override {}
+    virtual void wheelEvent(QWheelEvent*) override;
 };
 
 }

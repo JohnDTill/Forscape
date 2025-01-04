@@ -6,6 +6,8 @@
 #include "typeset_phrase.h"
 #include "typeset_subphrase.h"
 #include "typeset_text.h"
+#include <QApplication>
+#include <QMouseEvent>
 #include <QScrollBar>
 
 namespace Forscape {
@@ -64,6 +66,16 @@ bool Label::empty() const noexcept {
     return model->empty();
 }
 
+void Label::populateContextMenu(QMenu& menu) {
+    QPoint point = mapFromGlobal(QCursor::pos());
+    View::populateContextMenu(menu, xModel(point.x()), yModel(point.y()));
+}
+
+void Label::mousePressEvent(QMouseEvent* e) {
+    if(e->button() == Qt::RightButton) QWidget::mousePressEvent(e);
+    else View::mousePressEvent(e);
+}
+
 void Label::paintEvent(QPaintEvent* event){
     v_scroll->setVisible(false);
     h_scroll->setVisible(false);
@@ -73,6 +85,10 @@ void Label::paintEvent(QPaintEvent* event){
     View::paintEvent(event);
     setColour(COLOUR_BACKGROUND, bg);
     QFrame::paintEvent(event);
+}
+
+void Label::wheelEvent(QWheelEvent* event) {
+    QWidget::wheelEvent(event);  // do not use parent View method
 }
 
 }

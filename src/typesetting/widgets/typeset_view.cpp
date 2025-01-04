@@ -122,6 +122,10 @@ void View::fullUpdate() {
     emit textChanged();
     qApp->processEvents();
 
+    updateWithoutSignal();
+}
+
+void View::updateWithoutSignal() {
     updateModel();
     handleResize();
     ensureCursorVisible();
@@ -137,6 +141,7 @@ Model* View::getModel() const noexcept {
 }
 
 void View::setModel(Model* m) noexcept {
+    changeModelStub();
     model = m;
     controller = Controller(model);
     updateXSetpoint();
@@ -269,7 +274,13 @@ void View::resolveShiftClick(double x, double y) noexcept {
 
 void View::resolveRightClick(double x, double y, int xScreen, int yScreen){
     QMenu menu;
+    populateContextMenu(menu, x, y);
+    #ifndef TEST_QT
+    menu.exec(QPoint(xScreen, yScreen));
+    #endif
+}
 
+void View::populateContextMenu(QMenu& menu, double x, double y) {
     const bool clicked_on_selection = controller.contains(x,y);
 
     if(!clicked_on_selection) resolveClick(x, y);
@@ -335,10 +346,6 @@ void View::resolveRightClick(double x, double y, int xScreen, int yScreen){
     append("Paste", paste, true, allow_write)
     menu.addSeparator();
     append("Select All", selectAll, true, true)
-
-    #ifndef TEST_QT
-    menu.exec(QPoint(xScreen, yScreen));
-    #endif
 }
 
 void View::resolveWordClick(double x, double y){
@@ -894,6 +901,7 @@ void View::redo(){
 
 void View::selectAll() noexcept {
     controller.selectAll();
+    updateWithoutSignal();
 }
 
 void View::changeIntegralPreference() noexcept {
