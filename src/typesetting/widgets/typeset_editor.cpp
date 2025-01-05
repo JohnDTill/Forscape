@@ -47,6 +47,10 @@ void Editor::updateHighlightingFromTextCursorLocation(){
     updateAfterHighlightChange();
 }
 
+bool Editor::showErrors() const noexcept {
+    return project.hasTimePassedSinceParse(0.75);
+}
+
 void Editor::changeModelStub() {
     highlighted_words.clear();
     hovered_words.clear();
@@ -97,22 +101,20 @@ void Editor::commentStub() {
 }
 
 void Editor::drawBackgroundStub(Painter& painter, double yT, double yB) {
-    // DO THIS: search hits
-    /*
+    // DO THIS: drawing the search selection as an error looks terrible
     if(!search_selection.isEmpty())
         if(search_selection.overlapsY(yT, yB))
             search_selection.paintError(painter);
-    */
 
-    // Paint warnings
-    // DO THIS
+    if(showErrors()){
+        // Paint warnings
+        // DO THIS
 
-    // Paint errors
-    // DO THIS- introduce appropriate delay
-    // This is harder than you'd think, because you don't want to ignore earlier errors
-    for(const auto& error : project.getModule(model)->getErrors()){
-        assert(error.sel.getModel() == model);
-        error.sel.paintError(painter);
+        // Paint errors
+        for(const auto& error : project.getModule(model)->getErrors()){
+            assert(error.sel.getModel() == model);
+            error.sel.paintError(painter);
+        }
     }
 
     // Paint occurences of identifier under text cursor
@@ -147,18 +149,19 @@ void Editor::goToDefinitionStub() {
 
 void Editor::resolveHoverStub(double x, double y) {
     // Report error reason
-    for(const auto& err : project.getModule(model)->getErrors()){
-        if(err.sel.containsWithEmptyMargin(x, y)){
-            const QPoint msg_pos = QPoint(xScreen(x), yScreen(y));
-            const double x_left = xScreen(err.sel.left.x());
-            const double x_right = xScreen(err.sel.right.x());
-            const double y_top = yScreen(err.sel.yTop());
-            const double y_bot = yScreen(err.sel.yBot());
-            const QRect bounds(QPoint(x_left, y_top), QSize(x_right-x_left, y_bot - y_top));
-            Tooltip::showError(msg_pos, std::string(getMessage(err.code)), this, bounds);
-            return;
+    if(showErrors())
+        for(const auto& err : project.getModule(model)->getErrors()){
+            if(err.sel.containsWithEmptyMargin(x, y)){
+                const QPoint msg_pos = QPoint(xScreen(x), yScreen(y));
+                const double x_left = xScreen(err.sel.left.x());
+                const double x_right = xScreen(err.sel.right.x());
+                const double y_top = yScreen(err.sel.yTop());
+                const double y_bot = yScreen(err.sel.yBot());
+                const QRect bounds(QPoint(x_left, y_top), QSize(x_right-x_left, y_bot - y_top));
+                Tooltip::showError(msg_pos, std::string(getMessage(err.code)), this, bounds);
+                return;
+            }
         }
-    }
 
     // Report warning reason
     // DO THIS

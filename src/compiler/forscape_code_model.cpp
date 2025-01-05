@@ -6,10 +6,27 @@
 static QAction* action_go_to_file = nullptr;
 static Forscape::Module* go_to_file_module;
 
+static QAction* action_rename_var = nullptr;
+static QAction* action_go_to_definition = nullptr;
+static QAction* action_find_usages = nullptr;
+static const Forscape::Symbol* var_action_symbol;
+
 void CodeAction::init() {
     action_go_to_file = new QAction("Go to file");
-    action_go_to_file->setShortcut(Qt::Key_F12);
+    action_go_to_file->setShortcut(Qt::ALT|Qt::Key_2);
     action_go_to_file->setToolTip("Show the source file in the editor");
+
+    action_rename_var = new QAction("Rename");
+    action_rename_var->setShortcut(Qt::ALT|Qt::Key_1);
+    action_rename_var->setToolTip("Rename all occurences in project using code model");
+
+    action_go_to_definition = new QAction("Go to definition");
+    action_go_to_definition->setShortcut(Qt::ALT|Qt::Key_2);
+    action_go_to_definition->setToolTip("Show the declaration in the editor");
+
+    action_find_usages = new QAction("Find usages");
+    action_find_usages->setShortcut(Qt::ALT|Qt::Key_3);
+    action_find_usages->setToolTip("Find all places this variable is referenced");
 }
 
 QAction& CodeAction::actionGoToFile() noexcept {
@@ -25,7 +42,26 @@ Forscape::Module& CodeAction::goToFileDestination() noexcept {
     return *go_to_file_module;
 }
 
+QAction& CodeAction::actionGoToDefinition() noexcept {
+    return *action_go_to_definition;
+}
+
 void CodeAction::goToFile(Forscape::Module& module) {
     go_to_file_module = &module;
     action_go_to_file->trigger();
+}
+
+void CodeAction::setupVariable(QMenu& menu, const Forscape::Symbol& symbol) {
+    menu.addAction(action_rename_var);
+    menu.addAction(action_go_to_definition);
+    menu.addAction(action_find_usages);
+    var_action_symbol = &symbol;
+}
+
+const Forscape::Selection& CodeAction::varDefinition() noexcept {
+    return var_action_symbol->definition();
+}
+
+void CodeAction::varOccurences(std::vector<Forscape::Typeset::Selection>& occurences) {
+    var_action_symbol->populateProjectOccurences(occurences);
 }

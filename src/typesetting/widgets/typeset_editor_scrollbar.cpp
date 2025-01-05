@@ -119,8 +119,11 @@ void Editor::VerticalScrollBar::paintEvent(QPaintEvent* event) {
     QScrollBar::paintEvent(event);
 
     QPainter painter(this);
-    if(vScrollActive()) paintErrorsProportional(painter);
-    else paintErrorsAbsolute(painter);
+
+    if(editor.showErrors()){
+        if(vScrollActive()) paintErrorsProportional(painter);
+        else paintErrorsAbsolute(painter);
+    }
 }
 
 }

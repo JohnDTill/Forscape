@@ -15,11 +15,12 @@ SymbolLexicalResolver::SymbolLexicalResolver(CodeModel& code_model) noexcept
       scope_segments(symbol_table.scope_segments),
       symbol_usages(symbol_table.symbol_usages) {}
 
-void SymbolLexicalResolver::resolve() {
+void SymbolLexicalResolver::resolveLocal() {
     // Reset
     symbol_table.reset(parse_tree.getLeft(parse_tree.root));
     //assert(map.empty()); //Not necessarily empty due to errors
     lexical_map.clear();
+    scope_lookups.clear();
     assert(refs.empty());
     processed_refs.clear();
     assert(ref_frames.empty());
@@ -31,6 +32,10 @@ void SymbolLexicalResolver::resolve() {
     if(!parse_tree.empty()) resolveBlock(parse_tree.root);
 
     symbol_table.finalize();
+}
+
+void SymbolLexicalResolver::resolveGlobal() {
+    for(ParseNode pn : scope_lookups) resolveScopeAccessGlobal(pn);
 }
 
 FORSCAPE_STATIC_MAP<std::string_view, Op> SymbolLexicalResolver::predef {
@@ -825,7 +830,6 @@ void SymbolLexicalResolver::resolveImport(ParseNode pn) alloc_except {
         defineLocalScope(id);
 
         parse_tree.setFlag(pn, id);
-        // parse_tree.setCols(file, id);  // DO THIS: link
     }else{
         defineLocalScope(alias);
     }
@@ -854,13 +858,33 @@ void SymbolLexicalResolver::resolveScopeAccess(ParseNode pn) alloc_except {
         default: resolveDefault(lhs); break;
     }
 
-    //Create a usage for the RHS which will be patched later
-    /*
-    ParseNode rhs = parse_tree.arg<1>(pn);
-    parse_tree.setFlag(rhs, symbol_usages.size());
-    parse_tree.setOp(rhs, OP_ERROR); //Proxy to prevent attempting to read this before it is validated
-    symbol_usages.push_back(SymbolUsage(NONE, NONE, rhs, parse_tree.getSelection(rhs)));
-    */
+    scope_lookups.push_back(pn);
+}
+
+Module* SymbolLexicalResolver::resolveScopeAccessGlobal(ParseNode pn) {
+    ParseNode lhs = parse_tree.arg<0>(pn);
+    Module* m = getModule(lhs);
+    if(m == nullptr) return nullptr;
+    Typeset::Selection sel = parse_tree.getSelection(pn);
+    auto it = m->symbol_lexical_resolver.lexical_map.find(sel);
+    if(it == m->symbol_lexical_resolver.lexical_map.end()){
+        error(sel, Code::MODULE_FIELD_NOT_FOUND);
+        return nullptr;
+    }
+
+    // DO THIS: link it, and return any module it represents
+}
+
+Module* SymbolLexicalResolver::getModule(ParseNode pn) {
+    switch (parse_tree.getOp(pn)) {
+        case OP_IDENTIFIER:{
+            const Symbol& sym = code_model.symbols[parse_tree.getSymId(pn)];
+            return nullptr;  // DO THIS
+        }
+        case OP_SCOPE_ACCESS: return resolveScopeAccessGlobal(pn);
+
+        default: return nullptr;
+    }
 }
 
 bool SymbolLexicalResolver::defineLocalScope(ParseNode pn, bool immutable, bool warn_on_shadow) alloc_except {
@@ -913,7 +937,7 @@ void SymbolLexicalResolver::error(ParseNode pn, ErrorCode code) alloc_except {
 }
 
 void SymbolLexicalResolver::error(const Typeset::Selection& selection, ErrorCode code) alloc_except {
-    // DO THIS
+    code_model.error(selection, code);
 }
 
 void SymbolLexicalResolver::increaseLexicalDepth(

@@ -40,6 +40,15 @@ void Module::populateContextMenu(QMenu& menu, size_t index) {
         case TokenTypes::FILEPATH:
             CodeAction::setupGoToFile(menu, *reinterpret_cast<Module*>(token.flag));
             break;
+        case TokenTypes::IDENTIFIER: {
+            const ParseNode pn = token.flag;
+            if(pn == NONE || parser.parse_tree.getOp(pn) != Code::OP_IDENTIFIER) return;
+            const size_t symbol_index = parser.parse_tree.getFlag(pn);
+            if(symbol_index == NONE) return;
+            const Symbol& symbol = symbol_lexical_resolver.symbol_table.symbols[symbol_index];
+            CodeAction::setupVariable(menu, symbol);
+            break;
+        }
         default: break;
     }
 }
@@ -266,7 +275,7 @@ void Module::resetOnEdit() {
 void Module::runCompilerLocalStages() {
     scanner.scan();
     parser.parse();
-    symbol_lexical_resolver.resolve();
+    symbol_lexical_resolver.resolveLocal();
 }
 
 void Module::runExternalReferenceResolution() {

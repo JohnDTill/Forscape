@@ -3,8 +3,8 @@
 
 #include "forscape_common.h"
 #include "forscape_module.h"
+#include <chrono>
 #include <filesystem>
-
 #include <QAction>
 
 namespace Forscape {
@@ -38,8 +38,11 @@ private:
 
     Module* project_entry_point;
 
+    std::chrono::time_point<std::chrono::steady_clock> parse_time;
+
 public:
     void clear() noexcept;
+    bool hasTimePassedSinceParse(double t) const noexcept;
     const std::vector<Module*>& openProject(Typeset::Model& entry_file);
     void addFiles(const std::vector<Typeset::Model*>& files);
     Module& addFileNotOnDisk(Typeset::Model& model);

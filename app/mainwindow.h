@@ -52,6 +52,7 @@ public slots:
     void hideProjectBrowser() noexcept;
     void hideOutputPane() noexcept;
     void onCodeModelGoToFile() noexcept;
+    void onCodeModelGoToDefinition() noexcept;
 
 private:
     SearchDialog* search;

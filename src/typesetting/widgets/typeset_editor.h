@@ -39,6 +39,7 @@ protected: TEST_PUBLIC
     VerticalScrollBar* v_scroll;
 
     void updateHighlightingFromTextCursorLocation();
+    bool showErrors() const noexcept;
 
     // Implemented stubs
     virtual void changeModelStub() override;

@@ -17,7 +17,8 @@ private:
 
 public:
     SymbolLexicalResolver(CodeModel& code_model) noexcept;
-    void resolve();
+    void resolveLocal();
+    void resolveGlobal();
     Code::SymbolTable symbol_table;
     static FORSCAPE_STATIC_MAP<std::string_view, Code::Op> predef;
 
@@ -37,6 +38,8 @@ private:
     std::vector<ParseNode> processed_refs;
 
     std::vector<ParseNode> potential_loop_vars;
+
+    std::vector<ParseNode> scope_lookups;  // To be resolved in global stage after local lexical resolution
 
     void reset() noexcept;
     Code::ScopeSegment& activeScope() noexcept;
@@ -105,6 +108,8 @@ private:
     void resolveImport(ParseNode pn) alloc_except;
     void resolveFromImport(ParseNode pn) alloc_except;
     void resolveScopeAccess(ParseNode pn) alloc_except;
+    Module* resolveScopeAccessGlobal(ParseNode pn);
+    Module* getModule(ParseNode pn);
     bool defineLocalScope(ParseNode pn, bool immutable = true, bool warn_on_shadow = true) alloc_except;
     bool declared(ParseNode pn) const noexcept;
     size_t symIndex(ParseNode pn) const noexcept;

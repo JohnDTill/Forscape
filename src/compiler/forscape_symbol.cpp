@@ -56,10 +56,37 @@ const Typeset::Selection& Symbol::sel(const ParseTree& parse_tree) const noexcep
     return parse_tree.getSelection(flag);
 }
 
-const Typeset::Selection& Symbol::firstOccurence() const noexcept {
+const Typeset::Selection& Symbol::firstOccurenceInFile() const noexcept {
     SymbolUsage* usage = lastUsage();
     while(SymbolUsage* prev = usage->prevUsage()) usage = prev;
     return usage->sel;
+}
+
+const Selection& Symbol::definition() const noexcept {
+    const Symbol* s = this;
+    while(s->prev_module) s = &s->prev_module->symbols[s->prev_module_index];
+    return s->firstOccurenceInFile();
+}
+
+void Symbol::populateProjectOccurences(std::vector<Typeset::Selection>& occurences) const {
+    populateLocalOccurences(occurences);
+    for(const Symbol* s = this; s->prev_module;){
+        s = &s->prev_module->symbols[s->prev_module_index];
+        s->populateLocalOccurences(occurences);
+    }
+    for(const Symbol* s = this; s->next_module;){
+        s = &s->next_module->symbols[s->next_module_index];
+        s->populateLocalOccurences(occurences);
+    }
+}
+
+void Symbol::populateLocalOccurences(std::vector<Typeset::Selection>& occurences) const {
+    SymbolUsage* usage = lastUsage();
+    occurences.push_back(usage->sel);
+    while(SymbolUsage* prev = usage->prevUsage()){
+        usage = prev;
+        occurences.push_back(usage->sel);
+    }
 }
 
 const Typeset::Selection& Symbol::sel() const noexcept {

@@ -64,7 +64,10 @@ public:
     Symbol() noexcept;
     Symbol(size_t pn, size_t lexical_depth, size_t closure_depth, size_t shadowed_var, bool is_const) noexcept;
     size_t closureIndex() const noexcept;
-    const Typeset::Selection& firstOccurence() const noexcept;
+    const Typeset::Selection& firstOccurenceInFile() const noexcept;
+    const Typeset::Selection& definition() const noexcept;
+    void populateProjectOccurences(std::vector<Typeset::Selection>& occurences) const;
+    void populateLocalOccurences(std::vector<Typeset::Selection>& occurences) const;
     const Typeset::Selection& sel() const noexcept;
     std::string str() const noexcept;
     Code::SymbolUsage* lastUsage() const noexcept { return reinterpret_cast<Code::SymbolUsage*>(last_usage_index); }

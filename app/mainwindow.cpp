@@ -325,6 +325,8 @@ MainWindow::MainWindow(QWidget* parent)
 
     // Setup code model
     connect(&CodeAction::actionGoToFile(), SIGNAL(triggered(bool)), this, SLOT(onCodeModelGoToFile()));
+    connect(&CodeAction::actionGoToDefinition(), SIGNAL(triggered(bool)),
+            this, SLOT(onCodeModelGoToDefinition()));
 }
 
 MainWindow::~MainWindow(){
@@ -504,6 +506,15 @@ void MainWindow::hideOutputPane() noexcept {
 
 void MainWindow::onCodeModelGoToFile() noexcept {
     viewModel(&CodeAction::goToFileDestination().source_file_document);
+}
+
+void MainWindow::onCodeModelGoToDefinition() noexcept {
+    const Typeset::Selection& sel = CodeAction::varDefinition();
+    Typeset::Line* l = sel.getStartLine();
+    Typeset::Model* m = l->parent;
+    viewModel(m, l->id);
+    editor->getController() = sel;
+    editor->fullUpdate();
 }
 
 #ifdef FORSCAPE_WORKAROUND_QT_LINUX_FILETYPE_FILTER_BUG

@@ -19,6 +19,11 @@ void Project::clear() noexcept {
     discovered_files.clear();
 }
 
+bool Project::hasTimePassedSinceParse(double t) const noexcept {
+    return std::chrono::duration<double>(
+                std::chrono::steady_clock::now() - parse_time).count() > t;
+}
+
 const std::vector<Module*>& Project::openProject(Typeset::Model& entry_file) {
     clear();
     project_entry_point = new Module(entry_file, *this);
@@ -80,6 +85,8 @@ void Project::processSavedModel(Typeset::Model* model) {
 }
 
 void Project::reparse(const std::vector<Module*>& edited_modules) {
+    parse_time = std::chrono::steady_clock::now();
+
     // Identify modules which import edited files, recursively, and allowing for cyclical imports
     const std::vector<Module*> dependent_modules = identifyDependentModules(edited_modules);
 
