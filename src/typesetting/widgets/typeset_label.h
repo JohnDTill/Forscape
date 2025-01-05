@@ -13,6 +13,7 @@ public:
     void clear() noexcept;
     void appendSerial(const std::string& src);
     void appendSerial(const std::string& src, SemanticType type);
+    void appendLink(Line& line, Editor& editor, Module& module);
     bool empty() const noexcept;
     void populateContextMenu(QMenu& menu);
 

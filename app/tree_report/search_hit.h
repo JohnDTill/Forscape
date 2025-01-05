@@ -8,6 +8,7 @@ class Module;
 class Project;
 
 namespace Typeset{
+class Editor;
 class Label;
 class Selection;
 }
@@ -15,6 +16,7 @@ class Selection;
 
 class SearchHit : public TreeReportEntry {
 private:
+    Forscape::Typeset::Editor& editor;
     Forscape::Project& project;
     Forscape::Module& module;
     size_t line_index;
@@ -25,10 +27,10 @@ private:
 public:
     SearchHit(
         QTreeWidgetItem* parent,
+        Forscape::Typeset::Editor& editor,
         Forscape::Project& project,
         Forscape::Module& module,
         const Forscape::Typeset::Selection& sel);
-    ~SearchHit();
     virtual void onActivated() override;
     virtual void populateContextMenu(QMenu& menu) override;
     virtual void goToFile() override;

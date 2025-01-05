@@ -150,6 +150,7 @@ set(CONSTRUCT_FILES
     ${CONSTRUCT}/typeset_inf.h
     ${CONSTRUCT}/typeset_integral_preference.h
     ${CONSTRUCT}/typeset_limit.h
+    ${CONSTRUCT}/typeset_markerlink.cpp
     ${CONSTRUCT}/typeset_markerlink.h
     ${CONSTRUCT}/typeset_matrix.h
     ${CONSTRUCT}/typeset_max.h

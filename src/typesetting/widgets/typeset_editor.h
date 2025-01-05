@@ -47,6 +47,7 @@ protected: TEST_PUBLIC
     virtual void drawBackgroundStub(Painter& painter, double yT, double yB) override;
     virtual void drawGroupingStub(Painter& painter, double yT, double yB) override;
     virtual void goToDefinitionStub() override;
+    virtual void goToDefinitionStub(double x, double y) override;
     virtual void resolveHoverStub(double x, double y) override;
 
 private slots:

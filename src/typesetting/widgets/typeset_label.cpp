@@ -2,6 +2,7 @@
 
 #include "typeset_construct.h"
 #include "typeset_line.h"
+#include "typeset_markerlink.h"
 #include "typeset_model.h"
 #include "typeset_phrase.h"
 #include "typeset_subphrase.h"
@@ -60,6 +61,13 @@ void Label::appendSerial(const std::string& src, SemanticType type) {
             break;
         }
     }
+}
+
+void Label::appendLink(Line& line, Editor& editor, Module& module) {
+    model->lastLine()->appendConstruct(new MarkerLink(line, editor, module));
+    Text* t = model->lastText();
+    t->tagBack(SEM_DEFAULT);
+    t->append(" ");
 }
 
 bool Label::empty() const noexcept {

@@ -9,13 +9,15 @@
 #include <QMenu>
 
 FileSearch::FileSearch(
+    Forscape::Typeset::Editor& editor,
     Forscape::Project& project,
     Forscape::Module& module,
     const std::string& keyword,
     bool keyword_in_title,
     bool case_sensitive,
     bool whole_word)
-        : project(project),
+        : editor(editor),
+          project(project),
           module(module),
           keyword(keyword),
           keyword_in_title(keyword_in_title),
@@ -36,7 +38,7 @@ void FileSearch::updateHits(bool expand) {
     module.source_file_document.search(keyword, hits, case_sensitive, whole_word);
 
     for(const auto& sel : hits)
-        addChild(new SearchHit(this, project, module, sel));
+        addChild(new SearchHit(this, editor, project, module, sel));
 
     if(expand) setExpanded(true);
 

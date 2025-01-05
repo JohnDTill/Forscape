@@ -147,6 +147,10 @@ void Editor::goToDefinitionStub() {
     project.getModule(model)->followSymbol(controller.active);
 }
 
+void Editor::goToDefinitionStub(double x, double y) {
+    project.getModule(model)->followSymbol(model->cacheAt(x, y));
+}
+
 void Editor::resolveHoverStub(double x, double y) {
     // Report error reason
     if(showErrors())

@@ -18,6 +18,7 @@ Forscape::Module& goToFileDestination() noexcept;
 QAction& actionGoToDefinition() noexcept;
 void setupVariable(QMenu& menu, const Forscape::Symbol& symbol);
 const Forscape::Typeset::Selection& varDefinition() noexcept;
+void goToDefinition(const Forscape::Symbol& symbol);
 void varOccurences(std::vector<Forscape::Typeset::Selection>& occurences);
 
 };

@@ -40,15 +40,9 @@ void Module::populateContextMenu(QMenu& menu, size_t index) {
         case TokenTypes::FILEPATH:
             CodeAction::setupGoToFile(menu, *reinterpret_cast<Module*>(token.flag));
             break;
-        case TokenTypes::IDENTIFIER: {
-            const ParseNode pn = token.flag;
-            if(pn == NONE || parser.parse_tree.getOp(pn) != Code::OP_IDENTIFIER) return;
-            const size_t symbol_index = parser.parse_tree.getFlag(pn);
-            if(symbol_index == NONE) return;
-            const Symbol& symbol = symbol_lexical_resolver.symbol_table.symbols[symbol_index];
-            CodeAction::setupVariable(menu, symbol);
+        case TokenTypes::IDENTIFIER:
+            if(const Symbol* sym = getSymbol(index)) CodeAction::setupVariable(menu, *sym);
             break;
-        }
         default: break;
     }
 }
@@ -85,14 +79,11 @@ void Module::resolveTooptip(QPoint pt, size_t index, Typeset::Editor* w) {
             }
 
             case TokenTypes::IDENTIFIER: {
-                const ParseNode pn = token.flag;
-                if(pn == NONE || parser.parse_tree.getOp(pn) != Code::OP_IDENTIFIER) return;
-                const size_t symbol_index = parser.parse_tree.getFlag(pn);
-                if(symbol_index == NONE) return;
-                const Symbol& symbol = symbol_lexical_resolver.symbol_table.symbols[symbol_index];
+                const Symbol* sym = getSymbol(index);
+                if(sym == nullptr) return;
                 std::string comment;
-                if(symbol.comment != NONE)
-                    comment = parser.parse_tree.getSelection(symbol.comment).str();
+                if(sym->comment != NONE)
+                    comment = parser.parse_tree.getSelection(sym->comment).str();
 
                 const double xL = w->xScreen(token.sel.left.x());
                 const double xR = w->xScreen(token.sel.right.x());
@@ -103,7 +94,7 @@ void Module::resolveTooptip(QPoint pt, size_t index, Typeset::Editor* w) {
                 Typeset::Tooltip::showText(pt, token.sel.str(), w, bounds, comment);
 
 
-                for(size_t usage_index = symbol.last_usage_index; usage_index != NONE;){
+                for(size_t usage_index = sym->last_usage_index; usage_index != NONE;){
                     const Code::SymbolUsage& usage = symbol_lexical_resolver.symbol_table.symbol_usages[usage_index];
                     w->hovered_words.push_back(usage.sel);
                     usage_index = usage.prev_usage_index;
@@ -134,6 +125,12 @@ bool Module::followSymbol(size_t index) {
             CodeAction::goToFile(*reinterpret_cast<Module*>(token.flag));
             return true;
 
+        case TokenTypes::IDENTIFIER:
+            if(const Symbol* sym = getSymbol(index)){
+                CodeAction::goToDefinition(*sym);
+                return true;
+            }else return false;
+
         default: break;
     }
 
@@ -153,19 +150,15 @@ void Module::populateHighlightWords(std::vector<Typeset::Selection>& highlighted
             highlighted.push_back(token.sel);
             break;
 
-        case TokenTypes::IDENTIFIER: {
-            const ParseNode pn = token.flag;
-            if(pn == NONE) return;  // Parser error means the ID token was not linked
-            const size_t symbol_index = parser.parse_tree.getFlag(pn);
-            if(symbol_index == NONE) return;
-            const Symbol& symbol = symbol_lexical_resolver.symbol_table.symbols[symbol_index];
-            for(size_t usage_index = symbol.last_usage_index; usage_index != NONE;){
-                const Code::SymbolUsage& usage = symbol_lexical_resolver.symbol_table.symbol_usages[usage_index];
-                highlighted.push_back(usage.sel);
-                usage_index = usage.prev_usage_index;
-            }
+        case TokenTypes::IDENTIFIER:
+            if(const Symbol* sym = getSymbol(index))
+                for(size_t usage_index = sym->last_usage_index; usage_index != NONE;){
+                    const Code::SymbolUsage& usage =
+                        symbol_lexical_resolver.symbol_table.symbol_usages[usage_index];
+                    highlighted.push_back(usage.sel);
+                    usage_index = usage.prev_usage_index;
+                }
             break;
-        }
 
         default: break;
     }
@@ -355,6 +348,16 @@ void Module::error(const Typeset::Marker& marker, Code::ErrorCode code) {
 
 void Module::registerCommaSeparatedNumber(const Typeset::Selection& sel) {
     source_file_document.registerCommaSeparatedNumber(sel);
+}
+
+const Symbol* Module::getSymbol(size_t index) const noexcept {
+    const auto& token = tokens[index];
+    const ParseNode pn = token.flag;
+    if(pn == NONE || parser.parse_tree.getOp(pn) != Code::OP_IDENTIFIER) return nullptr;
+    const size_t symbol_index = parser.parse_tree.getFlag(pn);
+    if(symbol_index == NONE) return nullptr;
+    const Symbol& symbol = symbol_lexical_resolver.symbol_table.symbols[symbol_index];
+    return &symbol;
 }
 
 }

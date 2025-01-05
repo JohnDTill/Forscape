@@ -127,12 +127,12 @@ MainWindow::MainWindow(QWidget* parent)
     console->setMinimumHeight(40);
     tab_widget->addTab(console, "Console");
 
-    search_report = new TreeReportWidget(*project, this);
+    search_report = new TreeReportWidget(*editor, *project, this);
     connect(search_report, SIGNAL(viewRequest(Forscape::Typeset::Model*, size_t)),
             this, SLOT(viewModel(Forscape::Typeset::Model*, size_t)));
     tab_widget->addTab(search_report, "Search");
 
-    compiler_report = new TreeReportWidget(*project, this);
+    compiler_report = new TreeReportWidget(*editor, *project, this);
     tab_widget->addTab(compiler_report, "Compiler");
 
     editor->console = console;

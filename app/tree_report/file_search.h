@@ -6,10 +6,15 @@
 namespace Forscape {
 class Module;
 class Project;
+
+namespace Typeset {
+class Editor;
+}
 }
 
 class FileSearch : public TreeReportEntry {
 private:
+    Forscape::Typeset::Editor& editor;
     Forscape::Project& project;
     Forscape::Module& module;
     const std::string keyword;
@@ -19,6 +24,7 @@ private:
 
 public:
     FileSearch(
+        Forscape::Typeset::Editor& editor,
         Forscape::Project& project,
         Forscape::Module& module,
         const std::string& keyword,

@@ -8,11 +8,13 @@
 #include <QMenu>
 
 ProjectSearch::ProjectSearch(
+    Forscape::Typeset::Editor& editor,
     Forscape::Project& project,
     const std::string& keyword,
     bool case_sensitive,
     bool whole_word)
-        : project(project),
+        : editor(editor),
+          project(project),
           keyword(keyword),
           case_sensitive(case_sensitive),
           whole_word(whole_word) {
@@ -21,7 +23,7 @@ ProjectSearch::ProjectSearch(
 
 void ProjectSearch::updateSearchHits(bool expand) {
     for(Forscape::Module* module : project.allModules()){
-        auto file_search = new FileSearch(project, *module, keyword, false, case_sensitive, whole_word);
+        auto file_search = new FileSearch(editor, project, *module, keyword, false, case_sensitive, whole_word);
         addChild(file_search);
         file_search->updateHits(expand);
     }

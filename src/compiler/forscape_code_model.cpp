@@ -65,3 +65,8 @@ const Forscape::Selection& CodeAction::varDefinition() noexcept {
 void CodeAction::varOccurences(std::vector<Forscape::Typeset::Selection>& occurences) {
     var_action_symbol->populateProjectOccurences(occurences);
 }
+
+void CodeAction::goToDefinition(const Forscape::Symbol& symbol) {
+    var_action_symbol = &symbol;
+    action_go_to_definition->trigger();
+}

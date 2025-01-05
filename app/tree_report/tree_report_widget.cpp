@@ -8,8 +8,9 @@
 #include <QMenu>
 #include <QMouseEvent>
 
-TreeReportWidget::TreeReportWidget(Forscape::Project& project, QWidget* parent)
+TreeReportWidget::TreeReportWidget(Forscape::Typeset::Editor& editor, Forscape::Project& project, QWidget* parent)
         : QTreeWidget(parent),
+          editor(editor),
           project(project) {
     setHeaderHidden(true);
     setIndentation(15);
@@ -27,7 +28,7 @@ TreeReportWidget::TreeReportWidget(Forscape::Project& project, QWidget* parent)
 }
 
 void TreeReportWidget::search(const std::string& term, bool case_sensitive, bool whole_word) {
-    auto project_search = new ProjectSearch(project, term, case_sensitive, whole_word);
+    auto project_search = new ProjectSearch(editor, project, term, case_sensitive, whole_word);
     insertTopLevelItem(0, project_search);
     project_search->updateSearchHits(true);
 }
@@ -37,7 +38,7 @@ void TreeReportWidget::search(
         const std::string& term,
         bool case_sensitive,
         bool whole_word) {
-    auto file_search = new FileSearch(project, module, term, true, case_sensitive, whole_word);
+    auto file_search = new FileSearch(editor, project, module, term, true, case_sensitive, whole_word);
     insertTopLevelItem(0, file_search);
     file_search->updateHits(true);
 }

@@ -5,10 +5,15 @@
 
 namespace Forscape {
 class Project;
+
+namespace Typeset {
+class Editor;
+}
 }
 
 class ProjectSearch : public TreeReportEntry {
 private:
+    Forscape::Typeset::Editor& editor;
     Forscape::Project& project;
     const std::string keyword;
     const bool case_sensitive;
@@ -16,6 +21,7 @@ private:
 
 public:
     ProjectSearch(
+        Forscape::Typeset::Editor& editor,
         Forscape::Project& project,
         const std::string& keyword,
         bool case_sensitive,

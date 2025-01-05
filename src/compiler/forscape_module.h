@@ -116,6 +116,8 @@ private:
     // Register a comma separated number
     void registerCommaSeparatedNumber(const Typeset::Selection& sel);
 
+    const Symbol* getSymbol(size_t index) const noexcept;
+
     friend Project;
     friend Symbol;
 

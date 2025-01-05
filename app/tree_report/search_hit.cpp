@@ -14,10 +14,11 @@
 
 SearchHit::SearchHit(
     QTreeWidgetItem* parent,
+    Forscape::Typeset::Editor& editor,
     Forscape::Project& project,
     Forscape::Module& module,
     const Forscape::Typeset::Selection& sel)
-        : project(project), module(module) {
+        : editor(editor), project(project), module(module) {
     parent->addChild(this);
     line_index = sel.left.getLine()->id;
     Forscape::Typeset::Phrase* p = sel.left.phrase();
@@ -31,21 +32,16 @@ SearchHit::SearchHit(
 
     label = new Forscape::Typeset::Label();
     label->setFontSize(8.0);
-    label->appendSerial("Line " + std::to_string(line_index+1) + ": ");
+    label->appendLink(*sel.getStartLine(), editor, module);
     label->appendSerial(p->toString());
     label->updateWithoutSignal();
     //label->setMinimumSize(0.8*label->size());
     label->setMinimumHeight(label->height());
     label->setMinimumWidth(treeWidget()->width());
-    //label->setMinimumSize(label->size());
 
     treeWidget()->setItemWidget(this, 0, label);
 
     setFlags(Qt::NoItemFlags);
-}
-
-SearchHit::~SearchHit() {
-    delete label;
 }
 
 void SearchHit::onActivated() {
