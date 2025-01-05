@@ -119,7 +119,6 @@ public:
             return s.symbol_index ^ std::hash<Typeset::Selection>()(s.sel);
         }
     };
-    FORSCAPE_UNORDERED_MAP<ScopedVarKey, SymbolIndex, HashScopedVarKey> scoped_vars;
 
     void resolveReference(ParseNode pn, size_t sym_id, size_t closure_depth) alloc_except;
 };

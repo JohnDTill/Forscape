@@ -82,7 +82,6 @@ void SymbolTable::reset(const Typeset::Marker& doc_start) noexcept {
     scope_segments.clear();
     symbols.clear();
     symbol_usages.clear();
-    scoped_vars.clear();
 
     #if !defined(NDEBUG) && !defined(FORSCAPE_TYPESET_HEADLESS)
     scope_names = "Global";
@@ -123,6 +122,23 @@ void SymbolTable::finalize() noexcept {
     #ifndef NDEBUG
     for(Symbol& sym : symbols) all_symbols.insert(&sym);
     #endif
+
+    // Now that the vectors use fixed memory, use pointers instead of indices to make access easier.
+    const Symbol* const symbol_offset = symbols.data();
+    const SymbolUsage* const usage_offset = symbol_usages.data();
+    for(Symbol& sym : symbols){
+        sym.last_usage_index = reinterpret_cast<SymbolUsageIndex>(usage_offset + sym.last_usage_index);
+        sym.index_of_shadowed_var = reinterpret_cast<SymbolIndex>(symbol_offset + sym.index_of_shadowed_var);
+        //sym.last_external_usage = sym.lastUsage();
+    }
+    for(SymbolUsage& usage : symbol_usages){
+        if(usage.prev_usage_index == NONE) usage.prev_usage_index = reinterpret_cast<SymbolUsageIndex>(nullptr);
+        else usage.prev_usage_index = reinterpret_cast<SymbolUsageIndex>(usage_offset + usage.prev_usage_index);
+
+        assert(usage.symbol_index != NONE);
+        usage.symbol_index = reinterpret_cast<SymbolIndex>(symbol_offset + usage.symbol_index);
+    }
+    for(auto& entry : lexical_map) entry.second = reinterpret_cast<SymbolIndex>(symbol_offset + entry.second);
 }
 
 #ifndef NDEBUG

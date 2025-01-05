@@ -39,7 +39,9 @@ private:
 
     std::vector<ParseNode> potential_loop_vars;
 
-    std::vector<ParseNode> scope_lookups;  // To be resolved in global stage after local lexical resolution
+    // To be resolved in global stage after local lexical resolution
+    std::vector<ParseNode> imports;
+    std::vector<ParseNode> scope_lookups;
 
     void reset() noexcept;
     Code::ScopeSegment& activeScope() noexcept;

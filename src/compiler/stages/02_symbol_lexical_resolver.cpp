@@ -20,6 +20,7 @@ void SymbolLexicalResolver::resolveLocal() {
     symbol_table.reset(parse_tree.getLeft(parse_tree.root));
     //assert(map.empty()); //Not necessarily empty due to errors
     lexical_map.clear();
+    imports.clear();
     scope_lookups.clear();
     assert(refs.empty());
     processed_refs.clear();
@@ -35,6 +36,12 @@ void SymbolLexicalResolver::resolveLocal() {
 }
 
 void SymbolLexicalResolver::resolveGlobal() {
+    for(ParseNode file : imports){
+        if(parse_tree.getOp(file) != OP_FILE_REF){
+            // Error already reported in scanner
+            continue;
+        }
+    }
     for(ParseNode pn : scope_lookups) resolveScopeAccessGlobal(pn);
 }
 
@@ -800,10 +807,10 @@ void SymbolLexicalResolver::resolveUnknownDeclaration(ParseNode pn) alloc_except
 }
 
 void SymbolLexicalResolver::resolveImport(ParseNode pn) alloc_except {
+    ParseNode file = parse_tree.child(pn);
+    imports.push_back(file);
     ParseNode alias = parse_tree.getFlag(pn);
     if(alias == NONE){
-        ParseNode file = parse_tree.child(pn);
-        if(parse_tree.getOp(file) != OP_FILE_REF) return;
         Typeset::Selection id_sel = parse_tree.getSelection(file);
         std::string_view file_path = id_sel.strView();
 
@@ -836,6 +843,8 @@ void SymbolLexicalResolver::resolveImport(ParseNode pn) alloc_except {
 }
 
 void SymbolLexicalResolver::resolveFromImport(ParseNode pn) alloc_except {
+    ParseNode file = parse_tree.arg<0>(pn);
+    imports.push_back(file);
     for(size_t i = 1; i < parse_tree.getNumArgs(pn); i+=2){
         ParseNode child = parse_tree.arg(pn, i);
         ParseNode alias = parse_tree.arg(pn, i+1);

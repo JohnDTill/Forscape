@@ -93,12 +93,8 @@ void Module::resolveTooptip(QPoint pt, size_t index, Typeset::Editor* w) {
                 // DO THIS: what gets shown here?
                 Typeset::Tooltip::showText(pt, token.sel.str(), w, bounds, comment);
 
-
-                for(size_t usage_index = sym->last_usage_index; usage_index != NONE;){
-                    const Code::SymbolUsage& usage = symbol_lexical_resolver.symbol_table.symbol_usages[usage_index];
-                    w->hovered_words.push_back(usage.sel);
-                    usage_index = usage.prev_usage_index;
-                }
+                for(const Code::SymbolUsage* usage = sym->lastUsage(); usage; usage = usage->prevUsage())
+                    w->hovered_words.push_back(usage->sel);
                 w->update();
                 return;
             }
@@ -152,12 +148,8 @@ void Module::populateHighlightWords(std::vector<Typeset::Selection>& highlighted
 
         case TokenTypes::IDENTIFIER:
             if(const Symbol* sym = getSymbol(index))
-                for(size_t usage_index = sym->last_usage_index; usage_index != NONE;){
-                    const Code::SymbolUsage& usage =
-                        symbol_lexical_resolver.symbol_table.symbol_usages[usage_index];
-                    highlighted.push_back(usage.sel);
-                    usage_index = usage.prev_usage_index;
-                }
+                for(const Code::SymbolUsage* usage = sym->lastUsage(); usage; usage = usage->prevUsage())
+                    highlighted.push_back(usage->sel);
             break;
 
         default: break;

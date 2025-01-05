@@ -42,7 +42,7 @@ struct Symbol {
     size_t next_module_index;
 
     private: friend SymbolLexicalResolver; friend Code::SymbolTable; //Fields for the lexical pass
-public:
+private:
     SymbolIndex index_of_shadowed_var  DEBUG_INIT_UNITIALISED(SymbolIndex);
     SymbolUsageIndex last_usage_index = NONE;
     uint16_t declaration_lexical_depth  DEBUG_INIT_UNITIALISED(uint16_t);
