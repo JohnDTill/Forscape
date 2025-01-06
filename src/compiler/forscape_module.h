@@ -62,7 +62,8 @@ public:
         const Typeset::Marker& marker,
         std::vector<Typeset::Selection>& groupings,
         std::vector<Typeset::Construct*>& construct_groupings);
-    void resolveTooptip(QPoint pt, size_t index, Typeset::Editor* w);
+    void resolveTooltip(QPoint pt, size_t index, Typeset::Editor* w);
+    void resolveTooltipSymbol(QPoint pt, size_t index, Typeset::Editor* w);
     void followSymbol(const Typeset::Marker& marker);
     bool followSymbol(size_t index);
     const std::vector<Error>& getErrors() const noexcept;

@@ -62,48 +62,134 @@ void Module::populateGroupings(
     populateGroupings(indices.second, true, groupings, construct_groupings);
 }
 
-void Module::resolveTooptip(QPoint pt, size_t index, Typeset::Editor* w) {
+void Module::resolveTooltip(QPoint pt, size_t index, Typeset::Editor* w) {
     if(index != NONE){
         const auto& token = tokens[index];
+        const double xL = w->xScreen(token.sel.left.x());
+        const double xR = w->xScreen(token.sel.right.x());
+        const double yT = w->yScreen(token.sel.yTop());
+        const double yB = w->yScreen(token.sel.yBot());
+        const QRect bounds(xL, yT, xR-xL, yB-yT);
+
         switch(token.type){
             case TokenTypes::FILEPATH:{
-                Module& module = *reinterpret_cast<Module*>(token.flag);
-                const double xL = w->xScreen(token.sel.left.x());
-                const double xR = w->xScreen(token.sel.right.x());
-                const double yT = w->yScreen(token.sel.yTop());
-                const double yB = w->yScreen(token.sel.yBot());
-                const QRect bounds(xL, yT, xR-xL, yB-yT);
+                Module& module = *reinterpret_cast<Module*>(token.pn);
                 const std::string title = module.path().empty() ? "Not saved" : module.path();
                 Typeset::Tooltip::showText(pt, title, w, bounds, module.docstring);
                 return;
             }
 
-            case TokenTypes::IDENTIFIER: {
-                const Symbol* sym = getSymbol(index);
-                if(sym == nullptr) return;
-                std::string comment;
-                if(sym->comment != NONE)
-                    comment = parser.parse_tree.getSelection(sym->comment).str();
-
-                const double xL = w->xScreen(token.sel.left.x());
-                const double xR = w->xScreen(token.sel.right.x());
-                const double yT = w->yScreen(token.sel.yTop());
-                const double yB = w->yScreen(token.sel.yBot());
-                const QRect bounds(xL, yT, xR-xL, yB-yT);
-                // DO THIS: what gets shown here?
-                Typeset::Tooltip::showText(pt, token.sel.str(), w, bounds, comment);
-
-                for(const Code::SymbolUsage* usage = sym->lastUsage(); usage; usage = usage->prevUsage())
-                    w->hovered_words.push_back(usage->sel);
-                w->update();
+            case TokenTypes::IDENTIFIER:
+                resolveTooltipSymbol(pt, index, w);
                 return;
-            }
+
+            case TokenTypes::EMPTYSET:
+                Typeset::Tooltip::showText(
+                    pt, "∅ ≔ {}", w, bounds,
+                    "Built-in: Empty set, a set containing no elements");
+                return;
+
+            // DO THIS: this should be parse node
+            case TokenTypes::DOUBLESTRUCK_R:
+                Typeset::Tooltip::showText(
+                    pt, "ℝ", w, bounds,
+                    "Built-in: Real numbers set");
+                return;
 
             default: break;
         }
     }
 
     Forscape::Typeset::Tooltip::hideText();
+}
+
+void Module::resolveTooltipSymbol(QPoint pt, size_t index, Typeset::Editor* w) {
+    const auto& token = tokens[index];
+    assert(token.type == TokenTypes::IDENTIFIER);
+
+    const ParseNode pn = token.pn;
+    std::cout << pn << std::endl;
+    if(pn == NONE) return;
+
+    const double xL = w->xScreen(token.sel.left.x());
+    const double xR = w->xScreen(token.sel.right.x());
+    const double yT = w->yScreen(token.sel.yTop());
+    const double yB = w->yScreen(token.sel.yBot());
+    const QRect bounds(xL, yT, xR-xL, yB-yT);
+
+    switch (parser.parse_tree.getOp(pn)) {
+        case Code::OP_IDENTIFIER:{
+            const Symbol* sym = getSymbol(index);
+            if(sym == nullptr) return;
+
+            std::string comment;
+            if(sym->comment != NONE)
+                comment = parser.parse_tree.getSelection(sym->comment).str();
+
+            // DO THIS: what gets shown here?
+            Typeset::Tooltip::showText(pt, token.sel.str(), w, bounds, comment);
+
+            for(const Code::SymbolUsage* usage = sym->lastUsage(); usage; usage = usage->prevUsage())
+                w->hovered_words.push_back(usage->sel);
+            w->update();
+            return;
+        }
+
+        case Code::OP_PI:
+            Typeset::Tooltip::showText(
+                pt, "π\n≈ 3.141593", w, bounds,
+                "Built-in: Pi, the ratio of a circle's circumference to its diameter");
+            return;
+
+        case Code::OP_IMAGINARY:
+            Typeset::Tooltip::showText(
+                pt, "i ≔ ⁜sqrt⏴-1⏵", w, bounds,
+                "Built-in: the unit imaginary number");
+            return;
+
+        case Code::OP_EULERS_NUMBER:
+            Typeset::Tooltip::showText(
+                pt, "e\n≈ 2.718281", w, bounds,
+                "Built-in: Euler's number, special for the properties that ⁜f⏴ⅆ⏵⏴ⅆx⏵e⁜^⏴x⏵ = x\n"
+                "and e⁜^⏴iπ⏵ + 1 = 0");
+            return;
+
+        case Code::OP_GOLDEN_RATIO:
+            Typeset::Tooltip::showText(
+                pt, "φ ≔ ⁜f⏴1 + ⁜sqrt⏴5⏵⏵⏴2⏵\n≈ 1.618034", w, bounds,
+                "Built-in: Golden ratio");
+            return;
+
+        case Code::OP_SPEED_OF_LIGHT:
+            Typeset::Tooltip::showText(
+                pt, "c\n≈ 2.997925 × 10⁜^⏴8⏵ m/s", w, bounds,
+                "Built-in: Speed of light");
+            return;
+
+        case Code::OP_PLANCK_CONSTANT:
+            Typeset::Tooltip::showText(
+                pt, "ℎ\n≈ 6.626070 × 10⁜^⏴-34⏵ m⁜^⏴2⏵kg/s", w, bounds,
+                "Built-in: Planck constant");
+            return;
+
+        case Code::OP_REDUCED_PLANCK_CONSTANT:
+            Typeset::Tooltip::showText(
+                pt, "ℏ ≔ ℎ/(2π)\n≈ 1.054572 × 10⁜^⏴-34⏵ m⁜^⏴2⏵kg/s", w, bounds,
+                "Built-in: Planck constant");
+            return;
+
+        case Code::OP_STEFAN_BOLTZMANN_CONSTANT:
+            Typeset::Tooltip::showText(
+                pt, "σ\n≈ 5.670374 × 10⁜^⏴-8⏵ W m⁜^⏴-2⏵ K⁜^⏴-2⏵", w, bounds,
+                "Built-in: Stefan-Boltzmann constant");
+            return;
+
+        case Code::OP_GRAVITY:
+            Typeset::Tooltip::showText(
+                pt, "g\n≈ 9.80665 m/s⁜^⏴2⏵", w, bounds,
+                "Built-in: gravitational acceleration on the Earth's surface");
+            return;
+    }
 }
 
 void Module::followSymbol(const Typeset::Marker& marker) {
@@ -344,7 +430,7 @@ void Module::registerCommaSeparatedNumber(const Typeset::Selection& sel) {
 
 const Symbol* Module::getSymbol(size_t index) const noexcept {
     const auto& token = tokens[index];
-    const ParseNode pn = token.flag;
+    const ParseNode pn = token.pn;
     if(pn == NONE || parser.parse_tree.getOp(pn) != Code::OP_IDENTIFIER) return nullptr;
     const size_t symbol_index = parser.parse_tree.getFlag(pn);
     if(symbol_index == NONE) return nullptr;

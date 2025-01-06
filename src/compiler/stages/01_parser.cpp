@@ -1149,7 +1149,6 @@ ParseNode Parser::primary() alloc_except {
         case EMPTYSET: return terminalAndAdvance(OP_EMPTY_SET);
         case TRUELITERAL: return terminalAndAdvance(OP_TRUE);
         case FALSELITERAL: return terminalAndAdvance(OP_FALSE);
-        case GRAVITY: return terminalAndAdvance(OP_GRAVITY);
         case UNDEFINED: return terminalAndAdvance(OP_UNDEFINED);
 
         //EVENTUALLY: how do units work?
@@ -1651,7 +1650,7 @@ ParseNode Parser::integer() alloc_except {
 
 ParseNode Parser::identifier() alloc_except {
     ParseNode id = terminalAndAdvance(OP_IDENTIFIER);
-    code_model.tokens[index-1].flag = id;
+    code_model.tokens[index-1].pn = id;
     return identifierFollowOn(id);
 }
 
@@ -1704,7 +1703,7 @@ ParseNode Parser::identifierFollowOn(ParseNode id) alloc_except {
 ParseNode Parser::isolatedIdentifier() alloc_except {
     if(!peek(IDENTIFIER)) return error(UNRECOGNIZED_SYMBOL);
     ParseNode id = terminalAndAdvance(OP_IDENTIFIER);
-    code_model.tokens[index-1].flag = id;
+    code_model.tokens[index-1].pn = id;
     switch (currentType()) {
         case TOKEN_SUBSCRIPT:
             advance();

@@ -85,7 +85,7 @@ bool Editor::event(QEvent* ev) {
     if (ev->type() == QEvent::ToolTip) {
         const QPoint screen_pos = static_cast<QHelpEvent*>(ev)->pos();
         const size_t index = model->cacheAt(xModel(screen_pos.x()), yModel(screen_pos.y()));
-        project.getModule(model)->resolveTooptip(screen_pos, index, this);
+        project.getModule(model)->resolveTooltip(screen_pos, index, this);
 
         ev->ignore();
         return true;
