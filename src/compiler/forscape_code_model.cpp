@@ -54,6 +54,12 @@ void CodeAction::goToFile(Forscape::Module& module) {
 void CodeAction::setupVariable(QMenu& menu, const Forscape::Symbol& symbol) {
     menu.addAction(action_rename_var);
     menu.addAction(action_go_to_definition);
+
+    if(symbol.type == Forscape::ValueType_Module){
+        menu.addAction(action_go_to_file);
+        go_to_file_module = reinterpret_cast<Forscape::Module*>(symbol.value);
+    }
+
     menu.addAction(action_find_usages);
     var_action_symbol = &symbol;
 }

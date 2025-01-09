@@ -13,22 +13,12 @@ void Symbol::respondToFileAffectedByEdit() noexcept {
 
 void Symbol::invalidateLink() noexcept {
     // Remove from list by attaching adjacent entries
-    if(prev_module){
-        Symbol& prev = prev_module->symbols[prev_module_index];
-        prev.next_module = next_module;
-        prev.next_module_index = next_module_index;
-    }
-    if(next_module){
-        Symbol& next = next_module->symbols[next_module_index];
-        next.prev_module = prev_module;
-        next.prev_module_index = prev_module_index;
-    }
+    if(prev_import_alias) prev_import_alias->next_import_alias = next_import_alias;
+    if(next_import_alias) next_import_alias->prev_import_alias = prev_import_alias;
 
     // Invalidate links (this is not strictly necessary- it would be a bug to access them before they are set)
-    prev_module = nullptr;
-    next_module = nullptr;
-    prev_module_index = NONE;
-    next_module_index = NONE;
+    prev_import_alias = nullptr;
+    next_import_alias = nullptr;
 }
 
 void Symbol::invalidateRuntimeData() noexcept {
@@ -64,18 +54,18 @@ const Typeset::Selection& Symbol::firstOccurenceInFile() const noexcept {
 
 const Selection& Symbol::definition() const noexcept {
     const Symbol* s = this;
-    while(s->prev_module) s = &s->prev_module->symbols[s->prev_module_index];
+    while(s->prev_import_alias) s = s->prev_import_alias;
     return s->firstOccurenceInFile();
 }
 
 void Symbol::populateProjectOccurences(std::vector<Typeset::Selection>& occurences) const {
     populateLocalOccurences(occurences);
-    for(const Symbol* s = this; s->prev_module;){
-        s = &s->prev_module->symbols[s->prev_module_index];
+    for(const Symbol* s = this; s->prev_import_alias;){
+        s = s->prev_import_alias;
         s->populateLocalOccurences(occurences);
     }
-    for(const Symbol* s = this; s->next_module;){
-        s = &s->next_module->symbols[s->next_module_index];
+    for(const Symbol* s = this; s->next_import_alias;){
+        s = s->next_import_alias;
         s->populateLocalOccurences(occurences);
     }
 }

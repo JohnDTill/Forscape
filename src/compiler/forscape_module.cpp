@@ -73,7 +73,7 @@ void Module::resolveTooltip(QPoint pt, size_t index, Typeset::Editor* w) {
 
         switch(token.type){
             case TokenTypes::FILEPATH:{
-                Module& module = *reinterpret_cast<Module*>(token.pn);
+                Module& module = *reinterpret_cast<Module*>(token.flag);
                 const std::string title = module.path().empty() ? "Not saved" : module.path();
                 Typeset::Tooltip::showText(pt, title, w, bounds, module.docstring);
                 return;
@@ -123,11 +123,21 @@ void Module::resolveTooltipSymbol(QPoint pt, size_t index, Typeset::Editor* w) {
             if(sym == nullptr) return;
 
             std::string comment;
-            if(sym->comment != NONE)
-                comment = parser.parse_tree.getSelection(sym->comment).str();
+            std::string type;
+            switch (sym->type) {
+                case ValueType_Module:
+                    comment = reinterpret_cast<Module*>(sym->value)->docstring;
+                    type = "Module";
+                    break;
+                default:
+                    if(sym->comment != NONE)
+                        comment = parser.parse_tree.getSelection(sym->comment).str();
+            }
 
             // DO THIS: what gets shown here?
-            Typeset::Tooltip::showText(pt, token.sel.str(), w, bounds, comment);
+            std::string text = token.sel.str();
+            if(!type.empty()) text += ": " + type;
+            Typeset::Tooltip::showText(pt, text, w, bounds, comment);
 
             for(const Code::SymbolUsage* usage = sym->lastUsage(); usage; usage = usage->prevUsage())
                 w->hovered_words.push_back(usage->sel);

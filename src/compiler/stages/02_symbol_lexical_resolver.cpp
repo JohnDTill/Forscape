@@ -21,6 +21,7 @@ void SymbolLexicalResolver::resolveLocal() {
     //assert(map.empty()); //Not necessarily empty due to errors
     lexical_map.clear();
     imports.clear();
+    from_imports.clear();
     scope_lookups.clear();
     assert(refs.empty());
     processed_refs.clear();
@@ -837,7 +838,11 @@ void SymbolLexicalResolver::resolveUnknownDeclaration(ParseNode pn) alloc_except
 
 void SymbolLexicalResolver::resolveImport(ParseNode pn) alloc_except {
     ParseNode file = parse_tree.child(pn);
+    assert(parse_tree.getOp(file) == OP_FILE_REF);
     imports.push_back(file);
+
+    bool successfully_defined_module;
+
     ParseNode alias = parse_tree.getFlag(pn);
     if(alias == NONE){
         Typeset::Selection id_sel = parse_tree.getSelection(file);
@@ -863,17 +868,25 @@ void SymbolLexicalResolver::resolveImport(ParseNode pn) alloc_except {
         }
 
         ParseNode id = parse_tree.addTerminal(OP_IDENTIFIER, id_sel);
-        defineLocalScope(id);
+        successfully_defined_module = defineLocalScope(id);
 
         parse_tree.setFlag(pn, id);
     }else{
-        defineLocalScope(alias);
+        successfully_defined_module = defineLocalScope(alias);
     }
+
+    if(!successfully_defined_module) return;
+
+    Symbol& module = symbols.back();
+    module.type = ValueType_Module;
+    module.value = parse_tree.getFlag(file);  // Symbol value set to Module*
 }
 
 void SymbolLexicalResolver::resolveFromImport(ParseNode pn) alloc_except {
     ParseNode file = parse_tree.arg<0>(pn);
-    imports.push_back(file);
+    assert(parse_tree.getOp(file) == OP_FILE_REF);
+    from_imports.push_back(file);
+
     for(size_t i = 1; i < parse_tree.getNumArgs(pn); i+=2){
         ParseNode child = parse_tree.arg(pn, i);
         ParseNode alias = parse_tree.arg(pn, i+1);

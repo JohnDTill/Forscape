@@ -7,6 +7,10 @@
 
 namespace Forscape {
 
+enum ValueType {
+    ValueType_Module,
+};
+
 class Module;
 typedef Module CodeModel;
 
@@ -41,6 +45,7 @@ private:
 
     // To be resolved in global stage after local lexical resolution
     std::vector<ParseNode> imports;
+    std::vector<ParseNode> from_imports;
     std::vector<ParseNode> scope_lookups;
 
     void reset() noexcept;

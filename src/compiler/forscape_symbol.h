@@ -36,10 +36,8 @@ struct Symbol {
     //CodeItemIndex active_invocation_context;
 
     // Double-linked list for project usages, external to the local file
-    Module* prev_module = nullptr;
-    size_t prev_module_index;
-    Module* next_module = nullptr;
-    size_t next_module_index;
+    Symbol* next_import_alias = nullptr;
+    Symbol* prev_import_alias = nullptr;
 
     private: friend SymbolLexicalResolver; friend Code::SymbolTable; //Fields for the lexical pass
 private:
@@ -53,6 +51,7 @@ public:
     uint8_t use_level; //EVENTUALLY: could consolidate with is_used?
     size_t flag = NONE;
     size_t type = NONE;
+    size_t value = NONE;
     ParseNode comment = NONE;
     bool is_const;
     bool is_used = false;
