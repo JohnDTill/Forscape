@@ -47,8 +47,8 @@ const Typeset::Selection& Symbol::sel(const ParseTree& parse_tree) const noexcep
 }
 
 const Typeset::Selection& Symbol::firstOccurenceInFile() const noexcept {
-    SymbolUsage* usage = lastUsage();
-    while(SymbolUsage* prev = usage->prevUsage()) usage = prev;
+    SymbolLocalUsage* usage = lastUsage();
+    while(SymbolLocalUsage* prev = usage->prevUsage()) usage = prev;
     return usage->sel;
 }
 
@@ -71,9 +71,9 @@ void Symbol::populateProjectOccurences(std::vector<Typeset::Selection>& occurenc
 }
 
 void Symbol::populateLocalOccurences(std::vector<Typeset::Selection>& occurences) const {
-    SymbolUsage* usage = lastUsage();
+    SymbolLocalUsage* usage = lastUsage();
     occurences.push_back(usage->sel);
-    while(SymbolUsage* prev = usage->prevUsage()){
+    while(SymbolLocalUsage* prev = usage->prevUsage()){
         usage = prev;
         occurences.push_back(usage->sel);
     }

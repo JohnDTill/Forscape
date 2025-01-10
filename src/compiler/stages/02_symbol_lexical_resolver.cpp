@@ -20,8 +20,8 @@ void SymbolLexicalResolver::resolveLocal() {
     symbol_table.reset(parse_tree.getLeft(parse_tree.root));
     //assert(map.empty()); //Not necessarily empty due to errors
     lexical_map.clear();
-    imports.clear();
     from_imports.clear();
+    aliased_from_imports.clear();
     scope_lookups.clear();
     assert(refs.empty());
     processed_refs.clear();
@@ -36,14 +36,94 @@ void SymbolLexicalResolver::resolveLocal() {
     symbol_table.finalize();
 }
 
-void SymbolLexicalResolver::resolveGlobal() {
-    for(ParseNode file : imports){
-        if(parse_tree.getOp(file) != OP_FILE_REF){
-            // Error already reported in scanner
-            continue;
+void SymbolLexicalResolver::resolveGlobal() noexcept {
+    resolveExternalFromImports();
+    resolveExternalFromAliases();
+    resolveExternalAccessors();
+}
+
+void SymbolLexicalResolver::resetOnAffected() noexcept {
+    for(Code::SymbolExternalUsage& usage : aliased_from_imports) usage.removeFromSymbol();
+    for(Code::SymbolExternalUsage& usage : scope_lookups) usage.removeFromSymbol();
+}
+
+void SymbolLexicalResolver::resolveExternalFromImports() noexcept {
+    for(const FromImport& usage : from_imports){
+        const auto& ext_sym_table = usage.module->symbol_lexical_resolver.symbol_table.lexical_map;
+        const Typeset::Selection& sel = parse_tree.getSelection(usage.id);
+        const auto it = ext_sym_table.find(sel);
+        if(it == ext_sym_table.cend()){
+            error(sel, Code::MODULE_FIELD_NOT_FOUND);
+        }else{
+            Symbol* external_symbol = reinterpret_cast<Symbol*>(it->second);
+            Symbol* local_symbol = &symbols[usage.symbol_index];
+            // To insert this symbol in the double-linked list, first adopt the next item
+            Symbol* next = external_symbol->next_import_alias;
+            local_symbol->next_import_alias = next;
+            if(next) next->prev_import_alias = local_symbol;
+            // Now link the earlier symbol to this alias
+            external_symbol->next_import_alias = local_symbol;
+            local_symbol->prev_import_alias = external_symbol;
         }
     }
-    for(ParseNode pn : scope_lookups) resolveScopeAccessGlobal(pn);
+}
+
+void SymbolLexicalResolver::resolveExternalFromAliases() noexcept {
+    for(Code::SymbolExternalUsage& usage : aliased_from_imports){
+        const auto& ext_sym_table = usage.module->symbol_lexical_resolver.symbol_table.lexical_map;
+        const auto it = ext_sym_table.find(usage.sel);
+        if(it == ext_sym_table.cend()){
+            error(usage.sel, Code::MODULE_FIELD_NOT_FOUND);
+        }else{
+            usage.linkToSymbol(reinterpret_cast<Symbol*>(it->second));
+        }
+    }
+}
+
+void SymbolLexicalResolver::resolveExternalAccessors() noexcept {
+    for(Code::SymbolExternalUsage& usage : scope_lookups){
+        ParseNode access = usage.access_pn;
+        parse_tree.setFlag(access, NONE);  // Initialise cached scope var to none
+        usage.module = nullptr;
+
+        // Get the module from the LHS
+        ParseNode lhs = parse_tree.lhs(access);
+        const Symbol* sym = nullptr;
+        switch (parse_tree.getOp(lhs)) {
+            case OP_IDENTIFIER: {
+                const size_t sym_index = parse_tree.getFlag(lhs);
+                if(sym_index == NONE) continue;
+                sym = &symbols[sym_index];
+                break;
+            }
+            case OP_SCOPE_ACCESS: {
+                // Check if a cached scope var exists from a previous lookup
+                const size_t lhs_flag = parse_tree.getFlag(lhs);
+                if(lhs_flag == NONE) continue;
+                sym = reinterpret_cast<Symbol*>(lhs_flag);
+                break;
+            }
+            default:
+                error(lhs, Code::NOT_A_SCOPE);
+                continue;
+        }
+
+        // Non-module types are not an error, as this lookup likely depends on later type-system
+        // passes, e.g. a class field. Wait for typing pass to evaluate errors.
+        if(sym->type != ValueType_Module) continue;
+
+        usage.module = reinterpret_cast<Module*>(sym->value);
+        const auto& ext_sym_table = usage.module->symbol_lexical_resolver.symbol_table.lexical_map;
+        const auto it = ext_sym_table.find(usage.sel);
+        if(it == ext_sym_table.cend()){
+            error(usage.sel, Code::MODULE_FIELD_NOT_FOUND);
+        }else{
+            usage.linkToSymbol(reinterpret_cast<Symbol*>(it->second));
+
+            // Cache the variable in case there is another lookup
+            parse_tree.setFlag(access, it->second);
+        }
+    }
 }
 
 FORSCAPE_STATIC_MAP<std::string_view, Op> SymbolLexicalResolver::predef {
@@ -839,7 +919,6 @@ void SymbolLexicalResolver::resolveUnknownDeclaration(ParseNode pn) alloc_except
 void SymbolLexicalResolver::resolveImport(ParseNode pn) alloc_except {
     ParseNode file = parse_tree.child(pn);
     assert(parse_tree.getOp(file) == OP_FILE_REF);
-    imports.push_back(file);
 
     bool successfully_defined_module;
 
@@ -885,17 +964,19 @@ void SymbolLexicalResolver::resolveImport(ParseNode pn) alloc_except {
 void SymbolLexicalResolver::resolveFromImport(ParseNode pn) alloc_except {
     ParseNode file = parse_tree.arg<0>(pn);
     assert(parse_tree.getOp(file) == OP_FILE_REF);
-    from_imports.push_back(file);
+    Module* module = reinterpret_cast<Module*>(parse_tree.getFlag(file));
 
     for(size_t i = 1; i < parse_tree.getNumArgs(pn); i+=2){
         ParseNode child = parse_tree.arg(pn, i);
         ParseNode alias = parse_tree.arg(pn, i+1);
         if(alias == NONE){
-            defineLocalScope(child);
+            const bool success = defineLocalScope(child);
+            if(success) from_imports.push_back(FromImport(module, symbols.size()-1, child));
+            // The child shadows a local variable
         }else{
             defineLocalScope(alias);
-            parse_tree.setFlag(child, symbol_usages.size());
-            symbol_usages.push_back(SymbolUsage(NONE, NONE, child, parse_tree.getSelection(child)));
+            const Typeset::Selection& sel = parse_tree.getSelection(child);
+            aliased_from_imports.push_back(Code::SymbolExternalUsage(sel, module, child));
         }
     }
 }
@@ -909,33 +990,10 @@ void SymbolLexicalResolver::resolveScopeAccess(ParseNode pn) alloc_except {
         default: resolveDefault(lhs); break;
     }
 
-    scope_lookups.push_back(pn);
-}
-
-Module* SymbolLexicalResolver::resolveScopeAccessGlobal(ParseNode pn) {
-    ParseNode lhs = parse_tree.arg<0>(pn);
-    Module* m = getModule(lhs);
-    if(m == nullptr) return nullptr;
-    Typeset::Selection sel = parse_tree.getSelection(pn);
-    auto it = m->symbol_lexical_resolver.lexical_map.find(sel);
-    if(it == m->symbol_lexical_resolver.lexical_map.end()){
-        error(sel, Code::MODULE_FIELD_NOT_FOUND);
-        return nullptr;
-    }
-
-    // DO THIS: link it, and return any module it represents
-}
-
-Module* SymbolLexicalResolver::getModule(ParseNode pn) {
-    switch (parse_tree.getOp(pn)) {
-        case OP_IDENTIFIER:{
-            const Symbol& sym = code_model.symbols[parse_tree.getSymId(pn)];
-            return nullptr;  // DO THIS
-        }
-        case OP_SCOPE_ACCESS: return resolveScopeAccessGlobal(pn);
-
-        default: return nullptr;
-    }
+    // Scope lookups are cached using post-order traversal; from the leaves upward
+    ParseNode rhs = parse_tree.arg<1>(pn);
+    const Typeset::Selection& sel = parse_tree.getSelection(rhs);
+    scope_lookups.push_back(SymbolExternalUsage(sel, pn));
 }
 
 bool SymbolLexicalResolver::defineLocalScope(ParseNode pn, bool immutable, bool warn_on_shadow) alloc_except {
@@ -1050,7 +1108,7 @@ void SymbolLexicalResolver::decreaseClosureDepth(const Typeset::Marker& end) all
         seg_index = scope_segments[seg_index].prev_lexical_segment_index){
         ScopeSegment& closed_seg = scope_segments[seg_index];
         for(size_t i = closed_seg.usage_begin; i < closed_seg.usage_end; i++){
-            const SymbolUsage& usage = symbol_usages[i];
+            const SymbolLocalUsage& usage = symbol_usages[i];
             Symbol& sym = symbols[usage.symbol_index];
             bool is_closed = (usage.prev_usage_index != NONE) && sym.is_closure_nested &&
                     (!sym.is_captured_by_value || sym.declaration_closure_depth <= closure_depth);

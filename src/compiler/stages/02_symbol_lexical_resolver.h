@@ -22,7 +22,8 @@ private:
 public:
     SymbolLexicalResolver(CodeModel& code_model) noexcept;
     void resolveLocal();
-    void resolveGlobal();
+    void resolveGlobal() noexcept;
+    void resetOnAffected() noexcept;
     Code::SymbolTable symbol_table;
     static FORSCAPE_STATIC_MAP<std::string_view, Code::Op> predef;
 
@@ -30,7 +31,7 @@ private:
     std::vector<Symbol>& symbols;
     FORSCAPE_UNORDERED_MAP<Typeset::Selection, SymbolIndex>& lexical_map;
     std::vector<Code::ScopeSegment>& scope_segments;
-    std::vector<Code::SymbolUsage>& symbol_usages;
+    std::vector<Code::SymbolLocalUsage>& symbol_usages;
     size_t active_scope_id;
     static constexpr size_t GLOBAL_DEPTH = 0;
     uint16_t lexical_depth = GLOBAL_DEPTH;
@@ -44,11 +45,24 @@ private:
     std::vector<ParseNode> potential_loop_vars;
 
     // To be resolved in global stage after local lexical resolution
-    std::vector<ParseNode> imports;
-    std::vector<ParseNode> from_imports;
-    std::vector<ParseNode> scope_lookups;
+    struct FromImport {
+        Module* module;
+        size_t symbol_index;
+        ParseNode id;
 
-    void reset() noexcept;
+        FromImport() noexcept = default;
+        FromImport(Module* module, size_t symbol_index, ParseNode id) noexcept
+            : module(module), symbol_index(symbol_index), id(id) {}
+    };
+
+    std::vector<FromImport> from_imports;
+    std::vector<Code::SymbolExternalUsage> aliased_from_imports;
+    std::vector<Code::SymbolExternalUsage> scope_lookups;
+
+    void resolveExternalFromImports() noexcept;
+    void resolveExternalFromAliases() noexcept;
+    void resolveExternalAccessors() noexcept;
+
     Code::ScopeSegment& activeScope() noexcept;
     void addScope(
         #ifdef FORSCAPE_USE_SCOPE_NAME
@@ -115,8 +129,6 @@ private:
     void resolveImport(ParseNode pn) alloc_except;
     void resolveFromImport(ParseNode pn) alloc_except;
     void resolveScopeAccess(ParseNode pn) alloc_except;
-    Module* resolveScopeAccessGlobal(ParseNode pn);
-    Module* getModule(ParseNode pn);
     bool defineLocalScope(ParseNode pn, bool immutable = true, bool warn_on_shadow = true) alloc_except;
     bool declared(ParseNode pn) const noexcept;
     size_t symIndex(ParseNode pn) const noexcept;

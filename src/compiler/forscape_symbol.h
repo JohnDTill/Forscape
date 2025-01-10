@@ -13,7 +13,8 @@ class SymbolLexicalResolver;
 namespace Code {
     class SymbolTable;
     class SymbolTable;
-    struct SymbolUsage;
+    struct SymbolLocalUsage;
+    struct SymbolExternalUsage;
 }
 
 struct Symbol {
@@ -38,11 +39,12 @@ struct Symbol {
     // Double-linked list for project usages, external to the local file
     Symbol* next_import_alias = nullptr;
     Symbol* prev_import_alias = nullptr;
+    Code::SymbolExternalUsage* first_external_usage = nullptr;
 
     private: friend SymbolLexicalResolver; friend Code::SymbolTable; //Fields for the lexical pass
 private:
     SymbolIndex index_of_shadowed_var  DEBUG_INIT_UNITIALISED(SymbolIndex);
-    SymbolUsageIndex last_usage_index = NONE;
+    SymbolUsageIndex last_local_usage = NONE;
     uint16_t declaration_lexical_depth  DEBUG_INIT_UNITIALISED(uint16_t);
     const Typeset::Selection& sel(const Code::ParseTree& parse_tree) const noexcept;
 
@@ -69,7 +71,7 @@ public:
     void populateLocalOccurences(std::vector<Typeset::Selection>& occurences) const;
     const Typeset::Selection& sel() const noexcept;
     std::string str() const noexcept;
-    Code::SymbolUsage* lastUsage() const noexcept { return reinterpret_cast<Code::SymbolUsage*>(last_usage_index); }
+    Code::SymbolLocalUsage* lastUsage() const noexcept { return reinterpret_cast<Code::SymbolLocalUsage*>(last_local_usage); }
     Symbol* shadowedVar() const noexcept { return reinterpret_cast<Symbol*>(index_of_shadowed_var); }
     void setShadowedVar(Symbol* sym) noexcept { index_of_shadowed_var = reinterpret_cast<size_t>(sym); }
 

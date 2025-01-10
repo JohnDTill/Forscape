@@ -53,17 +53,53 @@ struct ScopeSegment {
     bool isStartOfScope() const noexcept;
 };
 
-struct SymbolUsage {
-    Typeset::Selection sel;
+struct SymbolLocalUsage {
+    const Typeset::Selection sel;
     SymbolUsageIndex prev_usage_index  DEBUG_INIT_UNITIALISED(SymbolUsageIndex);
     SymbolIndex symbol_index  DEBUG_INIT_UNITIALISED(SymbolIndex);
-    ParseNode pn  DEBUG_INIT_UNITIALISED(ParseNode);
 
-    SymbolUsage() noexcept;
-    SymbolUsage(SymbolUsageIndex prev_usage_index, SymbolIndex symbol_index, ParseNode pn, const Typeset::Selection& sel) noexcept;
-    SymbolUsage* prevUsage() const noexcept { return reinterpret_cast<SymbolUsage*>(prev_usage_index); }
+    SymbolLocalUsage() noexcept;
+    SymbolLocalUsage(
+        SymbolUsageIndex prev_usage_index,
+        SymbolIndex symbol_index,
+        const Typeset::Selection& sel) noexcept;
+    SymbolLocalUsage* prevUsage() const noexcept { return reinterpret_cast<SymbolLocalUsage*>(prev_usage_index); }
     Symbol* symbol() const noexcept { return reinterpret_cast<Symbol*>(symbol_index); }
     bool isDeclaration() const noexcept { return prevUsage() == nullptr; }
+};
+
+struct SymbolExternalUsage {
+    const Typeset::Selection sel;
+    SymbolExternalUsage* prev_usage = nullptr;
+    SymbolExternalUsage* next_usage = nullptr;
+    Module* module = nullptr;
+    Symbol* symbol = nullptr;
+    const ParseNode access_pn = NONE;
+
+    SymbolExternalUsage() noexcept = default;
+    SymbolExternalUsage(const Typeset::Selection& sel, ParseNode access_pn) noexcept;
+    SymbolExternalUsage(const Typeset::Selection& sel, Module* module, ParseNode access_pn) noexcept;
+
+    void linkToSymbol(Symbol* symbol) noexcept {
+        this->symbol = symbol;
+        next_usage = symbol->first_external_usage;
+        if(next_usage) next_usage->prev_usage = this;
+        symbol->first_external_usage = this;
+
+        // DO THIS: how do you link the ParseNode to the symbol? Convert to symbol pointers?
+    }
+
+    void removeFromSymbol() noexcept {
+        if(symbol == nullptr) return;
+
+        if(next_usage) next_usage->prev_usage = prev_usage;
+        if(prev_usage) prev_usage->next_usage = next_usage;
+        else symbol->first_external_usage = next_usage;
+
+        symbol = nullptr;
+        next_usage = nullptr;
+        prev_usage = nullptr;
+    }
 };
 
 class SymbolTable{
@@ -71,7 +107,7 @@ public:
     std::vector<Symbol> symbols;
     FORSCAPE_UNORDERED_MAP<Typeset::Selection, SymbolIndex> lexical_map;
     std::vector<ScopeSegment> scope_segments;
-    std::vector<SymbolUsage> symbol_usages;
+    std::vector<SymbolLocalUsage> symbol_usages;
     ParseTree& parse_tree;
 
     #ifndef NDEBUG

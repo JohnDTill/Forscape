@@ -26,15 +26,13 @@ SymbolTable::~SymbolTable() noexcept {
 }
 #endif
 
-SymbolUsage::SymbolUsage() noexcept
+SymbolLocalUsage::SymbolLocalUsage() noexcept
     : prev_usage_index(NONE), symbol_index(NONE) {}
 
-SymbolUsage::SymbolUsage(
-        SymbolUsageIndex prev_usage_index,
+SymbolLocalUsage::SymbolLocalUsage(SymbolUsageIndex prev_usage_index,
         SymbolIndex symbol_index,
-        ParseNode pn,
         const Typeset::Selection& sel) noexcept
-    : sel(sel), prev_usage_index(prev_usage_index), symbol_index(symbol_index), pn(pn) {}
+    : sel(sel), prev_usage_index(prev_usage_index), symbol_index(symbol_index) {}
 
 ScopeSegment::ScopeSegment(
         #ifdef FORSCAPE_USE_SCOPE_NAME
@@ -57,9 +55,9 @@ void SymbolTable::addSymbol(size_t pn, size_t lexical_depth, size_t closure_dept
     parse_tree.setSymId(pn, symbols.size());
     symbols.push_back(Symbol(pn, lexical_depth, closure_depth, shadowed, is_const));
     symbols.back().comment = comment;
-    symbols.back().last_usage_index = symbol_usages.size();
+    symbols.back().last_local_usage = symbol_usages.size();
 
-    symbol_usages.push_back(SymbolUsage(NONE, symbols.size()-1, pn, parse_tree.getSelection(pn)));
+    symbol_usages.push_back(SymbolLocalUsage(NONE, symbols.size()-1, parse_tree.getSelection(pn)));
 }
 
 size_t SymbolTable::containingScope(const Typeset::Marker& m) const noexcept {
@@ -125,13 +123,13 @@ void SymbolTable::finalize() noexcept {
 
     // Now that the vectors use fixed memory, use pointers instead of indices to make access easier.
     const Symbol* const symbol_offset = symbols.data();
-    const SymbolUsage* const usage_offset = symbol_usages.data();
+    const SymbolLocalUsage* const usage_offset = symbol_usages.data();
     for(Symbol& sym : symbols){
-        sym.last_usage_index = reinterpret_cast<SymbolUsageIndex>(usage_offset + sym.last_usage_index);
+        sym.last_local_usage = reinterpret_cast<SymbolUsageIndex>(usage_offset + sym.last_local_usage);
         sym.index_of_shadowed_var = reinterpret_cast<SymbolIndex>(symbol_offset + sym.index_of_shadowed_var);
         //sym.last_external_usage = sym.lastUsage();
     }
-    for(SymbolUsage& usage : symbol_usages){
+    for(SymbolLocalUsage& usage : symbol_usages){
         if(usage.prev_usage_index == NONE) usage.prev_usage_index = reinterpret_cast<SymbolUsageIndex>(nullptr);
         else usage.prev_usage_index = reinterpret_cast<SymbolUsageIndex>(usage_offset + usage.prev_usage_index);
 
@@ -159,9 +157,16 @@ void SymbolTable::resolveReference(ParseNode pn, size_t sym_id, size_t closure_d
 
     sym.is_closure_nested |= sym.declaration_closure_depth && (closure_depth != sym.declaration_closure_depth);
 
-    symbol_usages.push_back(SymbolUsage(sym.last_usage_index, sym_id, pn, parse_tree.getSelection(pn)));
-    sym.last_usage_index = symbol_usages.size()-1;
+    symbol_usages.push_back(SymbolLocalUsage(sym.last_local_usage, sym_id, parse_tree.getSelection(pn)));
+    sym.last_local_usage = symbol_usages.size()-1;
 }
+
+SymbolExternalUsage::SymbolExternalUsage(const Typeset::Selection& sel, ParseNode access_pn) noexcept
+    : sel(sel), access_pn(access_pn) {}
+
+SymbolExternalUsage::SymbolExternalUsage(
+    const Typeset::Selection& sel, Module* module, ParseNode access_pn) noexcept
+    : sel(sel), module(module), access_pn(access_pn) {}
 
 }
 

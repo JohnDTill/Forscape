@@ -108,7 +108,6 @@ void Module::resolveTooltipSymbol(QPoint pt, size_t index, Typeset::Editor* w) {
     assert(token.type == TokenTypes::IDENTIFIER);
 
     const ParseNode pn = token.pn;
-    std::cout << pn << std::endl;
     if(pn == NONE) return;
 
     const double xL = w->xScreen(token.sel.left.x());
@@ -139,7 +138,7 @@ void Module::resolveTooltipSymbol(QPoint pt, size_t index, Typeset::Editor* w) {
             if(!type.empty()) text += ": " + type;
             Typeset::Tooltip::showText(pt, text, w, bounds, comment);
 
-            for(const Code::SymbolUsage* usage = sym->lastUsage(); usage; usage = usage->prevUsage())
+            for(const Code::SymbolLocalUsage* usage = sym->lastUsage(); usage; usage = usage->prevUsage())
                 w->hovered_words.push_back(usage->sel);
             w->update();
             return;
@@ -166,7 +165,7 @@ void Module::resolveTooltipSymbol(QPoint pt, size_t index, Typeset::Editor* w) {
 
         case Code::OP_GOLDEN_RATIO:
             Typeset::Tooltip::showText(
-                pt, "φ ≔ ⁜f⏴1 + ⁜sqrt⏴5⏵⏵⏴2⏵\n≈ 1.618034", w, bounds,
+                pt, "φ ≔ ⁜f⏴1 + ⁜sqrt⏴5⏵⏵⏴2⏵\n  ≈ 1.618034", w, bounds,
                 "Built-in: Golden ratio");
             return;
 
@@ -184,7 +183,7 @@ void Module::resolveTooltipSymbol(QPoint pt, size_t index, Typeset::Editor* w) {
 
         case Code::OP_REDUCED_PLANCK_CONSTANT:
             Typeset::Tooltip::showText(
-                pt, "ℏ ≔ ℎ/(2π)\n≈ 1.054572 × 10⁜^⏴-34⏵ m⁜^⏴2⏵kg/s", w, bounds,
+                pt, "ℏ ≔ ℎ/(2π)\n  ≈ 1.054572 × 10⁜^⏴-34⏵ m⁜^⏴2⏵kg/s", w, bounds,
                 "Built-in: Planck constant");
             return;
 
@@ -244,7 +243,7 @@ void Module::populateHighlightWords(std::vector<Typeset::Selection>& highlighted
 
         case TokenTypes::IDENTIFIER:
             if(const Symbol* sym = getSymbol(index))
-                for(const Code::SymbolUsage* usage = sym->lastUsage(); usage; usage = usage->prevUsage())
+                for(const Code::SymbolLocalUsage* usage = sym->lastUsage(); usage; usage = usage->prevUsage())
                     highlighted.push_back(usage->sel);
             break;
 
@@ -340,6 +339,7 @@ void Module::resetDependencyCache() {
 
 void Module::resetOnAffected() {
     removeSymbolUsagesFromOtherModules();
+    symbol_lexical_resolver.resetOnAffected();
     // DO THIS: remove relevant whole-project symbol resolution errors
 }
 
@@ -360,7 +360,7 @@ void Module::runCompilerLocalStages() {
 }
 
 void Module::runExternalReferenceResolution() {
-    // DO THIS
+    symbol_lexical_resolver.resolveGlobal();
 }
 
 void Module::breakImportLinks() {
