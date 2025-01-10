@@ -41,6 +41,7 @@ void SymbolLexicalResolver::resolveGlobal() noexcept {
 }
 
 void SymbolLexicalResolver::resetOnAffected() noexcept {
+    for(Symbol& sym : symbol_table.symbols) sym.respondToFileAffectedByEdit();
     for(Code::SymbolExternalUsage& usage : symbol_table.aliased_from_imports) usage.removeFromSymbol();
     for(Code::SymbolExternalUsage& usage : symbol_table.scope_lookups) usage.removeFromSymbol();
 }

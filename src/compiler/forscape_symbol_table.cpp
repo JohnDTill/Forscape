@@ -76,10 +76,12 @@ void SymbolTable::getLocalUsages(
     getLocalUsagesWithoutAlias(symbol, occurences);
     for(const Symbol* s = symbol; s->prev_import_alias;){
         s = s->prev_import_alias;
+        assert(s != symbol);
         getLocalUsagesWithoutAlias(s, occurences);
     }
     for(const Symbol* s = symbol; s->next_import_alias;){
         s = s->next_import_alias;
+        assert(s != symbol);
         getLocalUsagesWithoutAlias(s, occurences);
     }
 }
@@ -165,8 +167,8 @@ void SymbolTable::finalize() noexcept {
     for(Symbol& sym : symbols){
         sym.last_local_usage = reinterpret_cast<SymbolUsageIndex>(usage_offset + sym.last_local_usage);
         sym.index_of_shadowed_var = reinterpret_cast<SymbolIndex>(symbol_offset + sym.index_of_shadowed_var);
-        if(sym.comment != NONE) sym.comment = reinterpret_cast<ParseNode>(&parse_tree.getSelection(sym.comment));
-        //sym.last_external_usage = sym.lastUsage();
+        sym.comment = reinterpret_cast<ParseNode>(
+            (sym.comment != NONE) ? &parse_tree.getSelection(sym.comment) : nullptr);
     }
     for(SymbolLocalUsage& usage : symbol_usages){
         if(usage.prev_usage_index == NONE) usage.prev_usage_index = reinterpret_cast<SymbolUsageIndex>(nullptr);

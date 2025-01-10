@@ -151,7 +151,7 @@ void Project::removeModules(const std::vector<Module*>& removed_modules) {
             // Other modules scanner stages created references to this module. We could
             // move module resolution later in the process, but tackling it at the scan
             // stage is nice. We need to re-scan all impacted files.
-            module->removeSymbolUsagesFromOtherModules();
+            module->resetOnAffected();
             for(Module* affected_module : module->imported_by){
                 if(affected_module->identified_dependent) continue;
                 affected_module->identified_dependent = true;

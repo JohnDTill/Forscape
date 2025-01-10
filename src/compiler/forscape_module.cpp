@@ -336,7 +336,6 @@ void Module::resetDependencyCache() {
 }
 
 void Module::resetOnAffected() {
-    removeSymbolUsagesFromOtherModules();
     symbol_lexical_resolver.resetOnAffected();
     // DO THIS: remove relevant whole-project symbol resolution errors
 }
@@ -345,7 +344,6 @@ void Module::resetOnEdit() {
     docstring.clear();
     breakImportLinks();
     tokens.clear();
-    symbols.clear();
     errors.clear();
 
     source_file_document.clearCodeModelCaches();
@@ -364,11 +362,6 @@ void Module::runExternalReferenceResolution() {
 void Module::breakImportLinks() {
     for(Module* imported_module : imports) imported_module->imported_by.erase(this);
     imports.clear();
-}
-
-void Module::removeSymbolUsagesFromOtherModules() {
-    for(Symbol& sym : symbols)
-        sym.respondToFileAffectedByEdit();
 }
 
 Module* Module::import(const Typeset::Selection& sel) {

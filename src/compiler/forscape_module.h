@@ -43,9 +43,6 @@ private:
     // DO THIS: do lexically-scoped settings make sense?
     Code::Settings settings;
 
-    // Symbol table
-    std::vector<Symbol> symbols;
-
     // Errors
     std::vector<Error> errors;
 
@@ -98,9 +95,6 @@ private:
     // Use the "imports" list to remove this module from other modules' "imported_by" list
     // This is done prior to scanning.
     void breakImportLinks();
-
-    // For each symbol referenced here and defined in another module, remove usages.
-    void removeSymbolUsagesFromOtherModules();
 
     // Make sure a file is in the project
     Module* import(const Typeset::Selection& sel);
