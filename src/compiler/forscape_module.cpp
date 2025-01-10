@@ -243,8 +243,7 @@ void Module::populateHighlightWords(std::vector<Typeset::Selection>& highlighted
 
         case TokenTypes::IDENTIFIER:
             if(const Symbol* sym = getSymbol(index))
-                for(const Code::SymbolLocalUsage* usage = sym->lastUsage(); usage; usage = usage->prevUsage())
-                    highlighted.push_back(usage->sel);
+                symbol_lexical_resolver.symbol_table.getLocalUsages(sym, highlighted);
             break;
 
         default: break;
@@ -441,11 +440,18 @@ void Module::registerCommaSeparatedNumber(const Typeset::Selection& sel) {
 const Symbol* Module::getSymbol(size_t index) const noexcept {
     const auto& token = tokens[index];
     const ParseNode pn = token.pn;
-    if(pn == NONE || parser.parse_tree.getOp(pn) != Code::OP_IDENTIFIER) return nullptr;
-    const size_t symbol_index = parser.parse_tree.getFlag(pn);
-    if(symbol_index == NONE) return nullptr;
-    const Symbol& symbol = symbol_lexical_resolver.symbol_table.symbols[symbol_index];
-    return &symbol;
+    if(pn == NONE) return nullptr;
+
+    switch(parser.parse_tree.getOp(pn)){
+        case Code::OP_IDENTIFIER:{
+            const size_t symbol_index = parser.parse_tree.getFlag(pn);
+            if(symbol_index == NONE) return nullptr;
+            const Symbol& symbol = symbol_lexical_resolver.symbol_table.symbols[symbol_index];
+            return &symbol;
+        }
+        case Code::OP_ACCESSED_VAR: return reinterpret_cast<Symbol*>(parser.parse_tree.getFlag(pn));
+        default: return nullptr;
+    }
 }
 
 }

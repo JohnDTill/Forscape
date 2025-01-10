@@ -72,6 +72,46 @@ const Typeset::Selection& SymbolTable::getSel(size_t sym_index) const noexcept {
     return symbols[sym_index].sel(parse_tree);
 }
 
+void SymbolTable::getLocalUsages(
+        const Symbol* symbol, std::vector<Typeset::Selection>& occurences) const {
+    getLocalUsagesWithoutAlias(symbol, occurences);
+    for(const Symbol* s = symbol; s->prev_import_alias;){
+        s = s->prev_import_alias;
+        getLocalUsagesWithoutAlias(s, occurences);
+    }
+    for(const Symbol* s = symbol; s->next_import_alias;){
+        s = s->next_import_alias;
+        getLocalUsagesWithoutAlias(s, occurences);
+    }
+}
+
+void SymbolTable::getLocalUsagesWithoutAlias(
+        const Symbol* symbol, std::vector<Typeset::Selection>& occurences) const {
+    if(isLocal(symbol)){
+        SymbolLocalUsage* usage = symbol->lastUsage();
+        occurences.push_back(usage->sel);
+        while(SymbolLocalUsage* prev = usage->prevUsage()){
+            usage = prev;
+            occurences.push_back(usage->sel);
+        }
+    }
+
+    for(const SymbolExternalUsage* usage = symbol->first_external_usage; usage; usage = usage->next_usage)
+        if(isLocal(usage)) occurences.push_back(usage->sel);
+}
+
+bool SymbolTable::isLocal(const Symbol* const sym) const noexcept {
+    return sym >= symbols.data() && sym < (symbols.data() + sizeof(Symbol*)*symbols.size());
+}
+
+bool SymbolTable::isLocal(const SymbolExternalUsage* const usage) const noexcept {
+    return (usage >= aliased_from_imports.data()
+        && usage < (aliased_from_imports.data() + sizeof(SymbolExternalUsage*)*aliased_from_imports.size()))
+        ||
+        (usage >= scope_lookups.data()
+        && usage < (scope_lookups.data() + sizeof(SymbolExternalUsage*)*scope_lookups.size()));
+}
+
 void SymbolTable::reset(const Typeset::Marker& doc_start) noexcept {
     #ifndef NDEBUG
     for(Symbol& sym : symbols) all_symbols.erase(&sym);
@@ -80,6 +120,8 @@ void SymbolTable::reset(const Typeset::Marker& doc_start) noexcept {
     scope_segments.clear();
     symbols.clear();
     symbol_usages.clear();
+    aliased_from_imports.clear();
+    scope_lookups.clear();
 
     #if !defined(NDEBUG) && !defined(FORSCAPE_TYPESET_HEADLESS)
     scope_names = "Global";
@@ -161,12 +203,16 @@ void SymbolTable::resolveReference(ParseNode pn, size_t sym_id, size_t closure_d
     sym.last_local_usage = symbol_usages.size()-1;
 }
 
-SymbolExternalUsage::SymbolExternalUsage(const Typeset::Selection& sel, ParseNode access_pn) noexcept
-    : sel(sel), access_pn(access_pn) {}
-
 SymbolExternalUsage::SymbolExternalUsage(
-    const Typeset::Selection& sel, Module* module, ParseNode access_pn) noexcept
-    : sel(sel), module(module), access_pn(access_pn) {}
+        const Typeset::Selection& sel, ParseNode field, ParseNode access_pn) noexcept
+    : sel(sel), field(field), access_pn(access_pn) {}
+
+SymbolExternalUsage::SymbolExternalUsage(const Typeset::Selection& sel, Module* module, ParseNode field) noexcept
+    : sel(sel), module(module), field(field) {}
+
+void SymbolExternalUsage::linkToParseNode(ParseTree& parse_tree) noexcept {
+    parse_tree.setFlag(field, reinterpret_cast<size_t>(symbol));
+}
 
 }
 

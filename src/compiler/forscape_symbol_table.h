@@ -74,11 +74,14 @@ struct SymbolExternalUsage {
     SymbolExternalUsage* next_usage = nullptr;
     Module* module = nullptr;
     Symbol* symbol = nullptr;
+    const ParseNode field = NONE;
     const ParseNode access_pn = NONE;
 
     SymbolExternalUsage() noexcept = default;
-    SymbolExternalUsage(const Typeset::Selection& sel, ParseNode access_pn) noexcept;
-    SymbolExternalUsage(const Typeset::Selection& sel, Module* module, ParseNode access_pn) noexcept;
+    SymbolExternalUsage(const Typeset::Selection& sel, ParseNode field, ParseNode access_pn) noexcept;
+    SymbolExternalUsage(const Typeset::Selection& sel, Module* module, ParseNode field) noexcept;
+
+    void linkToParseNode(ParseTree& parse_tree) noexcept;
 
     void linkToSymbol(Symbol* symbol) noexcept {
         this->symbol = symbol;
@@ -104,11 +107,16 @@ struct SymbolExternalUsage {
 
 class SymbolTable{
 public:
+    // Used in local resolution phase
     std::vector<Symbol> symbols;
     FORSCAPE_UNORDERED_MAP<Typeset::Selection, SymbolIndex> lexical_map;
     std::vector<ScopeSegment> scope_segments;
     std::vector<SymbolLocalUsage> symbol_usages;
     ParseTree& parse_tree;
+
+    // Used in global resolution phase
+    std::vector<SymbolExternalUsage> aliased_from_imports;
+    std::vector<SymbolExternalUsage> scope_lookups;
 
     #ifndef NDEBUG
     static std::unordered_set<const Symbol*> all_symbols;
@@ -129,6 +137,10 @@ public:
     void addSymbol(size_t pn, size_t lexical_depth, size_t closure_depth, size_t shadowed, bool is_const) alloc_except;
     size_t containingScope(const Typeset::Marker& m) const noexcept;
     const Typeset::Selection& getSel(size_t sym_index) const noexcept;
+    void getLocalUsages(const Symbol* symbol, std::vector<Typeset::Selection>& occurences) const;
+    void getLocalUsagesWithoutAlias(const Symbol* symbol, std::vector<Typeset::Selection>& occurences) const;
+    bool isLocal(const Symbol* const sym) const noexcept;
+    bool isLocal(const SymbolExternalUsage* const usage) const noexcept;
 
     void reset(const Typeset::Marker& doc_start) noexcept;
     void addScope(

@@ -21,8 +21,6 @@ void SymbolLexicalResolver::resolveLocal() {
     //assert(map.empty()); //Not necessarily empty due to errors
     lexical_map.clear();
     from_imports.clear();
-    aliased_from_imports.clear();
-    scope_lookups.clear();
     assert(refs.empty());
     processed_refs.clear();
     assert(ref_frames.empty());
@@ -43,8 +41,8 @@ void SymbolLexicalResolver::resolveGlobal() noexcept {
 }
 
 void SymbolLexicalResolver::resetOnAffected() noexcept {
-    for(Code::SymbolExternalUsage& usage : aliased_from_imports) usage.removeFromSymbol();
-    for(Code::SymbolExternalUsage& usage : scope_lookups) usage.removeFromSymbol();
+    for(Code::SymbolExternalUsage& usage : symbol_table.aliased_from_imports) usage.removeFromSymbol();
+    for(Code::SymbolExternalUsage& usage : symbol_table.scope_lookups) usage.removeFromSymbol();
 }
 
 void SymbolLexicalResolver::resolveExternalFromImports() noexcept {
@@ -69,7 +67,7 @@ void SymbolLexicalResolver::resolveExternalFromImports() noexcept {
 }
 
 void SymbolLexicalResolver::resolveExternalFromAliases() noexcept {
-    for(Code::SymbolExternalUsage& usage : aliased_from_imports){
+    for(Code::SymbolExternalUsage& usage : symbol_table.aliased_from_imports){
         const auto& ext_sym_table = usage.module->symbol_lexical_resolver.symbol_table.lexical_map;
         const auto it = ext_sym_table.find(usage.sel);
         if(it == ext_sym_table.cend()){
@@ -77,11 +75,13 @@ void SymbolLexicalResolver::resolveExternalFromAliases() noexcept {
         }else{
             usage.linkToSymbol(reinterpret_cast<Symbol*>(it->second));
         }
+
+        usage.linkToParseNode(parse_tree);
     }
 }
 
 void SymbolLexicalResolver::resolveExternalAccessors() noexcept {
-    for(Code::SymbolExternalUsage& usage : scope_lookups){
+    for(Code::SymbolExternalUsage& usage : symbol_table.scope_lookups){
         ParseNode access = usage.access_pn;
         parse_tree.setFlag(access, NONE);  // Initialise cached scope var to none
         usage.module = nullptr;
@@ -123,6 +123,8 @@ void SymbolLexicalResolver::resolveExternalAccessors() noexcept {
             // Cache the variable in case there is another lookup
             parse_tree.setFlag(access, it->second);
         }
+
+        usage.linkToParseNode(parse_tree);
     }
 }
 
@@ -976,7 +978,7 @@ void SymbolLexicalResolver::resolveFromImport(ParseNode pn) alloc_except {
         }else{
             defineLocalScope(alias);
             const Typeset::Selection& sel = parse_tree.getSelection(child);
-            aliased_from_imports.push_back(Code::SymbolExternalUsage(sel, module, child));
+            symbol_table.aliased_from_imports.push_back(Code::SymbolExternalUsage(sel, module, child));
         }
     }
 }
@@ -993,7 +995,7 @@ void SymbolLexicalResolver::resolveScopeAccess(ParseNode pn) alloc_except {
     // Scope lookups are cached using post-order traversal; from the leaves upward
     ParseNode rhs = parse_tree.arg<1>(pn);
     const Typeset::Selection& sel = parse_tree.getSelection(rhs);
-    scope_lookups.push_back(SymbolExternalUsage(sel, pn));
+    symbol_table.scope_lookups.push_back(SymbolExternalUsage(sel, rhs, pn));
 }
 
 bool SymbolLexicalResolver::defineLocalScope(ParseNode pn, bool immutable, bool warn_on_shadow) alloc_except {

@@ -68,7 +68,7 @@ public:
     const Typeset::Selection& firstOccurenceInFile() const noexcept;
     const Typeset::Selection& definition() const noexcept;
     void populateProjectOccurences(std::vector<Typeset::Selection>& occurences) const;
-    void populateLocalOccurences(std::vector<Typeset::Selection>& occurences) const;
+    void populateProjectOccurencesWithoutAlias(std::vector<Typeset::Selection>& occurences) const;
     const Typeset::Selection& sel() const noexcept;
     std::string str() const noexcept;
     Code::SymbolLocalUsage* lastUsage() const noexcept { return reinterpret_cast<Code::SymbolLocalUsage*>(last_local_usage); }

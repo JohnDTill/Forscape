@@ -59,24 +59,27 @@ const Selection& Symbol::definition() const noexcept {
 }
 
 void Symbol::populateProjectOccurences(std::vector<Typeset::Selection>& occurences) const {
-    populateLocalOccurences(occurences);
+    populateProjectOccurencesWithoutAlias(occurences);
     for(const Symbol* s = this; s->prev_import_alias;){
         s = s->prev_import_alias;
-        s->populateLocalOccurences(occurences);
+        s->populateProjectOccurencesWithoutAlias(occurences);
     }
     for(const Symbol* s = this; s->next_import_alias;){
         s = s->next_import_alias;
-        s->populateLocalOccurences(occurences);
+        s->populateProjectOccurencesWithoutAlias(occurences);
     }
 }
 
-void Symbol::populateLocalOccurences(std::vector<Typeset::Selection>& occurences) const {
+void Symbol::populateProjectOccurencesWithoutAlias(std::vector<Typeset::Selection>& occurences) const {
     SymbolLocalUsage* usage = lastUsage();
     occurences.push_back(usage->sel);
     while(SymbolLocalUsage* prev = usage->prevUsage()){
         usage = prev;
         occurences.push_back(usage->sel);
     }
+
+    for(const SymbolExternalUsage* usage = first_external_usage; usage; usage = usage->next_usage)
+        occurences.push_back(usage->sel);
 }
 
 const Typeset::Selection& Symbol::sel() const noexcept {

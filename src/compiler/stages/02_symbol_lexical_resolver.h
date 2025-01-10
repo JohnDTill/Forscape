@@ -56,8 +56,6 @@ private:
     };
 
     std::vector<FromImport> from_imports;
-    std::vector<Code::SymbolExternalUsage> aliased_from_imports;
-    std::vector<Code::SymbolExternalUsage> scope_lookups;
 
     void resolveExternalFromImports() noexcept;
     void resolveExternalFromAliases() noexcept;

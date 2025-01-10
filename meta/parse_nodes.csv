@@ -29,6 +29,7 @@ LOGICAL_NOT,¬,BOOL,,,,
 LOGICAL_OR,∨,BOOL,,,,
 TRUE,true,BOOL,,,,
 ABS,| |,DOUBLE,NUMERIC,,,"positive semidefinite for abs or determinant, type is unknown if cardinality op included"
+ACCESSED_VAR,,,,,,
 ADDITION,+,NUMERIC|STRING,,,,
 BINOMIAL,⁜b,DOUBLE,DOUBLE,DOUBLE,,
 CEIL,⌈ ⌉,DOUBLE,DOUBLE,,,
