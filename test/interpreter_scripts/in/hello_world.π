@@ -1,5 +1,6 @@
 // Prints "Hello world!"
 
+// A function to print "Hello world!"
 alg helloWorld(){
     print("Hello world!")
 }

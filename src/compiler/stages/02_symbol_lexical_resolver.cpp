@@ -920,7 +920,7 @@ void SymbolLexicalResolver::resolveUnknownDeclaration(ParseNode pn) alloc_except
 
 void SymbolLexicalResolver::resolveImport(ParseNode pn) alloc_except {
     ParseNode file = parse_tree.child(pn);
-    assert(parse_tree.getOp(file) == OP_FILE_REF);
+    const bool is_file_valid = parse_tree.getOp(file) == OP_FILE_REF;
 
     bool successfully_defined_module;
 
@@ -956,7 +956,7 @@ void SymbolLexicalResolver::resolveImport(ParseNode pn) alloc_except {
         successfully_defined_module = defineLocalScope(alias);
     }
 
-    if(!successfully_defined_module) return;
+    if(!successfully_defined_module || !is_file_valid) return;
 
     Symbol& module = symbols.back();
     module.type = ValueType_Module;

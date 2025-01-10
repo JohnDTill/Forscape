@@ -35,8 +35,8 @@ const std::vector<Module*>& Project::openProject(Typeset::Model& entry_file) {
     }
 
     all_modules.insert(project_entry_point);
-    discovered_files.push_back(project_entry_point);
     reparse({project_entry_point});
+    discovered_files.push_back(project_entry_point);
 
     return discovered_files;
 }
@@ -88,7 +88,7 @@ void Project::reparse(const std::vector<Module*>& edited_modules) {
     parse_time = std::chrono::steady_clock::now();
 
     // Identify modules which import edited files, recursively, and allowing for cyclical imports
-    const std::vector<Module*> dependent_modules = identifyDependentModules(edited_modules);
+    std::vector<Module*> dependent_modules = identifyDependentModules(edited_modules);
 
     // Prepare affected modules for repeating whole-project steps
     for(Module* affected_module : dependent_modules) affected_module->resetOnAffected();
@@ -104,6 +104,7 @@ void Project::reparse(const std::vector<Module*>& edited_modules) {
     // Parse discovered files (this can grow while iterating)
     for(size_t i = discovered_before_reparse; i < discovered_files.size(); i++)
         discovered_files[i]->runCompilerLocalStages();
+    dependent_modules.insert(dependent_modules.end(), discovered_files.cbegin(), discovered_files.cend());
 
     // Repeat module reference resolution
     for(Module* affected_module : dependent_modules) affected_module->runExternalReferenceResolution();
@@ -215,10 +216,18 @@ std::pair<ImportResult, Module*> Project::getImport(
 
     auto [it, was_inserted] = loaded_modules.insert({path, nullptr});
     auto& module_map_entry = it->second;  // Do a one map operation, and use entry for the remainder of function
-    if(!was_inserted) return std::make_pair(Success, module_map_entry);
+    if(!was_inserted){
+        assert(module_map_entry != nullptr);
+
+        return std::make_pair(Success, module_map_entry);
+    }
 
     std::ifstream in(path);
-    if(!in.is_open()) return std::make_pair(FileNotFound, nullptr);
+    if(!in.is_open()){
+        loaded_modules.erase(it);
+
+        return std::make_pair(FileNotFound, nullptr);
+    }
 
     // The path is required to be lexically normal, which is the same as canonical except
     // that symlinks are not resolved, which requires reading from disk. We only pay this
@@ -231,7 +240,7 @@ std::pair<ImportResult, Module*> Project::getImport(
     if(followed_symlink){
         auto [canonical_it, was_inserted] = loaded_modules.insert({canonical_path, nullptr});
         if(!was_inserted){
-            //This file was already loaded using the canonical path
+            // This file was already loaded using the canonical path
             module_map_entry = canonical_module_map_entry;
             return std::make_pair(Success, module_map_entry);
         }

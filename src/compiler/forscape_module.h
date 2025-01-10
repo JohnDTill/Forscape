@@ -63,7 +63,8 @@ public:
         std::vector<Typeset::Selection>& groupings,
         std::vector<Typeset::Construct*>& construct_groupings);
     void resolveTooltip(QPoint pt, size_t index, Typeset::Editor* w);
-    void resolveTooltipSymbol(QPoint pt, size_t index, Typeset::Editor* w);
+    void resolveTooltipSymbol(QPoint pt, size_t index, Typeset::Editor* w, const QRect& bounds);
+    void resolveTooltipSymbol(QPoint pt, const Symbol* sym, Typeset::Editor* w, const QRect& bounds);
     void followSymbol(const Typeset::Marker& marker);
     bool followSymbol(size_t index);
     const std::vector<Error>& getErrors() const noexcept;

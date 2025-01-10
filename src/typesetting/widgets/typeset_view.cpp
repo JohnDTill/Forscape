@@ -631,8 +631,8 @@ void View::mousePressEvent(QMouseEvent* e){
     if(e->button() == Qt::MiddleButton){
         switch(e->modifiers()){
             case Qt::NoModifier: goToDefinitionStub(click_x, click_y); break;
-            case Qt::CTRL: std::cout << "Rename" << std::endl; break;  // DO THIS
-            case Qt::CTRL|Qt::SHIFT: std::cout << "Go to file" << std::endl; break;  // DO THIS
+            //case Qt::CTRL: std::cout << "Rename" << std::endl; break;  // DO THIS
+            //case Qt::CTRL|Qt::SHIFT: std::cout << "Go to file" << std::endl; break;  // DO THIS
         }
     }else{
         dispatchClick(click_x, click_y, global_pos.x(), global_pos.y(), right_click, shift_held);

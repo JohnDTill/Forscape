@@ -20,8 +20,10 @@ Parser::Parser(CodeModel& code_model) noexcept
 
 void Parser::parse() {
     // Reset
+    parse_tree.clear();
     index = 0;
     error_pending = NONE;
+    comment = NONE;
     parsing_dims = false;
     loop_depth = 0;
 

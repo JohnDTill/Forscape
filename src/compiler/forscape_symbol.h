@@ -64,6 +64,7 @@ public:
 
     Symbol() noexcept;
     Symbol(size_t pn, size_t lexical_depth, size_t closure_depth, size_t shadowed_var, bool is_const) noexcept;
+    const Typeset::Selection* getComment() const noexcept;
     size_t closureIndex() const noexcept;
     const Typeset::Selection& firstOccurenceInFile() const noexcept;
     const Typeset::Selection& definition() const noexcept;

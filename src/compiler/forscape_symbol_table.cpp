@@ -50,8 +50,7 @@ bool ScopeSegment::isStartOfScope() const noexcept {
 }
 
 void SymbolTable::addSymbol(size_t pn, size_t lexical_depth, size_t closure_depth, size_t shadowed, bool is_const) alloc_except {
-    size_t comment = parse_tree.getFlag(pn);
-    if(comment == 0) comment = NONE; //EVENTUALLY: this should be initialised to NONE
+    const size_t comment = parse_tree.getFlag(pn);
     parse_tree.setSymId(pn, symbols.size());
     symbols.push_back(Symbol(pn, lexical_depth, closure_depth, shadowed, is_const));
     symbols.back().comment = comment;
@@ -101,15 +100,12 @@ void SymbolTable::getLocalUsagesWithoutAlias(
 }
 
 bool SymbolTable::isLocal(const Symbol* const sym) const noexcept {
-    return sym >= symbols.data() && sym < (symbols.data() + sizeof(Symbol*)*symbols.size());
+    return sym >= symbols.data() && sym < &*symbols.cend();
 }
 
 bool SymbolTable::isLocal(const SymbolExternalUsage* const usage) const noexcept {
-    return (usage >= aliased_from_imports.data()
-        && usage < (aliased_from_imports.data() + sizeof(SymbolExternalUsage*)*aliased_from_imports.size()))
-        ||
-        (usage >= scope_lookups.data()
-        && usage < (scope_lookups.data() + sizeof(SymbolExternalUsage*)*scope_lookups.size()));
+    return (usage >= aliased_from_imports.data() && usage < &*aliased_from_imports.cend())
+           || (usage >= scope_lookups.data() && usage < &*scope_lookups.cend());
 }
 
 void SymbolTable::reset(const Typeset::Marker& doc_start) noexcept {
@@ -169,6 +165,7 @@ void SymbolTable::finalize() noexcept {
     for(Symbol& sym : symbols){
         sym.last_local_usage = reinterpret_cast<SymbolUsageIndex>(usage_offset + sym.last_local_usage);
         sym.index_of_shadowed_var = reinterpret_cast<SymbolIndex>(symbol_offset + sym.index_of_shadowed_var);
+        if(sym.comment != NONE) sym.comment = reinterpret_cast<ParseNode>(&parse_tree.getSelection(sym.comment));
         //sym.last_external_usage = sym.lastUsage();
     }
     for(SymbolLocalUsage& usage : symbol_usages){

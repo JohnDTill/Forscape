@@ -37,6 +37,12 @@ Symbol::Symbol(size_t pn, size_t lexical_depth, size_t closure_depth, size_t sha
       flag(pn),
       is_const(is_const) {}
 
+const Selection* Symbol::getComment() const noexcept {
+    const Symbol* s = this;
+    while(s->prev_import_alias) s = s->prev_import_alias;
+    return reinterpret_cast<const Selection*>(s->comment);
+}
+
 size_t Symbol::closureIndex() const noexcept {
     assert(declaration_closure_depth != 0);
     return declaration_closure_depth - 1;

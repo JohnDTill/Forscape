@@ -100,8 +100,8 @@ struct Marker{
     void selectToNumberEnd() noexcept;
     bool selectToStringEnd() noexcept;
 
-    Text* text  DEBUG_INIT_NULLPTR;
-    size_t index  DEBUG_INIT_NONE;
+    Text* text = nullptr;
+    size_t index = NONE;
 };
 
 }

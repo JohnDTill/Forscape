@@ -466,6 +466,7 @@ void MainWindow::on_actionNew_Project_triggered() {
     editor->setModel(model);
     const std::vector<Module*>& discovered = project->openProject(*model);
     project_browser->openProject(discovered);
+    project->clearDiscoveredFileList();
     project_browser->setCurrentlyViewed(project->entryPoint());
     setWindowTitle(NEW_SCRIPT_TITLE WINDOW_TITLE_SUFFIX);
     active_file_path.clear();
@@ -706,6 +707,7 @@ void MainWindow::openProject(QString path){
     model->path = std_path;
     const std::vector<Module*>& discovered_files = project->openProject(*model);
     project_browser->openProject(discovered_files);
+    project->clearDiscoveredFileList();
     project_browser->setCurrentlyViewed(project->entryPoint());
     editor->setModel(model);
 
@@ -975,6 +977,11 @@ void MainWindow::onTextChanged(){
 
     // DO THIS: code update
     project->reparse({project->getModule(model)});
+    const std::vector<Module*>& discovered = project->getDiscoveredFiles();
+    if(!discovered.empty()){
+        project_browser->addFiles(discovered);
+        project->clearDiscoveredFileList();
+    }
     project_browser->updateAppearance();
 
     if(changed_from_save) modified_files.insert(model);

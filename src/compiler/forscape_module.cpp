@@ -80,7 +80,7 @@ void Module::resolveTooltip(QPoint pt, size_t index, Typeset::Editor* w) {
             }
 
             case TokenTypes::IDENTIFIER:
-                resolveTooltipSymbol(pt, index, w);
+                resolveTooltipSymbol(pt, index, w, bounds);
                 return;
 
             case TokenTypes::EMPTYSET:
@@ -103,46 +103,21 @@ void Module::resolveTooltip(QPoint pt, size_t index, Typeset::Editor* w) {
     Forscape::Typeset::Tooltip::hideText();
 }
 
-void Module::resolveTooltipSymbol(QPoint pt, size_t index, Typeset::Editor* w) {
+void Module::resolveTooltipSymbol(QPoint pt, size_t index, Typeset::Editor* w, const QRect& bounds) {
     const auto& token = tokens[index];
     assert(token.type == TokenTypes::IDENTIFIER);
 
     const ParseNode pn = token.pn;
     if(pn == NONE) return;
 
-    const double xL = w->xScreen(token.sel.left.x());
-    const double xR = w->xScreen(token.sel.right.x());
-    const double yT = w->yScreen(token.sel.yTop());
-    const double yB = w->yScreen(token.sel.yBot());
-    const QRect bounds(xL, yT, xR-xL, yB-yT);
-
     switch (parser.parse_tree.getOp(pn)) {
-        case Code::OP_IDENTIFIER:{
-            const Symbol* sym = getSymbol(index);
-            if(sym == nullptr) return;
-
-            std::string comment;
-            std::string type;
-            switch (sym->type) {
-                case ValueType_Module:
-                    comment = reinterpret_cast<Module*>(sym->value)->docstring;
-                    type = "Module";
-                    break;
-                default:
-                    if(sym->comment != NONE)
-                        comment = parser.parse_tree.getSelection(sym->comment).str();
-            }
-
-            // DO THIS: what gets shown here?
-            std::string text = token.sel.str();
-            if(!type.empty()) text += ": " + type;
-            Typeset::Tooltip::showText(pt, text, w, bounds, comment);
-
-            for(const Code::SymbolLocalUsage* usage = sym->lastUsage(); usage; usage = usage->prevUsage())
-                w->hovered_words.push_back(usage->sel);
-            w->update();
+        case Code::OP_IDENTIFIER:
+            resolveTooltipSymbol(pt, getSymbol(index), w, bounds);
             return;
-        }
+
+        case Code::OP_ACCESSED_VAR:
+            resolveTooltipSymbol(pt, reinterpret_cast<Symbol*>(parser.parse_tree.getFlag(pn)), w, bounds);
+            return;
 
         case Code::OP_PI:
             Typeset::Tooltip::showText(
@@ -199,6 +174,30 @@ void Module::resolveTooltipSymbol(QPoint pt, size_t index, Typeset::Editor* w) {
                 "Built-in: gravitational acceleration on the Earth's surface");
             return;
     }
+}
+
+void Module::resolveTooltipSymbol(QPoint pt, const Symbol* sym, Typeset::Editor* w, const QRect& bounds) {
+    if(sym == nullptr) return;
+
+    std::string comment;
+    std::string type;
+    switch (sym->type) {
+        case ValueType_Module:
+            comment = reinterpret_cast<Module*>(sym->value)->docstring;
+            type = "Module";
+            break;
+        default:
+            const Typeset::Selection* sym_comment = sym->getComment();
+            if(sym_comment) comment = sym_comment->str();
+    }
+
+    // DO THIS: what gets shown here?
+    std::string text = sym->sel().str();
+    if(!type.empty()) text += ": " + type;
+    Typeset::Tooltip::showText(pt, text, w, bounds, comment);
+
+    symbol_lexical_resolver.symbol_table.getLocalUsages(sym, w->hovered_words);
+    w->update();
 }
 
 void Module::followSymbol(const Typeset::Marker& marker) {
