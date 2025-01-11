@@ -19,7 +19,9 @@ QAction& actionGoToDefinition() noexcept;
 void setupVariable(QMenu& menu, const Forscape::Symbol& symbol);
 const Forscape::Typeset::Selection& varDefinition() noexcept;
 void goToDefinition(const Forscape::Symbol& symbol);
+QAction& actionFindUsages() noexcept;
 void varOccurences(std::vector<Forscape::Typeset::Selection>& occurences);
+void findUsages(const Forscape::Symbol& symbol);
 
 };
 

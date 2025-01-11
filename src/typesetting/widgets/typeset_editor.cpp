@@ -154,6 +154,14 @@ void Editor::drawGroupingStub(Painter& painter, double yT, double yB) {
         con->paintGrouping(painter);
 }
 
+void Editor::findUsagesStub() {
+    project.getModule(model)->findUsages(controller.active);
+}
+
+void Editor::findUsagesStub(double x, double y) {
+    project.getModule(model)->findUsages(model->cacheAt(x, y));
+}
+
 void Editor::goToDefinitionStub() {
     project.getModule(model)->followSymbol(controller.active);
 }

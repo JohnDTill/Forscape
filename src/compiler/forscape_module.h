@@ -62,6 +62,8 @@ public:
     void resolveTooltip(QPoint pt, size_t index, Typeset::Editor* w);
     void resolveTooltipSymbol(QPoint pt, size_t index, Typeset::Editor* w, const QRect& bounds);
     void resolveTooltipSymbol(QPoint pt, const Symbol* sym, Typeset::Editor* w, const QRect& bounds);
+    void findUsages(const Typeset::Marker& marker);
+    bool findUsages(size_t index);
     void followSymbol(const Typeset::Marker& marker);
     bool followSymbol(size_t index);
     const std::vector<Error>& getErrors() const noexcept;

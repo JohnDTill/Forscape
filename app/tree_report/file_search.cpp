@@ -24,6 +24,7 @@ FileSearch::FileSearch(
           case_sensitive(case_sensitive),
           whole_word(whole_word) {
     setTitle();
+    setBackground(0, Forscape::Typeset::getColour(Forscape::Typeset::COLOUR_LINEBOXFILL));
 }
 
 void FileSearch::setTitle() {

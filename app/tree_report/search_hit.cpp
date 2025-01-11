@@ -64,3 +64,7 @@ void SearchHit::populateContextMenu(QMenu& menu) {
 void SearchHit::goToFile() {
     dynamic_cast<TreeReportWidget*>(treeWidget())->emitViewRequest(module, line_index);
 }
+
+bool SearchHit::operator<(const QTreeWidgetItem& other) const {
+    return line_index < reinterpret_cast<const SearchHit&>(other).line_index;
+}

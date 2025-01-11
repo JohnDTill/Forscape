@@ -327,6 +327,8 @@ MainWindow::MainWindow(QWidget* parent)
     connect(&CodeAction::actionGoToFile(), SIGNAL(triggered(bool)), this, SLOT(onCodeModelGoToFile()));
     connect(&CodeAction::actionGoToDefinition(), SIGNAL(triggered(bool)),
             this, SLOT(onCodeModelGoToDefinition()));
+    connect(&CodeAction::actionFindUsages(), SIGNAL(triggered(bool)),
+            this, SLOT(onCodeModelFindUsages()));
 }
 
 MainWindow::~MainWindow(){
@@ -516,6 +518,14 @@ void MainWindow::onCodeModelGoToDefinition() noexcept {
     viewModel(m, l->id);
     editor->getController() = sel;
     editor->fullUpdate();
+}
+
+void MainWindow::onCodeModelFindUsages() noexcept {
+    std::vector<Typeset::Selection> usages;
+    CodeAction::varOccurences(usages);
+    search_report->reportUsages(usages);
+    search_report->setFocus();
+    tab_widget->setCurrentWidget(search_report);
 }
 
 #ifdef FORSCAPE_WORKAROUND_QT_LINUX_FILETYPE_FILTER_BUG

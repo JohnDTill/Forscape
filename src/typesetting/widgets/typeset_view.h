@@ -122,6 +122,8 @@ protected: TEST_PUBLIC
     virtual void commentStub() {}
     virtual void drawBackgroundStub(Painter& painter, double yT, double yB) {}
     virtual void drawGroupingStub(Painter& painter, double yT, double yB) {}
+    virtual void findUsagesStub() {}
+    virtual void findUsagesStub(double x, double y) {}
     virtual void goToDefinitionStub() {}
     virtual void goToDefinitionStub(double x, double y) {}
     virtual void resolveHoverStub(double x, double y) {}

@@ -3,6 +3,7 @@
 #include "file_search.h"
 #include "forscape_project.h"
 #include "tree_report_widget.h"
+#include "typeset_themes.h"
 #include <qt_compatability.h>
 
 #include <QMenu>
@@ -19,6 +20,7 @@ ProjectSearch::ProjectSearch(
           case_sensitive(case_sensitive),
           whole_word(whole_word) {
     setText(0, "Search for \"" + toQString(keyword) + '"');
+    setBackground(0, Forscape::Typeset::getColour(Forscape::Typeset::COLOUR_LINEBOXFILL));
 }
 
 void ProjectSearch::updateSearchHits(bool expand) {

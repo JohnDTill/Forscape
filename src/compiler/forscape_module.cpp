@@ -200,6 +200,29 @@ void Module::resolveTooltipSymbol(QPoint pt, const Symbol* sym, Typeset::Editor*
     w->update();
 }
 
+void Module::findUsages(const Typeset::Marker& marker) {
+    const auto indices = marker.cacheIndices();
+    if(findUsages(indices.second)) return;
+    findUsages(indices.first);
+}
+
+bool Module::findUsages(size_t index) {
+    if(index == NONE) return false;
+
+    const auto& token = tokens[index];
+    switch (token.type) {
+        case TokenTypes::IDENTIFIER:
+            if(const Symbol* sym = getSymbol(index)){
+                CodeAction::findUsages(*sym);
+                return true;
+            }else return false;
+
+        default: break;
+    }
+
+    return false;
+}
+
 void Module::followSymbol(const Typeset::Marker& marker) {
     const auto indices = marker.cacheIndices();
     if(followSymbol(indices.second)) return;

@@ -53,6 +53,7 @@ public slots:
     void hideOutputPane() noexcept;
     void onCodeModelGoToFile() noexcept;
     void onCodeModelGoToDefinition() noexcept;
+    void onCodeModelFindUsages() noexcept;
 
 private:
     SearchDialog* search;

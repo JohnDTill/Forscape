@@ -76,3 +76,12 @@ void CodeAction::goToDefinition(const Forscape::Symbol& symbol) {
     var_action_symbol = &symbol;
     action_go_to_definition->trigger();
 }
+
+QAction& CodeAction::actionFindUsages() noexcept {
+    return *action_find_usages;
+}
+
+void CodeAction::findUsages(const Forscape::Symbol& symbol) {
+    var_action_symbol = &symbol;
+    action_find_usages->trigger();
+}

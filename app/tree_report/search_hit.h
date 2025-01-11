@@ -34,6 +34,9 @@ public:
     virtual void onActivated() override;
     virtual void populateContextMenu(QMenu& menu) override;
     virtual void goToFile() override;
+
+private:
+    bool operator<(const QTreeWidgetItem& other) const override;
 };
 
 #endif  // SEARCH_HIT_H
