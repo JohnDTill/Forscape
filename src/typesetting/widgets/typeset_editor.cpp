@@ -170,6 +170,11 @@ void Editor::goToDefinitionStub(double x, double y) {
     project.getModule(model)->followSymbol(model->cacheAt(x, y));
 }
 
+void Editor::recommendStub() {
+    // DO THIS: recommend for variables, files, and module members
+    // using the code model to determine which is appropriate
+}
+
 void Editor::resolveHoverStub(double x, double y) {
     // Report error reason
     if(showErrors())

@@ -21,6 +21,7 @@ class Project;
 namespace Typeset {
 
 class Model;
+class Recommender;
 
 class View : public QFrame {
     Q_OBJECT
@@ -117,6 +118,8 @@ protected: TEST_PUBLIC
     QAction* show_line_number_action;
     public: double zoom = ZOOM_DEFAULT;
 
+    friend Recommender;
+
     // Stubs for child classes
     virtual void changeModelStub() {}
     virtual void commentStub() {}
@@ -126,6 +129,7 @@ protected: TEST_PUBLIC
     virtual void findUsagesStub(double x, double y) {}
     virtual void goToDefinitionStub() {}
     virtual void goToDefinitionStub(double x, double y) {}
+    virtual void recommendStub() {}
     virtual void resolveHoverStub(double x, double y) {}
 
 //Qt specific code
@@ -149,6 +153,7 @@ protected:
     void onBlink() noexcept;
 
 protected:
+    void recommendTypeset(const Selection& phrase);
     void setCursorAppearance(double x, double y);
     void drawLinebox(double yT, double yB);
     void fillInScrollbarCorner();

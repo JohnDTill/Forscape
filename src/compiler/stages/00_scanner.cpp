@@ -179,8 +179,6 @@ void Scanner::scanFilePath() noexcept {
         controller.formatSimple(SEM_FILE);
         createToken(FILEPATH);
         code_model.tokens.back().flag = reinterpret_cast<size_t>(module);
-    }else{
-        createToken(SCANNER_ERROR);
     }
 }
 

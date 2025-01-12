@@ -11,7 +11,7 @@ namespace Typeset {
 
 class Label;
 
-class Tooltip : public QWidget {
+class Tooltip : private QWidget {
     Q_OBJECT
 
 private:

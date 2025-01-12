@@ -469,7 +469,7 @@ void Controller::comment() {
     }
 }
 
-std::string_view Controller::keystroke(const std::string& str){
+Selection Controller::keystroke(const std::string& str){
     if(hasSelection() || (active.index==0)){
         insertText(str);
     }else if(str.front() == ' '){
@@ -478,7 +478,7 @@ std::string_view Controller::keystroke(const std::string& str){
             const std::string& replaced = getSubstitution(selectedText());
             if(!replaced.empty()){
                 insertSerial(replaced);
-                return "";
+                return Selection();
             }
         }
         anchor = active;
@@ -499,7 +499,7 @@ std::string_view Controller::keystroke(const std::string& str){
                 rm->undo(*this);
                 Command* replace = new CommandPair(rm, ins);
                 getModel()->mutate(replace, *this);
-                return "";
+                return Selection();
             }else if(CloseSymbol::isClosing(str[0])){
                 if(active.onlySpacesLeft()){
                     Line* active_line = activeLine();
@@ -509,7 +509,7 @@ std::string_view Controller::keystroke(const std::string& str){
                             std::string indented(INDENT_SIZE*(l->scope_depth-1)+1, ' ');
                             indented.back() = str[0];
                             insertText(indented);
-                            return "";
+                            return Selection();
                         }
                     }
                 }
@@ -522,8 +522,8 @@ std::string_view Controller::keystroke(const std::string& str){
     const std::string& modified_string = active.text->getString();
     for(size_t i = active.index; i-- > 0 && modified_string[i] != ' ';)
         if(modified_string[i] == syntax_cmd)
-            return std::string_view(modified_string.data()+i, active.index-i);
-    return "";
+            return Selection(Marker(active.text, i), active);
+    return Selection();
 }
 
 void Controller::insertText(const std::string& str){

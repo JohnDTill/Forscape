@@ -1,6 +1,7 @@
 #include "mainwindow.h"
 
 #include <forscape_code_model.h>
+#include <typeset_recommender.h>
 #include <typeset_themes.h>
 #include <typeset_tooltip.h>
 #include <QApplication>
@@ -42,6 +43,7 @@ int main(int argc, char* argv[]){
 
     Forscape::Typeset::setPreset(Forscape::Typeset::PRESET_DEFAULT);
     CodeAction::init();
+    Forscape::Typeset::Recommender::init();
     Forscape::Typeset::Tooltip::init();
 
     MainWindow w;

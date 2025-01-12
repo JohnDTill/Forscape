@@ -64,19 +64,22 @@ static void paintProportionally(
     }
 }
 
-void Editor::VerticalScrollBar::paintErrorsProportional(QPainter &painter) const {
+void Editor::VerticalScrollBar::paintErrorsProportional(QPainter& painter) const {
     const Model& m = *editor.getModel();
     const double model_height = m.height; //m.getHeight(); //EVENTUALLY: can make resizing smarter
     const int error_region_height = errorRegionPixelHeight();
     const int w = errorRegionPixelWidth();
 
-    painter.setBrush(getColour(COLOUR_WARNINGBORDER));
-    painter.setPen(getColour(COLOUR_WARNINGBORDER));
-    //paintProportionally(painter, m.warnings, error_region_height, model_height, w);
+    if(editor.showErrors()){
+        painter.setBrush(getColour(COLOUR_WARNINGBORDER));
+        painter.setPen(getColour(COLOUR_WARNINGBORDER));
+        //paintProportionally(painter, m.warnings, error_region_height, model_height, w);
 
-    painter.setBrush(getColour(COLOUR_ERRORBORDER));
-    painter.setPen(getColour(COLOUR_ERRORBORDER));
-    paintProportionally(painter, editor.project.getModule(&m)->getErrors(), error_region_height, model_height, w);
+        painter.setBrush(getColour(COLOUR_ERRORBORDER));
+        painter.setPen(getColour(COLOUR_ERRORBORDER));
+        paintProportionally(painter, editor.project.getModule(&m)->getErrors(),
+                            error_region_height, model_height, w);
+    }
 
     painter.setBrush(getColour(COLOUR_HIGHLIGHTBORDER));
     painter.setPen(getColour(COLOUR_HIGHLIGHTBORDER));
@@ -85,7 +88,8 @@ void Editor::VerticalScrollBar::paintErrorsProportional(QPainter &painter) const
 }
 
 template<typename T>
-void Editor::VerticalScrollBar::paintAbsolute(QPainter& painter, const std::vector<T>& errors, const double w) const {
+void Editor::VerticalScrollBar::paintAbsolute(
+        QPainter& painter, const std::vector<T>& errors, const double w) const {
     for(const T& err : errors){
         int y = editor.yScreen( getSelection(err).yTopPhrase() );
         int h = std::max(1, std::min<int>(MAX_ERROR_HEIGHT, editor.yScreen(getSelection(err).yBotPhrase()) - y));
@@ -97,13 +101,15 @@ void Editor::VerticalScrollBar::paintErrorsAbsolute(QPainter& painter) const {
     const Model& m = *editor.getModel();
     const int w = errorRegionPixelWidth();
 
-    painter.setBrush(getColour(COLOUR_WARNINGBORDER));
-    painter.setPen(getColour(COLOUR_WARNINGBORDER));
-    //paintAbsolute(painter, m.warnings, w);
+    if(editor.showErrors()){
+        painter.setBrush(getColour(COLOUR_WARNINGBORDER));
+        painter.setPen(getColour(COLOUR_WARNINGBORDER));
+        //paintAbsolute(painter, m.warnings, w);
 
-    painter.setBrush(getColour(COLOUR_ERRORBORDER));
-    painter.setPen(getColour(COLOUR_ERRORBORDER));
-    paintAbsolute(painter, editor.project.getModule(&m)->getErrors(), w);
+        painter.setBrush(getColour(COLOUR_ERRORBORDER));
+        painter.setPen(getColour(COLOUR_ERRORBORDER));
+        paintAbsolute(painter, editor.project.getModule(&m)->getErrors(), w);
+    }
 
     painter.setBrush(getColour(COLOUR_HIGHLIGHTBORDER));
     painter.setPen(getColour(COLOUR_HIGHLIGHTBORDER));
@@ -120,10 +126,8 @@ void Editor::VerticalScrollBar::paintEvent(QPaintEvent* event) {
 
     QPainter painter(this);
 
-    if(editor.showErrors()){
-        if(vScrollActive()) paintErrorsProportional(painter);
-        else paintErrorsAbsolute(painter);
-    }
+    if(vScrollActive()) paintErrorsProportional(painter);
+    else paintErrorsAbsolute(painter);
 }
 
 }

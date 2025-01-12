@@ -10,6 +10,7 @@
 #include <typeset_line.h>
 #include <typeset_markerlink.h>
 #include <typeset_model.h>
+#include <typeset_recommender.h>
 #include <typeset_themes.h>
 
 #include <chrono>
@@ -731,6 +732,14 @@ void View::onBlink() noexcept {
     cursor_blink_timer->start(CURSOR_BLINK_INTERVAL);
 }
 
+void View::recommendTypeset(const Selection& phrase) {
+    const QPoint point(
+        xScreen(controller.xActive()),
+        yScreen(controller.active.y() + controller.active.text->height())
+    );
+    Recommender::recommendTypeset(this, phrase, mapToGlobal(point));
+}
+
 void View::copy() const {
     if(!controller.hasSelection()) return;
     std::string str = controller.selectedText();
@@ -867,7 +876,7 @@ void View::handleResize(int w, int h){
     double model_height = (model->getHeight() + MARGIN_TOP + MARGIN_BOT)*zoom;
 
     double w_diff_scrn = model_width - model_display_width;
-    bool h_scroll_enabled = w_diff_scrn > 0;
+    bool h_scroll_enabled = w_diff_scrn > 0 && h_scroll->isEnabled();
     h_scroll->setVisible(h_scroll_enabled);
     int display_height = h - h_scroll_enabled*h_scroll->height();
 
@@ -1002,13 +1011,26 @@ void View::handleKey(int key, int modifiers, const std::string& str){
         case Qt::Key_X|Ctrl: if(allow_write) cut(); updateXSetpoint(); break;
             #endif
         case Qt::Key_V|Ctrl: if(allow_write) paste(); updateXSetpoint(); break;
+
+        case Qt::Key_Up|Ctrl:
+            v_scroll->setValue(std::max(v_scroll->minimum(), v_scroll->value() - 20));
+            repaint();
+            return;
+        case Qt::Key_Down|Ctrl:
+            v_scroll->setValue(std::min(v_scroll->maximum(), v_scroll->value() + 20));
+            repaint();
+            return;
+
         default:
             bool alt_or_ctrl_pressed = (Alt|Ctrl) & modifiers;
             if(!allow_write || alt_or_ctrl_pressed || str.empty()) return;
 
             if(insert_mode) controller.selectNextChar();
-            controller.keystroke(str);
+            const Selection typeset_cmd = controller.keystroke(str);
             updateXSetpoint();
+
+            if(typeset_cmd.isEmpty()) recommendStub();
+            else recommendTypeset(typeset_cmd);
     }
 
     fullUpdate();
