@@ -440,6 +440,27 @@ void Module::linkConstructToToken(const Typeset::Selection& sel) {
     tokens.back().flag = reinterpret_cast<size_t>(con);
 }
 
+void Module::fixSubIdDocMap(ParseNode pn) {
+    // Update doc map so that all elements of a scripted identifier, e.g. "rₒ", map to the
+    // same resolved variable.
+    const Typeset::Selection sel = parser.parse_tree.getSelection(pn);
+    assert(sel.isPhraseSelection());
+    Typeset::Text* main_text = sel.left.text;
+    Typeset::Construct* subscript = main_text->nextConstructAsserted();
+    Typeset::Text* subscript_text = subscript->frontTextAsserted();
+    updateSubIdToken(main_text->code_model_cache.entries.back().index, pn, sel);
+    updateSubIdToken(subscript->code_model_cache.index, pn, sel);
+    updateSubIdToken(subscript_text->code_model_cache.entries[0].index, pn, sel);
+}
+
+void Module::updateSubIdToken(
+        size_t token_index, ParseNode pn, const Typeset::Selection& sel) noexcept {
+    Token& token = tokens[token_index];
+    token.type = TokenTypes::IDENTIFIER;
+    token.pn = pn;
+    token.sel = sel;
+}
+
 void Module::error(const Typeset::Selection& sel, Code::ErrorCode code) {
     errors.push_back(Error(sel, code));
 }

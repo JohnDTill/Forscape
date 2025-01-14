@@ -133,8 +133,6 @@ private:
     Code::Settings& settings() const noexcept;
     void error(ParseNode pn, Code::ErrorCode code) alloc_except;
     void error(const Typeset::Selection& selection, Code::ErrorCode code) alloc_except;
-    void fixSubIdDocMap(ParseNode pn) const;
-    void updateToken(size_t token_index, ParseNode pn, const Typeset::Selection& sel) const noexcept;
 };
 
 }

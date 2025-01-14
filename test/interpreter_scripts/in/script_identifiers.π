@@ -7,4 +7,6 @@ print("Volume: ", V, "\n")
 
 x = 2
 x⁜^⏴*⏵ = 1
-print(x - x⁜^⏴*⏵)
+print(x - hx⁜^⏴*⏵)
+y = ⁜[2x2]⏴1⏵⏴2⏵⏴3⏵⏴4⏵
+print(hy⁜_⏴2⏵)

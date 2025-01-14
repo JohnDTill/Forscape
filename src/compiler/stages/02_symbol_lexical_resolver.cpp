@@ -438,7 +438,7 @@ bool SymbolLexicalResolver::resolvePotentialIdSub(ParseNode pn) alloc_except {
         return false;
 
     parse_tree.setOp(pn, OP_IDENTIFIER);
-    fixSubIdDocMap(pn);
+    code_model.fixSubIdDocMap(pn);
 
     return true;
 }
@@ -455,18 +455,21 @@ void SymbolLexicalResolver::resolveReference(ParseNode pn) alloc_except {
             parse_tree.setOp(pn, read_type);
             c.format(SEM_PREDEF);
             return;
-        }else if(allow_imp_mult){
-            if(parse_tree.getOp(pn) == OP_IDENTIFIER){
-                const Typeset::Marker left = parse_tree.getLeft(pn);
-                const Typeset::Marker right = parse_tree.getRight(pn);
-                if(parse_tree.getNumArgs(pn) == 0) resolveIdMult(pn, left, right);
-                else resolveScriptMult(pn, left, right);
-            }
+        }else if(allow_imp_mult
+                && (parse_tree.getOp(pn) == OP_IDENTIFIER
+                    || parse_tree.getOp(pn) == OP_SUBSCRIPT_ACCESS)){
+            const Typeset::Marker left = parse_tree.getLeft(pn);
+            const Typeset::Marker right = parse_tree.getRight(pn);
+            if(left.text == right.text) resolveIdMult(pn, left, right);
+            else resolveScriptMult(pn, left, right);
         }else{
             error(c, BAD_READ);
             parse_tree.setOp(pn, OP_ERROR);
         }
     }else{
+        assert(parse_tree.getOp(pn) == OP_IDENTIFIER || parse_tree.getOp(pn) == OP_SUBSCRIPT_ACCESS);
+        if(parse_tree.getOp(pn) == OP_SUBSCRIPT_ACCESS) code_model.fixSubIdDocMap(pn);
+        parse_tree.setOp(pn, OP_IDENTIFIER);
         resolveReference(pn, lookup->second);
     }
 }
@@ -602,7 +605,7 @@ void SymbolLexicalResolver::resolveScriptMult(ParseNode pn, Typeset::Marker left
     parse_tree.addNaryChild(new_id);
     for(size_t i = 1; i < parse_tree.getNumArgs(pn); i++)
         parse_tree.addNaryChild(parse_tree.arg(pn, i));
-    ParseNode script = parse_tree.finishNary(parse_tree.getFlag(pn), Typeset::Selection(end, right));
+    ParseNode script = parse_tree.finishNary(parse_tree.getOp(pn), Typeset::Selection(end, right));
     resolveExpr(script);
 
     left = parse_tree.getLeft(pn);
@@ -636,6 +639,8 @@ void SymbolLexicalResolver::resolveScriptMult(ParseNode pn, Typeset::Marker left
 
     backup.text_start = end.index;
     cache_to_edit.push_back(backup);
+    if(parse_tree.getOp(script) == OP_IDENTIFIER) code_model.fixSubIdDocMap(script);
+    else code_model.tokens[cache_to_edit.back().index].pn = parse_tree.lhs(script);
 
     parse_tree.addNaryChild(script);
     ParseNode mult = parse_tree.finishNary(OP_IMPLICIT_MULTIPLY);
@@ -873,9 +878,6 @@ void SymbolLexicalResolver::resolveSubscript(ParseNode pn) alloc_except {
     #define UNDECLARED_ELEMS (!declared(id) || (parse_tree.getOp(rhs) == OP_IDENTIFIER && !declared(rhs)))
 
     if(lhs_type_eligible && rhs_type_eligible && UNDECLARED_ELEMS){
-        parse_tree.setFlag(pn, OP_SUBSCRIPT_ACCESS); //EVENTUALLY: this is held together with duct tape and prayers
-        parse_tree.setOp(pn, OP_IDENTIFIER);
-        fixSubIdDocMap(pn);
         resolveReference<true>(pn);
     }else{
         resolveDefault(pn);
@@ -1211,27 +1213,6 @@ void SymbolLexicalResolver::appendEntry(ParseNode pn, size_t& old_entry, bool im
     }
     symbol_table.addSymbol(pn, lexical_depth, closure_depth, old_entry, immutable);
     old_entry = symbols.size()-1;
-}
-
-void SymbolLexicalResolver::fixSubIdDocMap(ParseNode pn) const {
-    // Update doc map so that all elements of a scripted identifier, e.g. "rₒ", map to the
-    // same resolved variable.
-    const Typeset::Selection sel = parse_tree.getSelection(pn);
-    assert(sel.isPhraseSelection());
-    Typeset::Text* main_text = sel.left.text;
-    Typeset::Construct* subscript = main_text->nextConstructAsserted();
-    Typeset::Text* subscript_text = subscript->frontTextAsserted();
-    updateToken(main_text->code_model_cache.entries.back().index, pn, sel);
-    updateToken(subscript->code_model_cache.index, pn, sel);
-    updateToken(subscript_text->code_model_cache.entries[0].index, pn, sel);
-}
-
-void SymbolLexicalResolver::updateToken(
-        size_t token_index, ParseNode pn, const Typeset::Selection& sel) const noexcept {
-    Token& token = code_model.tokens[token_index];
-    token.type = TokenTypes::IDENTIFIER;
-    token.pn = pn;
-    token.sel = sel;
 }
 
 }

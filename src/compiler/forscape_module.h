@@ -107,6 +107,11 @@ private:
     // Create an access point on the selected construct to a token
     void linkConstructToToken(const Typeset::Selection& sel);
 
+    // Patch the doc map of a scripted parse node, where several tokens are treated
+    // as a unified identifier
+    void fixSubIdDocMap(ParseNode pn);
+    void updateSubIdToken(size_t token_index, ParseNode pn, const Typeset::Selection& sel) noexcept;
+
     // Report an error
     void error(const Typeset::Selection& sel, Code::ErrorCode code);
     void error(const Typeset::Marker& marker, Code::ErrorCode code);

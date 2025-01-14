@@ -1687,6 +1687,7 @@ ParseNode Parser::identifierFollowOn(ParseNode id) alloc_except {
                 advance();
                 advance();
                 parse_tree.setRight(id, rMark());
+                code_model.fixSubIdDocMap(id);
                 CONSUME(ARGCLOSE);
                 return identifierFollowOn(id);
             }
