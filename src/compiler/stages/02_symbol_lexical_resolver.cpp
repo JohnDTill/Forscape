@@ -1,6 +1,7 @@
 #include "02_symbol_lexical_resolver.h"
 
 #include "forscape_code_model.h"
+#include "typeset_construct.h"
 
 namespace Forscape {
 
@@ -437,6 +438,7 @@ bool SymbolLexicalResolver::resolvePotentialIdSub(ParseNode pn) alloc_except {
         return false;
 
     parse_tree.setOp(pn, OP_IDENTIFIER);
+    fixSubIdDocMap(pn);
 
     return true;
 }
@@ -603,8 +605,14 @@ void SymbolLexicalResolver::resolveScriptMult(ParseNode pn, Typeset::Marker left
     ParseNode script = parse_tree.finishNary(parse_tree.getFlag(pn), Typeset::Selection(end, right));
     resolveExpr(script);
 
-    parse_tree.prepareNary();
     left = parse_tree.getLeft(pn);
+
+    typedef TextCodeModelCache::Entry DocMapEntry;
+    std::vector<DocMapEntry>& cache_to_edit = m.text->code_model_cache.entries;
+    auto backup = cache_to_edit.back();
+    cache_to_edit.pop_back();
+
+    parse_tree.prepareNary();
     m = left;
     size_t hit_index = 0;
     while(m != end){
@@ -612,14 +620,23 @@ void SymbolLexicalResolver::resolveScriptMult(ParseNode pn, Typeset::Marker left
         Typeset::Selection sel(left, m);
         auto lookup = implicit_mult_hits[hit_index++];
         ParseNode pn = parse_tree.addTerminal(OP_IDENTIFIER, sel);
+
+        cache_to_edit.push_back(DocMapEntry(left.index, m.index, code_model.tokens.size()));
+        code_model.tokens.push_back(Token(sel, TokenTypes::IDENTIFIER, pn));
+
         if(lookup != lexical_map.end()){
             resolveReference(pn, lookup->second);
         }else{
             parse_tree.setOp(pn, predef.find(sel.strView())->second);
+            sel.format(SEM_PREDEF);
         }
         parse_tree.addNaryChild(pn);
         left = m;
     }
+
+    backup.text_start = end.index;
+    cache_to_edit.push_back(backup);
+
     parse_tree.addNaryChild(script);
     ParseNode mult = parse_tree.finishNary(OP_IMPLICIT_MULTIPLY);
 
@@ -858,6 +875,7 @@ void SymbolLexicalResolver::resolveSubscript(ParseNode pn) alloc_except {
     if(lhs_type_eligible && rhs_type_eligible && UNDECLARED_ELEMS){
         parse_tree.setFlag(pn, OP_SUBSCRIPT_ACCESS); //EVENTUALLY: this is held together with duct tape and prayers
         parse_tree.setOp(pn, OP_IDENTIFIER);
+        fixSubIdDocMap(pn);
         resolveReference<true>(pn);
     }else{
         resolveDefault(pn);
@@ -1193,6 +1211,27 @@ void SymbolLexicalResolver::appendEntry(ParseNode pn, size_t& old_entry, bool im
     }
     symbol_table.addSymbol(pn, lexical_depth, closure_depth, old_entry, immutable);
     old_entry = symbols.size()-1;
+}
+
+void SymbolLexicalResolver::fixSubIdDocMap(ParseNode pn) const {
+    // Update doc map so that all elements of a scripted identifier, e.g. "rₒ", map to the
+    // same resolved variable.
+    const Typeset::Selection sel = parse_tree.getSelection(pn);
+    assert(sel.isPhraseSelection());
+    Typeset::Text* main_text = sel.left.text;
+    Typeset::Construct* subscript = main_text->nextConstructAsserted();
+    Typeset::Text* subscript_text = subscript->frontTextAsserted();
+    updateToken(main_text->code_model_cache.entries.back().index, pn, sel);
+    updateToken(subscript->code_model_cache.index, pn, sel);
+    updateToken(subscript_text->code_model_cache.entries[0].index, pn, sel);
+}
+
+void SymbolLexicalResolver::updateToken(
+        size_t token_index, ParseNode pn, const Typeset::Selection& sel) const noexcept {
+    Token& token = code_model.tokens[token_index];
+    token.type = TokenTypes::IDENTIFIER;
+    token.pn = pn;
+    token.sel = sel;
 }
 
 }

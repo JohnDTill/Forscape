@@ -534,7 +534,7 @@ size_t View::numLines() const noexcept {
 }
 
 size_t View::currentLine() const noexcept {
-    return controller.activeLine()->id;
+    return controller.active.getLine()->id;
 }
 
 void View::ensureCursorVisible() noexcept {
