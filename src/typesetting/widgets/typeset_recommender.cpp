@@ -22,7 +22,7 @@ Recommender::Recommender() : View() {
     model->is_output = true;
 
     setFrameStyle(QFrame::StyledPanel | QFrame::Sunken);
-    setWindowFlags(Qt::Popup);
+    setWindowFlags(Qt::ToolTip);
     setFocusPolicy(Qt::FocusPolicy::NoFocus);
 }
 
@@ -43,8 +43,9 @@ void Recommender::showSingleton(View* requester, QPoint global_pos) {
     requester_on_show = requester;
     global_pos.setY(global_pos.y() + 4);
     move(global_pos);
+    // DO THIS: stay away from grabbing - it's not a good scheme
     grabKeyboard();
-    grabMouse();
+    //grabMouse();
     QWidget::show();
     ensureCursorVisible();
     fullUpdate();
@@ -68,6 +69,9 @@ void Recommender::recommendTypesetSingleton(View* requester, const Selection& se
     //   knowing what you just typed is crucially for the recommendation; the static picture of the
     //   text cursor in a string is not enough.
     // - You can assume the newly typed part is always from the left.
+
+    // DO THIS
+    // Use a fuzzy search?
 
     was_requested = true;
     window = sel;
@@ -101,6 +105,9 @@ void Recommender::recommendTypesetSingleton(View* requester, const Selection& se
     recommend_typeset_phrase_size = phrase.size() + 1;
 
     if(!isVisible()) showSingleton(requester, global_pos);
+
+    ensureCursorVisible();
+    fullUpdate();
 }
 
 void Recommender::clear() noexcept {

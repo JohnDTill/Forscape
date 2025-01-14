@@ -85,9 +85,6 @@ void Label::mousePressEvent(QMouseEvent* e) {
 }
 
 void Label::paintEvent(QPaintEvent* event){
-    v_scroll->setVisible(false);
-    h_scroll->setVisible(false);
-
     auto bg = getColour(COLOUR_BACKGROUND);
     setColour(COLOUR_BACKGROUND, palette().color(QPalette::ToolTipBase));
     View::paintEvent(event);
