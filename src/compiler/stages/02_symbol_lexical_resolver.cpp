@@ -451,6 +451,7 @@ void SymbolLexicalResolver::resolveReference(ParseNode pn) alloc_except {
         if(lookup != predef.end()){
             Op read_type = lookup->second;
             parse_tree.setOp(pn, read_type);
+            c.format(SEM_PREDEF);
             return;
         }else if(allow_imp_mult){
             if(parse_tree.getOp(pn) == OP_IDENTIFIER){
@@ -477,8 +478,10 @@ static std::vector<FORSCAPE_UNORDERED_MAP<Typeset::Selection, SymbolIndex>::iter
 
 void SymbolLexicalResolver::resolveIdMult(ParseNode pn, Typeset::Marker left, Typeset::Marker right) alloc_except {
     Typeset::Marker m = left;
-    size_t num_terms = 0;
     implicit_mult_hits.clear();
+
+    // First pass checks if the characters can resolve as an implicit multiplication,
+    // before we start modifying the parse tree, tokens, and doc map.
     while(m != right){
         m.incrementGrapheme();
         if(m.index == m.text->numChars()) m = right;
@@ -503,13 +506,28 @@ void SymbolLexicalResolver::resolveIdMult(ParseNode pn, Typeset::Marker left, Ty
         }
         implicit_mult_hits.push_back(lookup);
         left = m;
-        num_terms++;
     }
 
+    // Now make the modifications after determining this identifier actually resolves
+    // as implicit multiplication, e.g. "xyz" => "x*y*z".
     parse_tree.prepareNary();
-
     left = parse_tree.getLeft(pn);
     Typeset::Text* t = left.text;
+
+    // Since we are breaking 1 token into multiple tokens late in the process, we need
+    // to edit the document to token map.
+    typedef TextCodeModelCache::Entry DocMapEntry;
+    std::vector<DocMapEntry>& cache_to_edit = t->code_model_cache.entries;
+    std::vector<DocMapEntry> backup;
+
+    // EVENTUALLY: this could be better than linear search
+    size_t cache_index = 0;
+    while(cache_to_edit.at(cache_index++).text_start != left.index);
+
+    // Since the token map is ordered from left-to-right in the text, backup and remove
+    // the part to the right, also fully deleting existing entry.
+    backup.insert(backup.end(), cache_to_edit.cbegin() + cache_index, cache_to_edit.cend());
+    cache_to_edit.resize(cache_index-1);
 
     m = left;
     size_t hit_index = 0;
@@ -520,14 +538,25 @@ void SymbolLexicalResolver::resolveIdMult(ParseNode pn, Typeset::Marker left, Ty
         Typeset::Selection sel(left, m);
         auto lookup = implicit_mult_hits[hit_index++];
         ParseNode pn = parse_tree.addTerminal(OP_IDENTIFIER, sel);
+
+        // Create new tokens for each factor, and add them to the document map,
+        // establishing the text => token => parse_node links.
+        cache_to_edit.push_back(DocMapEntry(left.index, m.index, code_model.tokens.size()));
+        code_model.tokens.push_back(Token(sel, TokenTypes::IDENTIFIER, pn));
+
         if(lookup != lexical_map.end()){
             resolveReference(pn, lookup->second);
         }else{
             parse_tree.setOp(pn, predef.find(sel.strView())->second);
+            sel.format(SEM_PREDEF);
         }
         parse_tree.addNaryChild(pn);
         left = m;
     }
+
+    // Now restore the doc map after the insertion point
+    cache_to_edit.insert(cache_to_edit.end(), backup.cbegin(), backup.cend());
+
     ParseNode mult = parse_tree.finishNary(OP_IMPLICIT_MULTIPLY);
 
     parse_tree.setFlag(pn, mult);

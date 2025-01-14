@@ -58,6 +58,17 @@ void Recommender::recommendTypesetSingleton(View* requester, const Selection& se
     //          To the extent that it's possible, that logic should live in the recommender.
     //          Can you do it all with Recommender::onKeystroke(), Recommender::onDelete(), etc?
 
+    // A few false starts here, and what have we learned?
+    // - QListWidget will not work well for scrolling through Typeset::Labels
+    // - Implementing the recommendation here is not ideal, since the requester may or may not be
+    //   an editor, which drastically changes the functionality.
+    // - Finding the recommendation phrase is not straightforward. For typeset keywords, it is heavily
+    //   depending on the text, paying no heed to the code. For variables, it is extremely context
+    //   sensitive, e.g. you don't want to repeat tokenising an implicit mult! And in that case,
+    //   knowing what you just typed is crucially for the recommendation; the static picture of the
+    //   text cursor in a string is not enough.
+    // - You can assume the newly typed part is always from the left.
+
     was_requested = true;
     window = sel;
     const std::string_view phrase = sel.strView().substr(1);

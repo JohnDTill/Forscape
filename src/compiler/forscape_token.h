@@ -14,6 +14,8 @@ struct Token {
 
     Token(const Typeset::Selection& sel, TokenTypes::TokenType type) noexcept
         : sel(sel), type(type) {}
+    Token(const Typeset::Selection& sel, TokenTypes::TokenType type, ParseNode pn) noexcept
+        : sel(sel), type(type), pn(pn) {}
     Token() noexcept = default;
 };
 

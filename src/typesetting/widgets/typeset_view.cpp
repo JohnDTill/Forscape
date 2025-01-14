@@ -971,6 +971,7 @@ void View::handleKey(int key, int modifiers, const std::string& str){
         if(allow_write){
             controller.del();
             updateXSetpoint();
+            // DO THIS: the recommender should update, which is heavily state-based
         }
             break;
         case Qt::Key_Delete|Ctrl:
@@ -985,6 +986,7 @@ void View::handleKey(int key, int modifiers, const std::string& str){
         if(allow_write){
             controller.backspace();
             updateXSetpoint();
+            // DO THIS: the recommender should update, which is heavily state-based
         }
             break;
         case Qt::Key_Backspace|Ctrl:

@@ -47,6 +47,7 @@ public:
 
     size_t getConstructArgSize() const noexcept;
     size_t getMatrixRows() const noexcept;
+    void format(SemanticType type) const;
     bool containsInclusive(const Typeset::Marker& other) const noexcept;
     size_t topLevelChars() const noexcept;
 

@@ -260,6 +260,15 @@ size_t Selection::getMatrixRows() const noexcept {
     return static_cast<Typeset::Matrix*>(tL->nextConstructAsserted())->rows;
 }
 
+void Selection::format(SemanticType type) const {
+    if(isTextSelection()) tL->tag(type, iL, iR);
+    else if(isPhraseSelection()){
+        tL->tag(type, iL, tL->numChars());
+        Text* tc = tL->nextConstructAsserted()->frontTextAsserted();
+        tc->tag(type, 0, tc->numChars());
+    }
+}
+
 bool Selection::containsInclusive(const Marker& other) const noexcept {
     return left.precedesInclusive(other) && other.precedesInclusive(right);
 }
