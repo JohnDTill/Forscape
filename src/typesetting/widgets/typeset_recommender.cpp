@@ -45,7 +45,7 @@ void Recommender::showSingleton(View* requester, QPoint global_pos) {
     move(global_pos);
     // DO THIS: stay away from grabbing - it's not a good scheme
     grabKeyboard();
-    //grabMouse();
+    QApplication::instance()->installEventFilter(this);
     QWidget::show();
     ensureCursorVisible();
     fullUpdate();
@@ -153,7 +153,7 @@ void Recommender::take() noexcept {
 
 void Recommender::releaseFocus() {
     releaseKeyboard();
-    releaseMouse();
+    QApplication::instance()->removeEventFilter(this);
     hide();
 }
 
@@ -167,13 +167,6 @@ void Recommender::sizeToFit() {
 
     int display_width = width() - v_scroll->width();
     v_scroll->move(display_width, 0);
-
-    if(proposed_height > MAX_HEIGHT){
-        //v_scroll->setPageStep(height());
-        //v_scroll->setMaximum(proposed_height - MAX_HEIGHT);
-    }else{
-        //v_scroll->setMaximum(0);
-    }
 }
 
 void Forscape::Typeset::Recommender::keyPressEvent(QKeyEvent* e) {
@@ -201,6 +194,7 @@ void Forscape::Typeset::Recommender::keyPressEvent(QKeyEvent* e) {
             break;
 
         case Qt::Key::Key_Space:
+        case Qt::Key::Key_Escape:
             releaseFocus();
             break;
 
@@ -220,52 +214,63 @@ void Forscape::Typeset::Recommender::keyPressEvent(QKeyEvent* e) {
     }
 }
 
-void Recommender::mousePressEvent(QMouseEvent* e){
-    if(e->button() == Qt::MiddleButton){
-        take();
-        return;
-    }
-
-    if(e->pos().x() < 0 || e->pos().y() < 0 || e->pos().x() > width() || e->pos().y() > height()){
-        const QPoint global_pos = mapToGlobal(e->pos());
-        QWidget* clicked = QApplication::widgetAt(global_pos);
-        if(clicked == nullptr) return;
-        releaseFocus();
-        const QPoint local_pos = clicked->mapFromGlobal(global_pos);
-        e = new QMouseEvent(
-            e->type(),
-            local_pos,
-            e->scenePosition(),
-            global_pos,
-            e->button(),
-            e->buttons(),
-            e->modifiers(),
-            e->pointingDevice());
-        QApplication::sendEvent(clicked, e);
-        return;
-    }
-
-    double click_y = yModel(e->pos().y());
-
-    Line* l = model->nearestLine(click_y);
-    controller.setBothToFrontOf(l->front());
-    controller.selectEndOfLine();
-    ensureCursorVisible();
-    update();
-}
-
-void Recommender::mouseDoubleClickEvent(QMouseEvent*){
+void Recommender::mouseDoubleClickEvent(QMouseEvent*) {
+    // Double clicking this widget substitutes the clicked row
     take();
 }
 
 void Recommender::wheelEvent(QWheelEvent* e){
     if(e->angleDelta().y() > 0) moveUp();
-    else moveDown();
+    else if(e->angleDelta().y() < 0) moveDown();
 }
 
 void Recommender::paintEvent(QPaintEvent* event){
     QFrame::paintEvent(event);
     View::paintEvent(event);
+}
+
+bool Recommender::eventFilter(QObject* object, QEvent* e) {
+    switch(e->type()){
+        case QEvent::Type::MouseButtonPress:{
+            const QMouseEvent* mouse_event = static_cast<QMouseEvent*>(e);
+            const QWidget* clicked = QApplication::widgetAt(mouse_event->globalPosition().toPoint());
+            if(mouse_event->button() == Qt::MiddleButton){
+                // Middle mouse button takes recommendations
+                take();
+                return true;
+            }else if(this == clicked){
+                // Clicking this widget highlights the clicked row
+                const double click_y = yModel(mouse_event->pos().y());
+                const Line* l = model->nearestLine(click_y);
+                controller.setBothToFrontOf(l->front());
+                controller.selectEndOfLine();
+                ensureCursorVisible();
+                update();
+                return true;
+            }else if(v_scroll == clicked){
+                // Allow the vertical scroll bar to be clicked
+                break;
+            }else{
+                // If something else is clicked, hide the recommender
+                releaseFocus();
+                break;
+            }
+        }
+
+        // Intercept mouse wheel events to scroll recommendations
+        case QEvent::Type::Wheel:
+            return event(e);
+
+        // Hide if the associated widget loses focus
+        case QEvent::Type::FocusAboutToChange:
+        case QEvent::Type::WindowStateChange:
+            releaseFocus();
+            break;
+
+        default: break;
+    }
+
+    return View::eventFilter(object, e);
 }
 
 }

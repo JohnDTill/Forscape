@@ -36,8 +36,8 @@ private:
     void sizeToFit();
 
 protected:
+    virtual bool eventFilter(QObject* object, QEvent* event) override;
     virtual void keyPressEvent(QKeyEvent* e) override final;
-    virtual void mousePressEvent(QMouseEvent* e) override final;
     virtual void mouseDoubleClickEvent(QMouseEvent* e) override final;
     virtual void wheelEvent(QWheelEvent* e) override;
     void paintEvent(QPaintEvent* event) Q_DECL_OVERRIDE final;
