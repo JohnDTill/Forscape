@@ -5,6 +5,9 @@
 
 namespace Forscape {
 
+class Module;
+typedef Module CodeModel;
+
 namespace Typeset {
 
 class Recommender : private View {
@@ -14,26 +17,28 @@ private:
 
 public:
     static void init();
-    static void show(View* requester, QPoint global_pos);
-    static void recommendTypeset(View* requester, const Selection& phrase, QPoint global_pos);
+    static void recommend(View* requester, CodeModel* code_model = nullptr);
 
 private:
-    void showSingleton(View* requester, QPoint global_pos);
-    void recommendTypesetSingleton(View* requester, const Selection& phrase, QPoint global_pos);
+    void show(View* requester, CodeModel* requester_code_model);
+    void hide();
+    void recommendSingleton(View* requester, CodeModel* code_model);
 
     void clear() noexcept;
     void moveDown() noexcept;
     void moveUp() noexcept;
     void take() noexcept;
-    void releaseFocus();
 
-    View* requester_on_show = nullptr;
-    size_t recommend_typeset_phrase_size = 0;
-    bool should_erase = true;
-    Selection window;
+    std::vector<std::string> candidate_pool;
+    bool is_typeset_search;
+
+    View* owning_view = nullptr;
+    CodeModel* code_model = nullptr;
+    Selection search_phrase_sel;
     bool was_requested = false;
 
     void sizeToFit();
+    static Selection getSearchPhrase(const Marker marker) noexcept;
 
 protected:
     virtual bool eventFilter(QObject* object, QEvent* event) override;

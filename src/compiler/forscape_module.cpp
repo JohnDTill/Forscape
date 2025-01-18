@@ -250,6 +250,11 @@ bool Module::followSymbol(size_t index) {
     return false;
 }
 
+void Module::getAutocompletePool(
+        std::vector<std::string>& candidate_pool, const Typeset::Marker& marker) {
+    // DO THIS
+}
+
 const std::vector<Error>& Module::getErrors() const noexcept {
     return errors;
 }

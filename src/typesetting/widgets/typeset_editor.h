@@ -50,7 +50,7 @@ protected: TEST_PUBLIC
     virtual void findUsagesStub(double x, double y) override;
     virtual void goToDefinitionStub() override;
     virtual void goToDefinitionStub(double x, double y) override;
-    virtual void recommendStub() override;
+    virtual void recommend() override;
     virtual void resolveHoverStub(double x, double y) override;
 
 private slots:

@@ -80,7 +80,7 @@ public:
     void tab();
     void detab() noexcept;
     void comment();
-    Selection keystroke(const std::string& str);
+    void keystroke(const std::string& str);
     void insertText(const std::string& str);
     void insertSerial(const std::string& src);
     void setBothToFrontOf(Text* t) noexcept;

@@ -469,7 +469,7 @@ void Controller::comment() {
     }
 }
 
-Selection Controller::keystroke(const std::string& str){
+void Controller::keystroke(const std::string& str){
     if(hasSelection() || (active.index==0)){
         insertText(str);
     }else if(str.front() == ' '){
@@ -478,7 +478,7 @@ Selection Controller::keystroke(const std::string& str){
             const std::string& replaced = getSubstitution(selectedText());
             if(!replaced.empty()){
                 insertSerial(replaced);
-                return Selection();
+                return;
             }
         }
         anchor = active;
@@ -499,7 +499,7 @@ Selection Controller::keystroke(const std::string& str){
                 rm->undo(*this);
                 Command* replace = new CommandPair(rm, ins);
                 getModel()->mutate(replace, *this);
-                return Selection();
+                return;
             }else if(CloseSymbol::isClosing(str[0])){
                 if(active.onlySpacesLeft()){
                     Line* active_line = activeLine();
@@ -509,7 +509,7 @@ Selection Controller::keystroke(const std::string& str){
                             std::string indented(INDENT_SIZE*(l->scope_depth-1)+1, ' ');
                             indented.back() = str[0];
                             insertText(indented);
-                            return Selection();
+                            return;
                         }
                     }
                 }
@@ -518,12 +518,6 @@ Selection Controller::keystroke(const std::string& str){
 
         insertText(str);
     }
-
-    const std::string& modified_string = active.text->getString();
-    for(size_t i = active.index; i-- > 0 && modified_string[i] != ' ';)
-        if(modified_string[i] == syntax_cmd)
-            return Selection(Marker(active.text, i), active);
-    return Selection();
 }
 
 void Controller::insertText(const std::string& str){

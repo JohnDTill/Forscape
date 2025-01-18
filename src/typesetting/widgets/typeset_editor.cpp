@@ -6,6 +6,7 @@
 #include <typeset_integral_preference.h>
 #include "typeset_line.h"
 #include "typeset_model.h"
+#include "typeset_recommender.h"
 #include <typeset_settings.h>
 #include "typeset_tooltip.h"
 #include <QEvent>
@@ -170,9 +171,8 @@ void Editor::goToDefinitionStub(double x, double y) {
     project.getModule(model)->followSymbol(model->cacheAt(x, y));
 }
 
-void Editor::recommendStub() {
-    // DO THIS: recommend for variables, files, and module members
-    // using the code model to determine which is appropriate
+void Editor::recommend() {
+    Recommender::recommend(this, project.getModule(model));
 }
 
 void Editor::resolveHoverStub(double x, double y) {

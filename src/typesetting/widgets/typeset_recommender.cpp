@@ -1,5 +1,7 @@
 #include "typeset_recommender.h"
 
+#include "forscape_code_model.h"
+#include <forscape_unicode.h>
 #include "typeset_keywords.h"
 #include "typeset_line.h"
 #include "typeset_model.h"
@@ -31,82 +33,91 @@ void Recommender::init() {
     singleton = new Recommender();
 }
 
-void Recommender::show(View* requester, QPoint global_pos) {
-    singleton->showSingleton(requester, global_pos);
+void Recommender::recommend(View* requester, CodeModel* code_model) {
+    singleton->recommendSingleton(requester, code_model);
 }
 
-void Recommender::recommendTypeset(View* requester, const Selection& phrase, QPoint global_pos) {
-    singleton->recommendTypesetSingleton(requester, phrase, global_pos);
-}
+void Recommender::show(View* requester, CodeModel* requester_code_model) {
+    if(isVisible()) return;
 
-void Recommender::showSingleton(View* requester, QPoint global_pos) {    
-    requester_on_show = requester;
-    global_pos.setY(global_pos.y() + 4);
+    const Controller& view_controller = requester->getController();
+    const QPoint point(
+        requester->xScreen(view_controller.xActive()),
+        requester->yScreen(view_controller.active.y() + view_controller.active.text->height()) + 4
+    );
+    const QPoint global_pos = requester->mapToGlobal(point);
     move(global_pos);
-    // DO THIS: stay away from grabbing - it's not a good scheme
+
+    owning_view = requester;
+    code_model = requester_code_model;
     grabKeyboard();
     QApplication::instance()->installEventFilter(this);
+
     QWidget::show();
-    ensureCursorVisible();
-    fullUpdate();
 }
 
-void Recommender::recommendTypesetSingleton(View* requester, const Selection& sel, QPoint global_pos) {
-    // DO THIS: I think you should be able to press the delete key and still get recommendations.
-    //          It's already dumb for the typeset recommendation to be tied to keystroke(); you
-    //          probably need to extract that return as a separate function.
-    //
-    //          To the extent that it's possible, that logic should live in the recommender.
-    //          Can you do it all with Recommender::onKeystroke(), Recommender::onDelete(), etc?
+void Recommender::hide() {
+    if(isHidden()) return;
 
-    // A few false starts here, and what have we learned?
-    // - QListWidget will not work well for scrolling through Typeset::Labels
-    // - Implementing the recommendation here is not ideal, since the requester may or may not be
-    //   an editor, which drastically changes the functionality.
-    // - Finding the recommendation phrase is not straightforward. For typeset keywords, it is heavily
-    //   depending on the text, paying no heed to the code. For variables, it is extremely context
-    //   sensitive, e.g. you don't want to repeat tokenising an implicit mult! And in that case,
-    //   knowing what you just typed is crucially for the recommendation; the static picture of the
-    //   text cursor in a string is not enough.
-    // - You can assume the newly typed part is always from the left.
+    owning_view = nullptr;
+    releaseKeyboard();
+    QApplication::instance()->removeEventFilter(this);
+    QWidget::hide();
+}
 
-    // DO THIS
-    // Use a fuzzy search?
+void Recommender::recommendSingleton(View* requester, CodeModel* code_model) {
+    // Update the search phrase
+    search_phrase_sel = getSearchPhrase(requester->controller.active);
 
-    was_requested = true;
-    window = sel;
-    const std::string_view phrase = sel.strView().substr(1);
-
-    std::vector<std::string> suggestions;
-    for(const auto& entry : Keywords::map){
-        const std::string& candidate = entry.first;
-        if(candidate.size() >= phrase.size() && std::string_view(candidate.data(), phrase.size()) == phrase)
-            suggestions.push_back(candidate);
+    // Update the search type and search pool
+    const Marker left = search_phrase_sel.left;
+    candidate_pool.clear();
+    if(left.notAtTextStart() && left.charLeft() == '\\'){
+        is_typeset_search = true;
+        for(const auto& entry : Keywords::map) candidate_pool.push_back(entry.first);
+    }else if(code_model){
+        is_typeset_search = false;
+        code_model->getAutocompletePool(candidate_pool, left);
     }
 
-    clear();
-    std::sort(suggestions.begin(), suggestions.end());
+    if(candidate_pool.empty()){
+        hide();
+        return;
+    }
+    std::sort(candidate_pool.begin(), candidate_pool.end());
 
-    std::string str;
+    // Find suggestions from the search pool which match the search phrase
+    const std::string_view phrase = search_phrase_sel.strView();
+    std::vector<std::string> suggestions;
+    for(const std::string& candidate : candidate_pool){
+        // Exact search from start of text
+        if(candidate.size() >= phrase.size()
+           && std::string_view(candidate.data(), phrase.size()) == phrase)
+            suggestions.push_back(candidate);
+
+        // DO THIS
+        // Use a fuzzy search? Don't require start of text?
+    }
+
     if(suggestions.empty()){
-        releaseFocus();
+        hide();
         return;
     }
 
-    if(!suggestions.empty()) str += suggestions.front();
+    // Update the widget contents from the suggestions
+    std::string str;
+    str += suggestions.front();
     for(size_t i = 1; i < suggestions.size(); i++) str += '\n' + suggestions[i];
     setFromSerial(str, true);
     getController().moveToStartOfDocument();
     getController().selectEndOfLine();
 
-    updateModel();
+    // Update state
+    was_requested = true;
     sizeToFit();
-
-    recommend_typeset_phrase_size = phrase.size() + 1;
-
-    if(!isVisible()) showSingleton(requester, global_pos);
-
+    updateModel();
     ensureCursorVisible();
+    show(requester, code_model);
     fullUpdate();
 }
 
@@ -135,25 +146,17 @@ void Recommender::moveUp() noexcept {
 }
 
 void Recommender::take() noexcept {
-    if(recommend_typeset_phrase_size){
-        const std::string str = controller.selectedText();
-        auto lookup = Keywords::lookup(str);
-        requester_on_show->controller = window;
-        // requester_on_show->getController().anchor.index -= recommend_typeset_phrase_size;
-        requester_on_show->insertSerial(lookup);
-        requester_on_show->updateXSetpoint();
-        requester_on_show->fullUpdate();
-    }else{
-        // DO THIS
-        // requester_on_show->takeRecommendation(controller.selectedText());
+    std::string str = controller.selectedText();
+    if(is_typeset_search){
+        str = Keywords::lookup(str);
+        search_phrase_sel.left.index--;
     }
 
-    releaseFocus();
-}
+    owning_view->controller = search_phrase_sel;
+    owning_view->insertSerial(str);
+    owning_view->updateXSetpoint();
+    owning_view->fullUpdate();
 
-void Recommender::releaseFocus() {
-    releaseKeyboard();
-    QApplication::instance()->removeEventFilter(this);
     hide();
 }
 
@@ -167,6 +170,51 @@ void Recommender::sizeToFit() {
 
     int display_width = width() - v_scroll->width();
     v_scroll->move(display_width, 0);
+}
+
+Selection Recommender::getSearchPhrase(const Marker marker) noexcept {
+    Marker left = marker;
+    // Search left for a typeset keyword slash '\'
+    while(left.notAtTextStart()){
+        const char ch = left.charLeft();
+        if(ch == '\\'){
+            Marker right = marker;
+            while(right.notAtTextEnd()){
+                const char ch = right.charRight();
+                if(ch == '\\' || ch == ' ') break;
+            }
+            return Selection(left, right);
+        }
+        else if(ch == ' ') break;
+        else left.index--;
+    }
+
+    left = marker;
+    if(left.notAtTextStart()){
+        // Since non-ascii characters are individual tokens, return immediately
+        if(!isAscii(left.charLeft())){
+            left.decrementGrapheme();
+            return Selection(left, marker);
+        }
+
+        // Go left so long as the characters are alpha-numeric
+        do {
+            if(isAlphaNumeric(left.charLeft())) left.index--;
+            else break;
+        } while(left.notAtTextStart());
+
+        // Now advance past any leading numbers, which cannot be in an identifier
+        while(left.index < marker.index)
+            if(isNumeric(left.charRight())) left.index++;
+            else break;
+    }
+
+    Marker right = marker;
+    while(right.notAtTextEnd())
+        if(isAlphaNumeric(right.charRight())) right.index++;
+        else break;
+
+    return Selection(left, right);
 }
 
 void Forscape::Typeset::Recommender::keyPressEvent(QKeyEvent* e) {
@@ -195,23 +243,29 @@ void Forscape::Typeset::Recommender::keyPressEvent(QKeyEvent* e) {
 
         case Qt::Key::Key_Space:
         case Qt::Key::Key_Escape:
-            releaseFocus();
-            break;
+            owning_view->keyPressEvent(e);
+            hide();
+            return;
 
         default:
             was_requested = false;
     }
 
-    const Typeset::Marker active = requester_on_show->controller.active;
-    requester_on_show->keyPressEvent(e);
-    const Text* text = requester_on_show->controller.active.text;
-    const size_t index = requester_on_show->controller.active.index;
-    if((!was_requested && active != requester_on_show->controller.active)
-       || index <= window.left.index || index > window.right.index
-       || text != active.text) releaseFocus();
-    else if(repeat_recommend){
-        // DO THIS: you need to update the list
-    }
+    // Pass the key event to the owning view
+    const Typeset::Marker active = owning_view->controller.active;
+    owning_view->keyPressEvent(e);
+
+    // If this resulted in the recommender being hidden, do nothing further
+    if(isHidden()) return;
+
+    // Check if the text cursor moved outside of the search phrase,
+    // otherwise update the recommendation if appropriate
+    const Text* text = owning_view->controller.active.text;
+    const size_t index = owning_view->controller.active.index;
+    if((!was_requested && active != owning_view->controller.active)
+       || index < search_phrase_sel.left.index || index > search_phrase_sel.right.index
+       || text != active.text) hide();
+    else if(repeat_recommend) recommendSingleton(owning_view, code_model);
 }
 
 void Recommender::mouseDoubleClickEvent(QMouseEvent*) {
@@ -252,7 +306,7 @@ bool Recommender::eventFilter(QObject* object, QEvent* e) {
                 break;
             }else{
                 // If something else is clicked, hide the recommender
-                releaseFocus();
+                hide();
                 break;
             }
         }
@@ -263,8 +317,13 @@ bool Recommender::eventFilter(QObject* object, QEvent* e) {
 
         // Hide if the associated widget loses focus
         case QEvent::Type::FocusAboutToChange:
+            hide();
+            break;
+
+        // Hide if application windows are altered
         case QEvent::Type::WindowStateChange:
-            releaseFocus();
+            // Don't count this popup window showing up
+            if(static_cast<QWindowStateChangeEvent*>(e)->oldState() != Qt::WindowNoState) hide();
             break;
 
         default: break;

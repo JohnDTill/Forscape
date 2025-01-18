@@ -732,12 +732,8 @@ void View::onBlink() noexcept {
     cursor_blink_timer->start(CURSOR_BLINK_INTERVAL);
 }
 
-void View::recommendTypeset(const Selection& phrase) {
-    const QPoint point(
-        xScreen(controller.xActive()),
-        yScreen(controller.active.y() + controller.active.text->height())
-    );
-    Recommender::recommendTypeset(this, phrase, mapToGlobal(point));
+void View::recommend() {
+    Recommender::recommend(this);
 }
 
 void View::copy() const {
@@ -1028,11 +1024,9 @@ void View::handleKey(int key, int modifiers, const std::string& str){
             if(!allow_write || alt_or_ctrl_pressed || str.empty()) return;
 
             if(insert_mode) controller.selectNextChar();
-            const Selection typeset_cmd = controller.keystroke(str);
+            controller.keystroke(str);
             updateXSetpoint();
-
-            if(typeset_cmd.isEmpty()) recommendStub();
-            else recommendTypeset(typeset_cmd);
+            recommend();
     }
 
     fullUpdate();

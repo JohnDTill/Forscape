@@ -129,7 +129,6 @@ protected: TEST_PUBLIC
     virtual void findUsagesStub(double x, double y) {}
     virtual void goToDefinitionStub() {}
     virtual void goToDefinitionStub(double x, double y) {}
-    virtual void recommendStub() {}
     virtual void resolveHoverStub(double x, double y) {}
 
 //Qt specific code
@@ -153,7 +152,7 @@ protected:
     void onBlink() noexcept;
 
 protected:
-    void recommendTypeset(const Selection& phrase);
+    virtual void recommend();
     void setCursorAppearance(double x, double y);
     void drawLinebox(double yT, double yB);
     void fillInScrollbarCorner();

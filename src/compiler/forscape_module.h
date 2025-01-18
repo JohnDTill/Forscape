@@ -66,6 +66,7 @@ public:
     bool findUsages(size_t index);
     void followSymbol(const Typeset::Marker& marker);
     bool followSymbol(size_t index);
+    void getAutocompletePool(std::vector<std::string>& candidate_pool, const Typeset::Marker& marker);
     const std::vector<Error>& getErrors() const noexcept;
 
 private:
