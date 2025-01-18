@@ -56,6 +56,12 @@ class Model;
 class Selection;
 }
 
+enum AutocompleteCategory {
+    AutocompleteDefault,
+    AutocompleteTypeset,
+    AutocompleteFile,
+};
+
 }
 
 #endif // FORSCAPE_COMMON_H

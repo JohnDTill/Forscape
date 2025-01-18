@@ -66,9 +66,10 @@ public:
     bool findUsages(size_t index);
     void followSymbol(const Typeset::Marker& marker);
     bool followSymbol(size_t index);
-    void getAutocompletePool(
-        std::vector<std::string>& candidate_pool, const Typeset::Marker& marker, bool has_phrase);
+    AutocompleteCategory getAutocompletePool(
+        std::vector<std::string>& candidate_pool, const Typeset::Marker& marker, const Typeset::Selection& search_phrase);
     void getGlobalVariables(std::vector<std::string>& candidate_pool);
+    void getAutocompletePaths(std::vector<std::string>& candidate_pool, Typeset::Selection search_phrase);
     const std::vector<Error>& getErrors() const noexcept;
 
 private:

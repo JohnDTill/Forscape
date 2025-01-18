@@ -250,15 +250,15 @@ bool Module::followSymbol(size_t index) {
     return false;
 }
 
-void Module::getAutocompletePool(
-        std::vector<std::string>& candidate_pool, const Typeset::Marker& marker, bool has_phrase) {
+AutocompleteCategory Module::getAutocompletePool(
+    std::vector<std::string>& candidate_pool, const Typeset::Marker& marker, const Typeset::Selection& search_phrase) {
     const size_t token_index = tokenIndexToLeft(marker);
     if(token_index != NONE){
         const Token& token = tokens[token_index];
         switch(token.type){
             case TokenTypes::FROM:
-                // DO THIS: recommend files
-                break;
+                getAutocompletePaths(candidate_pool, search_phrase);
+                return AutocompleteFile;
 
             case TokenTypes::IMPORT:{
                 // DO THIS: could be a file name "import FILE", could be a member
@@ -270,13 +270,13 @@ void Module::getAutocompletePool(
             case TokenTypes::PERIOD:
                 if(Module* module = symbol_lexical_resolver.getModule(token.pn))
                     module->getGlobalVariables(candidate_pool);
-                return;
+                return AutocompleteDefault;
 
             default: break;
         }
     }
 
-    if(!has_phrase) return;
+    if(search_phrase.isEmpty()) return AutocompleteDefault;
 
     // DO THIS: when should keywords be added?
     for(const auto& entry : scanner.keywords)
@@ -288,11 +288,38 @@ void Module::getAutocompletePool(
 
     // DO THIS: variables in scope
     symbol_lexical_resolver.symbol_table.populateVariablesInScope(candidate_pool, marker);
+
+    return AutocompleteDefault;
 }
 
 void Module::getGlobalVariables(std::vector<std::string>& candidate_pool){
     for(const auto& entry : symbol_lexical_resolver.symbol_table.lexical_map)
         candidate_pool.push_back(entry.first.str());
+}
+
+static bool notPiFile(const std::string& str) noexcept {
+    if(str.size() < 3) return true;
+    return std::string_view(str.data() + str.size() - 3) != ".π";
+}
+
+void Module::getAutocompletePaths(std::vector<std::string>& candidate_pool, Typeset::Selection search_phrase) {
+    Typeset::Marker& left = search_phrase.left;
+    while(left.charLeft() != ' ') left.index--;
+    Typeset::Marker& right = search_phrase.right;
+    while(right.notAtTextEnd() && right.charRight() != ' ') right.index++;
+
+    const std::filesystem::path phrase_path = std::filesystem::u8path(search_phrase.str());
+    std::filesystem::path dir = path().parent_path() / phrase_path;
+    if(phrase_path.has_filename()) dir = dir.parent_path();
+
+    if(!std::filesystem::exists(dir)) return;
+
+    for(auto const& dir_entry : std::filesystem::directory_iterator{dir}){
+        const std::string candidate = dir_entry.path().filename().u8string();
+        const bool is_candidate_dir = dir_entry.is_directory();
+        if((notPiFile(candidate) && !is_candidate_dir)) continue;
+        candidate_pool.push_back(candidate + (is_candidate_dir ? "/" : ""));
+    }
 }
 
 const std::vector<Error>& Module::getErrors() const noexcept {

@@ -211,7 +211,7 @@ std::vector<Module*> Project::identifyDependentModules(const std::vector<Module*
 std::pair<ImportResult, Module*> Project::getImport(
         const std::filesystem::path& callee_path, std::string_view import_str) {
     // Absolute path
-    std::filesystem::path path = callee_path / std::filesystem::u8path(import_str);
+    std::filesystem::path path = (callee_path / std::filesystem::u8path(import_str)).lexically_normal();
     if(!path.has_extension()) path.replace_extension(".π");
 
     auto [it, was_inserted] = loaded_modules.insert({path, nullptr});

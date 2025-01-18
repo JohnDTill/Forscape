@@ -59,7 +59,6 @@ void Recommender::show(View* requester, CodeModel* requester_code_model) {
 void Recommender::hide() {
     if(isHidden()) return;
 
-    owning_view = nullptr;
     releaseKeyboard();
     QApplication::instance()->removeEventFilter(this);
     QWidget::hide();
@@ -73,11 +72,10 @@ void Recommender::recommendSingleton(View* requester, CodeModel* code_model) {
     const Marker left = search_phrase_sel.left;
     candidate_pool.clear();
     if(left.notAtTextStart() && left.charLeft() == '\\'){
-        is_typeset_search = true;
+        autocomplete_category = AutocompleteTypeset;
         for(const auto& entry : Keywords::map) candidate_pool.push_back(entry.first);
     }else if(code_model){
-        is_typeset_search = false;
-        code_model->getAutocompletePool(candidate_pool, left, !search_phrase_sel.isEmpty());
+        autocomplete_category = code_model->getAutocompletePool(candidate_pool, left, search_phrase_sel);
     }
 
     if(candidate_pool.empty()){
@@ -90,8 +88,8 @@ void Recommender::recommendSingleton(View* requester, CodeModel* code_model) {
     // Find suggestions from the search pool which match the search phrase
     std::string phrase = search_phrase_sel.str();
     lowercase(phrase);
-    std::string candidate;
     std::vector<std::string> suggestions;
+    std::string candidate;
     for(const std::string& candidate_from_pool : candidate_pool){
         // Exact search from start of text, case insensitive
         if(candidate_from_pool.size() < phrase.size()) continue;
@@ -121,8 +119,8 @@ void Recommender::recommendSingleton(View* requester, CodeModel* code_model) {
     was_requested = true;
     updateModel();
     show(requester, code_model);
-    sizeToFit();
     ensureCursorVisible();
+    sizeToFit();
     fullUpdate();
 }
 
@@ -152,9 +150,21 @@ void Recommender::moveUp() noexcept {
 
 void Recommender::take() noexcept {
     std::string str = controller.selectedText();
-    if(is_typeset_search){
+    if(autocomplete_category == AutocompleteTypeset){
         str = Keywords::lookup(str);
         search_phrase_sel.left.index--;
+    }
+
+    bool recommend_again = false;
+    if(str == "from" || str == "import"){
+        str += ' ';
+        recommend_again = true;
+    }else if(autocomplete_category == AutocompleteFile){
+        static constexpr size_t pi_ext_size = std::string_view(".π").size();
+        if(str.back() == '/')
+            recommend_again = true;
+        else if(str.size() >= pi_ext_size && str.substr(str.size()-pi_ext_size) == ".π")
+            str.resize(str.size() - pi_ext_size);
     }
 
     owning_view->controller = search_phrase_sel;
@@ -163,6 +173,11 @@ void Recommender::take() noexcept {
     owning_view->fullUpdate();
 
     hide();
+
+    if(recommend_again){
+        QApplication::processEvents();
+        recommendSingleton(owning_view, code_model);
+    }
 }
 
 void Recommender::sizeToFit() {
@@ -175,6 +190,7 @@ void Recommender::sizeToFit() {
 
     int display_width = width() - v_scroll->width();
     v_scroll->move(display_width, 0);
+    h_scroll->setValue(0);
 }
 
 Selection Recommender::getSearchPhrase(const Marker marker) noexcept {

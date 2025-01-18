@@ -30,7 +30,7 @@ private:
     void take() noexcept;
 
     std::vector<std::string> candidate_pool;
-    bool is_typeset_search;
+    AutocompleteCategory autocomplete_category;
 
     View* owning_view = nullptr;
     CodeModel* code_model = nullptr;
