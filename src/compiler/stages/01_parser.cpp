@@ -623,6 +623,7 @@ ParseNode Parser::plotStatement() alloc_except {
 }
 
 ParseNode Parser::importStatement() alloc_except {
+    const size_t import_index = index;
     const Typeset::Marker left = lMark();
     advance();
 
@@ -631,6 +632,7 @@ ParseNode Parser::importStatement() alloc_except {
     ParseNode alias = match(AS) ? isolatedIdentifier() : NONE;
     ParseNode import_stmt = parse_tree.addUnary(OP_IMPORT, Typeset::Selection(left, rMarkPrev()), file);
     parse_tree.setFlag(import_stmt, alias);
+    code_model.tokens[import_index].pn = import_stmt;
 
     return import_stmt;
 }
@@ -641,17 +643,19 @@ ParseNode Parser::fromStatement() alloc_except {
 
     ParseNode file = filename();
 
+    std::vector<size_t> token_indices_to_connect;  // EVENTUALLY: make this global, avoid nested alloc
+    token_indices_to_connect.push_back(index);
     if(!match(IMPORT)) return error(UNRECOGNIZED_EXPR);
 
     parse_tree.prepareNary();
     parse_tree.addNaryChild(file);
-    do {
+    for(;;) {
         if(!peek(IDENTIFIER)){
             Typeset::Marker m = rMarkPrev();
             if(!m.atTextEnd()) m.incrementToNextWord();
             parse_tree.addNaryChild(parse_tree.addTerminal(OP_IDENTIFIER, Typeset::Selection(m, m)));
             parse_tree.addNaryChild(NONE);
-            return parse_tree.finishNary(OP_FROM_IMPORT, Typeset::Selection(left, rMarkPrev()));
+            break;
         }
 
         ParseNode component = isolatedIdentifier();
@@ -663,9 +667,16 @@ ParseNode Parser::fromStatement() alloc_except {
         }
         parse_tree.addNaryChild(component);
         parse_tree.addNaryChild(alias);
-    } while(match(COMMA));
+        token_indices_to_connect.push_back(index);
 
-    return parse_tree.finishNary(OP_FROM_IMPORT, Typeset::Selection(left, rMarkPrev()));
+        if(match(COMMA)) token_indices_to_connect.push_back(index-1);
+        else break;
+    };
+
+    ParseNode from_import = parse_tree.finishNary(OP_FROM_IMPORT, Typeset::Selection(left, rMarkPrev()));
+    for(size_t index : token_indices_to_connect) code_model.tokens[index].pn = from_import;
+
+    return from_import;
 }
 
 ParseNode Parser::filename() alloc_except {

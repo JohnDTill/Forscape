@@ -114,12 +114,6 @@ size_t ParseTree::getSymId(ParseNode pn) const noexcept {
     return getFlag(pn);
 }
 
-Typeset::Model* ParseTree::getModel(ParseNode pn) const noexcept {
-    assert(isNode(pn));
-    assert(getOp(pn) == OP_FILE_REF);
-    return reinterpret_cast<Typeset::Model*>(getFlag(pn));
-}
-
 void ParseTree::setRefList(ParseNode fn, ParseNode list) noexcept {
     assert(getOp(fn) == OP_ALGORITHM || getOp(fn) == OP_LAMBDA);
     setArg<1>(fn, list);

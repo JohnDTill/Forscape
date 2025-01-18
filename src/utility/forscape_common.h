@@ -60,6 +60,8 @@ enum AutocompleteCategory {
     AutocompleteDefault,
     AutocompleteTypeset,
     AutocompleteFile,
+    AutocompleteFrom,
+    AutocompleteFromImport,
 };
 
 }

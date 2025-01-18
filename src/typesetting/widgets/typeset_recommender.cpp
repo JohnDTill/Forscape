@@ -159,12 +159,19 @@ void Recommender::take() noexcept {
     if(str == "from" || str == "import"){
         str += ' ';
         recommend_again = true;
-    }else if(autocomplete_category == AutocompleteFile){
+    }else if(autocomplete_category == AutocompleteFile || autocomplete_category == AutocompleteFrom){
         static constexpr size_t pi_ext_size = std::string_view(".π").size();
         if(str.back() == '/')
-            recommend_again = true;
+            recommend_again = true;  // Keep suggesting in the directory
         else if(str.size() >= pi_ext_size && str.substr(str.size()-pi_ext_size) == ".π")
-            str.resize(str.size() - pi_ext_size);
+            str.resize(str.size() - pi_ext_size);  // Remove the file extension
+
+        if(autocomplete_category == AutocompleteFrom &&
+           (owning_view->controller.active.atTextEnd() || owning_view->controller.active.charRight() != ' ')){
+            str += ' ';
+        }
+    }else if(autocomplete_category == AutocompleteFromImport){
+        if(search_phrase_sel.left.charLeft() != ' ') str.insert(str.begin(), ' ');
     }
 
     owning_view->controller = search_phrase_sel;

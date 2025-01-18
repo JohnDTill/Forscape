@@ -258,13 +258,42 @@ AutocompleteCategory Module::getAutocompletePool(
         switch(token.type){
             case TokenTypes::FROM:
                 getAutocompletePaths(candidate_pool, search_phrase);
-                return AutocompleteFile;
+                return AutocompleteFrom;
 
-            case TokenTypes::IMPORT:{
-                // DO THIS: could be a file name "import FILE", could be a member
-                // "from FILE import var1, var2, var3"
-                // so this approach is not so good, because it would only work for var1
+            case TokenTypes::IMPORT: {
+                ParseNode pn = token.pn;
+                if(pn == NONE) return AutocompleteFile;
+
+                switch (parser.parse_tree.getOp(pn)) {
+                    case Code::OP_IMPORT:
+                        getAutocompletePaths(candidate_pool, search_phrase);
+                        return AutocompleteFile;
+
+                    case Code::OP_FROM_IMPORT: {
+                        ParseNode file = parser.parse_tree.arg<0>(pn);
+                        if(parser.parse_tree.getOp(file) != Code::OP_FILE_REF) return AutocompleteDefault;
+                        Module* module = reinterpret_cast<Module*>(parser.parse_tree.getFlag(file));
+                        assert(module);
+                        module->getGlobalVariables(candidate_pool);
+                        return AutocompleteFromImport;
+                    }
+
+                    default: break;
+                }
                 break;
+            }
+
+            case TokenTypes::COMMA: {
+                ParseNode pn = token.pn;
+                if(pn == NONE || parser.parse_tree.getOp(pn) != Code::OP_FROM_IMPORT) break;
+                ParseNode file = parser.parse_tree.arg<0>(pn);
+                if(parser.parse_tree.getOp(file) != Code::OP_FILE_REF) return AutocompleteDefault;
+                Module* module = reinterpret_cast<Module*>(parser.parse_tree.getFlag(file));
+                assert(module);
+                module->getGlobalVariables(candidate_pool);
+                return AutocompleteFromImport;
+
+                // EVENTUALLY: what if from-import supports newlines? Is this still the right approach?
             }
 
             case TokenTypes::PERIOD:
