@@ -245,20 +245,6 @@ void View::dispatchHover(double x, double y){
     }
 }
 
-void View::dispatchMousewheel(bool ctrl_held, bool up){
-    if( ctrl_held ){
-        if(up) zoomIn();
-        else zoomOut();
-
-        handleResize();
-    }else{
-        if(up) scrollUp();
-        else scrollDown();
-    }
-
-    update();
-}
-
 void View::resolveClick(double x, double y) noexcept {
     Line* l = model->nearestLine(y);
     controller.clickTo(l, x, y);
@@ -658,10 +644,22 @@ void View::mouseMoveEvent(QMouseEvent* e){
 }
 
 void View::wheelEvent(QWheelEvent* e){
-    bool ctrl_held = e->modifiers() == Qt::ControlModifier;
-    bool up = e->angleDelta().y() > 0;
+    if(e->angleDelta().y() == 0){
+        QWidget::wheelEvent(e);
+        return;
+    }
 
-    dispatchMousewheel(ctrl_held, up);
+    bool ctrl_held = e->modifiers() == Qt::ControlModifier;
+    if( ctrl_held ){
+        if(e->angleDelta().y() > 0) zoomIn();
+        else if(e->angleDelta().y() < 0) zoomOut();
+        handleResize();
+    }else{
+        if(e->angleDelta().y() > 0) scrollUp();
+        else if(e->angleDelta().y() < 0) scrollDown();
+    }
+
+    update();
 }
 
 void View::focusInEvent(QFocusEvent*){

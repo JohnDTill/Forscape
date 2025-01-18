@@ -165,6 +165,7 @@ private slots:
 
 protected:
     virtual void closeEvent(QCloseEvent* event) override;
+    virtual void wheelEvent(QWheelEvent* event) override;
 
 private:
     bool promptForUnsavedChanges(const QString& action);

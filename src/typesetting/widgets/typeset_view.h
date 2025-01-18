@@ -65,7 +65,6 @@ protected: TEST_PUBLIC
     void dispatchRelease(int x, int y);
     void dispatchDoubleClick(double x, double y);
     void dispatchHover(double x, double y);
-    void dispatchMousewheel(bool ctrl_held, bool up);
     void resolveClick(double x, double y) noexcept;
     void resolveShiftClick(double x, double y) noexcept;
     void resolveRightClick(double x, double y, int xScreen, int yScreen);

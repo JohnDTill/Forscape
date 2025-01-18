@@ -1028,6 +1028,12 @@ void MainWindow::closeEvent(QCloseEvent* event){
     }
 }
 
+void MainWindow::wheelEvent(QWheelEvent* event) {
+    if(event->angleDelta().x() > 0) ui->actionGoBack->trigger();
+    else if(event->angleDelta().x() < 0) ui->actionGoForward->trigger();
+    else QWidget::wheelEvent(event);
+}
+
 bool MainWindow::promptForUnsavedChanges(const QString& action) {
     if(modified_files.empty()) return false;
 
