@@ -251,8 +251,48 @@ bool Module::followSymbol(size_t index) {
 }
 
 void Module::getAutocompletePool(
-        std::vector<std::string>& candidate_pool, const Typeset::Marker& marker) {
-    // DO THIS
+        std::vector<std::string>& candidate_pool, const Typeset::Marker& marker, bool has_phrase) {
+    const size_t token_index = tokenIndexToLeft(marker);
+    if(token_index != NONE){
+        const Token& token = tokens[token_index];
+        switch(token.type){
+            case TokenTypes::FROM:
+                // DO THIS: recommend files
+                break;
+
+            case TokenTypes::IMPORT:{
+                // DO THIS: could be a file name "import FILE", could be a member
+                // "from FILE import var1, var2, var3"
+                // so this approach is not so good, because it would only work for var1
+                break;
+            }
+
+            case TokenTypes::PERIOD:
+                if(Module* module = symbol_lexical_resolver.getModule(token.pn))
+                    module->getGlobalVariables(candidate_pool);
+                return;
+
+            default: break;
+        }
+    }
+
+    if(!has_phrase) return;
+
+    // DO THIS: when should keywords be added?
+    for(const auto& entry : scanner.keywords)
+        candidate_pool.push_back(std::string(entry.first));
+
+    //Add predefined variables
+    for(const auto& entry : symbol_lexical_resolver.predef)
+        candidate_pool.push_back(std::string(entry.first));
+
+    // DO THIS: variables in scope
+    symbol_lexical_resolver.symbol_table.populateVariablesInScope(candidate_pool, marker);
+}
+
+void Module::getGlobalVariables(std::vector<std::string>& candidate_pool){
+    for(const auto& entry : symbol_lexical_resolver.symbol_table.lexical_map)
+        candidate_pool.push_back(entry.first.str());
 }
 
 const std::vector<Error>& Module::getErrors() const noexcept {
@@ -349,6 +389,13 @@ size_t Module::tokenIndex(const Typeset::Marker& marker) const noexcept {
     for(const auto& entry : cache)
         if(entry.text_end >= marker.index) return NONE;
         else if(entry.text_start >= marker.index) return entry.index;
+    return NONE;
+}
+
+size_t Module::tokenIndexToLeft(const Typeset::Marker& marker) const noexcept {
+    const auto& cache = marker.text->code_model_cache.entries;
+    for(auto it = cache.crbegin(); it != cache.crend(); it++)
+        if(it->text_end <= marker.index) return it->index;
     return NONE;
 }
 

@@ -24,6 +24,7 @@ public:
     void resolveLocal();
     void resolveGlobal() noexcept;
     void resetOnAffected() noexcept;
+    Module* getModule(ParseNode pn) const noexcept;
     Code::SymbolTable symbol_table;
     static FORSCAPE_STATIC_MAP<std::string_view, Code::Op> predef;
 

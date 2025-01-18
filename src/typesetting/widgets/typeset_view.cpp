@@ -1026,7 +1026,9 @@ void View::handleKey(int key, int modifiers, const std::string& str){
             if(insert_mode) controller.selectNextChar();
             controller.keystroke(str);
             updateXSetpoint();
+            fullUpdate();
             recommend();
+            return;
     }
 
     fullUpdate();

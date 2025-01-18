@@ -39,6 +39,7 @@ private:
 
     void sizeToFit();
     static Selection getSearchPhrase(const Marker marker) noexcept;
+    static void lowercase(std::string& str) noexcept;
 
 protected:
     virtual bool eventFilter(QObject* object, QEvent* event) override;

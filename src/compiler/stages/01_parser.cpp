@@ -1122,16 +1122,21 @@ ParseNode Parser::rightUnary(ParseNode n) alloc_except {
             case TOKEN_SUPERSCRIPT: n = superscript(n, parse_tree.getLeft(n)); break;
             case TOKEN_SUBSCRIPT: n = subscript(n, rMark()); break;
             case TOKEN_DUALSCRIPT: n = dualscript(n); break;
-            case PERIOD: advance();{
+            case PERIOD: {
+                const size_t dot_index = index;
+                advance();
                 if(!peek(IDENTIFIER)){
                     const Typeset::Marker m = rMarkPrev();
                     ParseNode blank = parse_tree.addError(Typeset::Selection(m, m));
-                    n = parse_tree.addNode<2>(OP_SCOPE_ACCESS, {n, blank}); break;
+                    n = parse_tree.addNode<2>(OP_SCOPE_ACCESS, {n, blank});
+                }else{
+                    ParseNode field = primary();
+                    parse_tree.setOp(field, OP_ACCESSED_VAR);
+                    parse_tree.setFlag(field, 0);
+                    n = parse_tree.addNode<2>(OP_SCOPE_ACCESS, {n, field});
                 }
-                ParseNode field = primary();
-                parse_tree.setOp(field, OP_ACCESSED_VAR);
-                parse_tree.setFlag(field, 0);
-                n = parse_tree.addNode<2>(OP_SCOPE_ACCESS, {n, field}); break;
+                code_model.tokens[dot_index].pn = n;
+                break;
             }
             default: return n;
         }

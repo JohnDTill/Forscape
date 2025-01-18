@@ -66,7 +66,9 @@ public:
     bool findUsages(size_t index);
     void followSymbol(const Typeset::Marker& marker);
     bool followSymbol(size_t index);
-    void getAutocompletePool(std::vector<std::string>& candidate_pool, const Typeset::Marker& marker);
+    void getAutocompletePool(
+        std::vector<std::string>& candidate_pool, const Typeset::Marker& marker, bool has_phrase);
+    void getGlobalVariables(std::vector<std::string>& candidate_pool);
     const std::vector<Error>& getErrors() const noexcept;
 
 private:
@@ -77,6 +79,7 @@ private:
         std::vector<Typeset::Selection>& groupings,
         std::vector<Typeset::Construct*>& construct_groupings);
     size_t tokenIndex(const Typeset::Marker& marker) const noexcept;
+    size_t tokenIndexToLeft(const Typeset::Marker& marker) const noexcept;
 
     // Recursively discover modules which depend on this, allowing for cyclical imports
     void discoverDependentModules(std::vector<Module*>& dependentModules);

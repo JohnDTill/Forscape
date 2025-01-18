@@ -24,6 +24,21 @@ bool SymbolTable::isValidSymbolPtr(const Symbol* const ptr) noexcept {
 SymbolTable::~SymbolTable() noexcept {
     for(Symbol& sym : symbols) all_symbols.erase(&sym);
 }
+
+void SymbolTable::populateVariablesInScope(std::vector<std::string>& names, const Typeset::Marker& loc) const {
+    //Add matching words in scope
+    for(size_t i = containingScope(loc); i != NONE; i = scope_segments[i].parent_lexical_segment_index){
+        for(size_t j = i; j != NONE; j = scope_segments[j].prev_lexical_segment_index){
+            const ScopeSegment& seg = scope_segments[j];
+            const size_t end = (&seg == &scope_segments.back()) ? symbols.size() : scope_segments[j+1].first_sym_index;
+            for(size_t k = seg.first_sym_index; k < end; k++){
+                const Typeset::Selection& candidate = symbols[k].sel();
+                if(candidate.right.precedesInclusive(loc) && candidate.right != loc)
+                    names.push_back(candidate.str());
+            }
+        }
+    }
+}
 #endif
 
 SymbolLocalUsage::SymbolLocalUsage() noexcept

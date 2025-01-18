@@ -16,6 +16,7 @@ private:
     Typeset::Controller controller;
 
     // EVENTUALLY: look at keyword perfect hashing
+public:
     static FORSCAPE_STATIC_MAP<std::string_view, TokenTypes::TokenType> keywords;
 
 public:

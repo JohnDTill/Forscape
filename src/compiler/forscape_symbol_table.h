@@ -169,6 +169,7 @@ public:
     };
 
     void resolveReference(ParseNode pn, size_t sym_id, size_t closure_depth) alloc_except;
+    void populateVariablesInScope(std::vector<std::string>& names, const Typeset::Marker& loc) const;
 };
 
 }

@@ -77,7 +77,7 @@ void Recommender::recommendSingleton(View* requester, CodeModel* code_model) {
         for(const auto& entry : Keywords::map) candidate_pool.push_back(entry.first);
     }else if(code_model){
         is_typeset_search = false;
-        code_model->getAutocompletePool(candidate_pool, left);
+        code_model->getAutocompletePool(candidate_pool, left, !search_phrase_sel.isEmpty());
     }
 
     if(candidate_pool.empty()){
@@ -85,15 +85,20 @@ void Recommender::recommendSingleton(View* requester, CodeModel* code_model) {
         return;
     }
     std::sort(candidate_pool.begin(), candidate_pool.end());
+    candidate_pool.erase( std::unique( candidate_pool.begin(), candidate_pool.end() ), candidate_pool.end() );
 
     // Find suggestions from the search pool which match the search phrase
-    const std::string_view phrase = search_phrase_sel.strView();
+    std::string phrase = search_phrase_sel.str();
+    lowercase(phrase);
+    std::string candidate;
     std::vector<std::string> suggestions;
-    for(const std::string& candidate : candidate_pool){
-        // Exact search from start of text
-        if(candidate.size() >= phrase.size()
-           && std::string_view(candidate.data(), phrase.size()) == phrase)
-            suggestions.push_back(candidate);
+    for(const std::string& candidate_from_pool : candidate_pool){
+        // Exact search from start of text, case insensitive
+        if(candidate_from_pool.size() < phrase.size()) continue;
+        candidate = candidate_from_pool;
+        lowercase(candidate);
+        if(std::string_view(candidate.data(), phrase.size()) == phrase)
+            suggestions.push_back(candidate_from_pool);
 
         // DO THIS
         // Use a fuzzy search? Don't require start of text?
@@ -114,10 +119,10 @@ void Recommender::recommendSingleton(View* requester, CodeModel* code_model) {
 
     // Update state
     was_requested = true;
-    sizeToFit();
     updateModel();
-    ensureCursorVisible();
     show(requester, code_model);
+    sizeToFit();
+    ensureCursorVisible();
     fullUpdate();
 }
 
@@ -215,6 +220,11 @@ Selection Recommender::getSearchPhrase(const Marker marker) noexcept {
         else break;
 
     return Selection(left, right);
+}
+
+void Recommender::lowercase(std::string& str) noexcept {
+    for(size_t i = str.size(); i-->0;)
+        str[i] += ('a' - 'A') * (str[i] >= 'A' && str[i] <= 'Z');
 }
 
 void Forscape::Typeset::Recommender::keyPressEvent(QKeyEvent* e) {
