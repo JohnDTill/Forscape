@@ -29,6 +29,7 @@ private:
     void forwardSlash() alloc_except;
     void comment() alloc_except;
     void createToken(TokenTypes::TokenType type) alloc_except;
+    void createIdentifier();
     void scanNumber() alloc_except;
     void checkForScientificNotation(TokenTypes::TokenType type);
     void period() alloc_except;

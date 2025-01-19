@@ -98,10 +98,7 @@ bool Editor::event(QEvent* ev) {
 }
 
 void Editor::commentStub() {
-    if(allow_write){
-        controller.comment();
-        updateXSetpoint();
-    }
+    if(allow_write) controller.comment();
 }
 
 void Editor::drawBackgroundStub(Painter& painter, double yT, double yB) {

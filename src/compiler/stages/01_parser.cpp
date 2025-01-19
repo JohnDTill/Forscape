@@ -1922,28 +1922,28 @@ ParseNode Parser::dualscript(ParseNode lhs) alloc_except {
     switch (currentType()) {
         case TRANSPOSE:{
             advance();
-            assertMatch(ARGCLOSE);
+            assert(peek(ARGCLOSE));
             return parse_tree.addUnary(OP_TRANSPOSE, c, subscript(lhs, right));
         }
         case DAGGER:{
             advance();
-            assertMatch(ARGCLOSE);
+            assert(peek(ARGCLOSE));
             return parse_tree.addUnary(OP_DAGGER, c, subscript(lhs, right));
         }
         case MULTIPLY:{
             parse_tree.setRight(lhs, right);
             advance();
-            assertMatch(ARGCLOSE);
+            assert(peek(ARGCLOSE));
             return subscript(lhs, right);
         }
         case PLUS:{
             advance();
-            assertMatch(ARGCLOSE);
+            assert(peek(ARGCLOSE));
             return parse_tree.addUnary(OP_PSEUDO_INVERSE, c, subscript(lhs, right));
         }
         default:
             ParseNode power = expression();
-            assertMatch(ARGCLOSE);
+            assert(peek(ARGCLOSE));
             return parse_tree.addNode<2>(OP_POWER, c, {subscript(lhs, right), power});
     }
 }

@@ -73,6 +73,11 @@ void Scanner::createToken(TokenType type) noexcept {
     code_model.tokens.push_back(Token(sel, type));
 }
 
+void Scanner::createIdentifier() {
+    controller.formatBasicIdentifier();
+    createToken(TokenTypes::IDENTIFIER);
+}
+
 void Scanner::scanNumber() noexcept {
     TokenType type = INTEGER;
     controller.selectToNumberEnd();
@@ -126,8 +131,7 @@ void Scanner::scanKeywordOrIdentifier() noexcept {
 
     auto lookup = keywords.find(controller.selectedFlatText());
     if(lookup == keywords.end()){
-        controller.formatBasicIdentifier();
-        createToken(IDENTIFIER);
+        createIdentifier();
     }else{
         TokenType type = lookup->second;
         controller.formatKeyword();

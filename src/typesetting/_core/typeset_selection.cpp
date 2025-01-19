@@ -641,6 +641,9 @@ void Selection::paintSelectionPhrase(Painter& painter, double xLeft, double xRig
         }
     }
 
+    // DO THIS: why?
+    if(text_left->id >= text_right->id) return;
+
     double x = tL->xGlobal(iL);
     double w = tR->xGlobal(iR) - x;
     painter.drawSelection(x, y, w, h);

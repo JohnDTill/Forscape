@@ -43,11 +43,11 @@ def main():
     for i in range(945, 970):  # α-ω
         ch = chr(i)
         header_writer.write(
-            f"    case {unicode.to_num(ch)}: createToken(IDENTIFIER); break;\\\n")
+            f"    case {unicode.to_num(ch)}: createIdentifier(); break;\\\n")
     for i in range(913, 938):  # Α-Ω
         ch = chr(i)
         header_writer.write(
-            f"    case {unicode.to_num(ch)}: createToken(IDENTIFIER); break;\\\n")
+            f"    case {unicode.to_num(ch)}: createIdentifier(); break;\\\n")
     for con in constructs:
         header_writer.write(
             f"    case (1 << 7) | {con.name.upper()}: scanConstruct(TOKEN_{con.name.upper()}); break;\\\n")
