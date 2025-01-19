@@ -10,6 +10,8 @@
 #include <QScrollBar>
 #include <QWheelEvent>
 
+#include <rapidfuzz/fuzz.hpp>
+
 namespace Forscape {
 
 namespace Typeset {
@@ -97,11 +99,30 @@ void Recommender::recommendSingleton(View* requester, CodeModel* code_model) {
         lowercase(candidate);
         if(std::string_view(candidate.data(), phrase.size()) == phrase)
             suggestions.push_back(candidate_from_pool);
-
-        // DO THIS
-        // Use a fuzzy search? Don't require start of text?
     }
 
+    // If there are no perfect matches, switch to fuzzy search
+    if(suggestions.empty() && phrase.size() > 1){
+        phrase = search_phrase_sel.str();
+        typedef std::pair<double, std::string> ScoredStr;
+        std::vector<ScoredStr> fuzzy_matches;
+        for(const std::string& candidate : candidate_pool){
+            if(candidate.size() <= 1) continue;
+
+            // Try to discourage short candidate matching long phrases
+            const double scaling = std::min(1.0, 0.5 + 0.5 * candidate.size() / static_cast<double>(phrase.size()));
+
+            const double score = scaling * rapidfuzz::fuzz::partial_ratio(candidate, phrase);
+            if(score > 75) fuzzy_matches.push_back({score, candidate});
+        }
+        std::sort(fuzzy_matches.begin(), fuzzy_matches.end(), [](const ScoredStr& lhs, const ScoredStr& rhs ){
+            return lhs.first > rhs.first;
+        });
+        for(const ScoredStr& fuzzy_match : fuzzy_matches)
+            suggestions.push_back(fuzzy_match.second);
+    }
+
+    // If there are still no suggestions, give up!
     if(suggestions.empty()){
         hide();
         return;
@@ -210,6 +231,7 @@ Selection Recommender::getSearchPhrase(const Marker marker) noexcept {
             while(right.notAtTextEnd()){
                 const char ch = right.charRight();
                 if(ch == '\\' || ch == ' ') break;
+                right.index++;
             }
             return Selection(left, right);
         }

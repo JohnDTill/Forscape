@@ -19,6 +19,7 @@ include_directories(${CONAN_INCLUDE_DIRS})
 
 find_package(Eigen3 REQUIRED)
 find_package(phmap REQUIRED)
+find_package(rapidfuzz REQUIRED)
 find_package(readerwriterqueue REQUIRED)
 
 set(CMAKE_INCLUDE_CURRENT_DIR ON)
