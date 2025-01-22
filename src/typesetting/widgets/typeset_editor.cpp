@@ -81,8 +81,10 @@ void Editor::comment() {
 }
 
 void Editor::fullUpdate() {
-    updateHighlightingFromTextCursorLocation();
     View::fullUpdate();
+
+    // This must come after the re-parse
+    updateHighlightingFromTextCursorLocation();
 }
 
 bool Editor::event(QEvent* ev) {
@@ -170,6 +172,14 @@ void Editor::goToDefinitionStub(double x, double y) {
 
 void Editor::recommend() {
     Recommender::recommend(this, project.getModule(model));
+}
+
+void Editor::renameIdentifierStub() {
+    project.getModule(model)->renameIdentifier(controller.active);
+}
+
+void Editor::renameIdentifierStub(double x, double y) {
+    project.getModule(model)->renameIdentifier(model->cacheAt(x, y));
 }
 
 void Editor::resolveHoverStub(double x, double y) {

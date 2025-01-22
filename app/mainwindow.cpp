@@ -4,6 +4,7 @@
 #include <forscape_code_model.h>
 #include <forscape_serial.h>
 #include <forscape_project.h>
+#include "typeset_command_global_edit.h"
 #include <typeset_console.h>
 #include <typeset_editor.h>
 #include <typeset_line.h>
@@ -283,8 +284,8 @@ MainWindow::MainWindow(QWidget* parent)
             this, SLOT(onFindAllRequested(std::string)));
     connect(search, SIGNAL(findInProjectRequested(std::string)),
             this, SLOT(onFindInProjectRequested(std::string)));
-    connect(search, SIGNAL(replaceInProjectRequested(std::string)),
-            this, SLOT(onReplaceInProjectRequested(std::string)));
+    connect(search, SIGNAL(replaceInProjectRequested(std::string,std::string)),
+            this, SLOT(onReplaceInProjectRequested(std::string,std::string)));
 
     loadGeometry();
 
@@ -329,6 +330,8 @@ MainWindow::MainWindow(QWidget* parent)
             this, SLOT(onCodeModelGoToDefinition()));
     connect(&CodeAction::actionFindUsages(), SIGNAL(triggered(bool)),
             this, SLOT(onCodeModelFindUsages()));
+    connect(&CodeAction::actionRenameVar(), SIGNAL(triggered(bool)),
+            this, SLOT(onCodeModelRenameVariable()));
 }
 
 MainWindow::~MainWindow(){
@@ -526,6 +529,114 @@ void MainWindow::onCodeModelFindUsages() noexcept {
     search_report->reportUsages(usages);
     search_report->setFocus();
     tab_widget->setCurrentWidget(search_report);
+}
+
+void MainWindow::onCodeModelRenameVariable() noexcept {
+    std::vector<Typeset::Selection> usages;
+    CodeAction::varOccurences(usages);
+
+    // DO THIS: allow typeset replacements
+
+    QInputDialog dialog(this);
+    dialog.setWindowFlags(dialog.windowFlags() & ~Qt::WindowContextHelpButtonHint);
+    dialog.setWindowTitle(tr("Rename"));
+    dialog.setLabelText(tr("New name:"));
+    dialog.setInputMode(QInputDialog::InputMode::TextInput);
+    if(dialog.exec() != QDialog::Accepted) return;
+
+    const std::string name = toCppString(dialog.textValue());
+
+    if(isIllFormedUtf8(name)){
+        QMessageBox messageBox;
+        messageBox.critical(nullptr, "Error", "Name is not UTF-8 encoded.");
+        messageBox.setFixedSize(500,200);
+        return;
+    }
+
+    if(!Forscape::isValidSerial(name)){
+        QMessageBox messageBox;
+        messageBox.critical(nullptr, "Error", "Name does not conform to Forscape encoding.");
+        messageBox.setFixedSize(500,200);
+        return;
+    }
+
+    Typeset::CommandGlobalEdit* global_edit = nullptr;
+    bool includes_editor_file = false;
+    for(Module* module : project->allModules()){
+        std::vector<Typeset::Selection> local_hits;
+        for(const auto& usage : usages)
+            if(usage.getModel() == &module->source_file_document)
+                local_hits.push_back(usage);
+
+        if(local_hits.empty()) continue;
+        includes_editor_file |= &module->source_file_document == editor->getModel();
+
+        std::sort(local_hits.begin(), local_hits.end(),
+                  [](const Typeset::Selection& A, const Typeset::Selection& B){
+            return B.left.precedesInclusive(A.left);
+        });
+
+        Typeset::Command* local_edit =
+            module->source_file_document.getRename(local_hits, name);
+
+        global_edit = new Typeset::CommandGlobalEdit(
+            *local_edit, *module, global_edit);
+
+        module->source_file_document.redo_stack.push_back(global_edit);
+    }
+
+    // DO THIS: this is a big workaround for the fact you assumed undo/redo always
+    //          has a controller
+    if(includes_editor_file)
+        editor->redo();
+    else if(global_edit){
+        Typeset::Controller controller;
+        global_edit->module.source_file_document.redo(controller);
+    }
+
+    // DO THIS: on subsequent undo/redo, the edited local files are not grouped together
+    //          for reparsing. Why does that result in broken inter-module linking?
+}
+
+void MainWindow::onReplaceInProjectRequested(std::string search_str, std::string replace_str) {
+    const bool case_sensitive = search->caseSensitiveActive();
+    const bool whole_word = search->wholeWordActive();
+
+    size_t num_hits = 0;
+    size_t num_files = 0;
+
+    std::vector<Typeset::Selection> search_hits;
+
+    Typeset::CommandGlobalEdit* global_edit = nullptr;
+    bool includes_editor_file = false;
+    for(Module* module : project->allModules()){
+        search_hits.clear();
+        module->source_file_document.search(search_str, search_hits, case_sensitive, whole_word);
+        if(search_hits.empty()) continue;
+        includes_editor_file |= &module->source_file_document == editor->getModel();
+        std::reverse(search_hits.begin(), search_hits.end());
+        num_hits += search_hits.size();
+        num_files += !search_hits.empty();
+
+        Typeset::Command* local_edit =
+            module->source_file_document.getRename(search_hits, replace_str);
+
+        global_edit = new Typeset::CommandGlobalEdit(
+            *local_edit, *module, global_edit);
+
+        module->source_file_document.redo_stack.push_back(global_edit);
+    }
+
+    if(includes_editor_file)
+        editor->redo();
+    else if(global_edit){
+        Typeset::Controller controller;
+        global_edit->module.source_file_document.redo(controller);
+    }
+
+    search->setStatusTip(
+        "Replaced " + QString::number(num_hits) + " occurences in "
+        + QString::number(num_files) + " files.");
 }
 
 #ifdef FORSCAPE_WORKAROUND_QT_LINUX_FILETYPE_FILTER_BUG
@@ -1445,11 +1556,4 @@ void MainWindow::onFindAllRequested(std::string str) {
 void MainWindow::onFindInProjectRequested(std::string str) {
     tab_widget->setCurrentWidget(search_report);
     search_report->search(str, search->caseSensitiveActive(), search->wholeWordActive());
-}
-
-void MainWindow::onReplaceInProjectRequested(std::string str) {
-    // DO THIS
-
-    // DO THIS: the coupled nature of source file undo/redo stacks is not well understood.
-    //          how do you maintain valid state?
 }

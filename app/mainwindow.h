@@ -54,6 +54,7 @@ public slots:
     void onCodeModelGoToFile() noexcept;
     void onCodeModelGoToDefinition() noexcept;
     void onCodeModelFindUsages() noexcept;
+    void onCodeModelRenameVariable() noexcept;
 
 private:
     SearchDialog* search;
@@ -161,7 +162,7 @@ private slots:
     void on_actionToggle_line_comment_triggered();
     void onFindAllRequested(std::string str);
     void onFindInProjectRequested(std::string str);
-    void onReplaceInProjectRequested(std::string str);
+    void onReplaceInProjectRequested(std::string search_str, std::string replace_str);
 
 protected:
     virtual void closeEvent(QCloseEvent* event) override;

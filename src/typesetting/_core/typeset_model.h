@@ -14,6 +14,7 @@ namespace Forscape {
 
 namespace Typeset {
 
+class CommandGlobalEdit;
 class CommandLine;
 class Construct;
 class Controller;
@@ -90,6 +91,7 @@ public:
     size_t serialChars() const noexcept;
     Line* nearestLine(double y) const noexcept;
     void postmutate();
+    Command* getRename(const std::vector<Selection>& targets, const std::string& name) const;
 
     static constexpr double LINE_VERTICAL_PADDING = 5;
 
@@ -111,20 +113,22 @@ private:
     void insert(const std::vector<Line*>& l);
 
     std::vector<Line*> lines;
+    friend CommandGlobalEdit;
     friend CommandLine;
     friend Controller;
     friend Line;
     friend View;
     friend Editor;
 
-    std::vector<Command*> undo_stack;
-    std::vector<Command*> redo_stack;
-
     void premutate() noexcept;
 
     void rename(const std::vector<Selection>& targets, const std::string& name, Controller& c);
 
     std::vector<Typeset::Selection> comma_separated_numbers;
+
+public:
+    std::vector<Command*> undo_stack;
+    std::vector<Command*> redo_stack;
 };
 
 }

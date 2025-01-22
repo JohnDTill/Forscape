@@ -51,6 +51,7 @@ public:
     const std::filesystem::path& path() const noexcept;
     bool isProjectEntryPoint() const noexcept;
     bool hasUnsavedChanges() const noexcept;
+    Project& getProject() const noexcept;
 
     // DO THIS: provide access to code model
     void populateContextMenu(QMenu& menu, size_t index);
@@ -66,6 +67,8 @@ public:
     bool findUsages(size_t index);
     void followSymbol(const Typeset::Marker& marker);
     bool followSymbol(size_t index);
+    void renameIdentifier(const Typeset::Marker& marker);
+    bool renameIdentifier(size_t index);
     AutocompleteCategory getAutocompletePool(
         std::vector<std::string>& candidate_pool, const Typeset::Marker& marker, const Typeset::Selection& search_phrase);
     void getGlobalVariables(std::vector<std::string>& candidate_pool);

@@ -128,6 +128,8 @@ protected: TEST_PUBLIC
     virtual void findUsagesStub(double x, double y) {}
     virtual void goToDefinitionStub() {}
     virtual void goToDefinitionStub(double x, double y) {}
+    virtual void renameIdentifierStub() {}
+    virtual void renameIdentifierStub(double x, double y) {}
     virtual void resolveHoverStub(double x, double y) {}
 
 //Qt specific code

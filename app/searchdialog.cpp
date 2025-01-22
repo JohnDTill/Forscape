@@ -18,6 +18,8 @@
 #include <iostream>
 #endif
 
+// TODO: use typeset widgets for the Find and Replace text boxes
+
 #define SEARCH_SETTINGS "search_pref"
 enum Setting {
     CaseSensitive,
@@ -86,6 +88,10 @@ bool SearchDialog::caseSensitiveActive() const noexcept {
 
 bool SearchDialog::wholeWordActive() const noexcept {
     return ui->wordBox->isChecked();
+}
+
+void SearchDialog::setStatusTip(QString tip) {
+    ui->infoLabel->setText(tip);
 }
 
 void SearchDialog::on_closeButton_clicked(){
@@ -232,7 +238,7 @@ void SearchDialog::on_replaceInProjectButton_clicked(){
 
     if(search_str.empty()) ui->infoLabel->setText("No input");
     else if(ui->findEdit->text() == ui->replaceEdit->text()) ui->infoLabel->setText("No change");
-    else emit replaceInProjectRequested(search_str);
+    else emit replaceInProjectRequested(search_str, replaceStr());
 }
 
 std::string SearchDialog::searchStr() const {

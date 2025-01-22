@@ -6,6 +6,7 @@ namespace Forscape {
 namespace Typeset {
 
 class Controller;
+class CommandGlobalEdit;
 
 class Command{
 public:

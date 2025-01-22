@@ -13,7 +13,7 @@ static const Forscape::Symbol* var_action_symbol;
 
 void CodeAction::init() {
     action_go_to_file = new QAction("Go to file");
-    action_go_to_file->setShortcut(Qt::ALT|Qt::Key_2);
+    action_go_to_file->setShortcut(Qt::ALT|Qt::Key_2);  // DO THIS: decide + impl shortcuts
     action_go_to_file->setToolTip("Show the source file in the editor");
 
     action_rename_var = new QAction("Rename");
@@ -84,4 +84,13 @@ QAction& CodeAction::actionFindUsages() noexcept {
 void CodeAction::findUsages(const Forscape::Symbol& symbol) {
     var_action_symbol = &symbol;
     action_find_usages->trigger();
+}
+
+QAction& CodeAction::actionRenameVar() noexcept {
+    return *action_rename_var;
+}
+
+void CodeAction::renameVariable(const Forscape::Symbol& symbol) {
+    var_action_symbol = &symbol;
+    action_rename_var->trigger();
 }

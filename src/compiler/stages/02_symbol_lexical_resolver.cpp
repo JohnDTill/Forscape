@@ -708,8 +708,8 @@ void SymbolLexicalResolver::resolveRangedFor(ParseNode pn) alloc_except {
 }
 
 void SymbolLexicalResolver::resolveSettingsUpdate(ParseNode pn) alloc_except {
-    Settings& s = settings();
-    const auto settings_construct = parse_tree.getFlag(pn);
+    //Settings& s = settings();
+    //const auto settings_construct = parse_tree.getFlag(pn);
     // DO THIS
     //s.updateInherited(settings_construct);
     //s.enact(settings_construct);

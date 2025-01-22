@@ -2,6 +2,7 @@
 
 #include "forscape_serial.h"
 #include "typeset_all_constructs.h"
+#include <typeset_command_global_edit.h>
 #include <typeset_command_list.h>
 #include "typeset_line.h"
 #include "typeset_subphrase.h"
@@ -609,7 +610,10 @@ void Model::postmutate(){
     needs_update = true;
 }
 
-void Model::rename(const std::vector<Selection>& targets, const std::string& name, Controller& c){
+Typeset::Command* Typeset::Model::getRename(
+        const std::vector<Selection>& targets, const std::string& name) const {
+    // DO THIS: this takes advantage of non-typeset search restrictions
+
     CommandList* lst = new CommandList();
     for(auto it = targets.begin(); it != targets.end(); it++){
         assert(it->getModel() == this);
@@ -619,7 +623,11 @@ void Model::rename(const std::vector<Selection>& targets, const std::string& nam
         c.consolidateLeft();
         lst->cmds.push_back( c.insertFirstChar(name) );
     }
-    mutate(lst, c);
+    return lst;
+}
+
+void Model::rename(const std::vector<Selection>& targets, const std::string& name, Controller& c){
+    mutate(getRename(targets, name), c);
 }
 
 }

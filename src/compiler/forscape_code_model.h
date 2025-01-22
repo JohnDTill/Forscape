@@ -22,6 +22,8 @@ void goToDefinition(const Forscape::Symbol& symbol);
 QAction& actionFindUsages() noexcept;
 void varOccurences(std::vector<Forscape::Typeset::Selection>& occurences);
 void findUsages(const Forscape::Symbol& symbol);
+QAction& actionRenameVar() noexcept;
+void renameVariable(const Forscape::Symbol& symbol);
 
 };
 

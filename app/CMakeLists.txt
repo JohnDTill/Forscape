@@ -173,6 +173,8 @@ set(COMMAND_FILES
     ${COMMAND}/typeset_command_change_settings.h
     ${COMMAND}/typeset_command_comment.cpp
     ${COMMAND}/typeset_command_comment.h
+    ${COMMAND}/typeset_command_global_edit.cpp
+    ${COMMAND}/typeset_command_global_edit.h
     ${COMMAND}/typeset_command_indent.cpp
     ${COMMAND}/typeset_command_indent.h
     ${COMMAND}/typeset_command_line.cpp

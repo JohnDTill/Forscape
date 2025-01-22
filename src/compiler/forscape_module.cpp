@@ -31,6 +31,10 @@ bool Module::hasUnsavedChanges() const noexcept {
     return !source_file_document.isSavedDeepComparison();
 }
 
+Project& Module::getProject() const noexcept {
+    return project;
+}
+
 void Module::populateContextMenu(QMenu& menu, size_t index) {
     assert(index != NONE);
 
@@ -241,6 +245,29 @@ bool Module::followSymbol(size_t index) {
         case TokenTypes::IDENTIFIER:
             if(const Symbol* sym = getSymbol(index)){
                 CodeAction::goToDefinition(*sym);
+                return true;
+            }else return false;
+
+        default: break;
+    }
+
+    return false;
+}
+
+void Module::renameIdentifier(const Typeset::Marker& marker) {
+    const auto indices = marker.cacheIndices();
+    if(renameIdentifier(indices.second)) return;
+    renameIdentifier(indices.first);
+}
+
+bool Module::renameIdentifier(size_t index) {
+    if(index == NONE) return false;
+
+    const auto& token = tokens[index];
+    switch (token.type) {
+        case TokenTypes::IDENTIFIER:
+            if(const Symbol* sym = getSymbol(index)){
+                CodeAction::renameVariable(*sym);
                 return true;
             }else return false;
 

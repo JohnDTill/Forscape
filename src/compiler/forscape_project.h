@@ -58,7 +58,7 @@ public:
     bool doesModuleExist(Module* module) const noexcept;
     const FORSCAPE_UNORDERED_SET<Module*>& allModules() const noexcept;
 
-    // TODO: handle overwrite by replacing source without changing Model*/Module*, reparsing
+    // DO THIS: handle overwrite by replacing source without changing Model*/Module*, reparsing
 
 private:
     std::vector<Module*> identifyDependentModules(const std::vector<Module*>& edited_modules) const;

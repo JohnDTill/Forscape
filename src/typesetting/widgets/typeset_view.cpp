@@ -619,7 +619,7 @@ void View::mousePressEvent(QMouseEvent* e){
         switch(e->modifiers()){
             case Qt::NoModifier: goToDefinitionStub(click_x, click_y); break;
             case Qt::CTRL: findUsagesStub(click_x, click_y); break;
-            //case Qt::CTRL|Qt::SHIFT: std::cout << "Go to file" << std::endl; break;  // DO THIS
+            case Qt::CTRL|Qt::SHIFT: renameIdentifierStub(click_x, click_y); break;
         }
     }else{
         dispatchClick(click_x, click_y, global_pos.x(), global_pos.y(), right_click, shift_held);

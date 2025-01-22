@@ -32,6 +32,7 @@ public:
     void setReplaceActive();
     bool caseSensitiveActive() const noexcept;
     bool wholeWordActive() const noexcept;
+    void setStatusTip(QString tip);
 
 private slots:
     void on_closeButton_clicked();
@@ -52,7 +53,7 @@ private slots:
 signals:
     void findAllRequested(std::string thing);
     void findInProjectRequested(std::string thing);
-    void replaceInProjectRequested(std::string thing);
+    void replaceInProjectRequested(std::string search_phrase, std::string replacement);
 
 private:
     virtual bool event(QEvent* event) override;
