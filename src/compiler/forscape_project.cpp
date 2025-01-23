@@ -222,6 +222,22 @@ void Project::rename(const std::filesystem::path& before, const std::filesystem:
     emit filenameChange(*module);
 }
 
+void Project::respondToDeletion(const std::vector<Module*>& deleted_modules) {
+    std::vector<Module*> dependent_modules = identifyDependentModules(deleted_modules);
+
+    for(Module* module : deleted_modules){
+        assert(module != project_entry_point);
+
+        if(module->source_file_document.isSavedToDisk())
+            loaded_modules.erase(module->path());
+        else
+            modules_not_on_disk.erase(&module->source_file_document);
+        all_modules.erase(module);
+    }
+
+    reparse(dependent_modules);
+}
+
 std::vector<Module*> Project::identifyDependentModules(const std::vector<Module*>& edited_modules) const {
     std::vector<Module*> dependent_modules;
     for(Module* module : edited_modules) module->discoverDependentModules(dependent_modules);

@@ -30,7 +30,6 @@ public:
     virtual Forscape::Module* getModule() const noexcept;
     virtual void showInExplorer() const noexcept = 0;
     virtual void respondToTooltip(const QPoint& point) const = 0;
-    void deleteInFilesystem();
 };
 
 #endif  // PROJECT_BROWSER_ITEM_H

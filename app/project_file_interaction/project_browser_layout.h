@@ -26,6 +26,8 @@ public:
     void reset(const std::vector<Forscape::Module*>& modules);
     void add(const std::vector<Forscape::Module*>& modules);
     void indicateSaveState() const;
+    void remove(const Forscape::Module& module);
+    void removeDirectory(const std::filesystem::path& directory);
 
 private:
     void updateRootPath(const std::filesystem::path& path);

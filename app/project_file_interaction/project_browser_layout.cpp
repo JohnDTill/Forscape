@@ -44,6 +44,14 @@ void ProjectBrowserLayout::indicateSaveState() const {
     for(auto& entry : source_files) entry.second->updateTextFromFile(true);
 }
 
+void ProjectBrowserLayout::remove(const Forscape::Module& module) {
+    source_files.erase(&module);
+}
+
+void ProjectBrowserLayout::removeDirectory(const std::filesystem::path& directory){
+    directories.erase(directory);
+}
+
 void ProjectBrowserLayout::updateRootPath(const std::filesystem::path& path) {
     if(path == getRootPath()) return;
 

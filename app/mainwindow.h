@@ -58,6 +58,7 @@ public slots:
     void onCodeModelFindUsages() noexcept;
     void onCodeModelRenameVariable() noexcept;
     void onFileNameChange();
+    void onModuleAboutToBeDeleted(Forscape::Module& module);
 
 private:
     SearchDialog* search;

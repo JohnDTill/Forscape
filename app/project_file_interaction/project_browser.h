@@ -37,7 +37,7 @@ private slots:
     void onActionExpandCollapseDir();
     void onActionShowInExplorer();
     void onActionDelete();
-    void onActionRename();
+    void deleteItem(ProjectBrowserItem* item, std::vector<Forscape::Module*>& deleted);
     void onActionCopyName();
     void onActionCopyFullPath();
 
@@ -51,7 +51,6 @@ private:
     QAction* action_expand_collapse_dir = new QAction(tr("Expand"), this);
     QAction* action_show_in_explorer = new QAction(tr("Show in explorer"), this);
     QAction* action_delete = new QAction(tr("Delete"), this);
-    QAction* action_rename = new QAction(tr("Rename"), this);
     QAction* action_copy_name = new QAction(tr("Copy name"), this);
     QAction* action_copy_full_path = new QAction(tr("Copy full path"), this);
 

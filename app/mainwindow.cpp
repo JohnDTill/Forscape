@@ -697,6 +697,11 @@ void MainWindow::onFileNameChange() {
     onTextChanged();
 }
 
+void MainWindow::onModuleAboutToBeDeleted(Forscape::Module& module){
+    if(editor->getModel() == &module.source_file_document)
+        on_actionGo_to_main_file_triggered();
+}
+
 void MainWindow::onReplaceInProjectRequested(std::string search_str, std::string replace_str) {
     const bool case_sensitive = search->caseSensitiveActive();
     const bool whole_word = search->wholeWordActive();

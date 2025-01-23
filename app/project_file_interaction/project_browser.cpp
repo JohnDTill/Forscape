@@ -2,6 +2,7 @@
 
 #include "forscape_code_model.h"
 #include "forscape_common.h"
+#include "forscape_project.h"
 #include "mainwindow.h"
 #include "project_browser_file.h"
 #include "project_browser_item.h"
@@ -43,7 +44,6 @@ ProjectBrowser::ProjectBrowser(QWidget* parent, Forscape::Project& project, Main
     connect(action_expand_collapse_dir, SIGNAL(triggered(bool)), this, SLOT(onActionExpandCollapseDir()));
     connect(action_show_in_explorer, SIGNAL(triggered(bool)), this, SLOT(onActionShowInExplorer()));
     connect(action_delete, SIGNAL(triggered(bool)), this, SLOT(onActionDelete()));
-    connect(action_rename, SIGNAL(triggered(bool)), this, SLOT(onActionRename()));
     connect(action_copy_name, SIGNAL(triggered(bool)), this, SLOT(onActionCopyName()));
     connect(action_copy_full_path, SIGNAL(triggered(bool)), this, SLOT(onActionCopyFullPath()));
 
@@ -134,10 +134,11 @@ void ProjectBrowser::onCustomContextMenuRequested(const QPoint& point) {
     ADD(action_delete, true, "Erase", "from the project and filesystem");
     action_delete->setEnabled(enable_delete);
     if(!enable_delete) action_delete->setToolTip("Project entry point cannot be deleted");
-    ADD(action_rename, single_selection, "Rename", "");
     menu.addSeparator();
     ADD(action_copy_name, single_selection, "Copy the", "name to the clipboard");
     ADD(action_copy_full_path, single_selection&&entry->isOnDisk(), "Copy the full", "path to the clipboard");
+
+    // EVENTUALLY: support renaming directories
 
     menu.exec(mapToGlobal(point));
 }
@@ -152,46 +153,28 @@ void ProjectBrowser::onActionShowInExplorer() {
 }
 
 void ProjectBrowser::onActionDelete() {
-    // DO THIS: remove from the project and reparse the project
-    // files_in_filesystem.erase(item.path);
-    // files_in_memory.erase(item.model);
-    // main_window.removeFile(item.model);
-    currentItem()->deleteInFilesystem();
-    // main_window->reparse();
+    QList<QTreeWidgetItem*> selected = selectedItems();
+    std::vector<Forscape::Module*> deleted;
+    for(QTreeWidgetItem* tree_item : selected)
+        deleteItem(static_cast<ProjectBrowserItem*>(tree_item), deleted);
+    project.respondToDeletion(deleted);
 }
 
-void ProjectBrowser::onActionRename() {
-    ProjectBrowserItem* item = currentItem();
-    const QString type_str = item->getTypeStr();
-    const QString old_name = currentItem()->text(0);
-
-    QInputDialog dialog(this);
-    dialog.setWindowFlags(dialog.windowFlags() & ~Qt::WindowContextHelpButtonHint);
-    dialog.setWindowTitle(tr("Rename ") + type_str + " \"" + old_name + '"');
-    dialog.setLabelText(tr("New name:"));
-    dialog.setInputMode(QInputDialog::TextInput);
-    if(dialog.exec() != QDialog::Accepted) return;
-
-    const QString text = dialog.textValue();
-    const std::filesystem::path old_path = item->getPath();
-    std::filesystem::path new_path = old_path;
-    new_path.replace_filename(toCppString(text));
-    new_path.replace_extension(old_path.extension());
-    std::error_code rename_error;
-    std::filesystem::rename(old_path, new_path, rename_error);
-
-    if(rename_error){
-        QMessageBox messageBox;
-        messageBox.critical(nullptr, tr("Error"), tr("Failed to rename ") + type_str + '"' + old_name + '"');
-        messageBox.setFixedSize(500,200);
-        return;
+void ProjectBrowser::deleteItem(ProjectBrowserItem* item, std::vector<Forscape::Module*>& deleted) {
+    if(item->isFile()){
+        layout.remove(*item->getModule());
+        main_window.onModuleAboutToBeDeleted(*item->getModule());
+        deleted.push_back(item->getModule());
+        std::filesystem::remove(item->getPath());
+    }else{
+        layout.removeDirectory(item->getPath());
+        if(std::filesystem::is_empty(item->getPath()))
+            std::filesystem::remove_all(item->getPath());
+        for(QTreeWidgetItem* child : item->takeChildren())
+            deleteItem(static_cast<ProjectBrowserItem*>(child), deleted);
     }
 
-    item->setText(0, text);
-    // DO THIS: all the updates for layout, model.path variables, project, source file import statements, reparse
-    //entry.path = new_path;
-
-    //PROJECT BROWSER UPDATE: update paths in the code
+    delete item;
 }
 
 void ProjectBrowser::onActionCopyName() {
