@@ -444,7 +444,9 @@ void Model::undo(Controller& controller){
 
         #ifndef NDEBUG
         const std::string state_after = toSerial();
-        assert(state_before != state_after); //Null commands are poor UX and should not be on the stack
+
+        //Null commands are poor UX and should not be on the stack
+        assert(state_before != state_after || dynamic_cast<CommandGlobalEdit*>(cmd));
 
         // Check command roundtrip is consistent
         cmd->redo(controller);
@@ -471,7 +473,9 @@ void Model::redo(Controller& controller){
 
         #ifndef NDEBUG
         const std::string state_after = toSerial();
-        assert(state_before != state_after); //Null commands are poor UX and should not be on the stack
+
+        //Null commands are poor UX and should not be on the stack
+        assert(state_before != state_after || dynamic_cast<CommandGlobalEdit*>(cmd));
 
         // Check command roundtrip is consistent
         cmd->undo(controller);
@@ -622,6 +626,25 @@ Typeset::Command* Typeset::Model::getRename(
         lst->cmds.push_back( c.deleteSelection() );
         c.consolidateLeft();
         lst->cmds.push_back( c.insertFirstChar(name) );
+    }
+    return lst;
+}
+
+Command* Model::getRename(
+    const std::vector<Selection>& targets, const std::filesystem::path& name) const {
+    CommandList* lst = new CommandList();
+    for(auto it = targets.begin(); it != targets.end(); it++){
+        assert(it->getModel() == this);
+        assert(it+1 == targets.end() || (it+1)->right.precedesInclusive(it->left)); //Right-to-left maintains valid state
+        Controller c(*it);
+
+        // Have to retain the parts of path not pertaining to filename
+        std::filesystem::path new_path = std::filesystem::u8path(it->strView());
+        new_path.replace_filename(name);
+
+        lst->cmds.push_back( c.deleteSelection() );
+        c.consolidateLeft();
+        lst->cmds.push_back( c.insertFirstChar(new_path.u8string()) );
     }
     return lst;
 }

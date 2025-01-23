@@ -1,5 +1,5 @@
-#ifndef TYPESET_GLOBAL_EDIT_H
-#define TYPESET_GLOBAL_EDIT_H
+#ifndef TYPESET_COMMAND_GLOBAL_EDIT_H
+#define TYPESET_COMMAND_GLOBAL_EDIT_H
 
 #include <typeset_command.h>
 
@@ -11,13 +11,13 @@ namespace Typeset {
 
 class CommandGlobalEdit : public Command {
 public:
-    Command& command;
+    Command* command;
     Module& module;
     CommandGlobalEdit* next = nullptr;
     CommandGlobalEdit* prev = nullptr;
 
 public:
-    CommandGlobalEdit(Command& command, Module& module, CommandGlobalEdit* prev);
+    CommandGlobalEdit(Command* command, Module& module, CommandGlobalEdit* prev);
     virtual ~CommandGlobalEdit();
     virtual void undo(Controller& controller) override;
     virtual void redo(Controller& controller) override;
@@ -28,4 +28,4 @@ public:
 
 }
 
-#endif  // #ifndef TYPESET_GLOBAL_EDIT_H
+#endif  // #ifndef TYPESET_COMMAND_GLOBAL_EDIT_H

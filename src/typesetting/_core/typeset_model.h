@@ -92,6 +92,7 @@ public:
     Line* nearestLine(double y) const noexcept;
     void postmutate();
     Command* getRename(const std::vector<Selection>& targets, const std::string& name) const;
+    Command* getRename(const std::vector<Selection>& targets, const std::filesystem::path& name) const;
 
     static constexpr double LINE_VERTICAL_PADDING = 5;
 

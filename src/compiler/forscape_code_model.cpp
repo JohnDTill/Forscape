@@ -6,6 +6,7 @@
 
 static QAction* action_go_to_file = nullptr;
 static QAction* action_find_file_usages = nullptr;
+static QAction* action_rename_file = nullptr;
 static Forscape::Module* module_action_module;
 
 static QAction* action_rename_var = nullptr;
@@ -21,6 +22,9 @@ void CodeAction::init() {
     action_find_file_usages = new QAction("Find file usages");
     action_find_file_usages->setShortcut(Qt::ALT|Qt::Key_3);
     action_find_file_usages->setToolTip("Find all places this file is referenced");
+
+    action_rename_file = new QAction("Rename file");
+    action_rename_file->setToolTip("Rename the file on disk and update references");
 
     action_rename_var = new QAction("Rename");
     action_rename_var->setShortcut(Qt::ALT|Qt::Key_1);
@@ -43,9 +47,14 @@ QAction& CodeAction::actionFileUsages() noexcept {
     return *action_find_file_usages;
 }
 
+QAction& CodeAction::actionRenameFile() noexcept {
+    return *action_rename_file;
+}
+
 void CodeAction::setupGoToFile(QMenu& menu, Forscape::Module& module) {
     menu.addAction(action_go_to_file);
     menu.addAction(action_find_file_usages);
+    menu.addAction(action_rename_file);
     module_action_module = &module;
 }
 
@@ -68,6 +77,10 @@ void CodeAction::fileOccurences(std::vector<Forscape::Typeset::Selection>& occur
 
 std::string CodeAction::fileName() {
     return module_action_module->source_file_document.path.u8string();
+}
+
+const std::filesystem::path& CodeAction::filePath() noexcept {
+    return module_action_module->source_file_document.path;
 }
 
 void CodeAction::setupVariable(QMenu& menu, const Forscape::Symbol& symbol) {

@@ -15,7 +15,9 @@ enum ImportResult {
     FileCorrupted,
 };
 
-class Project {
+class Project : public QObject {
+    Q_OBJECT
+
 private:
     // DO THIS: what changes if you support multiple projects?
     // - The module wraps a model, so that is okay to have two modules pointing to one model
@@ -53,10 +55,12 @@ public:
     void clearDiscoveredFileList() noexcept;
     bool isEntryPoint(const Module* module) const noexcept;
     const Module& entryPoint() const noexcept;
+    bool hasEntryPoint() const noexcept;
     Module* getModule(const std::filesystem::path& path) const noexcept;
     Module* getModule(const Typeset::Model* model) const noexcept;
     bool doesModuleExist(Module* module) const noexcept;
     const FORSCAPE_UNORDERED_SET<Module*>& allModules() const noexcept;
+    void rename(const std::filesystem::path& before, const std::filesystem::path& after);
 
     // DO THIS: handle overwrite by replacing source without changing Model*/Module*, reparsing
 
@@ -65,6 +69,9 @@ private:
     std::pair<ImportResult, Module*> getImport(
             const std::filesystem::path& callee_path, std::string_view import_str);
     friend Module;
+
+signals:
+    void filenameChange(Forscape::Module&);
 };
 
 }

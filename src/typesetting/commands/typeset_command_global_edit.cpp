@@ -11,7 +11,7 @@ namespace Typeset {
 
 static bool is_local = false;
 
-CommandGlobalEdit::CommandGlobalEdit(Command& command, Module& module, CommandGlobalEdit* prev)
+CommandGlobalEdit::CommandGlobalEdit(Command* command, Module& module, CommandGlobalEdit* prev)
     : command(command), module(module), prev(prev) {
     if(prev) prev->next = this;
 }
@@ -23,7 +23,7 @@ CommandGlobalEdit::~CommandGlobalEdit() {
 }
 
 void CommandGlobalEdit::undo(Controller& controller){
-    command.undo(controller);
+    if(command) command->undo(controller);
     if(is_local) return;
 
     std::vector<Module*> edited;
@@ -40,7 +40,7 @@ void CommandGlobalEdit::undo(Controller& controller){
 }
 
 void CommandGlobalEdit::redo(Controller& controller){
-    command.redo(controller);
+    if(command) command->redo(controller);
     if(is_local) return;
 
     std::vector<Module*> edited;

@@ -180,6 +180,10 @@ const Module& Project::entryPoint() const noexcept {
     return *project_entry_point;
 }
 
+bool Project::hasEntryPoint() const noexcept {
+    return project_entry_point != nullptr;
+}
+
 Module* Project::getModule(const std::filesystem::path& path) const noexcept {
     assert(!path.empty());
     const auto it = loaded_modules.find(path);
@@ -198,6 +202,24 @@ bool Project::doesModuleExist(Module* module) const noexcept {
 
 const std::unordered_set<Module*>& Project::allModules() const noexcept {
     return all_modules;
+}
+
+void Project::rename(const std::filesystem::path& before, const std::filesystem::path& after){
+    auto old_entry = loaded_modules.find(before);
+    if(old_entry == loaded_modules.end()) return;
+
+    auto [new_entry, was_inserted] = loaded_modules.insert({after, nullptr});
+    if(!was_inserted) return;
+
+    std::filesystem::rename(before, after);
+
+    Module* module = old_entry->second;
+    new_entry->second = module;
+    loaded_modules.erase(old_entry);
+
+    module->source_file_document.path = after;
+
+    emit filenameChange(*module);
 }
 
 std::vector<Module*> Project::identifyDependentModules(const std::vector<Module*>& edited_modules) const {

@@ -5,6 +5,7 @@
 #include <forscape_serial.h>
 #include <forscape_project.h>
 #include "typeset_command_global_edit.h"
+#include "typeset_command_rename_file.h"
 #include <typeset_console.h>
 #include <typeset_editor.h>
 #include <typeset_line.h>
@@ -306,8 +307,10 @@ MainWindow::MainWindow(QWidget* parent)
 
     if(settings.contains(PROJECT_ROOT_FILE)){
         openProject(settings.value(PROJECT_ROOT_FILE).toString());
-    }else{
-        on_actionNew_triggered();
+    }
+
+    if(!project->hasEntryPoint()){
+        on_actionNew_Project_triggered();
     }
     resetViewJumpPointElements();
 
@@ -328,12 +331,17 @@ MainWindow::MainWindow(QWidget* parent)
     connect(&CodeAction::actionGoToFile(), SIGNAL(triggered(bool)), this, SLOT(onCodeModelGoToFile()));
     connect(&CodeAction::actionFileUsages(), SIGNAL(triggered(bool)),
             this, SLOT(onCodeModelFileUsages()));
+    connect(&CodeAction::actionRenameFile(), SIGNAL(triggered(bool)),
+            this, SLOT(onCodeModelRenameFile()));
     connect(&CodeAction::actionGoToDefinition(), SIGNAL(triggered(bool)),
             this, SLOT(onCodeModelGoToDefinition()));
     connect(&CodeAction::actionFindUsages(), SIGNAL(triggered(bool)),
             this, SLOT(onCodeModelFindUsages()));
     connect(&CodeAction::actionRenameVar(), SIGNAL(triggered(bool)),
             this, SLOT(onCodeModelRenameVariable()));
+
+    connect(project, SIGNAL(filenameChange(Forscape::Module&)),
+            this, SLOT(onFileNameChange()));
 }
 
 MainWindow::~MainWindow(){
@@ -524,6 +532,83 @@ void MainWindow::onCodeModelFileUsages() noexcept {
     tab_widget->setCurrentWidget(search_report);
 }
 
+void MainWindow::onCodeModelRenameFile() noexcept {
+    const std::filesystem::path& path = CodeAction::filePath();
+
+    Module* renamed_module = project->getModule(path);
+    assert(renamed_module);
+
+    const std::filesystem::path filename_with_ext = path.filename();
+    std::filesystem::path filename_without_ext = filename_with_ext;
+    filename_without_ext.replace_extension();
+    const std::string filename = path.filename().u8string();
+
+    std::vector<Typeset::Selection> usages;
+    CodeAction::fileOccurences(usages);
+
+    QInputDialog dialog(this);
+    dialog.setWindowFlags(dialog.windowFlags() & ~Qt::WindowContextHelpButtonHint);
+    dialog.setWindowTitle(tr("Rename"));
+    dialog.setLabelText(tr("New name for") + " \"" + toQString(filename_with_ext) + "\":");
+    dialog.setTextValue(toQString(filename_without_ext));
+    dialog.setInputMode(QInputDialog::InputMode::TextInput);
+    dialog.setFont(QFontDatabase::font("JuliaMono", "Regular", 10));
+    if(dialog.exec() != QDialog::Accepted) return;
+
+    std::filesystem::path new_file_name = toCppPath(dialog.textValue());
+    std::filesystem::path new_path = path;
+    new_path.replace_filename(new_file_name);
+    new_path.replace_extension(path.extension());
+
+    if(new_file_name.has_parent_path()){
+        QMessageBox messageBox;
+        messageBox.critical(nullptr, "Error", "Path cannot change.");
+        messageBox.setFixedSize(500,200);
+        return;
+    }
+
+    if(new_file_name.has_extension()){
+        QMessageBox messageBox;
+        messageBox.critical(nullptr, "Error", "Extension cannot change.");
+        messageBox.setFixedSize(500,200);
+        return;
+    }
+
+    Typeset::CommandRenameFile* global_edit = nullptr;
+    bool includes_editor_file = false;
+    for(Module* module : project->allModules()){
+        std::vector<Typeset::Selection> local_hits;
+        for(const auto& usage : usages)
+            if(usage.getModel() == &module->source_file_document)
+                local_hits.push_back(usage);
+
+        if(local_hits.empty() && module != renamed_module) continue;
+        includes_editor_file |= &module->source_file_document == editor->getModel();
+
+        std::sort(local_hits.begin(), local_hits.end(),
+                  [](const Typeset::Selection& A, const Typeset::Selection& B){
+            return B.left.precedesInclusive(A.left);
+        });
+
+        Typeset::Command* local_edit =
+            module->source_file_document.getRename(local_hits, new_file_name);
+
+        global_edit = new Typeset::CommandRenameFile(
+            local_edit, *module, global_edit, path, new_path);
+
+        module->source_file_document.redo_stack.push_back(global_edit);
+    }
+
+    // DO THIS: this is a big workaround for the fact you assumed undo/redo always
+    //          has a controller
+    if(includes_editor_file)
+        editor->redo();
+    else if(global_edit){
+        Typeset::Controller controller;
+        global_edit->module.source_file_document.redo(controller);
+    }
+}
+
 void MainWindow::onCodeModelGoToDefinition() noexcept {
     const Typeset::Selection& sel = CodeAction::varDefinition();
     Typeset::Line* l = sel.getStartLine();
@@ -590,7 +675,7 @@ void MainWindow::onCodeModelRenameVariable() noexcept {
             module->source_file_document.getRename(local_hits, name);
 
         global_edit = new Typeset::CommandGlobalEdit(
-            *local_edit, *module, global_edit);
+            local_edit, *module, global_edit);
 
         module->source_file_document.redo_stack.push_back(global_edit);
     }
@@ -603,9 +688,13 @@ void MainWindow::onCodeModelRenameVariable() noexcept {
         Typeset::Controller controller;
         global_edit->module.source_file_document.redo(controller);
     }
+}
 
-    // DO THIS: on subsequent undo/redo, the edited local files are not grouped together
-    //          for reparsing. Why does that result in broken inter-module linking?
+void MainWindow::onFileNameChange() {
+    active_file_path = toQString(editor->getModel()->path);
+    project_path = toQString(project->entryPoint().path());
+    settings.setValue(PROJECT_ROOT_FILE, project_path);
+    onTextChanged();
 }
 
 void MainWindow::onReplaceInProjectRequested(std::string search_str, std::string replace_str) {
@@ -632,7 +721,7 @@ void MainWindow::onReplaceInProjectRequested(std::string search_str, std::string
             module->source_file_document.getRename(search_hits, replace_str);
 
         global_edit = new Typeset::CommandGlobalEdit(
-            *local_edit, *module, global_edit);
+            local_edit, *module, global_edit);
 
         module->source_file_document.redo_stack.push_back(global_edit);
     }

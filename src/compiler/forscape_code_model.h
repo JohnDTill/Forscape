@@ -13,10 +13,12 @@ namespace CodeAction {
 void init();
 QAction& actionGoToFile() noexcept;
 QAction& actionFileUsages() noexcept;
+QAction& actionRenameFile() noexcept;
 void setupGoToFile(QMenu& menu, Forscape::Module& module);
 void goToFile(Forscape::Module& module);
 void fileOccurences(std::vector<Forscape::Typeset::Selection>& occurences);
 std::string fileName();
+const std::filesystem::path& filePath() noexcept;
 Forscape::Module& goToFileDestination() noexcept;
 QAction& actionGoToDefinition() noexcept;
 void setupVariable(QMenu& menu, const Forscape::Symbol& symbol);
