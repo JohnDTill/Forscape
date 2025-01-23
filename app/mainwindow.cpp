@@ -1421,8 +1421,8 @@ void MainWindow::on_actionReload_triggered() {
     //EVENTUALLY: leave the controller at the same place as before, if possible
     model->resetUndoRedo();
 
-    onTextChanged();
-    editor->updateModel();
+    project->reparse({project->getModule(model)});
+    editor->fullUpdate();
 }
 
 void MainWindow::onForcedExit() {

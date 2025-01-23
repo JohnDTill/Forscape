@@ -81,6 +81,10 @@ void Editor::comment() {
 }
 
 void Editor::fullUpdate() {
+    // DO THIS: the update will attempt to paint this before it is set from the code model
+    // (probably go back to using a stub in the update)
+    highlighted_words.clear();
+
     View::fullUpdate();
 
     // This must come after the re-parse

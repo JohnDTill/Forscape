@@ -18,7 +18,7 @@
 #include <iostream>
 #endif
 
-// TODO: use typeset widgets for the Find and Replace text boxes
+// DO THIS: use typeset widgets for the Find and Replace text boxes
 
 #define SEARCH_SETTINGS "search_pref"
 enum Setting {
