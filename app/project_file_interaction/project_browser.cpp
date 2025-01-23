@@ -1,5 +1,6 @@
 #include "project_browser.h"
 
+#include "forscape_code_model.h"
 #include "forscape_common.h"
 #include "mainwindow.h"
 #include "project_browser_file.h"
@@ -39,7 +40,6 @@ ProjectBrowser::ProjectBrowser(QWidget* parent, Forscape::Project& project, Main
     action_create_file->setToolTip(tr("Create a new file for the project"));
     connect(action_hide_project_browser, SIGNAL(triggered(bool)), &main_window, SLOT(hideProjectBrowser()));
     action_hide_project_browser->setToolTip(tr("Remove the project browser from view"));
-    connect(action_open_selected_file, SIGNAL(triggered(bool)), this, SLOT(onActionOpenFile()));
     connect(action_expand_collapse_dir, SIGNAL(triggered(bool)), this, SLOT(onActionExpandCollapseDir()));
     connect(action_show_in_explorer, SIGNAL(triggered(bool)), this, SLOT(onActionShowInExplorer()));
     connect(action_delete, SIGNAL(triggered(bool)), this, SLOT(onActionDelete()));
@@ -115,13 +115,17 @@ void ProjectBrowser::onCustomContextMenuRequested(const QPoint& point) {
     const ProjectBrowserItem* entry = Forscape::debug_cast<ProjectBrowserItem*>(item);
     const QString type = clicked_on_selection ? "selected" : entry->getTypeStr();
 
+    const bool file_usages = single_selection && entry->isFile();
+    if(file_usages){
+        CodeAction::setupGoToFile(menu, *entry->getModule());
+    }
+
     #define ADD(action, enable, tooltip_start, tooltip_end) \
     if(enable) { \
         menu.addAction(action); \
         action->setToolTip(tooltip_start " " + type + " " tooltip_end); \
     }
 
-    ADD(action_open_selected_file, single_selection&&entry->isFile(), "Open the selected", "in the editor");
     if(single_selection && !entry->isFile()){
         action_expand_collapse_dir->setText(entry->isExpanded() ? tr("Collapse") : tr("Expand"));
         menu.addAction(action_expand_collapse_dir);
@@ -136,10 +140,6 @@ void ProjectBrowser::onCustomContextMenuRequested(const QPoint& point) {
     ADD(action_copy_full_path, single_selection&&entry->isOnDisk(), "Copy the full", "path to the clipboard");
 
     menu.exec(mapToGlobal(point));
-}
-
-void ProjectBrowser::onActionOpenFile() {
-    onItemActivated(currentItem(), 0);
 }
 
 void ProjectBrowser::onActionExpandCollapseDir() {

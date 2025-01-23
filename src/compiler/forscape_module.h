@@ -74,6 +74,7 @@ public:
     void getGlobalVariables(std::vector<std::string>& candidate_pool);
     void getAutocompletePaths(std::vector<std::string>& candidate_pool, Typeset::Selection search_phrase);
     const std::vector<Error>& getErrors() const noexcept;
+    const Symbol& fileSymbol() const noexcept;
 
 private:
     void populateHighlightWords(std::vector<Typeset::Selection>& highlighted, size_t index);

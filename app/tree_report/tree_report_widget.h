@@ -26,7 +26,10 @@ public:
     TreeReportWidget(Forscape::Typeset::Editor& editor, Forscape::Project& project, QWidget* parent = nullptr);
     void search(const std::string& term, bool case_sensitive, bool whole_word);
     void search(Forscape::Module& module, const std::string& term, bool case_sensitive, bool whole_word);
-    void reportUsages(const std::vector<Forscape::Typeset::Selection>& usages);
+    void reportUsages(
+        const std::vector<Forscape::Typeset::Selection>& usages,
+        const std::string& usage_term,
+        const QString& str);
     void emitViewRequest(Forscape::Module& module, size_t line);
 
 private slots:

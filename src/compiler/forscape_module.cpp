@@ -382,6 +382,10 @@ const std::vector<Error>& Module::getErrors() const noexcept {
     return errors;
 }
 
+const Symbol& Module::fileSymbol() const noexcept {
+    return symbol_lexical_resolver.symbol_table.file_entry;
+}
+
 void Module::populateHighlightWords(std::vector<Typeset::Selection>& highlighted, size_t index) {
     if(index == NONE) return;
 

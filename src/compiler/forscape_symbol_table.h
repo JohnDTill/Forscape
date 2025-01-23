@@ -117,6 +117,8 @@ public:
     // Used in global resolution phase
     std::vector<SymbolExternalUsage> aliased_from_imports;
     std::vector<SymbolExternalUsage> scope_lookups;
+    Symbol file_entry;
+    std::vector<SymbolExternalUsage> module_references;
 
     #ifndef NDEBUG
     static std::unordered_set<const Symbol*> all_symbols;
@@ -132,7 +134,9 @@ public:
     #endif
 
     SymbolTable(ParseTree& parse_tree) noexcept
-        : parse_tree(parse_tree) {}
+        : parse_tree(parse_tree) {
+        file_entry.last_local_usage = reinterpret_cast<size_t>(nullptr);
+    }
 
     void addSymbol(size_t pn, size_t lexical_depth, size_t closure_depth, size_t shadowed, bool is_const) alloc_except;
     size_t containingScope(const Typeset::Marker& m) const noexcept;

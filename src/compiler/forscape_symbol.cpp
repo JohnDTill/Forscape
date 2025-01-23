@@ -77,12 +77,8 @@ void Symbol::populateProjectOccurences(std::vector<Typeset::Selection>& occurenc
 }
 
 void Symbol::populateProjectOccurencesWithoutAlias(std::vector<Typeset::Selection>& occurences) const {
-    SymbolLocalUsage* usage = lastUsage();
-    occurences.push_back(usage->sel);
-    while(SymbolLocalUsage* prev = usage->prevUsage()){
-        usage = prev;
+    for(SymbolLocalUsage* usage = lastUsage(); usage; usage = usage->prevUsage())
         occurences.push_back(usage->sel);
-    }
 
     for(const SymbolExternalUsage* usage = first_external_usage; usage; usage = usage->next_usage)
         occurences.push_back(usage->sel);

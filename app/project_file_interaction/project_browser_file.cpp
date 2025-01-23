@@ -27,6 +27,10 @@ Forscape::Typeset::Model* ProjectBrowserFile::getModel() const noexcept {
     return &module.source_file_document;
 }
 
+Forscape::Module* ProjectBrowserFile::getModule() const noexcept {
+    return &module;
+}
+
 bool ProjectBrowserFile::isFile() const noexcept {
     return true;
 }

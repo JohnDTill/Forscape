@@ -135,6 +135,7 @@ void SymbolTable::reset(const Typeset::Marker& doc_start) noexcept {
     symbol_usages.clear();
     aliased_from_imports.clear();
     scope_lookups.clear();
+    module_references.clear();
 
     #if !defined(NDEBUG) && !defined(FORSCAPE_TYPESET_HEADLESS)
     scope_names = "Global";

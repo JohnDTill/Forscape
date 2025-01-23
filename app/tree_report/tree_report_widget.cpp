@@ -44,13 +44,18 @@ void TreeReportWidget::search(
     file_search->updateHits(true);
 }
 
-void TreeReportWidget::reportUsages(const std::vector<Forscape::Typeset::Selection>& usages) {
-    assert(!usages.empty());
-    const std::string term = usages.front().str();
-
-    auto project_search = new ProjectSearch(editor, project, term, false, false);
-    project_search->setText(0, project_search->text(0) + " as code-model variable");
+void TreeReportWidget::reportUsages(
+        const std::vector<Forscape::Typeset::Selection>& usages,
+        const std::string& usage_term,
+        const QString& str) {
+    auto project_search = new ProjectSearch(editor, project, usage_term, false, false);
+    project_search->setText(0, project_search->text(0) + str);
     insertTopLevelItem(0, project_search);
+
+    if(usages.empty()){
+        project_search->setText(0, project_search->text(0) + " - no results");
+        return;
+    }
 
     FORSCAPE_UNORDERED_MAP<Forscape::Module*, FileSearch*> module_map;
 
@@ -60,7 +65,7 @@ void TreeReportWidget::reportUsages(const std::vector<Forscape::Typeset::Selecti
 
         auto [it, was_inserted] = module_map.insert({module, nullptr});
         if(was_inserted){
-            it->second = new FileSearch(editor, project, *module, term, false, false, false);
+            it->second = new FileSearch(editor, project, *module, usage_term, false, false, false);
             project_search->addChild(it->second);
             it->second->setExpanded(true);
         }

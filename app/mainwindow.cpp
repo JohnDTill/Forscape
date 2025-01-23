@@ -326,6 +326,8 @@ MainWindow::MainWindow(QWidget* parent)
 
     // Setup code model
     connect(&CodeAction::actionGoToFile(), SIGNAL(triggered(bool)), this, SLOT(onCodeModelGoToFile()));
+    connect(&CodeAction::actionFileUsages(), SIGNAL(triggered(bool)),
+            this, SLOT(onCodeModelFileUsages()));
     connect(&CodeAction::actionGoToDefinition(), SIGNAL(triggered(bool)),
             this, SLOT(onCodeModelGoToDefinition()));
     connect(&CodeAction::actionFindUsages(), SIGNAL(triggered(bool)),
@@ -514,6 +516,14 @@ void MainWindow::onCodeModelGoToFile() noexcept {
     viewModel(&CodeAction::goToFileDestination().source_file_document);
 }
 
+void MainWindow::onCodeModelFileUsages() noexcept {
+    std::vector<Typeset::Selection> usages;
+    CodeAction::fileOccurences(usages);
+    search_report->reportUsages(usages, CodeAction::fileName(), " as referenced file");
+    search_report->setFocus();
+    tab_widget->setCurrentWidget(search_report);
+}
+
 void MainWindow::onCodeModelGoToDefinition() noexcept {
     const Typeset::Selection& sel = CodeAction::varDefinition();
     Typeset::Line* l = sel.getStartLine();
@@ -526,7 +536,7 @@ void MainWindow::onCodeModelGoToDefinition() noexcept {
 void MainWindow::onCodeModelFindUsages() noexcept {
     std::vector<Typeset::Selection> usages;
     CodeAction::varOccurences(usages);
-    search_report->reportUsages(usages);
+    search_report->reportUsages(usages, CodeAction::varName(), " as code-model variable");
     search_report->setFocus();
     tab_widget->setCurrentWidget(search_report);
 }

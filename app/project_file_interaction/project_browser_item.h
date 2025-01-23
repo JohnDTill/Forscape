@@ -27,6 +27,7 @@ public:
     virtual bool isRemoveable() const noexcept = 0;
     virtual const std::filesystem::path& getPath() const noexcept = 0;
     virtual Forscape::Typeset::Model* getModel() const noexcept;
+    virtual Forscape::Module* getModule() const noexcept;
     virtual void showInExplorer() const noexcept = 0;
     virtual void respondToTooltip(const QPoint& point) const = 0;
     void deleteInFilesystem();

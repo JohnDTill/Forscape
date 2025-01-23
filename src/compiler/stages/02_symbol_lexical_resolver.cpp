@@ -39,12 +39,14 @@ void SymbolLexicalResolver::resolveGlobal() noexcept {
     resolveExternalFromImports();
     resolveExternalFromAliases();
     resolveExternalAccessors();
+    resolveModuleReferences();
 }
 
 void SymbolLexicalResolver::resetOnAffected() noexcept {
     for(Symbol& sym : symbol_table.symbols) sym.respondToFileAffectedByEdit();
     for(Code::SymbolExternalUsage& usage : symbol_table.aliased_from_imports) usage.removeFromSymbol();
     for(Code::SymbolExternalUsage& usage : symbol_table.scope_lookups) usage.removeFromSymbol();
+    for(Code::SymbolExternalUsage& usage : symbol_table.module_references) usage.removeFromSymbol();
 }
 
 Module* SymbolLexicalResolver::getModule(ParseNode pn) const noexcept {
@@ -153,6 +155,13 @@ void SymbolLexicalResolver::resolveExternalAccessors() noexcept {
         }
 
         usage.linkToParseNode(parse_tree);
+    }
+}
+
+void SymbolLexicalResolver::resolveModuleReferences() noexcept {
+    for(Code::SymbolExternalUsage& usage : symbol_table.module_references){
+        Symbol& referenced_module = usage.module->symbol_lexical_resolver.symbol_table.file_entry;
+        usage.linkToSymbol(&referenced_module);
     }
 }
 
@@ -997,6 +1006,11 @@ void SymbolLexicalResolver::resolveUnknownDeclaration(ParseNode pn) alloc_except
 void SymbolLexicalResolver::resolveImport(ParseNode pn) alloc_except {
     ParseNode file = parse_tree.child(pn);
     const bool is_file_valid = parse_tree.getOp(file) == OP_FILE_REF;
+    if(is_file_valid){
+        const Typeset::Selection sel = parse_tree.getSelection(file);
+        Module* module = reinterpret_cast<Module*>(parse_tree.getFlag(file));
+        symbol_table.module_references.push_back(SymbolExternalUsage(sel, module, file));
+    }
 
     bool successfully_defined_module;
 
@@ -1042,7 +1056,9 @@ void SymbolLexicalResolver::resolveImport(ParseNode pn) alloc_except {
 void SymbolLexicalResolver::resolveFromImport(ParseNode pn) alloc_except {
     ParseNode file = parse_tree.arg<0>(pn);
     assert(parse_tree.getOp(file) == OP_FILE_REF);
+    const Typeset::Selection sel = parse_tree.getSelection(file);
     Module* module = reinterpret_cast<Module*>(parse_tree.getFlag(file));
+    symbol_table.module_references.push_back(SymbolExternalUsage(sel, module, file));
 
     for(size_t i = 1; i < parse_tree.getNumArgs(pn); i+=2){
         ParseNode child = parse_tree.arg(pn, i);

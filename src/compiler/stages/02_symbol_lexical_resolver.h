@@ -61,6 +61,7 @@ private:
     void resolveExternalFromImports() noexcept;
     void resolveExternalFromAliases() noexcept;
     void resolveExternalAccessors() noexcept;
+    void resolveModuleReferences() noexcept;
 
     Code::ScopeSegment& activeScope() noexcept;
     void addScope(

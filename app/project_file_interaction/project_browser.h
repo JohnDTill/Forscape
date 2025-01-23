@@ -34,7 +34,6 @@ public:
 private slots:
     void onItemActivated(QTreeWidgetItem* item, int column);
     void onCustomContextMenuRequested(const QPoint& point);
-    void onActionOpenFile();
     void onActionExpandCollapseDir();
     void onActionShowInExplorer();
     void onActionDelete();
@@ -49,7 +48,6 @@ protected:
 private:
     QAction* action_create_file = new QAction(tr("Add new file"), this);
     QAction* action_hide_project_browser = new QAction(tr("Hide project browser"), this);
-    QAction* action_open_selected_file = new QAction(tr("Open file"), this);
     QAction* action_expand_collapse_dir = new QAction(tr("Expand"), this);
     QAction* action_show_in_explorer = new QAction(tr("Show in explorer"), this);
     QAction* action_delete = new QAction(tr("Delete"), this);

@@ -52,6 +52,7 @@ public slots:
     void hideProjectBrowser() noexcept;
     void hideOutputPane() noexcept;
     void onCodeModelGoToFile() noexcept;
+    void onCodeModelFileUsages() noexcept;
     void onCodeModelGoToDefinition() noexcept;
     void onCodeModelFindUsages() noexcept;
     void onCodeModelRenameVariable() noexcept;

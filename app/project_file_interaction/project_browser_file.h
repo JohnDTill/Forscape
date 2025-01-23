@@ -16,6 +16,7 @@ public:
     virtual void showInExplorer() const noexcept override;
     virtual void respondToTooltip(const QPoint& point) const override;
     virtual Forscape::Typeset::Model* getModel() const noexcept override;
+    virtual Forscape::Module* getModule() const noexcept override;
     QString getQPath() const;
     void updateTextFromFile(bool indicate_save);    
 

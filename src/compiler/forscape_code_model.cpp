@@ -1,10 +1,12 @@
 #include "forscape_code_model.h"
 
+#include "typeset_model.h"
 #include <QAction>
 #include <QMenu>
 
 static QAction* action_go_to_file = nullptr;
-static Forscape::Module* go_to_file_module;
+static QAction* action_find_file_usages = nullptr;
+static Forscape::Module* module_action_module;
 
 static QAction* action_rename_var = nullptr;
 static QAction* action_go_to_definition = nullptr;
@@ -15,6 +17,10 @@ void CodeAction::init() {
     action_go_to_file = new QAction("Go to file");
     action_go_to_file->setShortcut(Qt::ALT|Qt::Key_2);  // DO THIS: decide + impl shortcuts
     action_go_to_file->setToolTip("Show the source file in the editor");
+
+    action_find_file_usages = new QAction("Find file usages");
+    action_find_file_usages->setShortcut(Qt::ALT|Qt::Key_3);
+    action_find_file_usages->setToolTip("Find all places this file is referenced");
 
     action_rename_var = new QAction("Rename");
     action_rename_var->setShortcut(Qt::ALT|Qt::Key_1);
@@ -33,13 +39,18 @@ QAction& CodeAction::actionGoToFile() noexcept {
     return *action_go_to_file;
 }
 
+QAction& CodeAction::actionFileUsages() noexcept {
+    return *action_find_file_usages;
+}
+
 void CodeAction::setupGoToFile(QMenu& menu, Forscape::Module& module) {
     menu.addAction(action_go_to_file);
-    go_to_file_module = &module;
+    menu.addAction(action_find_file_usages);
+    module_action_module = &module;
 }
 
 Forscape::Module& CodeAction::goToFileDestination() noexcept {
-    return *go_to_file_module;
+    return *module_action_module;
 }
 
 QAction& CodeAction::actionGoToDefinition() noexcept {
@@ -47,8 +58,16 @@ QAction& CodeAction::actionGoToDefinition() noexcept {
 }
 
 void CodeAction::goToFile(Forscape::Module& module) {
-    go_to_file_module = &module;
+    module_action_module = &module;
     action_go_to_file->trigger();
+}
+
+void CodeAction::fileOccurences(std::vector<Forscape::Typeset::Selection>& occurences) {
+    module_action_module->fileSymbol().populateProjectOccurences(occurences);
+}
+
+std::string CodeAction::fileName() {
+    return module_action_module->source_file_document.path.u8string();
 }
 
 void CodeAction::setupVariable(QMenu& menu, const Forscape::Symbol& symbol) {
@@ -57,7 +76,7 @@ void CodeAction::setupVariable(QMenu& menu, const Forscape::Symbol& symbol) {
 
     if(symbol.type == Forscape::ValueType_Module){
         menu.addAction(action_go_to_file);
-        go_to_file_module = reinterpret_cast<Forscape::Module*>(symbol.value);
+        module_action_module = reinterpret_cast<Forscape::Module*>(symbol.value);
     }
 
     menu.addAction(action_find_usages);
@@ -93,4 +112,8 @@ QAction& CodeAction::actionRenameVar() noexcept {
 void CodeAction::renameVariable(const Forscape::Symbol& symbol) {
     var_action_symbol = &symbol;
     action_rename_var->trigger();
+}
+
+std::string CodeAction::varName() {
+    return var_action_symbol->str();
 }
