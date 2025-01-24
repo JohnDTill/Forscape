@@ -77,6 +77,12 @@ void ProjectBrowser::updateAppearance() {
     setCurrentlyViewed(main_window.viewedModule());
 }
 
+void ProjectBrowser::deleteCurrentlyViewed() {
+    clearSelection();
+    currently_viewed->setSelected(true);
+    onActionDelete();
+}
+
 void ProjectBrowser::onItemActivated(QTreeWidgetItem* item, int) {
     assert(item != nullptr);
     ProjectBrowserItem* entry = Forscape::debug_cast<ProjectBrowserItem*>(item);

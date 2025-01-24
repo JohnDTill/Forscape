@@ -30,6 +30,7 @@ public:
     void addFiles(const std::vector<Forscape::Module*>& modules);
     void setCurrentlyViewed(const Forscape::Module& module);
     void updateAppearance();
+    void deleteCurrentlyViewed();
 
 private slots:
     void onItemActivated(QTreeWidgetItem* item, int column);

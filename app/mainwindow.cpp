@@ -840,7 +840,25 @@ bool MainWindow::savePrompt(){
     if(file_name.isEmpty()) return false;
 
     bool anchor_file = active_file_path == project_path;
+
+    const std::string name = toCppString(file_name);
+    Typeset::Model* saved_model = editor->getModel();
+    const bool was_saved = saved_model->isSavedToDisk();
+    if(Module* overwritten_module = project->getModule(name)){
+        const std::string src = saved_model->toSerial();
+        if(!was_saved) project_browser->deleteCurrentlyViewed();
+        Typeset::Model& overwritten_model = overwritten_module->source_file_document;
+        overwritten_model.clear();
+        viewModel(&overwritten_model);
+        editor->getController().insertSerial(src);
+        project->reparse({overwritten_module});
+    }else if(was_saved){
+        Typeset::Model* new_model = Typeset::Model::fromSerial(editor->toSerial());
+        project->addFiles({new_model});
+        viewModel(new_model);
+    }
     bool success = saveAs(file_name);
+
     if(success && anchor_file){
         project_path = file_name;
         updateRecentProjectsFromCurrent();
@@ -884,8 +902,10 @@ bool MainWindow::saveAs(QString path, Forscape::Typeset::Model* saved_model) {
     // Re-jig the project browser
     std::filesystem::path std_path = std::filesystem::canonical(toCppPath(active_file_path));
     saved_model->write_time = std::filesystem::file_time_type::clock::now();
-    // DO THIS: project browser
-    // project_browser->saveModel(saved_model, std_path);
+    if(saved_model->notOnDisk()){
+        saved_model->path = std_path;
+        project->processSavedModel(saved_model);
+    }
 
     updateRecentProjectsFromCurrent();
 
