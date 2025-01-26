@@ -122,6 +122,11 @@ void Controller::moveToStartOfLine() noexcept {
     setBothToFrontOf(phrase()->front());
 }
 
+void Controller::moveToStartOfIndentedLine() noexcept {
+    selectStartOfIndentedLine();
+    consolidateToActive();
+}
+
 void Controller::moveToEndOfLine() noexcept {
     setBothToBackOf(phrase()->back());
 }
@@ -176,6 +181,12 @@ void Controller::selectPrevWord() noexcept {
 
 void Controller::selectStartOfLine() noexcept {
     active.setToFrontOf(phrase()->front());
+}
+
+void Controller::selectStartOfIndentedLine() noexcept {
+    Text* t = phrase()->front();
+    const size_t index = t->leadingSpaces();
+    active = Typeset::Marker(t, active.text == t && active.index == index ? 0 : index);
 }
 
 void Controller::selectEndOfLine() noexcept {

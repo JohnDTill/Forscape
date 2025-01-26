@@ -55,6 +55,9 @@ protected: TEST_PUBLIC
     virtual void renameIdentifierStub(double x, double y) override;
     virtual void resolveHoverStub(double x, double y) override;
 
+    virtual void moveToStartOfLine() override;
+    virtual void selectToStartOfLine() override;
+
 private slots:
     void showCommasInLargeNumbers();
 

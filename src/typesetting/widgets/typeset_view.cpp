@@ -730,6 +730,14 @@ void View::onBlink() noexcept {
     cursor_blink_timer->start(CURSOR_BLINK_INTERVAL);
 }
 
+void View::moveToStartOfLine() {
+    controller.moveToStartOfLine();
+}
+
+void View::selectToStartOfLine() {
+    controller.selectStartOfLine();
+}
+
 void View::recommend() {
     Recommender::recommend(this);
 }
@@ -936,7 +944,7 @@ void View::handleKey(int key, int modifiers, const std::string& str){
         case Qt::Key_Left|Ctrl: controller.moveToPrevWord(); updateXSetpoint(); break;
         case Qt::Key_Down: controller.moveToNextLine(x_setpoint); break;
         case Qt::Key_Up: controller.moveToPrevLine(x_setpoint); break;
-        case Qt::Key_Home: controller.moveToStartOfLine(); updateXSetpoint(); break;
+        case Qt::Key_Home: moveToStartOfLine(); updateXSetpoint(); break;
         case Qt::Key_End: controller.moveToEndOfLine(); updateXSetpoint(); break;
         case Qt::Key_PageDown: controller.moveToNextPage(x_setpoint, height()/zoom); break;
         case Qt::Key_PageUp: controller.moveToPrevPage(x_setpoint, height()/zoom); break;
@@ -948,7 +956,7 @@ void View::handleKey(int key, int modifiers, const std::string& str){
         case Qt::Key_Left|CtrlShift: controller.selectPrevWord(); updateXSetpoint(); break;
         case Qt::Key_Down|Shift: controller.selectNextLine(x_setpoint); break;
         case Qt::Key_Up|Shift: controller.selectPrevLine(x_setpoint); break;
-        case Qt::Key_Home|Shift: controller.selectStartOfLine(); updateXSetpoint(); break;
+        case Qt::Key_Home|Shift: selectToStartOfLine(); updateXSetpoint(); break;
         case Qt::Key_End|Shift: controller.selectEndOfLine(); updateXSetpoint(); break;
         case Qt::Key_Home|CtrlShift: controller.selectStartOfDocument(); updateXSetpoint(); break;
         case Qt::Key_End|CtrlShift: controller.selectEndOfDocument(); updateXSetpoint(); break;

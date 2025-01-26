@@ -208,6 +208,14 @@ void Editor::resolveHoverStub(double x, double y) {
     // Other tooltips are shown with a delay, not here
 }
 
+void Editor::moveToStartOfLine() {
+    controller.moveToStartOfIndentedLine();
+}
+
+void Editor::selectToStartOfLine() {
+    controller.selectStartOfIndentedLine();
+}
+
 }
 
 }

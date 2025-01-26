@@ -152,6 +152,9 @@ protected:
     QTimer* cursor_blink_timer;
     void onBlink() noexcept;
 
+    virtual void moveToStartOfLine();
+    virtual void selectToStartOfLine();
+
 protected:
     virtual void recommend();
     void setCursorAppearance(double x, double y);

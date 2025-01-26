@@ -56,6 +56,7 @@ public:
     void moveToNextWord() noexcept;
     void moveToPrevWord() noexcept;
     void moveToStartOfLine() noexcept;
+    void moveToStartOfIndentedLine() noexcept;
     void moveToEndOfLine() noexcept;
     void moveToStartOfDocument() noexcept;
     void moveToEndOfDocument() noexcept;
@@ -64,6 +65,7 @@ public:
     void selectNextWord() noexcept;
     void selectPrevWord() noexcept;
     void selectStartOfLine() noexcept;
+    void selectStartOfIndentedLine() noexcept;
     void selectEndOfLine() noexcept;
     void selectStartOfDocument() noexcept;
     void selectEndOfDocument() noexcept;
