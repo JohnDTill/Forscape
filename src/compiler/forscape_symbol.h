@@ -71,6 +71,7 @@ public:
     void populateProjectOccurences(std::vector<Typeset::Selection>& occurences) const;
     void populateProjectOccurencesWithoutAlias(std::vector<Typeset::Selection>& occurences) const;
     const Typeset::Selection& sel() const noexcept;
+    const Typeset::Selection& firstSel(const Code::ParseTree& parse_tree) const noexcept;
     std::string str() const noexcept;
     Code::SymbolLocalUsage* lastUsage() const noexcept { return reinterpret_cast<Code::SymbolLocalUsage*>(last_local_usage); }
     Symbol* shadowedVar() const noexcept { return reinterpret_cast<Symbol*>(index_of_shadowed_var); }

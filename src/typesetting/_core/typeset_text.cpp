@@ -266,6 +266,9 @@ bool Text::precedes(Text* other) const noexcept {
         depth--;
     }
 
+    assert(t->parent->isLine());
+    assert(other->parent->isLine());
+
     return t->parent->id < other->parent->id;
 }
 

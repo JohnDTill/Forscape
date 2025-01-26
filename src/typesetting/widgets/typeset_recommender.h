@@ -17,12 +17,12 @@ private:
 
 public:
     static void init();
-    static void recommend(View* requester, CodeModel* code_model = nullptr);
+    static void recommend(View* requester, CodeModel* code_model = nullptr, bool allow_no_hint = false);
 
 private:
     void show(View* requester, CodeModel* requester_code_model);
     void hide();
-    void recommendSingleton(View* requester, CodeModel* code_model);
+    void recommendSingleton(View* requester, CodeModel* code_model, bool allow_no_hint = false);
 
     void clear() noexcept;
     void moveDown() noexcept;

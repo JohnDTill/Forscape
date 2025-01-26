@@ -82,6 +82,8 @@ public:
 
     size_t root;
 
+    size_t getNumSpacesForNewline(const Typeset::Marker& m) const noexcept;
+
 private:
     std::vector<size_t> data;
     std::vector<ParseNode> nary_construction_stack;

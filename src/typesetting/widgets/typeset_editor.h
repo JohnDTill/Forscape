@@ -50,13 +50,15 @@ protected: TEST_PUBLIC
     virtual void findUsagesStub(double x, double y) override;
     virtual void goToDefinitionStub() override;
     virtual void goToDefinitionStub(double x, double y) override;
-    virtual void recommend() override;
+    virtual void recommend(bool allow_no_hint = false) override;
     virtual void renameIdentifierStub() override;
     virtual void renameIdentifierStub(double x, double y) override;
     virtual void resolveHoverStub(double x, double y) override;
 
     virtual void moveToStartOfLine() override;
     virtual void selectToStartOfLine() override;
+    virtual void insertNewline() override;
+    virtual void keystroke(const std::string& str) override;
 
 private slots:
     void showCommasInLargeNumbers();

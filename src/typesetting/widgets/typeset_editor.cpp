@@ -174,8 +174,8 @@ void Editor::goToDefinitionStub(double x, double y) {
     project.getModule(model)->followSymbol(model->cacheAt(x, y));
 }
 
-void Editor::recommend() {
-    Recommender::recommend(this, project.getModule(model));
+void Editor::recommend(bool allow_no_hint) {
+    Recommender::recommend(this, project.getModule(model), allow_no_hint);
 }
 
 void Editor::renameIdentifierStub() {
@@ -214,6 +214,31 @@ void Editor::moveToStartOfLine() {
 
 void Editor::selectToStartOfLine() {
     controller.selectStartOfIndentedLine();
+}
+
+void Editor::insertNewline() {
+    if(controller.isNested()) return;
+
+    Module* m = project.getModule(model);
+    const size_t num_spaces = m->getNumSpacesForNewline(controller.active);
+    std::string str;
+    str.resize(num_spaces + 1);
+    str[0] = '\n';
+    for(size_t i = 1; i <= num_spaces; i++)
+        str[i] = ' ';
+    controller.insertSerial(str);
+}
+
+void Editor::keystroke(const std::string& str) {
+    if(str.size() == 1) switch(str[0]){
+        case '}':
+        case ')':
+        case ']':
+            if(controller.isNested() || !controller.active.onlySpacesLeft()) break;
+            // DO THIS: indent appropriately when a closing symbol is added
+    }
+
+    View::keystroke(str);
 }
 
 }

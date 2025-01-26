@@ -63,16 +63,20 @@ public:
     void resolveTooltip(QPoint pt, size_t index, Typeset::Editor* w);
     void resolveTooltipSymbol(QPoint pt, size_t index, Typeset::Editor* w, const QRect& bounds);
     void resolveTooltipSymbol(QPoint pt, const Symbol* sym, Typeset::Editor* w, const QRect& bounds);
-    void findUsages(const Typeset::Marker& marker);
-    bool findUsages(size_t index);
-    void followSymbol(const Typeset::Marker& marker);
-    bool followSymbol(size_t index);
-    void renameIdentifier(const Typeset::Marker& marker);
-    bool renameIdentifier(size_t index);
+    void findUsages(const Typeset::Marker& marker) const noexcept;
+    bool findUsages(size_t index) const noexcept;
+    void followSymbol(const Typeset::Marker& marker) const noexcept;
+    bool followSymbol(size_t index) const noexcept;
+    void renameIdentifier(const Typeset::Marker& marker) const noexcept;
+    bool renameIdentifier(size_t index) const noexcept;
     AutocompleteCategory getAutocompletePool(
-        std::vector<std::string>& candidate_pool, const Typeset::Marker& marker, const Typeset::Selection& search_phrase);
+        std::vector<std::string>& candidate_pool,
+        const Typeset::Marker& marker,
+        const Typeset::Selection& search_phrase,
+        bool allow_no_hint);
     void getGlobalVariables(std::vector<std::string>& candidate_pool);
     void getAutocompletePaths(std::vector<std::string>& candidate_pool, Typeset::Selection search_phrase);
+    size_t getNumSpacesForNewline(const Typeset::Marker& marker) const noexcept;
     const std::vector<Error>& getErrors() const noexcept;
     const Symbol& fileSymbol() const noexcept;
 

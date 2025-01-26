@@ -255,13 +255,13 @@ ParseNode Parser::ifStatement() alloc_except {
 
     ParseNode body = blockStatement();
     if(match(ELSE)){
-        size_t el = blockStatement();
-        Typeset::Marker right = rMark();
+        ParseNode el = blockStatement();
+        Typeset::Marker right = rMarkPrev();
         Typeset::Selection c(left, right);
 
         return parse_tree.addNode<3>(OP_IF_ELSE, c, {condition, body, el});
     }else{
-        Typeset::Marker right = rMark();
+        Typeset::Marker right = rMarkPrev();
         Typeset::Selection c(left, right);
 
         return parse_tree.addNode<2>(OP_IF, c, {condition, body});

@@ -35,8 +35,8 @@ void Recommender::init() {
     singleton = new Recommender();
 }
 
-void Recommender::recommend(View* requester, CodeModel* code_model) {
-    singleton->recommendSingleton(requester, code_model);
+void Recommender::recommend(View* requester, CodeModel* code_model, bool allow_no_hint) {
+    singleton->recommendSingleton(requester, code_model, allow_no_hint);
 }
 
 void Recommender::show(View* requester, CodeModel* requester_code_model) {
@@ -66,7 +66,7 @@ void Recommender::hide() {
     QWidget::hide();
 }
 
-void Recommender::recommendSingleton(View* requester, CodeModel* code_model) {
+void Recommender::recommendSingleton(View* requester, CodeModel* code_model, bool allow_no_hint) {
     // Update the search phrase
     search_phrase_sel = getSearchPhrase(requester->controller.active);
 
@@ -77,7 +77,8 @@ void Recommender::recommendSingleton(View* requester, CodeModel* code_model) {
         autocomplete_category = AutocompleteTypeset;
         for(const auto& entry : Keywords::map) candidate_pool.push_back(entry.first);
     }else if(code_model){
-        autocomplete_category = code_model->getAutocompletePool(candidate_pool, left, search_phrase_sel);
+        autocomplete_category = code_model->getAutocompletePool(
+            candidate_pool, left, search_phrase_sel, allow_no_hint);
     }
 
     if(candidate_pool.empty()){
@@ -209,7 +210,7 @@ void Recommender::take() noexcept {
 }
 
 void Recommender::sizeToFit() {
-    static constexpr double MAX_HEIGHT = 100;
+    static constexpr double MAX_HEIGHT = 300;
 
     QWidget::setFixedWidth(MARGIN_LEFT + zoom*model->getWidth() + MARGIN_RIGHT + v_scroll->width());
     double proposed_height = MARGIN_TOP + zoom*model->getHeight() + MARGIN_BOT;

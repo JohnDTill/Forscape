@@ -2,6 +2,7 @@
 
 #include <code_parsenode_ops.h>
 #include "forscape_common.h"
+#include "typeset_line.h"
 #include "typeset_selection.h"
 
 #ifndef NDEBUG
@@ -141,6 +142,66 @@ ParseNode ParseTree::algName(ParseNode pn) const noexcept {
 
 size_t ParseTree::valListSize(ParseNode pn) const noexcept {
     return pn == NONE ? 0 : getNumArgs(pn);
+}
+
+size_t ParseTree::getNumSpacesForNewline(const Typeset::Marker& m) const noexcept {
+    // DO THIS: this approach is not great. You could link child parse nodes to their parents
+    // to go directly to the bottom nodes and iterate up rather than searching.
+    //
+    // You can't manually write reams of code to deal with each scope/breakpoint indentation.
+    // This needs to be declaratively structured somehow to support many rules.
+
+    size_t spaces = 0;
+    ParseNode node = root;
+    for(;;){
+        switch(getOp(node)){
+            case OP_ALGORITHM: {
+                spaces = getLeft(node).countSpacesLeft();
+                const ParseNode val_captures = arg<0>(node);
+                const ParseNode params = arg<2>(node);
+                const ParseNode body = arg<3>(node);
+                const ParseNode id = arg<4>(node);
+
+                if(m.precedesInclusive(getLeft(id))) return spaces;
+                if(getRight(body).precedesInclusive(m)) return spaces;
+                if(getOp(body) == OP_BLOCK){
+                    ParseNode last = arg(body, getNumArgs(body)-1);
+                    if(getRight(last).precedesInclusive(m) &&
+                       getRight(body).text == m.text){
+                        return spaces - (getRight(body).index - m.index - 1);
+                    }
+                }else{
+                    return spaces + (getLeft(body).precedesInclusive(m) ? 4 : 0) - m.countSpacesRight();
+                }
+                if(m.precedesInclusive(getLeft(body)) && getRight(params).precedesInclusive(m)) return spaces;
+
+                spaces += 4;
+                const size_t spaces_right = m.countSpacesRight();
+                spaces -= std::min(spaces_right, spaces);
+                break;
+            }
+
+            case OP_PRINT:
+                if(getSelection(child(node)).containsInclusive(m)) spaces += 4;
+                break;
+
+            default: break;
+        }
+
+        const size_t nargs = getNumArgs(node);
+        if(nargs == 0) return spaces;
+
+        size_t found_node = NONE;
+        for(size_t i = nargs; i-->0;){
+            ParseNode child = arg(node, i);
+            if(!getSelection(child).containsInclusive(m)) continue;
+            found_node = child;
+            break;
+        }
+
+        if(found_node == NONE) return spaces;
+        else node = found_node;
+    }
 }
 
 std::string ParseTree::str(ParseNode pn) const alloc_except {

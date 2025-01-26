@@ -154,9 +154,11 @@ protected:
 
     virtual void moveToStartOfLine();
     virtual void selectToStartOfLine();
+    virtual void insertNewline();
+    virtual void keystroke(const std::string& str);
 
 protected:
-    virtual void recommend();
+    virtual void recommend(bool allow_no_hint = false);
     void setCursorAppearance(double x, double y);
     void drawLinebox(double yT, double yB);
     void fillInScrollbarCorner();

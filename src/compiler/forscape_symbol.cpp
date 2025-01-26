@@ -88,6 +88,10 @@ const Typeset::Selection& Symbol::sel() const noexcept {
     return lastUsage()->sel;
 }
 
+const Selection& Symbol::firstSel(const Code::ParseTree& parse_tree) const noexcept {
+    return sel(parse_tree);
+}
+
 std::string Symbol::str() const noexcept {
     return sel().str();
 }

@@ -15,7 +15,7 @@ QAction& actionGoToFile() noexcept;
 QAction& actionFileUsages() noexcept;
 QAction& actionRenameFile() noexcept;
 void setupGoToFile(QMenu& menu, Forscape::Module& module);
-void goToFile(Forscape::Module& module);
+void goToFile(Forscape::Module& module) noexcept;
 void fileOccurences(std::vector<Forscape::Typeset::Selection>& occurences);
 std::string fileName();
 const std::filesystem::path& filePath() noexcept;
@@ -23,13 +23,13 @@ Forscape::Module& goToFileDestination() noexcept;
 QAction& actionGoToDefinition() noexcept;
 void setupVariable(QMenu& menu, const Forscape::Symbol& symbol);
 const Forscape::Typeset::Selection& varDefinition() noexcept;
-void goToDefinition(const Forscape::Symbol& symbol);
+void goToDefinition(const Forscape::Symbol& symbol) noexcept;
 QAction& actionFindUsages() noexcept;
 void varOccurences(std::vector<Forscape::Typeset::Selection>& occurences);
 std::string varName();
-void findUsages(const Forscape::Symbol& symbol);
+void findUsages(const Forscape::Symbol& symbol) noexcept;
 QAction& actionRenameVar() noexcept;
-void renameVariable(const Forscape::Symbol& symbol);
+void renameVariable(const Forscape::Symbol& symbol) noexcept;
 
 };
 

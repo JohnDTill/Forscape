@@ -60,6 +60,7 @@ struct Marker{
     bool operator==(const Marker& other) const noexcept;
     bool operator!=(const Marker& other) const noexcept;
     size_t countSpacesLeft() const noexcept;
+    size_t countSpacesRight() const noexcept;
     std::string_view checkKeyword() const noexcept;
     uint32_t codepointLeft() const noexcept;
     uint32_t codepointRight() const noexcept;

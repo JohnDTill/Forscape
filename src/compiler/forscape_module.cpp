@@ -204,13 +204,13 @@ void Module::resolveTooltipSymbol(QPoint pt, const Symbol* sym, Typeset::Editor*
     w->update();
 }
 
-void Module::findUsages(const Typeset::Marker& marker) {
+void Module::findUsages(const Typeset::Marker& marker) const noexcept {
     const auto indices = marker.cacheIndices();
     if(findUsages(indices.second)) return;
     findUsages(indices.first);
 }
 
-bool Module::findUsages(size_t index) {
+bool Module::findUsages(size_t index) const noexcept {
     if(index == NONE) return false;
 
     const auto& token = tokens[index];
@@ -227,13 +227,13 @@ bool Module::findUsages(size_t index) {
     return false;
 }
 
-void Module::followSymbol(const Typeset::Marker& marker) {
+void Module::followSymbol(const Typeset::Marker& marker) const noexcept {
     const auto indices = marker.cacheIndices();
     if(followSymbol(indices.second)) return;
     followSymbol(indices.first);
 }
 
-bool Module::followSymbol(size_t index) {
+bool Module::followSymbol(size_t index) const noexcept {
     if(index == NONE) return false;
 
     const auto& token = tokens[index];
@@ -254,13 +254,13 @@ bool Module::followSymbol(size_t index) {
     return false;
 }
 
-void Module::renameIdentifier(const Typeset::Marker& marker) {
+void Module::renameIdentifier(const Typeset::Marker& marker) const noexcept {
     const auto indices = marker.cacheIndices();
     if(renameIdentifier(indices.second)) return;
     renameIdentifier(indices.first);
 }
 
-bool Module::renameIdentifier(size_t index) {
+bool Module::renameIdentifier(size_t index) const noexcept {
     if(index == NONE) return false;
 
     const auto& token = tokens[index];
@@ -278,7 +278,10 @@ bool Module::renameIdentifier(size_t index) {
 }
 
 AutocompleteCategory Module::getAutocompletePool(
-    std::vector<std::string>& candidate_pool, const Typeset::Marker& marker, const Typeset::Selection& search_phrase) {
+        std::vector<std::string>& candidate_pool,
+        const Typeset::Marker& marker,
+        const Typeset::Selection& search_phrase,
+        bool allow_no_hint) {
     const size_t token_index = tokenIndexToLeft(marker);
     if(token_index != NONE){
         const Token& token = tokens[token_index];
@@ -332,7 +335,7 @@ AutocompleteCategory Module::getAutocompletePool(
         }
     }
 
-    if(search_phrase.isEmpty()) return AutocompleteDefault;
+    if(search_phrase.isEmpty() && !allow_no_hint) return AutocompleteDefault;
 
     // DO THIS: when should keywords be added?
     for(const auto& entry : scanner.keywords)
@@ -376,6 +379,12 @@ void Module::getAutocompletePaths(std::vector<std::string>& candidate_pool, Type
         if((notPiFile(candidate) && !is_candidate_dir)) continue;
         candidate_pool.push_back(candidate + (is_candidate_dir ? "/" : ""));
     }
+}
+
+size_t Module::getNumSpacesForNewline(const Typeset::Marker& marker) const noexcept {
+    assert(marker.text->isTopLevel());
+
+    return parser.parse_tree.getNumSpacesForNewline(marker);
 }
 
 const std::vector<Error>& Module::getErrors() const noexcept {

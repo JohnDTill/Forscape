@@ -32,7 +32,7 @@ void SymbolTable::populateVariablesInScope(std::vector<std::string>& names, cons
             const ScopeSegment& seg = scope_segments[j];
             const size_t end = (&seg == &scope_segments.back()) ? symbols.size() : scope_segments[j+1].first_sym_index;
             for(size_t k = seg.first_sym_index; k < end; k++){
-                const Typeset::Selection& candidate = symbols[k].sel();
+                const Typeset::Selection& candidate = symbols[k].firstSel(parse_tree);
                 if(candidate.right.precedesInclusive(loc) && candidate.right != loc)
                     names.push_back(candidate.str());
             }

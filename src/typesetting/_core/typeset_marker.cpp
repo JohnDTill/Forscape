@@ -187,6 +187,15 @@ size_t Marker::countSpacesLeft() const noexcept {
     }
 }
 
+size_t Marker::countSpacesRight() const noexcept {
+    size_t i = index;
+    for(;;){
+        if(i == text->numChars()) return text->numChars() - index;
+        if(text->charAt(i) != ' ') return i - index;
+        i++;
+    }
+}
+
 std::string_view Marker::checkKeyword() const noexcept {
     return text->checkKeyword(index);
 }

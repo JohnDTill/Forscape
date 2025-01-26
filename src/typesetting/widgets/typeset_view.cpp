@@ -738,7 +738,15 @@ void View::selectToStartOfLine() {
     controller.selectStartOfLine();
 }
 
-void View::recommend() {
+void View::insertNewline() {
+    controller.newline();
+}
+
+void View::keystroke(const std::string& str) {
+    controller.keystroke(str);
+}
+
+void View::recommend(bool) {
     Recommender::recommend(this);
 }
 
@@ -1000,10 +1008,11 @@ void View::handleKey(int key, int modifiers, const std::string& str){
             break;
         case Qt::Key_Return:
             if(focusWidget() != this || !allow_new_line) return;
-            if(allow_write) controller.newline(); updateXSetpoint(); break;
+            if(allow_write) insertNewline(); updateXSetpoint(); break;
         case Qt::Key_Return|Shift:
             if(focusWidget() != this || !allow_new_line) return;
-            if(allow_write) controller.newline(); updateXSetpoint(); break;
+            if(allow_write) insertNewline(); updateXSetpoint(); break;
+        case Qt::Key_Space|Ctrl: recommend(true); break;
         case Qt::Key_Tab: if(allow_write) controller.tab(); break;
         #ifdef __EMSCRIPTEN__
         case Qt::Key_Tab|Shift: if(allow_write) controller.detab(); break;
@@ -1030,7 +1039,7 @@ void View::handleKey(int key, int modifiers, const std::string& str){
             if(!allow_write || alt_or_ctrl_pressed || str.empty()) return;
 
             if(insert_mode) controller.selectNextChar();
-            controller.keystroke(str);
+            keystroke(str);
             updateXSetpoint();
             fullUpdate();
             recommend();

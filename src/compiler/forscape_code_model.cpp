@@ -66,7 +66,7 @@ QAction& CodeAction::actionGoToDefinition() noexcept {
     return *action_go_to_definition;
 }
 
-void CodeAction::goToFile(Forscape::Module& module) {
+void CodeAction::goToFile(Forscape::Module& module) noexcept {
     module_action_module = &module;
     action_go_to_file->trigger();
 }
@@ -104,7 +104,7 @@ void CodeAction::varOccurences(std::vector<Forscape::Typeset::Selection>& occure
     var_action_symbol->populateProjectOccurences(occurences);
 }
 
-void CodeAction::goToDefinition(const Forscape::Symbol& symbol) {
+void CodeAction::goToDefinition(const Forscape::Symbol& symbol) noexcept {
     var_action_symbol = &symbol;
     action_go_to_definition->trigger();
 }
@@ -113,7 +113,7 @@ QAction& CodeAction::actionFindUsages() noexcept {
     return *action_find_usages;
 }
 
-void CodeAction::findUsages(const Forscape::Symbol& symbol) {
+void CodeAction::findUsages(const Forscape::Symbol& symbol) noexcept {
     var_action_symbol = &symbol;
     action_find_usages->trigger();
 }
@@ -122,7 +122,7 @@ QAction& CodeAction::actionRenameVar() noexcept {
     return *action_rename_var;
 }
 
-void CodeAction::renameVariable(const Forscape::Symbol& symbol) {
+void CodeAction::renameVariable(const Forscape::Symbol& symbol) noexcept {
     var_action_symbol = &symbol;
     action_rename_var->trigger();
 }
