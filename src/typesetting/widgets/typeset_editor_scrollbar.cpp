@@ -73,7 +73,8 @@ void Editor::VerticalScrollBar::paintErrorsProportional(QPainter& painter) const
     if(editor.showErrors()){
         painter.setBrush(getColour(COLOUR_WARNINGBORDER));
         painter.setPen(getColour(COLOUR_WARNINGBORDER));
-        //paintProportionally(painter, m.warnings, error_region_height, model_height, w);
+        paintProportionally(painter, editor.project.getModule(&m)->getWarnings(),
+                            error_region_height, model_height, w);
 
         painter.setBrush(getColour(COLOUR_ERRORBORDER));
         painter.setPen(getColour(COLOUR_ERRORBORDER));
@@ -104,7 +105,7 @@ void Editor::VerticalScrollBar::paintErrorsAbsolute(QPainter& painter) const {
     if(editor.showErrors()){
         painter.setBrush(getColour(COLOUR_WARNINGBORDER));
         painter.setPen(getColour(COLOUR_WARNINGBORDER));
-        //paintAbsolute(painter, m.warnings, w);
+        paintAbsolute(painter, editor.project.getModule(&m)->getWarnings(), w);
 
         painter.setBrush(getColour(COLOUR_ERRORBORDER));
         painter.setPen(getColour(COLOUR_ERRORBORDER));

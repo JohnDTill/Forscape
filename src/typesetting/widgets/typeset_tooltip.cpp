@@ -82,11 +82,16 @@ void Tooltip::singletonShowText(
     grabMouse();
 }
 
-void Tooltip::singletonShowError(const QPoint& pos, const std::string& text, QWidget* w, const QRect& rect) {
+void Tooltip::singletonShowError(
+        const QPoint& pos,
+        const std::string& text,
+        QWidget* w,
+        const QRect& rect,
+        SemanticType sem_type) {
     if(w == cached_widget && active_rect.contains(w->mapToGlobal(pos))) return;
 
     tooltip->clear();
-    tooltip->appendSerial("Error: " + text, SEM_ERROR);
+    tooltip->appendSerial("Error: " + text, sem_type);
 
     tooltip->setFontSize(10.0);
     tooltip->updateModel();
@@ -124,8 +129,13 @@ void Tooltip::showText(
     singleton->singletonShowText(pos, text, w, rect, comment);
 }
 
-void Tooltip::showError(const QPoint& pos, const std::string& text, QWidget* w, const QRect& rect) {
-    singleton->singletonShowError(pos, text, w, rect);
+void Tooltip::showError(
+        const QPoint& pos,
+        const std::string& text,
+        QWidget* w,
+        const QRect& rect,
+        SemanticType sem_type) {
+    singleton->singletonShowError(pos, text, w, rect, sem_type);
 }
 
 void Tooltip::keyPressEvent(QKeyEvent* event) {

@@ -108,14 +108,33 @@ void Editor::commentStub() {
 }
 
 void Editor::drawBackgroundStub(Painter& painter, double yT, double yB) {
-    // DO THIS: drawing the search selection as an error looks terrible
+    //EVENTUALLY: get rid of this hack
+    QColor error_background = getColour(COLOUR_ERRORBACKGROUND);
+    QColor error_border = getColour(COLOUR_ERRORBORDER);
+
+    setColour(COLOUR_ERRORBACKGROUND, getColour(COLOUR_BACKGROUND));
+    setColour(COLOUR_ERRORBORDER, getColour(COLOUR_LINK));
+
     if(!search_selection.isEmpty())
         if(search_selection.overlapsY(yT, yB))
             search_selection.paintError(painter);
 
+    setColour(COLOUR_ERRORBACKGROUND, error_background);
+    setColour(COLOUR_ERRORBORDER, error_border);
+
     if(showErrors()){
+        //EVENTUALLY: get rid of this hack
+        setColour(COLOUR_ERRORBACKGROUND, getColour(COLOUR_WARNINGBACKGROUND));
+        setColour(COLOUR_ERRORBORDER, getColour(COLOUR_WARNINGBORDER));
+
         // Paint warnings
-        // DO THIS
+        for(const auto& warning : project.getModule(model)->getWarnings()){
+            assert(warning.sel.getModel() == model);
+            warning.sel.paintError(painter);
+        }
+
+        setColour(COLOUR_ERRORBACKGROUND, error_background);
+        setColour(COLOUR_ERRORBORDER, error_border);
 
         // Paint errors
         for(const auto& error : project.getModule(model)->getErrors()){
@@ -203,7 +222,19 @@ void Editor::resolveHoverStub(double x, double y) {
         }
 
     // Report warning reason
-    // DO THIS
+    if(showErrors())
+        for(const auto& err : project.getModule(model)->getWarnings()){
+            if(err.sel.containsWithEmptyMargin(x, y)){
+                const QPoint msg_pos = QPoint(xScreen(x), yScreen(y));
+                const double x_left = xScreen(err.sel.left.x());
+                const double x_right = xScreen(err.sel.right.x());
+                const double y_top = yScreen(err.sel.yTop());
+                const double y_bot = yScreen(err.sel.yBot());
+                const QRect bounds(QPoint(x_left, y_top), QSize(x_right-x_left, y_bot - y_top));
+                Tooltip::showError(msg_pos, std::string(getMessage(err.code)), this, bounds, SEM_WARNING);
+                return;
+            }
+        }
 
     // Other tooltips are shown with a delay, not here
 }

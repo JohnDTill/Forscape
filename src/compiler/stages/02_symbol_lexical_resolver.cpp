@@ -223,7 +223,7 @@ FORSCAPE_STATIC_MAP<std::string_view, Op> SymbolLexicalResolver::predef {
     //{"lb", OP_POUND_MASS},
     //{"lbf", OP_POUND_FORCE},
 
-    {"T", OP_MAYBE_TRANSPOSE},
+    {"T", OP_TRANSPOSE},
 };
 
 ScopeSegment& SymbolLexicalResolver::activeScope() noexcept {
@@ -489,6 +489,12 @@ void SymbolLexicalResolver::resolveReference(ParseNode pn) alloc_except {
             Op read_type = lookup->second;
             parse_tree.setOp(pn, read_type);
             c.format(SEM_PREDEF);
+            switch(read_type){
+                case OP_TRANSPOSE:
+                    code_model.error(parse_tree.getSelection(pn), SettingId::WARN_TRANSPOSE_T);
+                    break;
+            }
+
             return;
         }else if(allow_imp_mult
                 && (parse_tree.getOp(pn) == OP_IDENTIFIER
@@ -498,8 +504,8 @@ void SymbolLexicalResolver::resolveReference(ParseNode pn) alloc_except {
             if(left.text == right.text) resolveIdMult(pn, left, right);
             else resolveScriptMult(pn, left, right);
         }else{
-            error(c, BAD_READ);
-            parse_tree.setOp(pn, OP_ERROR);
+            code_model.error(c, SettingId::WARN_IMPLICIT_SYM_DECL);
+            defineLocalScope(pn);
         }
     }else{
         assert(parse_tree.getOp(pn) == OP_IDENTIFIER || parse_tree.getOp(pn) == OP_SUBSCRIPT_ACCESS);
@@ -537,8 +543,8 @@ void SymbolLexicalResolver::resolveIdMult(ParseNode pn, Typeset::Marker left, Ty
 
             auto predef_lookup = predef.find(sel.strView());
             if(predef_lookup == predef.end()){
-                error(pn, BAD_READ);
-                parse_tree.setOp(pn, OP_ERROR);
+                code_model.error(sel, SettingId::WARN_IMPLICIT_SYM_DECL);
+                defineLocalScope(pn);
                 return;
             }else{
                 lookup = lexical_map.end();
@@ -717,11 +723,11 @@ void SymbolLexicalResolver::resolveRangedFor(ParseNode pn) alloc_except {
 }
 
 void SymbolLexicalResolver::resolveSettingsUpdate(ParseNode pn) alloc_except {
-    //Settings& s = settings();
-    //const auto settings_construct = parse_tree.getFlag(pn);
-    // DO THIS
-    //s.updateInherited(settings_construct);
-    //s.enact(settings_construct);
+    Settings& s = code_model.settings;
+    const auto settings_construct = parse_tree.getFlag(pn);
+
+    s.updateInherited(settings_construct);
+    s.enact(settings_construct);
 }
 
 void SymbolLexicalResolver::resolveSwitch(ParseNode pn) alloc_except {
@@ -1103,18 +1109,18 @@ bool SymbolLexicalResolver::defineLocalScope(ParseNode pn, bool immutable, bool 
         return false;
     }
 
-    auto result = lexical_map.insert({c, symbols.size()});
-    if(result.second){
+    auto [entry, was_inserted] = lexical_map.insert({c, symbols.size()});
+    if(was_inserted){
         symbol_table.addSymbol(pn, lexical_depth, closure_depth, NONE, immutable);
     }else{
-        const SymbolIndex index = result.first->second;
+        const SymbolIndex index = entry->second;
         Symbol& sym = symbols[index];
         if(sym.declaration_lexical_depth == lexical_depth){
             bool CONST = sym.is_const;
             error(c, CONST ? REASSIGN_CONSTANT : MUTABLE_CONST_ASSIGN);
             return false;
         }else{
-            appendEntry(pn, result.first->second, immutable, warn_on_shadow);
+            appendEntry(pn, entry->second, immutable, warn_on_shadow);
         }
     }
 
@@ -1128,11 +1134,6 @@ bool SymbolLexicalResolver::declared(ParseNode pn) const noexcept {
 size_t SymbolLexicalResolver::symIndex(ParseNode pn) const noexcept {
     const auto& lookup = lexical_map.find(parse_tree.getSelection(pn));
     return lookup == lexical_map.end() ? NONE : lookup->second;
-}
-
-Settings& SymbolLexicalResolver::settings() const noexcept {
-    // DO THIS
-    //return Program::instance()->settings;
 }
 
 void SymbolLexicalResolver::error(ParseNode pn, ErrorCode code) alloc_except {
@@ -1250,9 +1251,7 @@ void SymbolLexicalResolver::makeEntry(const Typeset::Selection& c, ParseNode pn,
 }
 
 void SymbolLexicalResolver::appendEntry(ParseNode pn, size_t& old_entry, bool immutable, bool warn_on_shadow) alloc_except {
-    if(warn_on_shadow){
-        // DO THIS: warn
-    }
+    if(warn_on_shadow) code_model.error(parse_tree.getSelection(pn), SettingId::WARN_SHADOWING);
     symbol_table.addSymbol(pn, lexical_depth, closure_depth, old_entry, immutable);
     old_entry = symbols.size()-1;
 }

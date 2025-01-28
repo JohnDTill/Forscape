@@ -10,3 +10,4 @@ alg cursedFactorial(n){
 
 curse = cursedFactorial(5)
 print(curse())
+curse⁜^⏴T⏵

@@ -1,6 +1,7 @@
 #ifndef TYPESET_TOOLTIP_H
 #define TYPESET_TOOLTIP_H
 
+#include "semantic_tags.h"
 #include <QWidget>
 
 class QTimer;
@@ -37,7 +38,8 @@ private:
         const QPoint& pos,
         const std::string& text,
         QWidget* w,
-        const QRect& rect);
+        const QRect& rect,
+        SemanticType sem_type);
 
 public:
     static void init();
@@ -52,7 +54,8 @@ public:
         const QPoint& pos,
         const std::string& text,
         QWidget* w,
-        const QRect& rect);
+        const QRect& rect,
+        SemanticType sem_type = SEM_ERROR);
 
 protected:
     virtual void keyPressEvent(QKeyEvent* event) override;

@@ -454,6 +454,10 @@ const std::vector<Error>& Module::getErrors() const noexcept {
     return errors;
 }
 
+const std::vector<Error> &Module::getWarnings() const noexcept {
+    return warnings;
+}
+
 const Symbol& Module::fileSymbol() const noexcept {
     return symbol_lexical_resolver.symbol_table.file_entry;
 }
@@ -679,6 +683,25 @@ void Module::error(const Typeset::Selection& sel, Code::ErrorCode code) {
 
 void Module::error(const Typeset::Marker& marker, Code::ErrorCode code) {
     error(Typeset::Selection(marker, marker), code);
+}
+
+void Module::error(const Typeset::Selection& sel, SettingId setting_id) {
+    const WarningLevel level = settings.warningLevel(setting_id);
+
+    // DO THIS: make the mapping part of the enum
+    Code::ErrorCode error_code;
+    switch(setting_id){
+        case SettingId::WARN_TRANSPOSE_T: error_code = Code::TRANSPOSE_T; break;
+        case SettingId::WARN_SHADOWING: error_code = Code::SHADOWING_VAR; break;
+        case SettingId::WARN_IMPLICIT_SYM_DECL: error_code = Code::BAD_READ; break;
+        default: assert(false);
+    }
+
+    switch(level){
+        case ERROR: errors.push_back(Error(sel, error_code)); break;
+        case WARN: warnings.push_back(Error(sel, error_code)); break;
+        default: break;
+    }
 }
 
 void Module::registerCommaSeparatedNumber(const Typeset::Selection& sel) {

@@ -132,7 +132,6 @@ private:
     bool defineLocalScope(ParseNode pn, bool immutable = true, bool warn_on_shadow = true) alloc_except;
     bool declared(ParseNode pn) const noexcept;
     size_t symIndex(ParseNode pn) const noexcept;
-    Code::Settings& settings() const noexcept;
     void error(ParseNode pn, Code::ErrorCode code) alloc_except;
     void error(const Typeset::Selection& selection, Code::ErrorCode code) alloc_except;
 };

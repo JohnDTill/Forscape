@@ -45,6 +45,7 @@ private:
 
     // Errors
     std::vector<Error> errors;
+    std::vector<Error> warnings;
 
 public:
     Module(Typeset::Model& source_file_document, Project& project) noexcept;
@@ -78,6 +79,7 @@ public:
     void getAutocompletePaths(std::vector<std::string>& candidate_pool, Typeset::Selection search_phrase);
     size_t getNumSpacesForNewline(const Typeset::Marker& marker) const noexcept;
     const std::vector<Error>& getErrors() const noexcept;
+    const std::vector<Error>& getWarnings() const noexcept;
     const Symbol& fileSymbol() const noexcept;
 
 private:
@@ -128,6 +130,7 @@ private:
     // Report an error
     void error(const Typeset::Selection& sel, Code::ErrorCode code);
     void error(const Typeset::Marker& marker, Code::ErrorCode code);
+    void error(const Typeset::Selection& sel, SettingId setting_id);
 
     // Register a comma separated number
     void registerCommaSeparatedNumber(const Typeset::Selection& sel);
