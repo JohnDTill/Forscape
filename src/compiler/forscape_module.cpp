@@ -87,6 +87,69 @@ void Module::resolveTooltip(QPoint pt, size_t index, Typeset::Editor* w) {
                 resolveTooltipSymbol(pt, index, w, bounds);
                 return;
 
+            case TokenTypes::CAP:
+            case TokenTypes::CONJUNCTION:
+            case TokenTypes::CUP:
+            case TokenTypes::DISJUNCTION:
+            case TokenTypes::EQUALS:
+            case TokenTypes::GREATER:
+            case TokenTypes::GREATEREQUAL:
+            case TokenTypes::LESS:
+            case TokenTypes::LESSEQUAL:
+            case TokenTypes::MULTIPLY:
+            case TokenTypes::PLUS:{
+                ParseNode pn = token.pn;
+                if(pn == NONE) return;
+                w->hovered_words.push_back(parser.parse_tree.getSelection(pn));
+                // EVENTUALLY: do something better here to show the parse node
+                w->hovered_words.push_back(token.sel);
+                for(size_t i = token.flag; i != index; i = tokens[i].flag)
+                    w->hovered_words.push_back(tokens[i].sel);
+
+                // EVENTUALLY: get the value
+                Typeset::Tooltip::showText(pt, "N-ary Op", w, bounds);
+                w->update();
+
+                return;
+            }
+
+            case TokenTypes::APPROX:
+            case TokenTypes::CARET:
+            case TokenTypes::DIVIDE:
+            case TokenTypes::MEMBER:
+            case TokenTypes::MINUS:
+            case TokenTypes::NOTAPPROX:
+            case TokenTypes::NOTEQUAL:
+            case TokenTypes::NOTIN:
+            case TokenTypes::PERCENT:{
+                ParseNode pn = token.pn;
+                if(pn == NONE) return;
+                w->hovered_words.push_back(parser.parse_tree.getSelection(pn));
+                // EVENTUALLY: do something better here to show the parse node
+                w->hovered_words.push_back(token.sel);
+
+                // EVENTUALLY: get the value
+                Typeset::Tooltip::showText(pt, "Binary Op", w, bounds);
+                w->update();
+
+                return;
+            }
+
+            case TokenTypes::EXCLAM:
+            case TokenTypes::DOUBLEBAR:{
+                ParseNode pn = token.pn;
+                if(pn == NONE) return;
+                w->hovered_words.push_back(parser.parse_tree.getSelection(pn));
+                // EVENTUALLY: do something better here to show the parse node
+                w->hovered_words.push_back(token.sel);
+
+                // EVENTUALLY: get the value
+                Typeset::Tooltip::showText(pt, "Unary Op", w, bounds);
+                w->update();
+
+                return;
+            }
+
             case TokenTypes::EMPTYSET:
                 Typeset::Tooltip::showText(
                     pt, "∅ ≔ {}", w, bounds,
@@ -471,6 +534,7 @@ void Module::populateGroupings(
             break;
 
         case TokenTypes::BAR:
+        case TokenTypes::DOUBLEBAR:
             if(token.flag == NONE || cursor_is_left != (index < token.flag)) return;
             groupings.push_back(token.sel);
             groupings.push_back(tokens[token.flag].sel);

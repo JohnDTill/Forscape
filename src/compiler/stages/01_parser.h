@@ -17,6 +17,7 @@ typedef Module CodeModel;
 class Parser {
 private:
     CodeModel& code_model;
+    std::vector<Token>& tokens;
 
 public:
     Code::ParseTree parse_tree;
@@ -90,6 +91,10 @@ private:
     ParseNode namedLambdaStmt(ParseNode call) alloc_except;
     ParseNode assignment(ParseNode lhs) alloc_except;
     ParseNode expression() alloc_except;
+    template<Code::Op op, TokenTypes::TokenType token_type, ParseNode(Parser::*fn)(void)>
+        ParseNode binary(ParseNode n);
+    template<Code::Op op, TokenTypes::TokenType token_type, ParseNode(Parser::*fn)(void)>
+        ParseNode nary(ParseNode n);
     ParseNode equality(ParseNode lhs) alloc_except;
     ParseNode disjunction() alloc_except;
     ParseNode conjunction() alloc_except;

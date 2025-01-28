@@ -16,7 +16,7 @@ using namespace Code;
 using namespace TokenTypes;
 
 Parser::Parser(CodeModel& code_model) noexcept
-    : code_model(code_model){}
+    : code_model(code_model), tokens(code_model.tokens) {}
 
 void Parser::parse() {
     // Reset
@@ -27,9 +27,9 @@ void Parser::parse() {
     parsing_dims = false;
     loop_depth = 0;
 
-    assert(code_model.tokens.size() >= 2);
-    current = code_model.tokens[0];
-    next = code_model.tokens[1];
+    assert(tokens.size() >= 2);
+    current = tokens[0];
+    next = tokens[1];
     prev = Token();
 
     // Parse
@@ -42,7 +42,7 @@ void Parser::parse() {
         skipNewlines();
     }
 
-    Typeset::Selection c(code_model.tokens.front().sel.left, code_model.tokens.back().sel.right);
+    Typeset::Selection c(tokens.front().sel.left, tokens.back().sel.right);
     parse_tree.root = parse_tree.finishNary(OP_BLOCK, c);
 }
 
@@ -60,7 +60,7 @@ void Parser::advance() noexcept {
     index++;
     prev = current;
     current = next;
-    next = code_model.tokens[index+1];
+    next = tokens[index+1];
 }
 
 bool Parser::peek(TokenTypes::TokenType type) const noexcept {
@@ -146,12 +146,12 @@ void Parser::recover() noexcept {
     TokenType type;
     do {
         index++;
-        type = code_model.tokens[index].type;
+        type = tokens[index].type;
     } while(type != NEWLINE && type != COMMENT && type != ENDOFFILE);
 
-    prev = code_model.tokens[index-1];
-    current = code_model.tokens[index];
-    next = code_model.tokens[index+1];
+    prev = tokens[index-1];
+    current = tokens[index];
+    next = tokens[index+1];
 
     error_pending = NONE;
 }
@@ -189,11 +189,11 @@ ParseNode Parser::leadingComment() {
     size_t start = end;
     while(start != 0){
         start--;
-        if(code_model.tokens[start].type == COMMENT) continue;
+        if(tokens[start].type == COMMENT) continue;
         start++;
         break;
     }
-    const Typeset::Marker comment_start = code_model.tokens[start].sel.left;
+    const Typeset::Marker comment_start = tokens[start].sel.left;
 
     return parse_tree.addTerminal(OP_COMMENT, Typeset::Selection(comment_start, comment_end));
 }
@@ -250,8 +250,8 @@ ParseNode Parser::ifStatement() alloc_except {
     CONSUME(RIGHTPAREN);
 
     // Link grouping
-    code_model.tokens[open_index].flag = index-1;
-    code_model.tokens[index-1].flag = open_index;
+    tokens[open_index].flag = index-1;
+    tokens[index-1].flag = open_index;
 
     ParseNode body = blockStatement();
     if(match(ELSE)){
@@ -277,8 +277,8 @@ ParseNode Parser::whileStatement() alloc_except {
     CONSUME(RIGHTPAREN);
 
     // Link grouping
-    code_model.tokens[open_index].flag = index-1;
-    code_model.tokens[index-1].flag = open_index;
+    tokens[open_index].flag = index-1;
+    tokens[index-1].flag = open_index;
 
     loop_depth++;
     ParseNode body = blockStatement();
@@ -310,8 +310,8 @@ ParseNode Parser::forStatement() alloc_except {
     CONSUME(RIGHTPAREN);
 
     // Link grouping
-    code_model.tokens[open_index].flag = index-1;
-    code_model.tokens[index-1].flag = open_index;
+    tokens[open_index].flag = index-1;
+    tokens[index-1].flag = open_index;
 
     loop_depth++;
     ParseNode body = blockStatement();
@@ -331,8 +331,8 @@ ParseNode Parser::rangedFor(Typeset::Marker stmt_left, size_t open_index, ParseN
     CONSUME(RIGHTPAREN);
 
     // Link grouping
-    code_model.tokens[open_index].flag = index-1;
-    code_model.tokens[index-1].flag = open_index;
+    tokens[open_index].flag = index-1;
+    tokens[index-1].flag = open_index;
 
     loop_depth++;
     ParseNode body = blockStatement();
@@ -362,8 +362,8 @@ ParseNode Parser::enumStatement() alloc_except {
 
     if(prev.type == RIGHTBRACKET){
         // Link grouping
-        code_model.tokens[open_index].flag = index-1;
-        code_model.tokens[index-1].flag = open_index;
+        tokens[open_index].flag = index-1;
+        tokens[index-1].flag = open_index;
     }
 
     Typeset::Marker end = rMarkPrev();
@@ -399,8 +399,8 @@ ParseNode Parser::switchStatement() alloc_except {
     CONSUME(RIGHTPAREN);
 
     // Link grouping
-    code_model.tokens[open_index].flag = index-1;
-    code_model.tokens[index-1].flag = open_index;
+    tokens[open_index].flag = index-1;
+    tokens[index-1].flag = open_index;
 
     open_index = index;
     CONSUME(LEFTBRACKET);
@@ -454,8 +454,8 @@ ParseNode Parser::switchStatement() alloc_except {
 
     if(prev.type == RIGHTBRACKET){
         // Link grouping
-        code_model.tokens[open_index].flag = index-1;
-        code_model.tokens[index-1].flag = open_index;
+        tokens[open_index].flag = index-1;
+        tokens[index-1].flag = open_index;
     }
 
     cond_r = rMarkPrev();
@@ -485,8 +485,8 @@ ParseNode Parser::printStatement() alloc_except {
     CONSUME(RIGHTPAREN);
 
     // Link grouping
-    code_model.tokens[open_index].flag = index-1;
-    code_model.tokens[index-1].flag = open_index;
+    tokens[open_index].flag = index-1;
+    tokens[index-1].flag = open_index;
 
     return parse_tree.finishNary(OP_PRINT, sel);
 }
@@ -503,8 +503,8 @@ ParseNode Parser::assertStatement() alloc_except {
     CONSUME(RIGHTPAREN);
 
     // Link grouping
-    code_model.tokens[open_index].flag = index-1;
-    code_model.tokens[index-1].flag = open_index;
+    tokens[open_index].flag = index-1;
+    tokens[index-1].flag = open_index;
 
     return parse_tree.addUnary(OP_ASSERT, sel, e);
 }
@@ -530,8 +530,8 @@ ParseNode Parser::blockStatement() alloc_except {
 
     if(prev.type == RIGHTBRACKET){
         // Link grouping
-        code_model.tokens[open_index].flag = index-1;
-        code_model.tokens[index-1].flag = open_index;
+        tokens[open_index].flag = index-1;
+        tokens[index-1].flag = open_index;
     }
 
     Typeset::Selection sel(left, rMarkPrev());
@@ -552,8 +552,8 @@ ParseNode Parser::lexicalScopeStatement() alloc_except {
 
     if(prev.type == RIGHTBRACKET){
         // Link grouping
-        code_model.tokens[open_index].flag = index-1;
-        code_model.tokens[index-1].flag = open_index;
+        tokens[open_index].flag = index-1;
+        tokens[index-1].flag = open_index;
     }
 
     Typeset::Selection sel(left, rMarkPrev());
@@ -616,8 +616,8 @@ ParseNode Parser::plotStatement() alloc_except {
     Typeset::Selection sel(m, r);
 
     // Link grouping
-    code_model.tokens[open_index].flag = index-1;
-    code_model.tokens[index-1].flag = open_index;
+    tokens[open_index].flag = index-1;
+    tokens[index-1].flag = open_index;
 
     return parse_tree.addNode<5>(OP_PLOT, sel, {title, x_label, x, y_label, y});
 }
@@ -628,11 +628,11 @@ ParseNode Parser::importStatement() alloc_except {
     advance();
 
     ParseNode file = filename();
-    code_model.tokens[index-1].pn = file;
+    tokens[index-1].pn = file;
     ParseNode alias = match(AS) ? isolatedIdentifier() : NONE;
     ParseNode import_stmt = parse_tree.addUnary(OP_IMPORT, Typeset::Selection(left, rMarkPrev()), file);
     parse_tree.setFlag(import_stmt, alias);
-    code_model.tokens[import_index].pn = import_stmt;
+    tokens[import_index].pn = import_stmt;
 
     return import_stmt;
 }
@@ -674,7 +674,7 @@ ParseNode Parser::fromStatement() alloc_except {
     };
 
     ParseNode from_import = parse_tree.finishNary(OP_FROM_IMPORT, Typeset::Selection(left, rMarkPrev()));
-    for(size_t index : token_indices_to_connect) code_model.tokens[index].pn = from_import;
+    for(size_t index : token_indices_to_connect) tokens[index].pn = from_import;
 
     return from_import;
 }
@@ -682,7 +682,7 @@ ParseNode Parser::fromStatement() alloc_except {
 ParseNode Parser::filename() alloc_except {
     if(!peek(FILEPATH)) return error(EXPECTED_FILEPATH);
     ParseNode file = terminalAndAdvance(OP_FILE_REF);
-    parse_tree.setFlag(file, code_model.tokens[index-1].flag);  // Parse node flag set to Module*
+    parse_tree.setFlag(file, tokens[index-1].flag);  // Parse node flag set to Module*
 
     return file;
 }
@@ -748,8 +748,8 @@ ParseNode Parser::classStatement() alloc_except {
 
     if(prev.type == RIGHTBRACKET){
         // Link grouping
-        code_model.tokens[open_index].flag = index-1;
-        code_model.tokens[index-1].flag = open_index;
+        tokens[open_index].flag = index-1;
+        tokens[index-1].flag = open_index;
     }
 
     Typeset::Selection sel(bracket_left, rMarkPrev());
@@ -845,55 +845,78 @@ ParseNode Parser::expression() alloc_except {
     return addition();
 }
 
-ParseNode Parser::equality(ParseNode lhs) alloc_except {
+template<Code::Op op, TokenTypes::TokenType token_type, ParseNode(Parser::*fn)(void)>
+ParseNode Parser::binary(ParseNode lhs) {
+    assert(peek(token_type));
+    const size_t token_index = index;
+    advance();
+    const ParseNode rhs = (this->*fn)();
+
+    ParseNode pn = parse_tree.addNode(op, std::array{lhs, rhs});
+    tokens[token_index].pn = pn;
+    tokens[token_index].flag = token_index;
+
+    return pn;
+}
+
+template<Code::Op op, TokenTypes::TokenType token_type, ParseNode(Parser::*fn)(void)>
+ParseNode Parser::nary(ParseNode n) {
     parse_tree.prepareNary();
-    parse_tree.addNaryChild(lhs);
+    parse_tree.addNaryChild(n);
+
+    const size_t first_token_index = index;
+    size_t last_token_index = NONE;
 
     do {
+        assert(peek(token_type));
+        tokens[index].flag = last_token_index;
+        last_token_index = index;
         advance();
-        parse_tree.addNaryChild(expression());
-    } while(peek(EQUALS));
+        parse_tree.addNaryChild((this->*fn)());
+    } while(peek(token_type));
 
-    ParseNode pn = parse_tree.finishNary(OP_EQUAL);
+    ParseNode pn = parse_tree.finishNary(op);
+
+    tokens[first_token_index].flag = last_token_index;
+    tokens[first_token_index].pn = pn;
+    for(size_t i = last_token_index; i != first_token_index; i = tokens[i].flag)
+        tokens[i].pn = pn;
+
+    return pn;
+}
+
+ParseNode Parser::equality(ParseNode lhs) alloc_except {
+    ParseNode pn = nary<OP_EQUAL, EQUALS, &Parser::expression>(lhs);
     if(match(COMMENT)) comment = parse_tree.addTerminal(OP_COMMENT, selectionPrev());
     parse_tree.setFlag(lhs, comment);
+
     return pn;
 }
 
 ParseNode Parser::disjunction() alloc_except {
     ParseNode n = conjunction();
-
-    for(;;){
-        switch (currentType()) {
-            case DISJUNCTION: advance(); n = parse_tree.addNode<2>(OP_LOGICAL_OR, {n, conjunction()}); break;
-            default: return n;
-        }
-    }
+    if(peek(DISJUNCTION)) n = nary<OP_LOGICAL_OR, DISJUNCTION, &Parser::conjunction>(n);
+    return n;
 }
 
 ParseNode Parser::conjunction() alloc_except {
     ParseNode n = comparison();
-
-    for(;;){
-        switch (currentType()) {
-            case CONJUNCTION: advance(); n = parse_tree.addNode<2>(OP_LOGICAL_AND, {n, comparison()}); break;
-            default: return n;
-        }
-    }
+    if(peek(CONJUNCTION)) n = nary<OP_LOGICAL_AND, CONJUNCTION, &Parser::comparison>(n);
+    return n;
 }
 
 ParseNode Parser::comparison() alloc_except {
     ParseNode n = addition();
 
     switch (currentType()) {
-        case EQUALS: advance(); return parse_tree.addNode<2>(OP_EQUAL, {n, addition()});
-        case NOTEQUAL: advance(); return parse_tree.addNode<2>(OP_NOT_EQUAL, {n, addition()});
-        case APPROX: advance(); return parse_tree.addNode<2>(OP_APPROX, {n, addition()});
-        case NOTAPPROX: advance(); return parse_tree.addNode<2>(OP_NOT_APPROX, {n, addition()});
-        case MEMBER: advance(); return parse_tree.addNode<2>(OP_IN, {n, addition()});
-        case NOTIN: advance(); return parse_tree.addNode<2>(OP_NOT_MEMBER, {n, addition()});
-        case SUBSET: advance(); return parse_tree.addNode<2>(OP_SUBSET, {n, addition()});
-        case SUBSETEQ: advance(); return parse_tree.addNode<2>(OP_SUBSET_EQ, {n, addition()});
+        case EQUALS: return binary<OP_EQUAL, EQUALS, &Parser::addition>(n);
+        case NOTEQUAL: return binary<OP_NOT_EQUAL, NOTEQUAL, &Parser::addition>(n);
+        case APPROX: return binary<OP_APPROX, APPROX, &Parser::addition>(n);
+        case NOTAPPROX: return binary<OP_NOT_APPROX, NOTAPPROX, &Parser::addition>(n);
+        case MEMBER: return binary<OP_IN, MEMBER, &Parser::addition>(n);
+        case NOTIN: return binary<OP_NOT_MEMBER, NOTIN, &Parser::addition>(n);
+        case SUBSET: return binary<OP_SUBSET, SUBSET, &Parser::addition>(n);
+        case SUBSETEQ: return binary<OP_SUBSET_EQ, SUBSETEQ, &Parser::addition>(n);
         case LESS: return less(n, 0);
         case LESSEQUAL: return less(n, 1);
         case GREATER: return greater(n, 0);
@@ -903,6 +926,9 @@ ParseNode Parser::comparison() alloc_except {
 }
 
 ParseNode Parser::less(ParseNode first, size_t flag) alloc_except {
+    const size_t first_token_index = index;
+    size_t last_token_index = first_token_index;
+
     advance();
 
     parse_tree.prepareNary();
@@ -911,22 +937,32 @@ ParseNode Parser::less(ParseNode first, size_t flag) alloc_except {
     size_t comparisons = 1;
 
     for(;;){
-        if(match(LESSEQUAL)){
-            flag |= (size_t(1) << comparisons);
-        }else if(!match(LESS)){
-            ParseNode pn = parse_tree.finishNary(OP_LESS);
-            parse_tree.setFlag(pn, flag);
-            return pn;
-        }
+        if(match(LESSEQUAL)) flag |= (size_t(1) << comparisons);
+        else if(!match(LESS)) break;
+
+        tokens[index-1].flag = last_token_index;
+        last_token_index = index-1;
 
         comparisons++;
         assert(comparisons < sizeof(size_t)*8); //EVENTUALLY: report an error to the user
 
         parse_tree.addNaryChild(addition());
     }
+
+    ParseNode pn = parse_tree.finishNary(OP_LESS);
+    parse_tree.setFlag(pn, flag);
+    tokens[first_token_index].flag = last_token_index;
+    tokens[first_token_index].pn = pn;
+    for(size_t i = last_token_index; i != first_token_index; i = tokens[i].flag)
+        tokens[i].pn = pn;
+
+    return pn;
 }
 
 ParseNode Parser::greater(ParseNode first, size_t flag) alloc_except {
+    const size_t first_token_index = index;
+    size_t last_token_index = first_token_index;
+
     advance();
     parse_tree.prepareNary();
     parse_tree.addNaryChild(first);
@@ -934,19 +970,25 @@ ParseNode Parser::greater(ParseNode first, size_t flag) alloc_except {
     size_t comparisons = 1;
 
     for(;;){
-        if(match(GREATEREQUAL)){
-            flag |= (size_t(1) << comparisons);
-        }else if(!match(GREATER)){
-            ParseNode pn = parse_tree.finishNary(OP_GREATER);
-            parse_tree.setFlag(pn, flag);
-            return pn;
-        }
+        if(match(GREATEREQUAL)) flag |= (size_t(1) << comparisons);
+        else if(!match(GREATER)) break;
+
+        tokens[index-1].flag = last_token_index;
+        last_token_index = index-1;
 
         comparisons++;
         assert(comparisons < sizeof(size_t)*8); //EVENTUALLY: report an error to the user
 
         parse_tree.addNaryChild(addition());
     }
+
+    ParseNode pn = parse_tree.finishNary(OP_GREATER);
+    parse_tree.setFlag(pn, flag);
+    tokens[first_token_index].flag = last_token_index;
+    tokens[first_token_index].pn = pn;
+    for(size_t i = last_token_index; i != first_token_index; i = tokens[i].flag)
+        tokens[i].pn = pn;
+    return pn;
 }
 
 ParseNode Parser::addition() alloc_except {
@@ -954,10 +996,10 @@ ParseNode Parser::addition() alloc_except {
 
     for(;;){
         switch (currentType()) {
-            case PLUS: advance(); n = parse_tree.addNode<2>(OP_ADDITION, {n, multiplication()}); break;
-            case MINUS: advance(); n = parse_tree.addNode<2>(OP_SUBTRACTION, {n, multiplication()}); break;
-            case CUP: advance(); n = parse_tree.addNode<2>(OP_UNION, {n, multiplication()}); break;
-            case CAP: advance(); n = parse_tree.addNode<2>(OP_INTERSECTION, {n, multiplication()}); break;
+            case PLUS: n = nary<OP_ADDITION, PLUS, &Parser::multiplication>(n); break;
+            case MINUS: n = binary<OP_SUBTRACTION, MINUS, &Parser::multiplication>(n); break;
+            case CUP: n = nary<OP_UNION, CUP, &Parser::multiplication>(n); break;
+            case CAP: n = nary<OP_INTERSECTION, CAP, &Parser::multiplication>(n); break;
             default: return n;
         }
     }
@@ -968,13 +1010,13 @@ ParseNode Parser::multiplication() alloc_except {
 
     for(;;){
         switch (currentType()) {
-            case MULTIPLY: advance(); n = parse_tree.addNode<2>(OP_MULTIPLICATION, {n, leftUnary()}); break;
-            case DIVIDE: advance(); n = parse_tree.addNode<2>(OP_DIVIDE, {n, leftUnary()}); break;
-            case FORWARDSLASH: advance(); n = parse_tree.addNode<2>(OP_FORWARDSLASH, {n, leftUnary()}); break;
-            case BACKSLASH: advance(); n = parse_tree.addNode<2>(OP_BACKSLASH, {n, leftUnary()}); break;
-            case TIMES: if(parsing_dims) return n; advance(); n = parse_tree.addNode<2>(OP_CROSS, {n, leftUnary()}); break;
-            case DOTPRODUCT: advance(); n = parse_tree.addNode<2>(OP_DOT, {n, leftUnary()}); break;
-            case PERCENT: advance(); n = parse_tree.addNode<2>(OP_MODULUS, {n, leftUnary()}); break;
+            case MULTIPLY: n = nary<OP_MULTIPLICATION, MULTIPLY, &Parser::leftUnary>(n); break;
+            case DIVIDE: n = binary<OP_DIVIDE, DIVIDE, &Parser::leftUnary>(n); break;
+            case FORWARDSLASH: n = binary<OP_FORWARDSLASH, FORWARDSLASH, &Parser::leftUnary>(n); break;
+            case BACKSLASH: n = binary<OP_BACKSLASH, BACKSLASH, &Parser::leftUnary>(n); break;
+            case TIMES: if(parsing_dims) return n; else n = nary<OP_CROSS, TIMES, &Parser::leftUnary>(n); break;
+            case DOTPRODUCT: n = nary<OP_DOT, DOTPRODUCT, &Parser::leftUnary>(n); break;
+            case PERCENT: n = binary<OP_MODULUS, PERCENT, &Parser::leftUnary>(n); break;
             case OUTERPRODUCT: advance(); n = parse_tree.addNode<2>(OP_OUTER_PRODUCT, {n, leftUnary()}); break;
             case ODOT: advance(); n = parse_tree.addNode<2>(OP_ODOT, {n, leftUnary()}); break;
             case OCIRC: advance(); n = parse_tree.addNode<2>(OP_COMPOSITION, {n, leftUnary()}); break;
@@ -987,18 +1029,27 @@ ParseNode Parser::leftUnary() alloc_except {
     switch (currentType()) {
         case MINUS:{
             Typeset::Marker m = lMark();
+            const size_t token_index = index;
             advance();
-            return parse_tree.addLeftUnary(OP_UNARY_MINUS, m, implicitMult());
+            ParseNode pn = parse_tree.addLeftUnary(OP_UNARY_MINUS, m, implicitMult());
+            tokens[token_index].pn = pn;
+            return pn;
         }
         case NOT:{
             Typeset::Marker m = lMark();
+            const size_t token_index = index;
             advance();
-            return parse_tree.addLeftUnary(OP_LOGICAL_NOT, m, implicitMult());
+            ParseNode pn = parse_tree.addLeftUnary(OP_LOGICAL_NOT, m, implicitMult());
+            tokens[token_index].pn = pn;
+            return pn;
         }
         case POUND:{
             Typeset::Marker m = lMark();
+            const size_t token_index = index;
             advance();
-            return parse_tree.addLeftUnary(OP_CARDINALITY, m, implicitMult());
+            ParseNode pn = parse_tree.addLeftUnary(OP_CARDINALITY, m, implicitMult());
+            tokens[token_index].pn = pn;
+            return pn;
         }
         case NABLA:{
             Typeset::Marker m = lMark();
@@ -1067,8 +1118,8 @@ ParseNode Parser::call_or_mult(ParseNode n) alloc_except {
         const Typeset::Marker right = rMarkPrev();
 
         // Link grouping
-        code_model.tokens[open_index].flag = index-1;
-        code_model.tokens[index-1].flag = open_index;
+        tokens[open_index].flag = index-1;
+        tokens[index-1].flag = open_index;
 
         return parse_tree.addRightUnary(OP_CALL, right, n);
     }
@@ -1078,8 +1129,8 @@ ParseNode Parser::call_or_mult(ParseNode n) alloc_except {
         const Typeset::Marker right = rMarkPrev();
 
         // Link grouping
-        code_model.tokens[open_index].flag = index-1;
-        code_model.tokens[index-1].flag = open_index;
+        tokens[open_index].flag = index-1;
+        tokens[index-1].flag = open_index;
 
         ParseNode post_high_prec = rightUnary(parenthetical);
         Op op = (post_high_prec == parenthetical) ? OP_CALL : OP_AMBIGUOUS_PARENTHETICAL;
@@ -1099,8 +1150,8 @@ ParseNode Parser::call_or_mult(ParseNode n) alloc_except {
 
     if(prev.type == RIGHTPAREN){
         // Link grouping
-        code_model.tokens[open_index].flag = index-1;
-        code_model.tokens[index-1].flag = open_index;
+        tokens[open_index].flag = index-1;
+        tokens[index-1].flag = open_index;
     }
 
     //EVENTUALLY:
@@ -1121,15 +1172,12 @@ ParseNode Parser::rightUnary(ParseNode n) alloc_except {
         switch (currentType()) {
             case EXCLAM:{
                 Typeset::Marker m = rMark();
-                advance();
                 ParseNode pn = parse_tree.addRightUnary(OP_FACTORIAL, m, n);
-                return pn;
-            }
-            case CARET:{
+                tokens[index].pn = pn;
                 advance();
-                ParseNode pn = parse_tree.addNode<2>(OP_POWER, {n, implicitMult()});
                 return pn;
             }
+            case CARET: return binary<OP_POWER, CARET, &Parser::implicitMult>(n);
             case TOKEN_SUPERSCRIPT: n = superscript(n, parse_tree.getLeft(n)); break;
             case TOKEN_SUBSCRIPT: n = subscript(n, rMark()); break;
             case TOKEN_DUALSCRIPT: n = dualscript(n); break;
@@ -1146,7 +1194,7 @@ ParseNode Parser::rightUnary(ParseNode n) alloc_except {
                     parse_tree.setFlag(field, 0);
                     n = parse_tree.addNode<2>(OP_SCOPE_ACCESS, {n, field});
                 }
-                code_model.tokens[dot_index].pn = n;
+                tokens[dot_index].pn = n;
                 break;
             }
             default: return n;
@@ -1280,8 +1328,8 @@ ParseNode Parser::braceGrouping() alloc_except {
         advance();
 
         // Link grouping
-        code_model.tokens[open_index].flag = index-1;
-        code_model.tokens[index-1].flag = open_index;
+        tokens[open_index].flag = index-1;
+        tokens[index-1].flag = open_index;
 
         return parse_tree.addTerminal(OP_LIST, sel);
     }
@@ -1294,8 +1342,8 @@ ParseNode Parser::braceGrouping() alloc_except {
         advance();
 
         // Link grouping
-        code_model.tokens[open_index].flag = index-1;
-        code_model.tokens[index-1].flag = open_index;
+        tokens[open_index].flag = index-1;
+        tokens[index-1].flag = open_index;
 
         return parse_tree.addUnary(OP_GROUP_BRACKET, sel, nested);
     }
@@ -1316,8 +1364,8 @@ ParseNode Parser::braceGrouping() alloc_except {
         CONSUME(RIGHTBRACE);
 
         // Link grouping
-        code_model.tokens[open_index].flag = index-1;
-        code_model.tokens[index-1].flag = open_index;
+        tokens[open_index].flag = index-1;
+        tokens[index-1].flag = open_index;
 
         return parse_tree.finishNary(OP_LIST, sel);
     }else{
@@ -1329,8 +1377,8 @@ ParseNode Parser::braceGrouping() alloc_except {
         else CONSUME(RIGHTBRACE);
 
         // Link grouping
-        code_model.tokens[open_index].flag = index-1;
-        code_model.tokens[index-1].flag = open_index;
+        tokens[open_index].flag = index-1;
+        tokens[index-1].flag = open_index;
 
         Typeset::Selection sel(left, right);
 
@@ -1350,8 +1398,8 @@ ParseNode Parser::parenGrouping() alloc_except {
         advance();
 
         // Link grouping
-        code_model.tokens[open_index].flag = index-1;
-        code_model.tokens[index-1].flag = open_index;
+        tokens[open_index].flag = index-1;
+        tokens[index-1].flag = open_index;
 
         return peek(MAPSTO) ?
                 lambda(parse_tree.addUnary(OP_LIST, sel, nested)) :
@@ -1368,8 +1416,8 @@ ParseNode Parser::parenGrouping() alloc_except {
 
         if(match(RIGHTBRACE)){
             // Link grouping
-            code_model.tokens[open_index].flag = index-1;
-            code_model.tokens[index-1].flag = open_index;
+            tokens[open_index].flag = index-1;
+            tokens[index-1].flag = open_index;
 
             Typeset::Selection sel(left, rMarkPrev());
             ParseNode list = parse_tree.finishNary(OP_INTERVAL_OPEN_CLOSE, sel);
@@ -1380,8 +1428,8 @@ ParseNode Parser::parenGrouping() alloc_except {
 
     if(prev.type == RIGHTPAREN){
         // Link grouping
-        code_model.tokens[open_index].flag = index-1;
-        code_model.tokens[index-1].flag = open_index;
+        tokens[open_index].flag = index-1;
+        tokens[index-1].flag = open_index;
     }
 
     if(noErrors()) advance();
@@ -1400,8 +1448,8 @@ ParseNode Parser::paramList() alloc_except {
         advance();
 
         // Link grouping
-        code_model.tokens[open_index].flag = index-1;
-        code_model.tokens[index-1].flag = open_index;
+        tokens[open_index].flag = index-1;
+        tokens[index-1].flag = open_index;
 
         return parse_tree.addTerminal(OP_LIST, sel);
     }
@@ -1433,8 +1481,8 @@ ParseNode Parser::paramList() alloc_except {
     CONSUME(RIGHTPAREN);
 
     // Link grouping
-    code_model.tokens[open_index].flag = index-1;
-    code_model.tokens[index-1].flag = open_index;
+    tokens[open_index].flag = index-1;
+    tokens[index-1].flag = open_index;
 
     return parse_tree.finishNary(OP_LIST, sel);
 }
@@ -1453,8 +1501,8 @@ ParseNode Parser::captureList() alloc_except {
     CONSUME(RIGHTBRACE);
 
     // Link grouping
-    code_model.tokens[open_index].flag = index-1;
-    code_model.tokens[index-1].flag = open_index;
+    tokens[open_index].flag = index-1;
+    tokens[index-1].flag = open_index;
 
     return parse_tree.finishNary(OP_LIST, sel);
 }
@@ -1467,8 +1515,8 @@ ParseNode Parser::grouping(size_t type, TokenType close) alloc_except {
     Typeset::Selection sel(left, rMark());
     if(match(close)){
         // Link grouping
-        code_model.tokens[open_index].flag = index-1;
-        code_model.tokens[index-1].flag = open_index;
+        tokens[open_index].flag = index-1;
+        tokens[index-1].flag = open_index;
 
         return parse_tree.addUnary(type, sel, nested);
     }else{
@@ -1483,8 +1531,8 @@ ParseNode Parser::set() alloc_except {
     if(match(RIGHTBRACKET)){
         Typeset::Selection sel(left, rMarkPrev());
         // Link grouping
-        code_model.tokens[open_index].flag = index-1;
-        code_model.tokens[index-1].flag = open_index;
+        tokens[open_index].flag = index-1;
+        tokens[index-1].flag = open_index;
 
         return parse_tree.addTerminal(OP_EMPTY_SET, sel);
     }
@@ -1498,8 +1546,8 @@ ParseNode Parser::set() alloc_except {
 
         // Link grouping
         // DO THIS: include the separator?
-        code_model.tokens[open_index].flag = index-1;
-        code_model.tokens[index-1].flag = open_index;
+        tokens[open_index].flag = index-1;
+        tokens[index-1].flag = open_index;
 
         Typeset::Selection sel(left, rMarkPrev());
         return parse_tree.addNode<2>(OP_SET_BUILDER, sel, {first_element, predicate});
@@ -1516,8 +1564,8 @@ ParseNode Parser::set() alloc_except {
         if(prev.type == RIGHTBRACKET){
             // Link grouping
             // DO THIS: include the separator?
-            code_model.tokens[open_index].flag = index-1;
-            code_model.tokens[index-1].flag = open_index;
+            tokens[open_index].flag = index-1;
+            tokens[index-1].flag = open_index;
         }
 
         Typeset::Selection sel(left, rMarkPrev());
@@ -1596,8 +1644,8 @@ Forscape::ParseNode Forscape::Parser::integerRange() alloc_except {
     Typeset::Selection sel(left, rMarkPrev());
 
     // Link grouping
-    code_model.tokens[open_index].flag = index-1;
-    code_model.tokens[index-1].flag = open_index;
+    tokens[open_index].flag = index-1;
+    tokens[index-1].flag = open_index;
 
     return parse_tree.addNode<2>(OP_INTERVAL_INTEGER, sel, {start, end});
 }
@@ -1609,35 +1657,44 @@ ParseNode Parser::norm() alloc_except {
     ParseNode nested = expression();
     Typeset::Marker right = rMark();
     Typeset::Selection sel(left, right);
+    const size_t close_index = index;
     CONSUME(DOUBLEBAR);
 
     // Link grouping
-    code_model.tokens[open_index].flag = index-1;
-    code_model.tokens[index-1].flag = open_index;
+    tokens[open_index].flag = close_index;
+    tokens[close_index].flag = open_index;
 
+    ParseNode pn = NONE;
     if(match(TOKEN_SUBSCRIPT)){
         Typeset::Marker right = rMarkPrev();
         Typeset::Selection s(left, right);
         if(match(INFTY)){
             CONSUME(ARGCLOSE);
-            return parse_tree.addUnary(OP_NORM_INFTY, s, nested);
+            pn = parse_tree.addUnary(OP_NORM_INFTY, s, nested);
         }else if(peek(INTEGER) && rMark().index - lMark().index == 1){
             if(lMark().charRight() == 1){
                 advance();
                 CONSUME(ARGCLOSE);
-                return parse_tree.addUnary(OP_NORM_1, s, nested);
+                pn = parse_tree.addUnary(OP_NORM_1, s, nested);
             }else if(lMark().charRight() == 2){
                 advance();
                 CONSUME(ARGCLOSE);
-                return parse_tree.addUnary(OP_NORM, s, nested);
+                pn = parse_tree.addUnary(OP_NORM, s, nested);
             }
         }
-        ParseNode e = expression();
-        CONSUME(ARGCLOSE);
-        return parse_tree.addNode<2>(OP_NORM_p, s, {nested, e});
+
+        if(pn == NONE){
+            ParseNode e = expression();
+            CONSUME(ARGCLOSE);
+            pn = parse_tree.addNode<2>(OP_NORM_p, s, {nested, e});
+        }
     }else{
-        return parse_tree.addUnary(OP_NORM, sel, nested);
+        pn = parse_tree.addUnary(OP_NORM, sel, nested);
     }
+
+    tokens[open_index].pn = tokens[close_index].pn = pn;
+
+    return pn;
 }
 
 ParseNode Parser::innerProduct() alloc_except {
@@ -1652,8 +1709,8 @@ ParseNode Parser::innerProduct() alloc_except {
 
     // Link grouping
     // DO THIS: should the separator be included?
-    code_model.tokens[open_index].flag = index-1;
-    code_model.tokens[index-1].flag = open_index;
+    tokens[open_index].flag = index-1;
+    tokens[index-1].flag = open_index;
 
     return parse_tree.addNode<2>(OP_INNER_PRODUCT, sel, {lhs, rhs});
 }
@@ -1678,7 +1735,7 @@ ParseNode Parser::integer() alloc_except {
 
 ParseNode Parser::identifier() alloc_except {
     ParseNode id = terminalAndAdvance(OP_IDENTIFIER);
-    code_model.tokens[index-1].pn = id;
+    tokens[index-1].pn = id;
     return identifierFollowOn(id);
 }
 
@@ -1732,7 +1789,7 @@ ParseNode Parser::identifierFollowOn(ParseNode id) alloc_except {
 ParseNode Parser::isolatedIdentifier() alloc_except {
     if(!peek(IDENTIFIER)) return error(UNRECOGNIZED_SYMBOL);
     ParseNode id = terminalAndAdvance(OP_IDENTIFIER);
-    code_model.tokens[index-1].pn = id;
+    tokens[index-1].pn = id;
     switch (currentType()) {
         case TOKEN_SUBSCRIPT:
             advance();
@@ -1962,8 +2019,8 @@ ParseNode Parser::subExpr() alloc_except {
             return parse_tree.getOp(child) == OP_EQUAL ? child : error(EXPECT_RPAREN);
 
         // Link grouping
-        code_model.tokens[open_index].flag = index-1;
-        code_model.tokens[index-1].flag = open_index;
+        tokens[open_index].flag = index-1;
+        tokens[index-1].flag = open_index;
 
         Typeset::Selection sel(left, rMarkPrev());
         first = parse_tree.addUnary(OP_ABS, sel, child);
@@ -2059,8 +2116,8 @@ ParseNode Parser::indefiniteIntegral() alloc_except {
     CONSUME(DOUBLESTRUCK_D);
 
     // Link groupings
-    code_model.tokens[index-1].flag = integral_index;
-    code_model.tokens[integral_index].flag = index-1;
+    tokens[index-1].flag = integral_index;
+    tokens[integral_index].flag = index-1;
 
     ParseNode var = isolatedIdentifier();
     const Typeset::Selection sel(left, rMarkPrev());
@@ -2081,8 +2138,8 @@ ParseNode Parser::definiteIntegral() alloc_except {
     CONSUME(DOUBLESTRUCK_D);
 
     // Link groupings
-    code_model.tokens[index-1].flag = integral_index;
-    code_model.tokens[integral_index].flag = index-1;
+    tokens[index-1].flag = integral_index;
+    tokens[integral_index].flag = index-1;
 
     ParseNode var = isolatedIdentifier();
     const Typeset::Selection sel(left, rMarkPrev());
@@ -2162,20 +2219,24 @@ ParseNode Parser::oneArgRequireParen(Op type) alloc_except {
     CONSUME(RIGHTPAREN);
 
     // Link grouping
-    code_model.tokens[open_index].flag = index-1;
-    code_model.tokens[index-1].flag = open_index;
+    tokens[open_index].flag = index-1;
+    tokens[index-1].flag = open_index;
 
     return parse_tree.addUnary(type, Typeset::Selection(start, rMarkPrev()), child);
 }
 
 ParseNode Parser::oneArg(Op type) alloc_except {
+    const size_t token_index = index;
     advance();
+    ParseNode pn = parse_tree.addUnary(type, arg());
+    tokens[token_index].pn = pn;
 
-    return parse_tree.addUnary(type, arg());
+    return pn;
 }
 
 ParseNode Parser::twoArgs(Op type) alloc_except {
     const Typeset::Marker left = lMark();
+    const size_t token_index = index;
     advance();
     const size_t open_index = index;
     CONSUME(LEFTPAREN);
@@ -2186,11 +2247,15 @@ ParseNode Parser::twoArgs(Op type) alloc_except {
     CONSUME(RIGHTPAREN);
 
     // Link grouping
-    code_model.tokens[open_index].flag = index-1;
-    code_model.tokens[index-1].flag = open_index;
+    tokens[open_index].flag = index-1;
+    tokens[index-1].flag = open_index;
 
     Typeset::Selection c(left, right);
-    return parse_tree.addNode<2>(type, c, {a, b});
+    ParseNode pn = parse_tree.addNode<2>(type, c, {a, b});
+
+    tokens[token_index].pn = tokens[open_index].pn = tokens[index-1].pn = pn;
+
+    return pn;
 }
 
 ParseNode Parser::arg() alloc_except {
