@@ -91,7 +91,7 @@ void Tooltip::singletonShowError(
     if(w == cached_widget && active_rect.contains(w->mapToGlobal(pos))) return;
 
     tooltip->clear();
-    tooltip->appendSerial("Error: " + text, sem_type);
+    tooltip->appendSerial((sem_type == SEM_WARNING ? "Warning: " : "Error: ") + text, sem_type);
 
     tooltip->setFontSize(10.0);
     tooltip->updateModel();

@@ -16,6 +16,8 @@ static const Forscape::Symbol* var_action_symbol;
 
 static QAction* action_fixit_transpose_t = nullptr;
 static const Forscape::Error* error_transpose_t;
+static QAction* action_fixit_leading_decimal = nullptr;
+static const Forscape::Error* error_leading_decimal;
 
 void CodeAction::init() {
     action_go_to_file = new QAction("Go to file");
@@ -43,6 +45,7 @@ void CodeAction::init() {
 
 
     action_fixit_transpose_t = new QAction("Fix: use \\top '⊤' symbol instead of letter 'T'");
+    action_fixit_leading_decimal = new QAction("Fix: prefix decimal number with '0'");
 }
 
 QAction& CodeAction::actionGoToFile() noexcept {
@@ -148,4 +151,17 @@ void CodeAction::setupFixitTransposeT(QMenu& menu, const Forscape::Error& err){
 
 const Forscape::Selection& CodeAction::selectionTransposeT() noexcept {
     return error_transpose_t->sel;
+}
+
+QAction& CodeAction::actionFixitLeadingDecimal() noexcept {
+    return *action_fixit_leading_decimal;
+}
+
+void CodeAction::setupFixitLeadingDecimal(QMenu& menu, const Forscape::Error& err) {
+    error_leading_decimal = &err;
+    menu.addAction(action_fixit_leading_decimal);
+}
+
+const Forscape::Typeset::Marker& CodeAction::markerLeadingDecimal() noexcept {
+    return error_leading_decimal->sel.left;
 }

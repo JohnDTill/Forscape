@@ -10,6 +10,7 @@ Error::Error(const Typeset::Selection& sel, Code::ErrorCode code) noexcept
 void Error::populateContextMenu(QMenu& menu) const{
     switch(code){
         case Code::TRANSPOSE_T: CodeAction::setupFixitTransposeT(menu, *this); break;
+        case Code::LEADING_DECIMAL: CodeAction::setupFixitLeadingDecimal(menu, *this); break;
         default: break;
     }
 }

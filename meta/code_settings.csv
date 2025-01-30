@@ -3,3 +3,4 @@ UNUSED_VARIABLE,Unused Variable,Variable is set but never referenced,WarningLeve
 SHADOWING,Shadowing,Variable name matches one from an outer scope,WarningLevel,NO_WARNING
 TRANSPOSE_T,Transpose ‘T’,Transpose with letter 'T' instead of symbol '⊤',WarningLevel,WARN
 IMPLICIT_SYM_DECL,Implicit Symbol Declaration,Undeclared identifiers are treated as symbolic values,WarningLevel,ERROR
+LEADING_DECIMAL,Leading decimal place,Number has leading decimal place,WarningLevel,WARN

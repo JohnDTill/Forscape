@@ -76,8 +76,8 @@ BINOM_K_EXCEED_N,,Binomial coefficient options must exceed choices
 LIMIT_NOT_SUPPORTED,,Limits are not supported yet
 BAD_RANGED_FOR_VAR,,Ranged-for iterator must be a variable name
 TYPE_NOT_ITERABLE,,Type is not iterable
-COMPLEMENT_C,,The letter ‘c’ is not advised for set complements. Use the complement symbol ‘∁’ to avoid ambiguity.
-TRANSPOSE_T,,The letter ‘T’ is not advised for matrix transpose. Use the transpose symbol ‘⊤’ to avoid ambiguity.
+COMPLEMENT_C,,The letter ‘c’ is not advised for set complements.\nUse the complement symbol ‘∁’ to avoid ambiguity.
+TRANSPOSE_T,,The letter ‘T’ is not advised for matrix transpose.\nUse the transpose symbol ‘⊤’ to avoid ambiguity.
 FILE_NOT_FOUND,y,File not found on compiler search path
 EXPECTED_FILEPATH,,Expected filepath
 FILE_CORRUPTED,,File contains invalid encoding
@@ -92,3 +92,4 @@ UNSUPPORTED_SWITCH_TYPE,,Switch is not supported on this type
 VALUE_NOT_DETERMINED,,Value could not be determined at compile time
 REDUNDANT_CASE,,Case value is already used
 EXPECTED_TOKEN,,
+LEADING_DECIMAL,,Numbers with leading decimal are considered error prone\ndue to being visually subtle.

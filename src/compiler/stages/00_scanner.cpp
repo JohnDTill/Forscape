@@ -112,9 +112,6 @@ void Scanner::checkForScientificNotation(TokenTypes::TokenType type) {
 }
 
 void Scanner::period() noexcept {
-    // Numbers with a leading decimal are not preferred, e.g. ".5" instead of "0.5".
-    // This is handled later with a warning.
-
     const size_t index = controller.active.index;
     controller.selectToNumberEnd();
     const bool moved = (controller.active.index != index);
@@ -124,6 +121,9 @@ void Scanner::period() noexcept {
     }else{
         checkForScientificNotation(DECIMAL);
     }
+
+    // Numbers with a leading decimal are not preferred, e.g. ".5" instead of "0.5".5
+    code_model.error(code_model.tokens.back().sel, WARN_LEADING_DECIMAL);
 }
 
 void Scanner::scanKeywordOrIdentifier() noexcept {

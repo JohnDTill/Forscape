@@ -342,6 +342,8 @@ MainWindow::MainWindow(QWidget* parent)
 
     connect(&CodeAction::actionFixitTransposeT(), SIGNAL(triggered(bool)),
             this, SLOT(onCodeModelFixitTransposeT()));
+    connect(&CodeAction::actionFixitLeadingDecimal(), SIGNAL(triggered(bool)),
+            this, SLOT(onCodeModelFixitLeadingDecimal()));
 
     connect(project, SIGNAL(filenameChange(Forscape::Module&)),
             this, SLOT(onFileNameChange()));
@@ -697,6 +699,13 @@ void MainWindow::onCodeModelFixitTransposeT() {
     Typeset::Controller& controller = editor->getController();
     controller = CodeAction::selectionTransposeT();
     controller.insertText("⊤");
+    editor->fullUpdate();
+}
+
+void MainWindow::onCodeModelFixitLeadingDecimal() {
+    Typeset::Controller& controller = editor->getController();
+    controller = CodeAction::markerLeadingDecimal();
+    controller.insertText("0");
     editor->fullUpdate();
 }
 

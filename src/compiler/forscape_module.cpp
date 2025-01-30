@@ -695,6 +695,7 @@ void Module::error(const Typeset::Selection& sel, SettingId setting_id) {
         case SettingId::WARN_TRANSPOSE_T: error_code = Code::TRANSPOSE_T; break;
         case SettingId::WARN_SHADOWING: error_code = Code::SHADOWING_VAR; break;
         case SettingId::WARN_IMPLICIT_SYM_DECL: error_code = Code::BAD_READ; break;
+        case SettingId::WARN_LEADING_DECIMAL: error_code = Code::LEADING_DECIMAL; break;
         default: assert(false);
     }
 

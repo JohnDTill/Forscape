@@ -34,6 +34,9 @@ void renameVariable(const Forscape::Symbol& symbol) noexcept;
 QAction& actionFixitTransposeT() noexcept;
 void setupFixitTransposeT(QMenu& menu, const Forscape::Error& err);
 const Forscape::Typeset::Selection& selectionTransposeT() noexcept;
+QAction& actionFixitLeadingDecimal() noexcept;
+void setupFixitLeadingDecimal(QMenu& menu, const Forscape::Error& err);
+const Forscape::Typeset::Marker& markerLeadingDecimal() noexcept;
 
 };
 
