@@ -1251,7 +1251,8 @@ void SymbolLexicalResolver::makeEntry(const Typeset::Selection& c, ParseNode pn,
 }
 
 void SymbolLexicalResolver::appendEntry(ParseNode pn, size_t& old_entry, bool immutable, bool warn_on_shadow) alloc_except {
-    if(warn_on_shadow) code_model.error(parse_tree.getSelection(pn), SettingId::WARN_SHADOWING);
+    if(warn_on_shadow)
+        code_model.shadowError(symbols[old_entry].sel(parse_tree), parse_tree.getSelection(pn));
     symbol_table.addSymbol(pn, lexical_depth, closure_depth, old_entry, immutable);
     old_entry = symbols.size()-1;
 }

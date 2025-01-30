@@ -344,6 +344,10 @@ MainWindow::MainWindow(QWidget* parent)
             this, SLOT(onCodeModelFixitTransposeT()));
     connect(&CodeAction::actionFixitLeadingDecimal(), SIGNAL(triggered(bool)),
             this, SLOT(onCodeModelFixitLeadingDecimal()));
+    connect(&CodeAction::actionGoToShadowedVar(), SIGNAL(triggered(bool)),
+            this, SLOT(onCodeModelShadowedVarGoto()));
+    connect(&CodeAction::actionGoToShadowingVar(), SIGNAL(triggered(bool)),
+            this, SLOT(onCodeModelShadowingVarGoto()));
 
     connect(project, SIGNAL(filenameChange(Forscape::Module&)),
             this, SLOT(onFileNameChange()));
@@ -707,6 +711,20 @@ void MainWindow::onCodeModelFixitLeadingDecimal() {
     controller = CodeAction::markerLeadingDecimal();
     controller.insertText("0");
     editor->fullUpdate();
+}
+
+void MainWindow::onCodeModelShadowedVarGoto() {
+    const Typeset::Selection& shadowed = CodeAction::shadowedVar();
+    viewModel(editor->getModel(), shadowed.left.getLine()->id);
+    editor->getController() = shadowed;
+    editor->update();
+}
+
+void MainWindow::onCodeModelShadowingVarGoto() {
+    const Typeset::Selection& shadowing = CodeAction::shadowingVar();
+    viewModel(editor->getModel(), shadowing.left.getLine()->id);
+    editor->getController() = shadowing;
+    editor->update();
 }
 
 void MainWindow::onFileNameChange() {

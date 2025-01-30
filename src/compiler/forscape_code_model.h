@@ -37,6 +37,12 @@ const Forscape::Typeset::Selection& selectionTransposeT() noexcept;
 QAction& actionFixitLeadingDecimal() noexcept;
 void setupFixitLeadingDecimal(QMenu& menu, const Forscape::Error& err);
 const Forscape::Typeset::Marker& markerLeadingDecimal() noexcept;
+QAction& actionGoToShadowedVar() noexcept;
+void setupShadowedGoto(QMenu& menu, const Forscape::Selection& shadowed);
+const Forscape::Typeset::Selection& shadowedVar() noexcept;
+QAction& actionGoToShadowingVar() noexcept;
+void setupShadowingGoto(QMenu& menu, const Forscape::Selection& shadowing);
+const Forscape::Typeset::Selection& shadowingVar() noexcept;
 
 };
 

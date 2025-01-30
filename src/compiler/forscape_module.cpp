@@ -687,8 +687,6 @@ void Module::error(const Typeset::Marker& marker, Code::ErrorCode code) {
 }
 
 void Module::error(const Typeset::Selection& sel, SettingId setting_id) {
-    const WarningLevel level = settings.warningLevel(setting_id);
-
     // DO THIS: make the mapping part of the enum
     Code::ErrorCode error_code;
     switch(setting_id){
@@ -699,11 +697,20 @@ void Module::error(const Typeset::Selection& sel, SettingId setting_id) {
         default: assert(false);
     }
 
-    switch(level){
-        case ERROR: errors.push_back(Error(sel, error_code)); break;
-        case WARN: warnings.push_back(Error(sel, error_code)); break;
+    error(Error(sel, error_code), setting_id);
+}
+
+void Module::error(const Error& error, SettingId setting_id) {
+    switch(settings.warningLevel(setting_id)){
+        case ERROR: errors.push_back(error); break;
+        case WARN: warnings.push_back(error); break;
         default: break;
     }
+}
+
+void Module::shadowError(const Typeset::Selection& outer, const Typeset::Selection& inner) {
+    error(Error(inner, Code::SHADOWING_VAR), WARN_SHADOWING);
+    error(Error(outer, Code::SHADOWED_VAR), WARN_SHADOWING);
 }
 
 void Module::registerCommaSeparatedNumber(const Typeset::Selection& sel) {

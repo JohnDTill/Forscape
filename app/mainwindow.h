@@ -59,6 +59,8 @@ public slots:
     void onCodeModelRenameVariable() noexcept;
     void onCodeModelFixitTransposeT();
     void onCodeModelFixitLeadingDecimal();
+    void onCodeModelShadowedVarGoto();
+    void onCodeModelShadowingVarGoto();
     void onFileNameChange();
     void onModuleAboutToBeDeleted(Forscape::Module& module);
 

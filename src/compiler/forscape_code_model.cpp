@@ -18,6 +18,10 @@ static QAction* action_fixit_transpose_t = nullptr;
 static const Forscape::Error* error_transpose_t;
 static QAction* action_fixit_leading_decimal = nullptr;
 static const Forscape::Error* error_leading_decimal;
+static QAction* action_shadowed_var_goto = nullptr;
+static const Forscape::Selection* shadowed_var;
+static QAction* action_shadowing_var_goto = nullptr;
+static const Forscape::Selection* shadowing_var;
 
 void CodeAction::init() {
     action_go_to_file = new QAction("Go to file");
@@ -46,6 +50,8 @@ void CodeAction::init() {
 
     action_fixit_transpose_t = new QAction("Fix: use \\top '⊤' symbol instead of letter 'T'");
     action_fixit_leading_decimal = new QAction("Fix: prefix decimal number with '0'");
+    action_shadowed_var_goto = new QAction("Go to previously declared variable in outer scope");
+    action_shadowing_var_goto = new QAction("Go to shadowing variable in inner scope");
 }
 
 QAction& CodeAction::actionGoToFile() noexcept {
@@ -164,4 +170,30 @@ void CodeAction::setupFixitLeadingDecimal(QMenu& menu, const Forscape::Error& er
 
 const Forscape::Typeset::Marker& CodeAction::markerLeadingDecimal() noexcept {
     return error_leading_decimal->sel.left;
+}
+
+QAction& CodeAction::actionGoToShadowedVar() noexcept {
+    return *action_shadowed_var_goto;
+}
+
+void CodeAction::setupShadowedGoto(QMenu& menu, const Forscape::Typeset::Selection& shadowed) {
+    shadowed_var = &shadowed;
+    menu.addAction(action_shadowed_var_goto);
+}
+
+const Forscape::Selection& CodeAction::shadowedVar() noexcept {
+    return *shadowed_var;
+}
+
+QAction& CodeAction::actionGoToShadowingVar() noexcept {
+    return *action_shadowing_var_goto;
+}
+
+void CodeAction::setupShadowingGoto(QMenu& menu, const Forscape::Typeset::Selection& shadowing) {
+    shadowing_var = &shadowing;
+    menu.addAction(action_shadowing_var_goto);
+}
+
+const Forscape::Selection& CodeAction::shadowingVar() noexcept {
+    return *shadowing_var;
 }

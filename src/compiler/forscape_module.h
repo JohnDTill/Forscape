@@ -123,6 +123,8 @@ private:
     void error(const Typeset::Selection& sel, Code::ErrorCode code);
     void error(const Typeset::Marker& marker, Code::ErrorCode code);
     void error(const Typeset::Selection& sel, SettingId setting_id);
+    void error(const Error& error, SettingId setting_id);
+    void shadowError(const Typeset::Selection& outer, const Typeset::Selection& inner);
 
     // Register a comma separated number
     void registerCommaSeparatedNumber(const Typeset::Selection& sel);
