@@ -171,8 +171,8 @@ ParseNode Parser::error(ErrorCode error_code, bool propogate) {
 }
 
 ParseNode Parser::makeTerminalNode(Code::Op type) {
-    current.pn = parse_tree.addTerminal(type, selection());
-    return current.pn;
+    tokens[index].pn = parse_tree.addTerminal(type, selection());
+    return tokens[index].pn;
 }
 
 ParseNode Parser::terminalAndAdvance(Code::Op type) {

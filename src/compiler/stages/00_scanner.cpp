@@ -121,9 +121,6 @@ void Scanner::period() noexcept {
     }else{
         checkForScientificNotation(DECIMAL);
     }
-
-    // Numbers with a leading decimal are not preferred, e.g. ".5" instead of "0.5".5
-    code_model.error(code_model.tokens.back().sel, WARN_LEADING_DECIMAL);
 }
 
 void Scanner::scanKeywordOrIdentifier() noexcept {

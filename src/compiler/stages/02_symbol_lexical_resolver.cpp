@@ -28,6 +28,7 @@ void SymbolLexicalResolver::resolveLocal() {
     lexical_depth = GLOBAL_DEPTH;
     closure_depth = 0;
     active_scope_id = 0;
+    code_model.settings.reset();
 
     // Note: symbol resolution runs DESPITE parse errors, because the editor needs it
     if(!parse_tree.empty()) resolveBlock(parse_tree.root);
@@ -50,7 +51,7 @@ void SymbolLexicalResolver::resetOnAffected() noexcept {
 }
 
 Module* SymbolLexicalResolver::getModule(ParseNode pn) const noexcept {
-    if(pn == NONE) return nullptr;
+    if(pn == NONE || parse_tree.getOp(pn) != OP_SCOPE_ACCESS) return nullptr;
 
     // Get the module from the LHS
     ParseNode lhs = parse_tree.lhs(pn);
@@ -292,7 +293,6 @@ void SymbolLexicalResolver::resolveStmt(ParseNode pn) alloc_except {
         case OP_SWITCH: resolveSwitch(pn); break;
         case OP_UNKNOWN_LIST: resolveUnknownDeclaration(pn); break;
         case OP_WHILE: resolveConditional1(SCOPE_NAME("-while-")  pn); break;
-
         default: resolveDefault(pn);
     }
 }
@@ -318,6 +318,12 @@ void SymbolLexicalResolver::resolveExpr(ParseNode pn) alloc_except {
 
         case OP_SCOPE_ACCESS:
             resolveScopeAccess(pn);
+            break;
+
+        case OP_DECIMAL_LITERAL:
+            // Numbers with a leading decimal are not preferred, e.g. ".5" instead of "0.5"
+            if(parse_tree.getSelection(pn).left.charRight() == '.')
+                code_model.error(code_model.tokens.back().sel, WARN_LEADING_DECIMAL);
             break;
 
         default: resolveDefault(pn);

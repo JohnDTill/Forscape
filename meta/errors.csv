@@ -93,4 +93,4 @@ UNSUPPORTED_SWITCH_TYPE,,Switch is not supported on this type
 VALUE_NOT_DETERMINED,,Value could not be determined at compile time
 REDUNDANT_CASE,,Case value is already used
 EXPECTED_TOKEN,,
-LEADING_DECIMAL,,Numbers with leading decimal are considered error prone\ndue to being visually subtle.
+LEADING_DECIMAL,,Numbers with leading decimal are\nerror prone due to visual subtlety.
