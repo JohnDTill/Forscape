@@ -2,6 +2,7 @@
 #define FORSCAPE_MODULE_H
 
 #include "forscape_common.h"
+#include "forscape_error.h"
 #include "forscape_lexically_scoped_settings.h"
 #include "forscape_token.h"
 #include "00_scanner.h"
@@ -14,15 +15,6 @@ namespace Forscape {
 
 struct Symbol;
 class Project;
-
-struct Error {
-    Typeset::Selection sel;
-    Code::ErrorCode code;
-    size_t flag = NONE;
-
-    Error(const Typeset::Selection& sel, Code::ErrorCode code) noexcept
-        : sel(sel), code(code) {}
-};
 
 class Module {
 public:

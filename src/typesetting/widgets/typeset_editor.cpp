@@ -40,6 +40,16 @@ void Editor::clickLink(Model* model, size_t line) {
 }
 
 void Editor::populateContextMenuFromModel(QMenu& menu, double x, double y) {
+    // DO THIS
+    //if(showErrors()){
+        for(const auto& err : project.getModule(model)->getErrors())
+            if(err.sel.containsWithEmptyMargin(x, y))
+                err.populateContextMenu(menu);
+        for(const auto& err : project.getModule(model)->getWarnings())
+            if(err.sel.containsWithEmptyMargin(x, y))
+                err.populateContextMenu(menu);
+    //}
+
     const size_t index = model->cacheAt(x, y);
     if(index == NONE) return;
     project.getModule(model)->populateContextMenu(menu, index);

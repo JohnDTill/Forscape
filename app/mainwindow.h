@@ -57,6 +57,7 @@ public slots:
     void onCodeModelGoToDefinition() noexcept;
     void onCodeModelFindUsages() noexcept;
     void onCodeModelRenameVariable() noexcept;
+    void onCodeModelFixitTransposeT();
     void onFileNameChange();
     void onModuleAboutToBeDeleted(Forscape::Module& module);
 

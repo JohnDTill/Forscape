@@ -340,6 +340,9 @@ MainWindow::MainWindow(QWidget* parent)
     connect(&CodeAction::actionRenameVar(), SIGNAL(triggered(bool)),
             this, SLOT(onCodeModelRenameVariable()));
 
+    connect(&CodeAction::actionFixitTransposeT(), SIGNAL(triggered(bool)),
+            this, SLOT(onCodeModelFixitTransposeT()));
+
     connect(project, SIGNAL(filenameChange(Forscape::Module&)),
             this, SLOT(onFileNameChange()));
 }
@@ -688,6 +691,13 @@ void MainWindow::onCodeModelRenameVariable() noexcept {
         Typeset::Controller controller;
         global_edit->module.source_file_document.redo(controller);
     }
+}
+
+void MainWindow::onCodeModelFixitTransposeT() {
+    Typeset::Controller& controller = editor->getController();
+    controller = CodeAction::selectionTransposeT();
+    controller.insertText("⊤");
+    editor->fullUpdate();
 }
 
 void MainWindow::onFileNameChange() {

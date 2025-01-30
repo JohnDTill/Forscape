@@ -536,14 +536,14 @@ void SymbolLexicalResolver::resolveIdMult(ParseNode pn, Typeset::Marker left, Ty
         auto lookup = lexical_map.find(sel);
         if(lookup == lexical_map.end()){
             if(!sel.isTextSelection()){
-                error(pn, BAD_READ);
-                parse_tree.setOp(pn, OP_ERROR);
+                code_model.error(parse_tree.getSelection(pn), SettingId::WARN_IMPLICIT_SYM_DECL);
+                defineLocalScope(pn);
                 return;
             }
 
             auto predef_lookup = predef.find(sel.strView());
             if(predef_lookup == predef.end()){
-                code_model.error(sel, SettingId::WARN_IMPLICIT_SYM_DECL);
+                code_model.error(parse_tree.getSelection(pn), SettingId::WARN_IMPLICIT_SYM_DECL);
                 defineLocalScope(pn);
                 return;
             }else{
@@ -617,8 +617,8 @@ void SymbolLexicalResolver::resolveScriptMult(ParseNode pn, Typeset::Marker left
     Typeset::Marker new_right = end;
     end.decrementGrapheme();
     if(left == end || predef.find(Typeset::Selection(end, new_right).strView()) != predef.end()){
-        error(pn, BAD_READ);
-        parse_tree.setOp(pn, OP_ERROR);
+        code_model.error(parse_tree.getSelection(pn), SettingId::WARN_IMPLICIT_SYM_DECL);
+        defineLocalScope(pn);
         return;
     }
 
@@ -630,8 +630,8 @@ void SymbolLexicalResolver::resolveScriptMult(ParseNode pn, Typeset::Marker left
         if(lookup == lexical_map.end()){
             auto predef_lookup = predef.find(sel.strView());
             if(predef_lookup == predef.end()){
-                error(pn, BAD_READ);
-                parse_tree.setOp(pn, OP_ERROR);
+                code_model.error(parse_tree.getSelection(pn), SettingId::WARN_IMPLICIT_SYM_DECL);
+                defineLocalScope(pn);
                 return;
             }else{
                 lookup = lexical_map.end();

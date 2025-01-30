@@ -14,6 +14,9 @@ static QAction* action_go_to_definition = nullptr;
 static QAction* action_find_usages = nullptr;
 static const Forscape::Symbol* var_action_symbol;
 
+static QAction* action_fixit_transpose_t = nullptr;
+static const Forscape::Error* error_transpose_t;
+
 void CodeAction::init() {
     action_go_to_file = new QAction("Go to file");
     action_go_to_file->setShortcut(Qt::ALT|Qt::Key_2);  // DO THIS: decide + impl shortcuts
@@ -37,6 +40,9 @@ void CodeAction::init() {
     action_find_usages = new QAction("Find usages");
     action_find_usages->setShortcut(Qt::ALT|Qt::Key_3);
     action_find_usages->setToolTip("Find all places this variable is referenced");
+
+
+    action_fixit_transpose_t = new QAction("Fix: use \\top '⊤' symbol instead of letter 'T'");
 }
 
 QAction& CodeAction::actionGoToFile() noexcept {
@@ -129,4 +135,17 @@ void CodeAction::renameVariable(const Forscape::Symbol& symbol) noexcept {
 
 std::string CodeAction::varName() {
     return var_action_symbol->str();
+}
+
+QAction& CodeAction::actionFixitTransposeT() noexcept {
+    return *action_fixit_transpose_t;
+}
+
+void CodeAction::setupFixitTransposeT(QMenu& menu, const Forscape::Error& err){
+    error_transpose_t = &err;
+    menu.addAction(action_fixit_transpose_t);
+}
+
+const Forscape::Selection& CodeAction::selectionTransposeT() noexcept {
+    return error_transpose_t->sel;
 }

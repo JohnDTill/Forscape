@@ -584,6 +584,7 @@ void Module::resetOnEdit() {
     breakImportLinks();
     tokens.clear();
     errors.clear();
+    warnings.clear();
 
     source_file_document.clearCodeModelCaches();
 }

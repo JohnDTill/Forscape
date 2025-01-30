@@ -31,6 +31,10 @@ void findUsages(const Forscape::Symbol& symbol) noexcept;
 QAction& actionRenameVar() noexcept;
 void renameVariable(const Forscape::Symbol& symbol) noexcept;
 
+QAction& actionFixitTransposeT() noexcept;
+void setupFixitTransposeT(QMenu& menu, const Forscape::Error& err);
+const Forscape::Typeset::Selection& selectionTransposeT() noexcept;
+
 };
 
 #endif  // FORSCAPE_CODE_MODEL_H
