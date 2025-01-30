@@ -189,7 +189,7 @@ void View::dispatchClick(double x, double y, int xScreen, int yScreen, bool righ
         resolveClick(x, y);
     }
 
-    fullUpdate();
+    updateWithoutSignal();
 }
 
 void View::dispatchRelease(int x, int y){
@@ -249,14 +249,14 @@ void View::resolveClick(double x, double y) noexcept {
     Line* l = model->nearestLine(y);
     controller.clickTo(l, x, y);
     updateXSetpoint();
-    fullUpdate();
+    updateWithoutSignal();
 }
 
 void View::resolveShiftClick(double x, double y) noexcept {
     Phrase* p = controller.isTopLevel() ? model->nearestLine(y) : controller.phrase();
     controller.shiftClick(p, x);
     updateXSetpoint();
-    fullUpdate();
+    updateWithoutSignal();
 }
 
 void View::resolveRightClick(double x, double y, int xScreen, int yScreen){
@@ -399,7 +399,7 @@ void View::resolveLineDrag(double y) noexcept {
     }
 
     updateXSetpoint();
-    fullUpdate();
+    updateWithoutSignal();
 }
 
 void View::resolveSelectionDrag(double x, double y){
@@ -938,6 +938,8 @@ void View::changeIntegralPreference() noexcept {
 }
 
 void View::handleKey(int key, int modifiers, const std::string& str){
+    const size_t undo_stack_size = model->undo_stack.size();
+
     constexpr int Ctrl = Qt::ControlModifier;
     constexpr int Shift = Qt::ShiftModifier;
     constexpr int CtrlShift = Qt::ControlModifier | Qt::ShiftModifier;
@@ -1046,7 +1048,8 @@ void View::handleKey(int key, int modifiers, const std::string& str){
             return;
     }
 
-    fullUpdate();
+    if(model->undo_stack.size() != undo_stack_size) fullUpdate();
+    else updateWithoutSignal();
 }
 
 void View::paste(const std::string& str){

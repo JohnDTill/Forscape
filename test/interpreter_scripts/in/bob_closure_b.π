@@ -1,6 +1,3 @@
-⁜settings⏴SHADOWING=WARN⏵
-inner = 1
-
 alg outer() {
   x = "value"
   alg middle() {

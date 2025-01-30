@@ -78,7 +78,7 @@ void Editor::goToLine(size_t line_num){
     if(line_num > model->lines.size()) return;
     controller.setBothToBackOf(model->lines[line_num]->back());
     updateXSetpoint();
-    fullUpdate();
+    updateWithoutSignal();
 }
 
 void Editor::updateAfterHighlightChange() noexcept {

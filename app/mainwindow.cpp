@@ -408,7 +408,7 @@ void MainWindow::updateViewJumpPointElements() {
     file_back->setEnabled(can_go_backward);
 
     active_file_path = toQString(editor->getModel()->path);
-    onTextChanged();
+    onTextChanged(false);
 }
 
 void MainWindow::resetViewJumpPointElements() {
@@ -624,7 +624,7 @@ void MainWindow::onCodeModelGoToDefinition() noexcept {
     Typeset::Model* m = l->parent;
     viewModel(m, l->id);
     editor->getController() = sel;
-    editor->fullUpdate();
+    editor->updateWithoutSignal();
 }
 
 void MainWindow::onCodeModelFindUsages() noexcept {
@@ -731,7 +731,7 @@ void MainWindow::onFileNameChange() {
     active_file_path = toQString(editor->getModel()->path);
     project_path = toQString(project->entryPoint().path());
     settings.setValue(PROJECT_ROOT_FILE, project_path);
-    onTextChanged();
+    onTextChanged(false);
 }
 
 void MainWindow::onModuleAboutToBeDeleted(Forscape::Module& module){
@@ -1244,7 +1244,7 @@ void MainWindow::on_actionUnicode_triggered(){
     }
 }
 
-void MainWindow::onTextChanged(){
+void MainWindow::onTextChanged(bool reparse){
     //EVENTUALLY: doing a deep comparison is terrible. Need a more efficient way to determine if the document is saved
     auto model = editor->getModel();
     const bool changed_from_save = !model->isSavedDeepComparison();
@@ -1258,7 +1258,7 @@ void MainWindow::onTextChanged(){
     ui->actionSave->setEnabled(saveable);
 
     // DO THIS: code update
-    project->reparse({project->getModule(model)});
+    if(reparse) project->reparse({project->getModule(model)});
     const std::vector<Module*>& discovered = project->getDiscoveredFiles();
     if(!discovered.empty()){
         project_browser->addFiles(discovered);
