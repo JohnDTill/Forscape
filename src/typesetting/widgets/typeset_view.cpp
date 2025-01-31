@@ -119,9 +119,11 @@ std::string View::toSerial() const alloc_except {
     return model->toSerial();
 }
 
-void View::fullUpdate() {
-    emit textChanged();
-    qApp->processEvents();
+void View::fullUpdate(bool text_changed) {
+    if(text_changed){
+        emit textChanged();
+        qApp->processEvents();
+    }
 
     updateWithoutSignal();
 }
@@ -189,7 +191,7 @@ void View::dispatchClick(double x, double y, int xScreen, int yScreen, bool righ
         resolveClick(x, y);
     }
 
-    updateWithoutSignal();
+    fullUpdate(false);
 }
 
 void View::dispatchRelease(int x, int y){
@@ -249,14 +251,14 @@ void View::resolveClick(double x, double y) noexcept {
     Line* l = model->nearestLine(y);
     controller.clickTo(l, x, y);
     updateXSetpoint();
-    updateWithoutSignal();
+    fullUpdate(false);
 }
 
 void View::resolveShiftClick(double x, double y) noexcept {
     Phrase* p = controller.isTopLevel() ? model->nearestLine(y) : controller.phrase();
     controller.shiftClick(p, x);
     updateXSetpoint();
-    updateWithoutSignal();
+    fullUpdate(false);
 }
 
 void View::resolveRightClick(double x, double y, int xScreen, int yScreen){
@@ -399,7 +401,7 @@ void View::resolveLineDrag(double y) noexcept {
     }
 
     updateXSetpoint();
-    updateWithoutSignal();
+    fullUpdate(false);
 }
 
 void View::resolveSelectionDrag(double x, double y){
@@ -930,7 +932,7 @@ void View::redo(){
 
 void View::selectAll() noexcept {
     controller.selectAll();
-    updateWithoutSignal();
+    fullUpdate(false);
 }
 
 void View::changeIntegralPreference() noexcept {
@@ -983,7 +985,8 @@ void View::handleKey(int key, int modifiers, const std::string& str){
         if(allow_write){
             controller.del();
             updateXSetpoint();
-            // DO THIS: the recommender should update, which is heavily state-based
+            fullUpdate();
+            return;
         }
             break;
         case Qt::Key_Delete|Ctrl:
@@ -998,7 +1001,8 @@ void View::handleKey(int key, int modifiers, const std::string& str){
         if(allow_write){
             controller.backspace();
             updateXSetpoint();
-            // DO THIS: the recommender should update, which is heavily state-based
+            fullUpdate();
+            return;
         }
             break;
         case Qt::Key_Backspace|Ctrl:
@@ -1048,8 +1052,7 @@ void View::handleKey(int key, int modifiers, const std::string& str){
             return;
     }
 
-    if(model->undo_stack.size() != undo_stack_size) fullUpdate();
-    else updateWithoutSignal();
+    fullUpdate(model->undo_stack.size() != undo_stack_size);
 }
 
 void View::paste(const std::string& str){

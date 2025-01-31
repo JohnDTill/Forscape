@@ -2,6 +2,7 @@
 #define TYPESET_PAINTER_H
 
 #include <semantic_tags.h>
+#include "typeset_themes.h"
 #include <utility>
 #include <vector>
 #include <QFontDatabase>
@@ -73,7 +74,8 @@ public:
     void drawPath(const std::vector<std::pair<double,double> >& points);
     void drawRect(double x, double y, double w, double h);
     void drawSelection(double x, double y, double w, double h);
-    void drawError(double x, double y, double w, double h);
+    void drawError(double x, double y, double w, double h,
+                   size_t fill_colour = COLOUR_ERRORBACKGROUND, size_t border_colour = COLOUR_ERRORBORDER);
     void drawEmptySubphrase(double x, double y, double w, double h);
     void drawHighlight(double x, double y, double w, double h);
     void drawNarrowCursor(double x, double y, double h);

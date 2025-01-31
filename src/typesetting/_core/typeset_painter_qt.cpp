@@ -277,9 +277,9 @@ void Painter::drawSelection(double x, double y, double w, double h){
     painter.setBrush(getColour(COLOUR_SELECTEDTEXT));
 }
 
-void Painter::drawError(double x, double y, double w, double h){
-    painter.setPen(getColour(COLOUR_ERRORBORDER));
-    painter.setBrush(getColour(COLOUR_ERRORBACKGROUND));
+void Painter::drawError(double x, double y, double w, double h, size_t fill_colour, size_t border_colour){
+    painter.setPen(getColour(border_colour));
+    painter.setBrush(getColour(fill_colour));
 
     x += x_offset;
     painter.drawRoundedRect(x, y, w, h, 4, 4);

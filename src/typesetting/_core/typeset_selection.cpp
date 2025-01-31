@@ -689,49 +689,49 @@ void Selection::paintSelection(Painter& painter, double xLeft, double yT, double
     painter.exitSelectionMode();
 }
 
-void Selection::paintError(Painter& painter) const {
-    if(isTextSelection() && iL==iR) paintErrorSelectionless(painter);
-    else if(isTextSelection()) paintErrorText(painter);
-    else if(isPhraseSelection()) paintErrorPhrase(painter);
-    else paintErrorLines(painter);
+void Selection::paintError(Painter& painter, size_t fill_colour, size_t border_colour) const {
+    if(isTextSelection() && iL==iR) paintErrorSelectionless(painter, fill_colour, border_colour);
+    else if(isTextSelection()) paintErrorText(painter, fill_colour, border_colour);
+    else if(isPhraseSelection()) paintErrorPhrase(painter, fill_colour, border_colour);
+    else paintErrorLines(painter, fill_colour, border_colour);
 }
 
-void Selection::paintErrorSelectionless(Painter& painter) const {
-    painter.drawError(xR, tL->y, EMPTY_SUBPHRASE_MARGIN, tR->height());
+void Selection::paintErrorSelectionless(Painter& painter, size_t fill_colour, size_t border_colour) const {
+    painter.drawError(xR, tL->y, EMPTY_SUBPHRASE_MARGIN, tR->height(), fill_colour, border_colour);
 }
 
-void Selection::paintErrorText(Painter& painter) const {
+void Selection::paintErrorText(Painter& painter, size_t fill_colour, size_t border_colour) const {
     double x = tR->xGlobal(iL);
     double y = tR->y;
     double w = tR->xGlobal(iR) - x;
     double h = tR->height();
 
-    painter.drawError(x, y, w, h);
+    painter.drawError(x, y, w, h, fill_colour, border_colour);
 }
 
-void Selection::paintErrorPhrase(Painter& painter) const {
+void Selection::paintErrorPhrase(Painter& painter, size_t fill_colour, size_t border_colour) const {
     double x = tL->xGlobal(iL);
     double y = phrase()->y;
     double w = tR->xGlobal(iR) - x;
     double h = phrase()->height();
 
-    painter.drawError(x, y, w, h);
+    painter.drawError(x, y, w, h, fill_colour, border_colour);
     phrase()->paintMid(painter, tL, iL, tR, iR);
 }
 
-void Selection::paintErrorLines(Painter& painter) const {
+void Selection::paintErrorLines(Painter& painter, size_t fill_colour, size_t border_colour) const {
     double x = xL;
     double y = lL->y;
     double w = lL->width + NEWLINE_EXTRA - x;
     double h = lL->height();
 
-    painter.drawError(x, y, w, h);
+    painter.drawError(x, y, w, h, fill_colour, border_colour);
     lL->paintAfter(painter, tL, iL);
 
     const std::vector<Line*> lines = getLines();
     for(size_t i = lL->id+1; i < lR->id; i++){
         Line* l = lines[i];
-        painter.drawError(l->x, l->y, l->width, l->height());
+        painter.drawError(l->x, l->y, l->width, l->height(), fill_colour, border_colour);
         l->paint(painter);
     }
 
@@ -741,7 +741,7 @@ void Selection::paintErrorLines(Painter& painter) const {
     h = lR->height();
 
     if(!(right.atFirstTextInPhrase() && right.atTextStart())){
-        painter.drawError(x, y, w, h);
+        painter.drawError(x, y, w, h, fill_colour, border_colour);
         lR->paintUntil(painter, tR, iR);
     }
 }

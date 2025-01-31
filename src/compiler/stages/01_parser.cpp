@@ -1488,7 +1488,7 @@ ParseNode Parser::paramList() alloc_except {
 }
 
 ParseNode Parser::captureList() alloc_except {
-    const size_t open_index = index;
+    const size_t open_index = index-1;
     Typeset::Marker left = lMarkPrev();
 
     parse_tree.prepareNary();
@@ -1844,37 +1844,53 @@ ParseNode Parser::fraction() alloc_except {
 }
 
 ParseNode Parser::fractionDeriv(const Typeset::Selection& c, Op type, TokenType tt) alloc_except {
+    const size_t first_index = index;
+    size_t second_index;
+    ParseNode pn;
     advance();
     if(match(ARGCLOSE)){
+        second_index = index;
         CONSUME(tt);
         ParseNode id = isolatedIdentifier();
         CONSUME(ARGCLOSE);
         ParseNode expr = multiplication();
         Typeset::Selection sel(c.left, rMarkPrev());
         ParseNode val = parse_tree.addTerminal(OP_IDENTIFIER, Typeset::Selection(parse_tree.getSelection(id)));
-        return parse_tree.addNode<3>(type, sel, {expr, id, val});
+        pn = parse_tree.addNode<3>(type, sel, {expr, id, val});
     }else{
         ParseNode expr = multiplication();
         CONSUME(ARGCLOSE);
+        second_index = index;
         CONSUME(tt);
         ParseNode id = isolatedIdentifier();
         CONSUME(ARGCLOSE);
         ParseNode val = parse_tree.addTerminal(OP_IDENTIFIER, Typeset::Selection(parse_tree.getSelection(id)));
-        return parse_tree.addNode<3>(type, c, {expr, id, val});
+        pn = parse_tree.addNode<3>(type, c, {expr, id, val});
     }
+
+    tokens[first_index].pn = pn;
+    tokens[second_index].pn = pn;
+    tokens[first_index-1].pn = pn;
+
+    return pn;
 }
 
 ParseNode Parser::fractionDefault(const Typeset::Selection& c) alloc_except {
+    const size_t fraction_index = index - 1;
     ParseNode num = expression();
     CONSUME(ARGCLOSE);
     ParseNode den = expression();
     CONSUME(ARGCLOSE);
 
-    return parse_tree.addNode<2>(OP_FRACTION, c, {num, den});
+    ParseNode pn = parse_tree.addNode<2>(OP_FRACTION, c, {num, den});
+    tokens[fraction_index].pn = pn;
+
+    return pn;
 }
 
 ParseNode Parser::binomial() alloc_except {
     Typeset::Selection c = selection();
+    const size_t fraction_index = index;
     advance();
 
     ParseNode n = expression();
@@ -1882,7 +1898,10 @@ ParseNode Parser::binomial() alloc_except {
     ParseNode k = expression();
     CONSUME(ARGCLOSE);
 
-    return parse_tree.addNode<2>(OP_BINOMIAL, c, {n, k});
+    ParseNode pn = parse_tree.addNode<2>(OP_BINOMIAL, c, {n, k});
+    tokens[fraction_index].pn = pn;
+
+    return pn;
 }
 
 ParseNode Parser::superscript(ParseNode lhs, Typeset::Marker left) alloc_except {
@@ -2044,6 +2063,7 @@ ParseNode Parser::subExpr() alloc_except {
 }
 
 ParseNode Parser::matrix() alloc_except {
+    const size_t matrix_index = index;
     const Typeset::Selection c = selection();
     size_t argc = c.getConstructArgSize();
     advance();
@@ -2055,6 +2075,7 @@ ParseNode Parser::matrix() alloc_except {
     }
 
     ParseNode m = parse_tree.finishNary(OP_MATRIX, c);
+    tokens[matrix_index].pn = m;
     parse_tree.setFlag(m, c.getMatrixRows());
     if(argc == 1) return error(SCALAR_MATRIX, c);
 
@@ -2062,6 +2083,7 @@ ParseNode Parser::matrix() alloc_except {
 }
 
 ParseNode Parser::cases() alloc_except {
+    const size_t cases_index = index;
     const Typeset::Selection c = selection();
     advance();
     size_t argc = c.getConstructArgSize();
@@ -2072,30 +2094,39 @@ ParseNode Parser::cases() alloc_except {
         CONSUME(ARGCLOSE);
     }
 
-    return parse_tree.finishNary(OP_CASES, c);
+    ParseNode pn = parse_tree.finishNary(OP_CASES, c);
+    tokens[cases_index].pn = pn;
+
+    return pn;
 }
 
 ParseNode Parser::squareRoot() alloc_except {
+    const size_t sqrt_index = index;
     const Typeset::Selection c = selection();
     advance();
     ParseNode n = parse_tree.addUnary(OP_SQRT, c, expression());
     CONSUME(ARGCLOSE);
+    tokens[sqrt_index].pn = n;
 
     return n;
 }
 
 ParseNode Parser::nRoot() alloc_except {
+    const size_t nrt_index = index;
     const Typeset::Selection c = selection();
     advance();
     ParseNode base = expression();
     CONSUME(ARGCLOSE);
     ParseNode arg = expression();
     CONSUME(ARGCLOSE);
+    ParseNode pn = parse_tree.addNode<2>(OP_ROOT, c, {arg, base});
+    tokens[nrt_index].pn = pn;
 
-    return parse_tree.addNode<2>(OP_ROOT, c, {arg, base});
+    return pn;
 }
 
 ParseNode Parser::limit() alloc_except {
+    const size_t limit_index = index;
     const Typeset::Marker left = lMark();
     advance();
     ParseNode id = isolatedIdentifier();
@@ -2104,8 +2135,10 @@ ParseNode Parser::limit() alloc_except {
     CONSUME(ARGCLOSE);
     ParseNode expr = expression();
     const Typeset::Selection sel(left, rMarkPrev());
+    ParseNode pn = parse_tree.addNode<3>(OP_LIMIT, sel, {id, lim, expr});
+    tokens[limit_index].pn = pn;
 
-    return parse_tree.addNode<3>(OP_LIMIT, sel, {id, lim, expr});
+    return pn;
 }
 
 ParseNode Parser::indefiniteIntegral() alloc_except {
@@ -2113,17 +2146,20 @@ ParseNode Parser::indefiniteIntegral() alloc_except {
     const Typeset::Marker left = lMark();
     advance();
     ParseNode kernel = expression();
+    const size_t closing_d_index = index;
     CONSUME(DOUBLESTRUCK_D);
 
     // Link groupings
-    tokens[index-1].flag = integral_index;
-    tokens[integral_index].flag = index-1;
+    tokens[closing_d_index].flag = integral_index;
+    tokens[integral_index].flag = closing_d_index;
 
     ParseNode var = isolatedIdentifier();
     const Typeset::Selection sel(left, rMarkPrev());
 
-    if(inErrorState()) return error_pending;
-    return parse_tree.addNode<2>(OP_INTEGRAL, sel, {var, kernel});
+    ParseNode pn = parse_tree.addNode<2>(OP_INTEGRAL, sel, {var, kernel});
+    tokens[integral_index].pn = tokens[closing_d_index].pn = pn;
+
+    return pn;
 }
 
 ParseNode Parser::definiteIntegral() alloc_except {
@@ -2135,16 +2171,20 @@ ParseNode Parser::definiteIntegral() alloc_except {
     ParseNode t0 = expression();
     CONSUME(ARGCLOSE);
     ParseNode kernel = expression();
+    const size_t closing_d_index = index;
     CONSUME(DOUBLESTRUCK_D);
 
     // Link groupings
-    tokens[index-1].flag = integral_index;
-    tokens[integral_index].flag = index-1;
+    tokens[closing_d_index].flag = integral_index;
+    tokens[integral_index].flag = closing_d_index;
 
     ParseNode var = isolatedIdentifier();
     const Typeset::Selection sel(left, rMarkPrev());
 
-    return parse_tree.addNode<4>(OP_DEFINITE_INTEGRAL, sel, {var, tf, t0, kernel});
+    ParseNode pn = parse_tree.addNode<4>(OP_DEFINITE_INTEGRAL, sel, {var, tf, t0, kernel});
+    tokens[integral_index].pn = tokens[closing_d_index].pn = pn;
+
+    return pn;
 }
 
 ParseNode Parser::oneDim(Op type) alloc_except {
@@ -2264,6 +2304,7 @@ ParseNode Parser::arg() alloc_except {
 }
 
 ParseNode Parser::big(Op type) alloc_except {
+    const size_t big_index = index;
     const Typeset::Marker left = lMark();
     Typeset::Selection err_sel = selection();
     advance();
@@ -2278,8 +2319,10 @@ ParseNode Parser::big(Op type) alloc_except {
     ParseNode body = expression();
     const Typeset::Marker right = rMarkPrev();
     Typeset::Selection sel(left, right);
+    ParseNode pn = parse_tree.addNode<3>(type, sel, {assign, end, body});
+    tokens[big_index].pn = pn;
 
-    return parse_tree.addNode<3>(type, sel, {assign, end, body});
+    return pn;
 }
 
 ParseNode Parser::oneArgConstruct(Op type) alloc_except {

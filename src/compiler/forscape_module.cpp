@@ -91,13 +91,15 @@ void Module::resolveTooltip(QPoint pt, size_t index, Typeset::Editor* w) {
             case TokenTypes::CONJUNCTION:
             case TokenTypes::CUP:
             case TokenTypes::DISJUNCTION:
+            case TokenTypes::DOTPRODUCT:
             case TokenTypes::EQUALS:
             case TokenTypes::GREATER:
             case TokenTypes::GREATEREQUAL:
             case TokenTypes::LESS:
             case TokenTypes::LESSEQUAL:
             case TokenTypes::MULTIPLY:
-            case TokenTypes::PLUS:{
+            case TokenTypes::PLUS:
+            case TokenTypes::TIMES:{
                 ParseNode pn = token.pn;
                 if(pn == NONE) return;
                 w->hovered_words.push_back(parser.parse_tree.getSelection(pn));
@@ -136,7 +138,8 @@ void Module::resolveTooltip(QPoint pt, size_t index, Typeset::Editor* w) {
             }
 
             case TokenTypes::EXCLAM:
-            case TokenTypes::DOUBLEBAR:{
+            case TokenTypes::DOUBLEBAR:
+            case TokenTypes::NOT:{
                 ParseNode pn = token.pn;
                 if(pn == NONE) return;
                 w->hovered_words.push_back(parser.parse_tree.getSelection(pn));
@@ -145,6 +148,29 @@ void Module::resolveTooltip(QPoint pt, size_t index, Typeset::Editor* w) {
 
                 // EVENTUALLY: get the value
                 Typeset::Tooltip::showText(pt, "Unary Op", w, bounds);
+                w->update();
+
+                return;
+            }
+
+            case TokenTypes::DOUBLESTRUCK_D:
+            case TokenTypes::PARTIAL:
+            case TokenTypes::TOKEN_BINOMIAL:
+            case TokenTypes::TOKEN_BIGPROD2:
+            case TokenTypes::TOKEN_BIGSUM2:
+            case TokenTypes::TOKEN_CASES:
+            case TokenTypes::TOKEN_FRACTION:
+            case TokenTypes::TOKEN_INTEGRAL0:
+            case TokenTypes::TOKEN_INTEGRAL2:
+            case TokenTypes::TOKEN_LIMIT:
+            case TokenTypes::TOKEN_MATRIX:
+            case TokenTypes::TOKEN_NRT:
+            case TokenTypes::TOKEN_SQRT:{
+                ParseNode pn = token.pn;
+                if(pn == NONE) return;
+                w->hovered_words.push_back(parser.parse_tree.getSelection(pn));
+
+                Typeset::Tooltip::showText(pt, "Op", w, bounds);
                 w->update();
 
                 return;

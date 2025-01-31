@@ -22,7 +22,7 @@ public:
     void goToLine(size_t line_num);
     void updateAfterHighlightChange() noexcept;
     void comment();
-    virtual void fullUpdate() override;
+    virtual void fullUpdate(bool text_changed = true) override;
 
     std::vector<Typeset::Selection> highlighted_words;
     std::vector<Typeset::Selection> hovered_words;

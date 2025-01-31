@@ -63,11 +63,11 @@ public:
     void paintSelectionPhrase(Painter& painter, double xLeft, double xRight) const;
     void paintSelectionLines(Painter& painter, double xLeft, double yT, double xRight, double yB) const;
     void paintSelection(Painter& painter, double xLeft, double yT, double xRight, double yB) const;
-    void paintError(Painter& painter) const;
-    void paintErrorSelectionless(Painter& painter) const;
-    void paintErrorText(Painter& painter) const;
-    void paintErrorPhrase(Painter& painter) const;
-    void paintErrorLines(Painter& painter) const;
+    void paintError(Painter& painter, size_t fill_colour = COLOUR_ERRORBACKGROUND, size_t border_colour = COLOUR_ERRORBORDER) const;
+    void paintErrorSelectionless(Painter& painter, size_t fill_colour, size_t border_colour) const;
+    void paintErrorText(Painter& painter, size_t fill_colour, size_t border_colour) const;
+    void paintErrorPhrase(Painter& painter, size_t fill_colour, size_t border_colour) const;
+    void paintErrorLines(Painter& painter, size_t fill_colour, size_t border_colour) const;
     void paintHighlight(Painter& painter) const;
     void paintHighlightText(Painter& painter) const;
     void paintHighlightPhrase(Painter& painter) const;

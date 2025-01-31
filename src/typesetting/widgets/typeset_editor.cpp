@@ -89,12 +89,12 @@ void Editor::comment() {
     commentStub();
 }
 
-void Editor::fullUpdate() {
+void Editor::fullUpdate(bool text_changed) {
     // DO THIS: the update will attempt to paint this before it is set from the code model
     // (probably go back to using a stub in the update)
     highlighted_words.clear();
 
-    View::fullUpdate();
+    View::fullUpdate(text_changed);
 
     // This must come after the re-parse
     updateHighlightingFromTextCursorLocation();
@@ -117,33 +117,16 @@ void Editor::commentStub() {
 }
 
 void Editor::drawBackgroundStub(Painter& painter, double yT, double yB) {
-    //EVENTUALLY: get rid of this hack
-    QColor error_background = getColour(COLOUR_ERRORBACKGROUND);
-    QColor error_border = getColour(COLOUR_ERRORBORDER);
-
-    setColour(COLOUR_ERRORBACKGROUND, getColour(COLOUR_BACKGROUND));
-    setColour(COLOUR_ERRORBORDER, getColour(COLOUR_LINK));
-
     if(!search_selection.isEmpty())
         if(search_selection.overlapsY(yT, yB))
-            search_selection.paintError(painter);
-
-    setColour(COLOUR_ERRORBACKGROUND, error_background);
-    setColour(COLOUR_ERRORBORDER, error_border);
+            search_selection.paintError(painter, COLOUR_BACKGROUND, COLOUR_LINK);
 
     if(showErrors()){
-        //EVENTUALLY: get rid of this hack
-        setColour(COLOUR_ERRORBACKGROUND, getColour(COLOUR_WARNINGBACKGROUND));
-        setColour(COLOUR_ERRORBORDER, getColour(COLOUR_WARNINGBORDER));
-
         // Paint warnings
         for(const auto& warning : project.getModule(model)->getWarnings()){
             assert(warning.sel.getModel() == model);
-            warning.sel.paintError(painter);
+            warning.sel.paintError(painter, COLOUR_WARNINGBACKGROUND, COLOUR_WARNINGBORDER);
         }
-
-        setColour(COLOUR_ERRORBACKGROUND, error_background);
-        setColour(COLOUR_ERRORBORDER, error_border);
 
         // Paint errors
         for(const auto& error : project.getModule(model)->getErrors()){

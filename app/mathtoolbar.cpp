@@ -1,7 +1,9 @@
 #include "mathtoolbar.h"
 
+#include "forscape_unicode.h"
 #include "typeset_keywords.h"
 #include "typeset_syntax.h"
+#include "qt_compatability.h"
 #include <QFontDatabase>
 #include <QHeaderView>
 #include <QScrollBar>
@@ -74,6 +76,9 @@ void MathToolbar::setupSymbolTable(){
 
     std::pair<QString, QString> keywords[] = {FORSCAPE_KEYWORD_LIST};
     for(auto pair : keywords){
+        const std::string str = toCppString(pair.second);
+        if(codepointSize(str[0]) != str.size()) continue;
+
         if(col >= symbol_table_cols){
             row++;
             col = 0;

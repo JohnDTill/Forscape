@@ -537,8 +537,7 @@ void MainWindow::onCodeModelFileUsages() noexcept {
     std::vector<Typeset::Selection> usages;
     CodeAction::fileOccurences(usages);
     search_report->reportUsages(usages, CodeAction::fileName(), " as referenced file");
-    search_report->setFocus();
-    tab_widget->setCurrentWidget(search_report);
+    focusSearchResults();
 }
 
 void MainWindow::onCodeModelRenameFile() noexcept {
@@ -631,8 +630,7 @@ void MainWindow::onCodeModelFindUsages() noexcept {
     std::vector<Typeset::Selection> usages;
     CodeAction::varOccurences(usages);
     search_report->reportUsages(usages, CodeAction::varName(), " as code-model variable");
-    search_report->setFocus();
-    tab_widget->setCurrentWidget(search_report);
+    focusSearchResults();
 }
 
 void MainWindow::onCodeModelRenameVariable() noexcept {
@@ -1673,6 +1671,12 @@ void MainWindow::updateRecentProjectsFromCurrent() {
     }
 }
 
+void MainWindow::focusSearchResults() {
+    search_report->setFocus();
+    if(!ui->actionShow_output_pane->isChecked()) on_actionShow_output_pane_toggled(true);
+    tab_widget->setCurrentWidget(search_report);
+}
+
 static bool wasMaximimised;
 
 void MainWindow::exitFullScreen() {
@@ -1709,12 +1713,12 @@ void MainWindow::on_actionToggle_line_comment_triggered() {
 }
 
 void MainWindow::onFindAllRequested(std::string str) {
-    tab_widget->setCurrentWidget(search_report);
+    focusSearchResults();
     Module* module = project->getModule(editor->getModel());
     search_report->search(*module, str, search->caseSensitiveActive(), search->wholeWordActive());
 }
 
 void MainWindow::onFindInProjectRequested(std::string str) {
-    tab_widget->setCurrentWidget(search_report);
+    focusSearchResults();
     search_report->search(str, search->caseSensitiveActive(), search->wholeWordActive());
 }

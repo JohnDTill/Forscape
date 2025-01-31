@@ -186,6 +186,7 @@ private:
     void loadRecentProjects();
     void updateRecentProjectsFromList();
     void updateRecentProjectsFromCurrent();
+    void focusSearchResults();
 
     FORSCAPE_UNORDERED_SET<Forscape::Typeset::Model*> modified_files;
     QStringList recent_projects;

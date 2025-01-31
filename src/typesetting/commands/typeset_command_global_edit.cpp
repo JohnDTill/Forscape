@@ -17,7 +17,7 @@ CommandGlobalEdit::CommandGlobalEdit(Command* command, Module& module, CommandGl
 }
 
 CommandGlobalEdit::~CommandGlobalEdit() {
-    delete &command;
+    delete command;
     if(prev) prev->next = next;
     if(next) next->prev = prev;
 }
