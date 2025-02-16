@@ -1,0 +1,70 @@
+#ifndef FORSCAPE_THREAD_SHARED_RESOURCES_H
+#define FORSCAPE_THREAD_SHARED_RESOURCES_H
+
+/*
+    Thread synchronisation issues are side-stepped by spawning a new CAS thread every update,
+    and ensuring that resources used by the CAS thread persist past any GUI thread change.
+    This allows the GUI and CAS thread(s) to run asynchronously.
+*/
+
+#include "forscape_parse_tree.h"
+#include "forscape_symbol.h"
+
+namespace Forscape {
+
+// DO THIS: some of the symbol table finalisation will have invalid addresses now!
+//          (minor detail, does not impact design, just need to fix it)
+
+// Resources which are shared between the GUI and CAS threads.
+// The GUI has read access, and the CAS has read/write access.
+// The CAS is not allowed to allocate or otherwise alter memory address space to ensure valid reads.
+// The CAS will only link the ParseTree with additional CAS info when that info has stable memory.
+struct ModuleSharedResources {
+private:
+    bool has_two_owners = true;
+    std::mutex mutex;  // Mutex to simultaneously read and write ownership in thread-safe manner
+
+public:
+    void release() noexcept;
+
+    Code::ParseTree parse_tree;
+    const std::vector<Symbol> symbols;
+    // Need to maintain information for resolved global access, which changes for affected files
+    // Unresolved access identifiers need to be lifted
+    // Any number literal strings need to be parsed / lifted (probably lifted)
+
+    // In general, the source file is not needed because the CAS thread can send a message referring to ParseNode,
+    // which the GUI thread can use to lookup the source file string.
+
+    // DO THIS: need a mechanism to facilitate multiple spawned CAS threads
+    bool needs_compile = true;  // Set to false when the file is edited
+    // bool finished_local_compile = false;
+};
+
+// DO THIS: how do you deal with only some files being edited/affected?
+
+/*
+    Note that the GUI thread will release and replace this object only when the corresponding file is edited.
+    Thus there may be multiple CAS threads referring to this object as edits are made which do not effect
+    the relevant source file.
+
+    // DO THIS: is this true? Need to understand CAS thread stages.
+
+    04: Local static evaluation for edited files only (this would be dual GUI + 1 CAS ownership)
+    05: Global static evaluation for whole-program
+    06: Execution
+
+    // DO THIS: how are the CAS threads not writing on top of each other?
+    // DO THIS: you need to protect access to the CAS anyway, since it is global!
+*/
+
+// DO THIS:
+//    make the CAS a class, so multiple threads can have their own instance
+//    a thread for each edited file? Deal with finishing local edits.
+//        The CAS is doing who-knows-what complicated calculations, so trying to kill it may be difficult.
+//        Is this a solved problem? Can a thread pool kill an unresponsive thread? (Although that risks leaking)
+//    the global stage uses messages to update the IDE? That prevents ParseTree conflicts
+
+}
+
+#endif  // #define FORSCAPE_THREAD_SHARED_RESOURCES_H

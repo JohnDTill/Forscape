@@ -614,9 +614,6 @@ void Module::resetOnEdit() {
     warnings.clear();
 
     source_file_document.clearCodeModelCaches();
-
-    // Reset computation thread data here, so there are no synchronisation concerns
-    local_static_evaluator.ast.clear();
 }
 
 void Module::runCompilerLocalStages() {

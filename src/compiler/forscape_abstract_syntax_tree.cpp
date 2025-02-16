@@ -27,7 +27,8 @@ void AbstractSyntaxTree::setChild(AstNode parent, AstNode child) noexcept {
     node_data[parent] = child;
 }
 
-void AbstractSyntaxTree::updateParseTree() const noexcept {
+void AbstractSyntaxTree::updateParseTree() noexcept {
+    KiCAS2::moveStore(value_data);
     updateParseTree(root);
 }
 
@@ -53,7 +54,7 @@ void AbstractSyntaxTree::updateParseTree(AstNode node) const noexcept {
 
     const Node& n = getConstStruct(node);
     // DO THIS: get this working
-    //if(n.value_index != NONE) Code::ParseTree::setValue(n.parse_node, &value_data[n.value_index]);
+    // if(n.value_index != NONE) Code::ParseTree::setValue(n.parse_node, &value_data[n.value_index]);
     // for(size_t i = n.num_children; i-->0;) updateParseTree(n.children[i]);
 }
 

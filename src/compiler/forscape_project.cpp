@@ -21,6 +21,8 @@ void Project::mainThreadFunc(Project* project, const std::vector<Module*> edited
     //   Do a global static pass
     //   Execute the program
     for(Module* module : edited_modules) module->compileLocal();
+    // DO THIS: edited modules, but you also need to finish parsing any previously edited modules
+    //          which haven't finished from previous compilation
 
     auto start = std::chrono::steady_clock::now();
     for(;;){
@@ -112,6 +114,8 @@ void Project::processSavedModel(Typeset::Model* model) {
 }
 
 void Project::reparse(const std::vector<Module*>& edited_modules) {
+    // DO THIS: step 0 is to signal the active CAS thread to stop
+
     parse_time = std::chrono::steady_clock::now();
 
     // Identify modules which import edited files, recursively, and allowing for cyclical imports

@@ -27,7 +27,7 @@ public:
     void clear() noexcept;
     AstNode addNode(Code::Op op, ParseNode* parse_node, Value value, size_t num_children);
     void setChild(AstNode parent, AstNode child) noexcept;
-    void updateParseTree() const noexcept;
+    void updateParseTree() noexcept;
     Value integer(std::string_view str);
     Value decimal(std::string_view str, size_t decimal_index);
 

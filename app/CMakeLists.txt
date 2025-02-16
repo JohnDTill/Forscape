@@ -259,6 +259,8 @@ set(COMPILER_FILES
     ${COMPILER_DIR}/forscape_symbol.h
     ${COMPILER_DIR}/forscape_symbol_table.cpp
     ${COMPILER_DIR}/forscape_symbol_table.h
+    ${COMPILER_DIR}/forscape_thread_shared_resources.cpp
+    ${COMPILER_DIR}/forscape_thread_shared_resources.h
     ${COMPILER_DIR}/typeset_code_model_cache.h
 )
 

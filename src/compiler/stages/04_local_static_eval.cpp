@@ -42,6 +42,7 @@ AstNode LocalStaticEvaluator::convertParseTreeToAST(ParseNode pn){
         default: break;
     }
 
+    //std::cout << *parse_tree.getPointer(pn) << std::endl;
     AstNode node = ast.addNode(op, parse_tree.getPointer(pn), value, nargs);
     for(size_t i = nargs; i-->0;) ast.setChild(node, convertParseTreeToAST(parse_tree.arg(pn, i)));
 
