@@ -6,18 +6,19 @@
 
 namespace Forscape {
 
-LocalStaticEvaluator::LocalStaticEvaluator(Code::ParseTree& parse_tree, const std::vector<Symbol*>& symbols)
+LocalStaticEvaluator::LocalStaticEvaluator(Code::ParseTree& parse_tree, const std::vector<Symbol>& symbols)
     : parse_tree(parse_tree), symbols(symbols) {}
 
 void LocalStaticEvaluator::eval(){
-    KiCAS2::clear();
-    // DO THIS: some AST reset
+    KiCAS2::clear();  // Reset the CAS - the AST was reset in the main thread
     convertParseTreeToAST(parse_tree.root);
     // DO THIS: some eval
     ast.updateParseTree();
 }
 
 AstNode LocalStaticEvaluator::convertParseTreeToAST(ParseNode pn){
+    if(pn == NONE) return NONE;
+
     // DO THIS: handle the value
     // This includes references to other modules, in a way which points to results of
     // stage 03 rather than recording results.

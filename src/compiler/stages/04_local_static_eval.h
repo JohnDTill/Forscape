@@ -15,13 +15,13 @@ namespace Forscape {
 class LocalStaticEvaluator {
 private:
     Code::ParseTree& parse_tree;
-    const std::vector<Symbol*>& symbols;
+    const std::vector<Symbol>& symbols;
 
 public:
     AbstractSyntaxTree ast;
 
 public:
-    LocalStaticEvaluator(Code::ParseTree& parse_tree, const std::vector<Symbol*>& symbols);
+    LocalStaticEvaluator(Code::ParseTree& parse_tree, const std::vector<Symbol>& symbols);
     void eval();
 
 private:

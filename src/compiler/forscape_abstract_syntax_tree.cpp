@@ -6,9 +6,14 @@
 
 namespace Forscape {
 
+void AbstractSyntaxTree::clear() noexcept {
+    node_data.clear();
+    value_data.clear();
+}
+
 AstNode AbstractSyntaxTree::addNode(Code::Op op, ParseNode* parse_node, Value value, size_t num_children) {
     const AstNode node = node_data.size();
-    node_data.resize(4 + num_children);
+    node_data.resize(node + 4 + num_children);
     Node& n = getStruct(node);
     n.op = op;
     n.parse_node = parse_node;
@@ -47,8 +52,9 @@ void AbstractSyntaxTree::updateParseTree(AstNode node) const noexcept {
     // DO THIS: this sucks, you don't supply the IDE with values for things which are optimised out
 
     const Node& n = getConstStruct(node);
-    if(n.value_index != NONE) Code::ParseTree::setValue(n.parse_node, &value_data[n.value_index]);
-    for(size_t i = n.num_children; i-->0;) updateParseTree(n.children[i]);
+    // DO THIS: get this working
+    //if(n.value_index != NONE) Code::ParseTree::setValue(n.parse_node, &value_data[n.value_index]);
+    // for(size_t i = n.num_children; i-->0;) updateParseTree(n.children[i]);
 }
 
 Node& AbstractSyntaxTree::getStruct(AstNode node) noexcept {

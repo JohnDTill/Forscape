@@ -24,6 +24,7 @@ private:
     size_t root;
 
 public:
+    void clear() noexcept;
     AstNode addNode(Code::Op op, ParseNode* parse_node, Value value, size_t num_children);
     void setChild(AstNode parent, AstNode child) noexcept;
     void updateParseTree() const noexcept;

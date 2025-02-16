@@ -8,6 +8,7 @@
 #include "00_scanner.h"
 #include "01_parser.h"
 #include "02_03_symbol_lexical_resolver.h"
+#include "04_local_static_eval.h"
 
 class QMenu;
 
@@ -137,6 +138,7 @@ private:
     Scanner scanner; friend Scanner;
     Parser parser; friend Parser;
     SymbolLexicalResolver symbol_lexical_resolver; friend SymbolLexicalResolver;
+    LocalStaticEvaluator local_static_evaluator;
 
     // Symbolic execution
     void compileLocal();

@@ -17,7 +17,8 @@ Module::Module(Typeset::Model& source_file_document, Project& project) noexcept
       project(project),
       scanner(*this),
       parser(*this),
-      symbol_lexical_resolver(*this) {}
+      symbol_lexical_resolver(*this),
+      local_static_evaluator(parser.parse_tree, symbol_lexical_resolver.symbol_table.symbols) {}
 
 const std::filesystem::path& Module::path() const noexcept {
     return source_file_document.path;
@@ -613,6 +614,9 @@ void Module::resetOnEdit() {
     warnings.clear();
 
     source_file_document.clearCodeModelCaches();
+
+    // Reset computation thread data here, so there are no synchronisation concerns
+    local_static_evaluator.ast.clear();
 }
 
 void Module::runCompilerLocalStages() {
@@ -761,6 +765,7 @@ const Symbol* Module::getSymbol(size_t index) const noexcept {
 }
 
 void Module::compileLocal() {
+    local_static_evaluator.eval();
     // DO THIS
     //   Convert the parse tree / symbol table to an AST
     //   Simplify locally
