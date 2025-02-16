@@ -8,19 +8,20 @@ namespace Forscape {
 using namespace Code;
 
 SymbolLexicalResolver::SymbolLexicalResolver(CodeModel& code_model) noexcept
-    : code_model(code_model),
-      parse_tree(code_model.parser.parse_tree),
-      symbol_table(code_model.parser.parse_tree),
-      symbols(symbol_table.symbols),
-      lexical_map(symbol_table.lexical_map),
-      scope_segments(symbol_table.scope_segments),
-      symbol_usages(symbol_table.symbol_usages) {}
+    : code_model(code_model) {}
 
-void SymbolLexicalResolver::resolveLocal() {
+void SymbolLexicalResolver::resolveLocal(Code::ParseTree& pt, Code::SymbolTable& sym_table) {
+    parse_tree = &pt;
+    symbol_table = &sym_table;
+
+    symbols = &sym_table.symbols;
+    lexical_map = &sym_table.lexical_map;
+    scope_segments = &sym_table.scope_segments;
+    symbol_usages = &sym_table.symbol_usages;
+
     // Reset
-    symbol_table.reset(parse_tree.getLeft(parse_tree.root));
+    symbol_table->init(parse_tree->getLeft(parse_tree->root));
     //assert(map.empty()); //Not necessarily empty due to errors
-    lexical_map.clear();
     from_imports.clear();
     assert(refs.empty());
     processed_refs.clear();
@@ -31,9 +32,9 @@ void SymbolLexicalResolver::resolveLocal() {
     code_model.settings.reset();
 
     // Note: symbol resolution runs DESPITE parse errors, because the editor needs it
-    if(!parse_tree.empty()) resolveBlock(parse_tree.root);
+    if(!parse_tree->empty()) resolveBlock(parse_tree->root);
 
-    symbol_table.finalize();
+    symbol_table->finalize();
 }
 
 void SymbolLexicalResolver::resolveGlobal() noexcept {
@@ -44,28 +45,29 @@ void SymbolLexicalResolver::resolveGlobal() noexcept {
 }
 
 void SymbolLexicalResolver::resetOnAffected() noexcept {
-    for(Symbol& sym : symbol_table.symbols) sym.respondToFileAffectedByEdit();
-    for(Code::SymbolExternalUsage& usage : symbol_table.aliased_from_imports) usage.removeFromSymbol();
-    for(Code::SymbolExternalUsage& usage : symbol_table.scope_lookups) usage.removeFromSymbol();
-    for(Code::SymbolExternalUsage& usage : symbol_table.module_references) usage.removeFromSymbol();
+    if(symbol_table == nullptr) return;
+    for(Symbol& sym : symbol_table->symbols) sym.respondToFileAffectedByEdit();
+    for(Code::SymbolExternalUsage& usage : symbol_table->aliased_from_imports) usage.removeFromSymbol();
+    for(Code::SymbolExternalUsage& usage : symbol_table->scope_lookups) usage.removeFromSymbol();
+    for(Code::SymbolExternalUsage& usage : symbol_table->module_references) usage.removeFromSymbol();
 }
 
 Module* SymbolLexicalResolver::getModule(ParseNode pn) const noexcept {
-    if(pn == NONE || parse_tree.getOp(pn) != OP_SCOPE_ACCESS) return nullptr;
+    if(pn == NONE || parse_tree->getOp(pn) != OP_SCOPE_ACCESS) return nullptr;
 
     // Get the module from the LHS
-    ParseNode lhs = parse_tree.lhs(pn);
+    ParseNode lhs = parse_tree->lhs(pn);
     const Symbol* sym = nullptr;
-    switch (parse_tree.getOp(lhs)) {
+    switch (parse_tree->getOp(lhs)) {
         case OP_IDENTIFIER: {
-            const size_t sym_index = parse_tree.getFlag(lhs);
+            const size_t sym_index = parse_tree->getFlag(lhs);
             if(sym_index == NONE) return nullptr;
-            sym = &symbols[sym_index];
+            sym = &(*symbols)[sym_index];
             break;
         }
         case OP_SCOPE_ACCESS: {
             // Check if a cached scope var exists from a previous lookup
-            const size_t lhs_flag = parse_tree.getFlag(lhs);
+            const size_t lhs_flag = parse_tree->getFlag(lhs);
             if(lhs_flag == NONE) return nullptr;
             sym = reinterpret_cast<Symbol*>(lhs_flag);
             break;
@@ -78,14 +80,14 @@ Module* SymbolLexicalResolver::getModule(ParseNode pn) const noexcept {
 
 void SymbolLexicalResolver::resolveExternalFromImports() noexcept {
     for(const FromImport& usage : from_imports){
-        const auto& ext_sym_table = usage.module->symbol_lexical_resolver.symbol_table.lexical_map;
-        const Typeset::Selection& sel = parse_tree.getSelection(usage.id);
+        const auto& ext_sym_table = usage.module->symbol_lexical_resolver.symbol_table->lexical_map;
+        const Typeset::Selection& sel = parse_tree->getSelection(usage.id);
         const auto it = ext_sym_table.find(sel);
         if(it == ext_sym_table.cend()){
             error(sel, Code::MODULE_FIELD_NOT_FOUND);
         }else{
             Symbol* external_symbol = reinterpret_cast<Symbol*>(it->second);
-            Symbol* local_symbol = &symbols[usage.symbol_index];
+            Symbol* local_symbol = &(*symbols)[usage.symbol_index];
             // To insert this symbol in the double-linked list, first adopt the next item
             Symbol* next = external_symbol->next_import_alias;
             local_symbol->next_import_alias = next;
@@ -98,8 +100,8 @@ void SymbolLexicalResolver::resolveExternalFromImports() noexcept {
 }
 
 void SymbolLexicalResolver::resolveExternalFromAliases() noexcept {
-    for(Code::SymbolExternalUsage& usage : symbol_table.aliased_from_imports){
-        const auto& ext_sym_table = usage.module->symbol_lexical_resolver.symbol_table.lexical_map;
+    for(Code::SymbolExternalUsage& usage : symbol_table->aliased_from_imports){
+        const auto& ext_sym_table = usage.module->symbol_lexical_resolver.symbol_table->lexical_map;
         const auto it = ext_sym_table.find(usage.sel);
         if(it == ext_sym_table.cend()){
             error(usage.sel, Code::MODULE_FIELD_NOT_FOUND);
@@ -107,29 +109,29 @@ void SymbolLexicalResolver::resolveExternalFromAliases() noexcept {
             usage.linkToSymbol(reinterpret_cast<Symbol*>(it->second));
         }
 
-        usage.linkToParseNode(parse_tree);
+        usage.linkToParseNode(*parse_tree);
     }
 }
 
 void SymbolLexicalResolver::resolveExternalAccessors() noexcept {
-    for(Code::SymbolExternalUsage& usage : symbol_table.scope_lookups){
+    for(Code::SymbolExternalUsage& usage : symbol_table->scope_lookups){
         ParseNode access = usage.access_pn;
-        parse_tree.setFlag(access, NONE);  // Initialise cached scope var to none
+        parse_tree->setFlag(access, NONE);  // Initialise cached scope var to none
         usage.module = nullptr;
 
         // Get the module from the LHS
-        ParseNode lhs = parse_tree.lhs(access);
+        ParseNode lhs = parse_tree->lhs(access);
         const Symbol* sym = nullptr;
-        switch (parse_tree.getOp(lhs)) {
+        switch (parse_tree->getOp(lhs)) {
             case OP_IDENTIFIER: {
-                const size_t sym_index = parse_tree.getFlag(lhs);
+                const size_t sym_index = parse_tree->getFlag(lhs);
                 if(sym_index == NONE) continue;
-                sym = &symbols[sym_index];
+                sym = &(*symbols)[sym_index];
                 break;
             }
             case OP_SCOPE_ACCESS: {
                 // Check if a cached scope var exists from a previous lookup
-                const size_t lhs_flag = parse_tree.getFlag(lhs);
+                const size_t lhs_flag = parse_tree->getFlag(lhs);
                 if(lhs_flag == NONE) continue;
                 sym = reinterpret_cast<Symbol*>(lhs_flag);
                 break;
@@ -144,7 +146,7 @@ void SymbolLexicalResolver::resolveExternalAccessors() noexcept {
         if(sym->type != ValueType_Module) continue;
 
         usage.module = reinterpret_cast<Module*>(sym->value);
-        const auto& ext_sym_table = usage.module->symbol_lexical_resolver.symbol_table.lexical_map;
+        const auto& ext_sym_table = usage.module->symbol_lexical_resolver.symbol_table->lexical_map;
         const auto it = ext_sym_table.find(usage.sel);
         if(it == ext_sym_table.cend()){
             error(usage.sel, Code::MODULE_FIELD_NOT_FOUND);
@@ -152,16 +154,16 @@ void SymbolLexicalResolver::resolveExternalAccessors() noexcept {
             usage.linkToSymbol(reinterpret_cast<Symbol*>(it->second));
 
             // Cache the variable in case there is another lookup
-            parse_tree.setFlag(access, it->second);
+            parse_tree->setFlag(access, it->second);
         }
 
-        usage.linkToParseNode(parse_tree);
+        usage.linkToParseNode(*parse_tree);
     }
 }
 
 void SymbolLexicalResolver::resolveModuleReferences() noexcept {
-    for(Code::SymbolExternalUsage& usage : symbol_table.module_references){
-        Symbol& referenced_module = usage.module->symbol_lexical_resolver.symbol_table.file_entry;
+    for(Code::SymbolExternalUsage& usage : symbol_table->module_references){
+        Symbol& referenced_module = usage.module->symbol_lexical_resolver.symbol_table->file_entry;
         usage.linkToSymbol(&referenced_module);
     }
 }
@@ -228,7 +230,7 @@ FORSCAPE_STATIC_MAP<std::string_view, Op> SymbolLexicalResolver::predef {
 };
 
 ScopeSegment& SymbolLexicalResolver::activeScope() noexcept {
-    return scope_segments[active_scope_id];
+    return (*scope_segments)[active_scope_id];
 }
 
 void SymbolLexicalResolver::addScope(
@@ -236,42 +238,42 @@ void SymbolLexicalResolver::addScope(
         const std::string& name,
         #endif
         const Typeset::Marker& begin, ParseNode closure) alloc_except {
-    symbol_table.addScope(SCOPE_NAME(name) begin);
+    symbol_table->addScope(SCOPE_NAME(name) begin);
 
-    size_t sze = symbols.size();
-    size_t n_usages = symbol_usages.size();
-    scope_segments[active_scope_id].usage_end = n_usages;
+    size_t sze = symbols->size();
+    size_t n_usages = symbol_usages->size();
+    (*scope_segments)[active_scope_id].usage_end = n_usages;
     active_scope_id++;
-    ScopeSegment& added_segment = scope_segments.back();
+    ScopeSegment& added_segment = scope_segments->back();
     added_segment.first_sym_index = sze;
     added_segment.usage_begin = n_usages;
     added_segment.fn = closure;
 }
 
 void SymbolLexicalResolver::closeScope(const Typeset::Marker& end) noexcept {
-    symbol_table.closeScope(end);
+    symbol_table->closeScope(end);
 
-    size_t sze = symbols.size();
-    size_t n_usages = symbol_usages.size();
-    scope_segments[active_scope_id].usage_end = n_usages;
+    size_t sze = symbols->size();
+    size_t n_usages = symbol_usages->size();
+    (*scope_segments)[active_scope_id].usage_end = n_usages;
     active_scope_id++;
-    assert(active_scope_id < scope_segments.size());
-    ScopeSegment& added_segment = scope_segments.back();
+    assert(active_scope_id < scope_segments->size());
+    ScopeSegment& added_segment = scope_segments->back();
     added_segment.first_sym_index = sze;
     added_segment.usage_begin = n_usages;
 }
 
 Symbol& SymbolLexicalResolver::lastDefinedSymbol() noexcept {
-    return symbols.back();
+    return symbols->back();
 }
 
 size_t SymbolLexicalResolver::symbolIndexFromSelection(const Typeset::Selection& sel) const noexcept {
-    auto lookup = lexical_map.find(sel);
-    return lookup == lexical_map.end() ? NONE : lookup->second;
+    auto lookup = lexical_map->find(sel);
+    return lookup == lexical_map->end() ? NONE : lookup->second;
 }
 
 void SymbolLexicalResolver::resolveStmt(ParseNode pn) alloc_except {
-    switch (parse_tree.getOp(pn)) {
+    switch (parse_tree->getOp(pn)) {
         case OP_ALGORITHM: resolveAlgorithm(pn); break;
         case OP_ASSIGN: resolveAssignment(pn); break;
         case OP_BLOCK: resolveBlock(pn); break;
@@ -298,7 +300,7 @@ void SymbolLexicalResolver::resolveStmt(ParseNode pn) alloc_except {
 }
 
 void SymbolLexicalResolver::resolveExpr(ParseNode pn) alloc_except {
-    switch (parse_tree.getOp(pn)) {
+    switch (parse_tree->getOp(pn)) {
         case OP_IDENTIFIER: resolveReference<true>(pn); break;
         case OP_LAMBDA: resolveLambda(pn); break;
         case OP_SUBSCRIPT_ACCESS: resolveSubscript(pn); break;
@@ -322,7 +324,7 @@ void SymbolLexicalResolver::resolveExpr(ParseNode pn) alloc_except {
 
         case OP_DECIMAL_LITERAL:
             // Numbers with a leading decimal are not preferred, e.g. ".5" instead of "0.5"
-            if(parse_tree.getSelection(pn).left.charRight() == '.')
+            if(parse_tree->getSelection(pn).left.charRight() == '.')
                 code_model.error(code_model.tokens.back().sel, WARN_LEADING_DECIMAL);
             break;
 
@@ -331,24 +333,24 @@ void SymbolLexicalResolver::resolveExpr(ParseNode pn) alloc_except {
 }
 
 void SymbolLexicalResolver::resolveEquality(ParseNode pn) alloc_except {
-    if(parse_tree.getNumArgs(pn) != 2){
+    if(parse_tree->getNumArgs(pn) != 2){
         error(pn, ErrorCode::TYPE_ERROR);
     }else{
-        resolveExpr(parse_tree.rhs(pn));
-        defineLocalScope(parse_tree.lhs(pn));
+        resolveExpr(parse_tree->rhs(pn));
+        defineLocalScope(parse_tree->lhs(pn));
     }
 }
 
 void SymbolLexicalResolver::resolveAssignment(ParseNode pn) alloc_except {
-    assert(parse_tree.getNumArgs(pn) == 2);
+    assert(parse_tree->getNumArgs(pn) == 2);
 
-    ParseNode lhs = parse_tree.lhs(pn);
-    ParseNode rhs = parse_tree.rhs(pn);
+    ParseNode lhs = parse_tree->lhs(pn);
+    ParseNode rhs = parse_tree->rhs(pn);
 
-    switch(parse_tree.getOp( lhs )){
+    switch(parse_tree->getOp( lhs )){
         case OP_SCOPE_ACCESS:
             resolveScopeAccess(lhs);
-            parse_tree.setOp(pn, OP_REASSIGN);
+            parse_tree->setOp(pn, OP_REASSIGN);
             break;
 
         case OP_IDENTIFIER:
@@ -357,12 +359,12 @@ void SymbolLexicalResolver::resolveAssignment(ParseNode pn) alloc_except {
             break;
 
         case OP_SUBSCRIPT_ACCESS:
-            if(lexical_map.find(parse_tree.getSelection(lhs)) != lexical_map.end()){
+            if(lexical_map->find(parse_tree->getSelection(lhs)) != lexical_map->end()){
                 resolvePotentialIdSub(lhs);
                 resolveAssignmentId(pn);
                 resolveExpr(rhs);
             }else{
-                parse_tree.setOp(pn, OP_REASSIGN);
+                parse_tree->setOp(pn, OP_REASSIGN);
                 resolveAssignmentSubscript(pn, lhs, rhs);
             }
             break;
@@ -373,42 +375,42 @@ void SymbolLexicalResolver::resolveAssignment(ParseNode pn) alloc_except {
 }
 
 void SymbolLexicalResolver::resolveAssignmentId(ParseNode pn) alloc_except {
-    ParseNode id = parse_tree.lhs(pn);
-    Typeset::Selection c = parse_tree.getSelection(id);
-    if(parse_tree.getOp(id) != OP_IDENTIFIER){
+    ParseNode id = parse_tree->lhs(pn);
+    Typeset::Selection c = parse_tree->getSelection(id);
+    if(parse_tree->getOp(id) != OP_IDENTIFIER){
         error(c, NON_LVALUE);
         return;
     }
 
-    auto result = lexical_map.insert({c, symbols.size()});
+    auto result = lexical_map->insert({c, symbols->size()});
     if(result.second){
-        symbol_table.addSymbol(id, lexical_depth, closure_depth, NONE, false);
+        symbol_table->addSymbol(id, lexical_depth, closure_depth, NONE, false);
     }else{
         SymbolIndex index = result.first->second;
-        Symbol& sym = symbols[index];
+        Symbol& sym = (*symbols)[index];
         if(sym.is_const){
             error(c, REASSIGN_CONSTANT);
         }else{
             sym.is_reassigned = true;
-            parse_tree.setOp(pn, OP_REASSIGN);
+            parse_tree->setOp(pn, OP_REASSIGN);
             resolveReference(id, index);
         }
     }
 }
 
 void SymbolLexicalResolver::resolveAssignmentSubscript(ParseNode pn, ParseNode lhs, ParseNode rhs) alloc_except {
-    ParseNode id = parse_tree.arg<0>(lhs);
-    Typeset::Selection c = parse_tree.getSelection(id);
+    ParseNode id = parse_tree->arg<0>(lhs);
+    Typeset::Selection c = parse_tree->getSelection(id);
 
-    if(parse_tree.getOp(id) == OP_SCOPE_ACCESS){
+    if(parse_tree->getOp(id) == OP_SCOPE_ACCESS){
         resolveScopeAccess(id);
-    }else if(parse_tree.getOp(id) != OP_IDENTIFIER){
+    }else if(parse_tree->getOp(id) != OP_IDENTIFIER){
         error(c, NON_LVALUE);
         return;
     }else{
         size_t symbol_index = symbolIndexFromSelection(c);
         if(symbol_index != NONE){
-            symbols[symbol_index].is_reassigned = true;
+            (*symbols)[symbol_index].is_reassigned = true;
             resolveReference(id, symbol_index);
         }else{
             error(c, BAD_READ);
@@ -417,28 +419,28 @@ void SymbolLexicalResolver::resolveAssignmentSubscript(ParseNode pn, ParseNode l
 
     bool only_trivial_slice = true;
     assert(potential_loop_vars.empty()); //Should be non-recursive, should be cleared after use
-    size_t num_subscripts = parse_tree.getNumArgs(lhs) - 1;
+    size_t num_subscripts = parse_tree->getNumArgs(lhs) - 1;
     for(size_t i = 0; i < num_subscripts; i++){
-        ParseNode sub = parse_tree.arg(lhs, i+1);
-        Op type = parse_tree.getOp(sub);
+        ParseNode sub = parse_tree->arg(lhs, i+1);
+        Op type = parse_tree->getOp(sub);
         if(type == OP_IDENTIFIER && !declared(sub)){
             potential_loop_vars.push_back(sub);
         }else{
-            only_trivial_slice &= (type == OP_SLICE) && parse_tree.getNumArgs(sub) == 1;
+            only_trivial_slice &= (type == OP_SLICE) && parse_tree->getNumArgs(sub) == 1;
             resolveExpr(sub);
         }
     }
 
     if(!potential_loop_vars.empty() & only_trivial_slice){
         if(num_subscripts > 2){
-            error(parse_tree.arg<3>(lhs), INDEX_OUT_OF_RANGE);
+            error(parse_tree->arg<3>(lhs), INDEX_OUT_OF_RANGE);
             potential_loop_vars.clear();
             return;
         }
 
-        parse_tree.setOp(pn, OP_ELEMENTWISE_ASSIGNMENT);
-        increaseLexicalDepth(SCOPE_NAME("-ewise assign-")  parse_tree.getLeft(pn));
-        size_t vars_start = symbols.size();
+        parse_tree->setOp(pn, OP_ELEMENTWISE_ASSIGNMENT);
+        increaseLexicalDepth(SCOPE_NAME("-ewise assign-")  parse_tree->getLeft(pn));
+        size_t vars_start = symbols->size();
         for(ParseNode pn : potential_loop_vars){
             bool success = defineLocalScope(pn, false);
             (void)success;
@@ -447,7 +449,7 @@ void SymbolLexicalResolver::resolveAssignmentSubscript(ParseNode pn, ParseNode l
         resolveExpr(rhs);
 
         for(size_t i = 0; i < potential_loop_vars.size(); i++){
-            Symbol& sym = symbols[vars_start + i];
+            Symbol& sym = (*symbols)[vars_start + i];
             ParseNode var = potential_loop_vars[potential_loop_vars.size()-1];
             sym.is_ewise_index = true;
             if(!sym.is_used){
@@ -456,7 +458,7 @@ void SymbolLexicalResolver::resolveAssignmentSubscript(ParseNode pn, ParseNode l
             }
         }
 
-        decreaseLexicalDepth(parse_tree.getRight(pn));
+        decreaseLexicalDepth(parse_tree->getRight(pn));
         potential_loop_vars.clear();
     }else if(!potential_loop_vars.empty()){
         for(ParseNode pn : potential_loop_vars)
@@ -468,17 +470,17 @@ void SymbolLexicalResolver::resolveAssignmentSubscript(ParseNode pn, ParseNode l
 }
 
 bool SymbolLexicalResolver::resolvePotentialIdSub(ParseNode pn) alloc_except {
-    if(parse_tree.getNumArgs(pn) != 2) return false;
+    if(parse_tree->getNumArgs(pn) != 2) return false;
 
-    ParseNode id = parse_tree.lhs(pn);
-    ParseNode sub = parse_tree.rhs(pn);
+    ParseNode id = parse_tree->lhs(pn);
+    ParseNode sub = parse_tree->rhs(pn);
 
-    if(parse_tree.getOp(id) != OP_IDENTIFIER ||
-       (parse_tree.getOp(sub) != OP_IDENTIFIER && parse_tree.getOp(sub) != OP_INTEGER_LITERAL) ||
+    if(parse_tree->getOp(id) != OP_IDENTIFIER ||
+       (parse_tree->getOp(sub) != OP_IDENTIFIER && parse_tree->getOp(sub) != OP_INTEGER_LITERAL) ||
        (declared(id) && declared(sub)))
         return false;
 
-    parse_tree.setOp(pn, OP_IDENTIFIER);
+    parse_tree->setOp(pn, OP_IDENTIFIER);
     code_model.fixSubIdDocMap(pn);
 
     return true;
@@ -486,27 +488,27 @@ bool SymbolLexicalResolver::resolvePotentialIdSub(ParseNode pn) alloc_except {
 
 template <bool allow_imp_mult>
 void SymbolLexicalResolver::resolveReference(ParseNode pn) alloc_except {
-    Typeset::Selection c = parse_tree.getSelection(pn);
+    Typeset::Selection c = parse_tree->getSelection(pn);
 
-    auto lookup = lexical_map.find(c);
-    if(lookup == lexical_map.end()){
+    auto lookup = lexical_map->find(c);
+    if(lookup == lexical_map->end()){
         auto lookup = predef.find(c.isTextSelection() ? c.strView() : c.str());
         if(lookup != predef.end()){
             Op read_type = lookup->second;
-            parse_tree.setOp(pn, read_type);
+            parse_tree->setOp(pn, read_type);
             c.format(SEM_PREDEF);
             switch(read_type){
                 case OP_TRANSPOSE:
-                    code_model.error(parse_tree.getSelection(pn), SettingId::WARN_TRANSPOSE_T);
+                    code_model.error(parse_tree->getSelection(pn), SettingId::WARN_TRANSPOSE_T);
                     break;
             }
 
             return;
         }else if(allow_imp_mult
-                && (parse_tree.getOp(pn) == OP_IDENTIFIER
-                    || parse_tree.getOp(pn) == OP_SUBSCRIPT_ACCESS)){
-            const Typeset::Marker left = parse_tree.getLeft(pn);
-            const Typeset::Marker right = parse_tree.getRight(pn);
+                && (parse_tree->getOp(pn) == OP_IDENTIFIER
+                    || parse_tree->getOp(pn) == OP_SUBSCRIPT_ACCESS)){
+            const Typeset::Marker left = parse_tree->getLeft(pn);
+            const Typeset::Marker right = parse_tree->getRight(pn);
             if(left.text == right.text) resolveIdMult(pn, left, right);
             else resolveScriptMult(pn, left, right);
         }else{
@@ -514,16 +516,16 @@ void SymbolLexicalResolver::resolveReference(ParseNode pn) alloc_except {
             defineLocalScope(pn);
         }
     }else{
-        assert(parse_tree.getOp(pn) == OP_IDENTIFIER || parse_tree.getOp(pn) == OP_SUBSCRIPT_ACCESS);
-        if(parse_tree.getOp(pn) == OP_SUBSCRIPT_ACCESS) code_model.fixSubIdDocMap(pn);
-        parse_tree.setOp(pn, OP_IDENTIFIER);
+        assert(parse_tree->getOp(pn) == OP_IDENTIFIER || parse_tree->getOp(pn) == OP_SUBSCRIPT_ACCESS);
+        if(parse_tree->getOp(pn) == OP_SUBSCRIPT_ACCESS) code_model.fixSubIdDocMap(pn);
+        parse_tree->setOp(pn, OP_IDENTIFIER);
         resolveReference(pn, lookup->second);
     }
 }
 
 void SymbolLexicalResolver::resolveReference(ParseNode pn, size_t sym_id) alloc_except {
     if(sym_id >= cutoff) error(pn, BAD_DEFAULT_ARG);
-    symbol_table.resolveReference(pn, sym_id, closure_depth);
+    symbol_table->resolveReference(pn, sym_id, closure_depth);
 }
 
 static std::vector<FORSCAPE_UNORDERED_MAP<Typeset::Selection, SymbolIndex>::iterator> implicit_mult_hits;
@@ -539,21 +541,21 @@ void SymbolLexicalResolver::resolveIdMult(ParseNode pn, Typeset::Marker left, Ty
         if(m.index == m.text->numChars()) m = right;
 
         Typeset::Selection sel(left, m);
-        auto lookup = lexical_map.find(sel);
-        if(lookup == lexical_map.end()){
+        auto lookup = lexical_map->find(sel);
+        if(lookup == lexical_map->end()){
             if(!sel.isTextSelection()){
-                code_model.error(parse_tree.getSelection(pn), SettingId::WARN_IMPLICIT_SYM_DECL);
+                code_model.error(parse_tree->getSelection(pn), SettingId::WARN_IMPLICIT_SYM_DECL);
                 defineLocalScope(pn);
                 return;
             }
 
             auto predef_lookup = predef.find(sel.strView());
             if(predef_lookup == predef.end()){
-                code_model.error(parse_tree.getSelection(pn), SettingId::WARN_IMPLICIT_SYM_DECL);
+                code_model.error(parse_tree->getSelection(pn), SettingId::WARN_IMPLICIT_SYM_DECL);
                 defineLocalScope(pn);
                 return;
             }else{
-                lookup = lexical_map.end();
+                lookup = lexical_map->end();
             }
         }
         implicit_mult_hits.push_back(lookup);
@@ -562,8 +564,8 @@ void SymbolLexicalResolver::resolveIdMult(ParseNode pn, Typeset::Marker left, Ty
 
     // Now make the modifications after determining this identifier actually resolves
     // as implicit multiplication, e.g. "xyz" => "x*y*z".
-    parse_tree.prepareNary();
-    left = parse_tree.getLeft(pn);
+    parse_tree->prepareNary();
+    left = parse_tree->getLeft(pn);
     Typeset::Text* t = left.text;
 
     // Since we are breaking 1 token into multiple tokens late in the process, we need
@@ -589,30 +591,30 @@ void SymbolLexicalResolver::resolveIdMult(ParseNode pn, Typeset::Marker left, Ty
 
         Typeset::Selection sel(left, m);
         auto lookup = implicit_mult_hits[hit_index++];
-        ParseNode pn = parse_tree.addTerminal(OP_IDENTIFIER, sel);
+        ParseNode pn = parse_tree->addTerminal(OP_IDENTIFIER, sel);
 
         // Create new tokens for each factor, and add them to the document map,
         // establishing the text => token => parse_node links.
         cache_to_edit.push_back(DocMapEntry(left.index, m.index, code_model.tokens.size()));
         code_model.tokens.push_back(Token(sel, TokenTypes::IDENTIFIER, pn));
 
-        if(lookup != lexical_map.end()){
+        if(lookup != lexical_map->end()){
             resolveReference(pn, lookup->second);
         }else{
-            parse_tree.setOp(pn, predef.find(sel.strView())->second);
+            parse_tree->setOp(pn, predef.find(sel.strView())->second);
             sel.format(SEM_PREDEF);
         }
-        parse_tree.addNaryChild(pn);
+        parse_tree->addNaryChild(pn);
         left = m;
     }
 
     // Now restore the doc map after the insertion point
     cache_to_edit.insert(cache_to_edit.end(), backup.cbegin(), backup.cend());
 
-    ParseNode mult = parse_tree.finishNary(OP_IMPLICIT_MULTIPLY);
+    ParseNode mult = parse_tree->finishNary(OP_IMPLICIT_MULTIPLY);
 
-    parse_tree.setFlag(pn, mult);
-    parse_tree.setOp(pn, OP_SINGLE_CHAR_MULT_PROXY);
+    parse_tree->setFlag(pn, mult);
+    parse_tree->setOp(pn, OP_SINGLE_CHAR_MULT_PROXY);
 }
 
 void SymbolLexicalResolver::resolveScriptMult(ParseNode pn, Typeset::Marker left, Typeset::Marker right) alloc_except {
@@ -623,7 +625,7 @@ void SymbolLexicalResolver::resolveScriptMult(ParseNode pn, Typeset::Marker left
     Typeset::Marker new_right = end;
     end.decrementGrapheme();
     if(left == end || predef.find(Typeset::Selection(end, new_right).strView()) != predef.end()){
-        code_model.error(parse_tree.getSelection(pn), SettingId::WARN_IMPLICIT_SYM_DECL);
+        code_model.error(parse_tree->getSelection(pn), SettingId::WARN_IMPLICIT_SYM_DECL);
         defineLocalScope(pn);
         return;
     }
@@ -632,68 +634,68 @@ void SymbolLexicalResolver::resolveScriptMult(ParseNode pn, Typeset::Marker left
     while(m != end){
         m.incrementGrapheme();
         Typeset::Selection sel(left, m);
-        auto lookup = lexical_map.find(sel);
-        if(lookup == lexical_map.end()){
+        auto lookup = lexical_map->find(sel);
+        if(lookup == lexical_map->end()){
             auto predef_lookup = predef.find(sel.strView());
             if(predef_lookup == predef.end()){
-                code_model.error(parse_tree.getSelection(pn), SettingId::WARN_IMPLICIT_SYM_DECL);
+                code_model.error(parse_tree->getSelection(pn), SettingId::WARN_IMPLICIT_SYM_DECL);
                 defineLocalScope(pn);
                 return;
             }else{
-                lookup = lexical_map.end();
+                lookup = lexical_map->end();
             }
         }
         implicit_mult_hits.push_back(lookup);
         left = m;
     }
 
-    ParseNode new_id = parse_tree.addTerminal(OP_IDENTIFIER, Typeset::Selection(end, new_right));
-    parse_tree.prepareNary();
-    parse_tree.addNaryChild(new_id);
-    for(size_t i = 1; i < parse_tree.getNumArgs(pn); i++)
-        parse_tree.addNaryChild(parse_tree.arg(pn, i));
-    ParseNode script = parse_tree.finishNary(parse_tree.getOp(pn), Typeset::Selection(end, right));
+    ParseNode new_id = parse_tree->addTerminal(OP_IDENTIFIER, Typeset::Selection(end, new_right));
+    parse_tree->prepareNary();
+    parse_tree->addNaryChild(new_id);
+    for(size_t i = 1; i < parse_tree->getNumArgs(pn); i++)
+        parse_tree->addNaryChild(parse_tree->arg(pn, i));
+    ParseNode script = parse_tree->finishNary(parse_tree->getOp(pn), Typeset::Selection(end, right));
     resolveExpr(script);
 
-    left = parse_tree.getLeft(pn);
+    left = parse_tree->getLeft(pn);
 
     typedef TextCodeModelCache::Entry DocMapEntry;
     std::vector<DocMapEntry>& cache_to_edit = m.text->code_model_cache.entries;
     auto backup = cache_to_edit.back();
     cache_to_edit.pop_back();
 
-    parse_tree.prepareNary();
+    parse_tree->prepareNary();
     m = left;
     size_t hit_index = 0;
     while(m != end){
         m.incrementGrapheme();
         Typeset::Selection sel(left, m);
         auto lookup = implicit_mult_hits[hit_index++];
-        ParseNode pn = parse_tree.addTerminal(OP_IDENTIFIER, sel);
+        ParseNode pn = parse_tree->addTerminal(OP_IDENTIFIER, sel);
 
         cache_to_edit.push_back(DocMapEntry(left.index, m.index, code_model.tokens.size()));
         code_model.tokens.push_back(Token(sel, TokenTypes::IDENTIFIER, pn));
 
-        if(lookup != lexical_map.end()){
+        if(lookup != lexical_map->end()){
             resolveReference(pn, lookup->second);
         }else{
-            parse_tree.setOp(pn, predef.find(sel.strView())->second);
+            parse_tree->setOp(pn, predef.find(sel.strView())->second);
             sel.format(SEM_PREDEF);
         }
-        parse_tree.addNaryChild(pn);
+        parse_tree->addNaryChild(pn);
         left = m;
     }
 
     backup.text_start = end.index;
     cache_to_edit.push_back(backup);
-    if(parse_tree.getOp(script) == OP_IDENTIFIER) code_model.fixSubIdDocMap(script);
-    else code_model.tokens[cache_to_edit.back().index].pn = parse_tree.lhs(script);
+    if(parse_tree->getOp(script) == OP_IDENTIFIER) code_model.fixSubIdDocMap(script);
+    else code_model.tokens[cache_to_edit.back().index].pn = parse_tree->lhs(script);
 
-    parse_tree.addNaryChild(script);
-    ParseNode mult = parse_tree.finishNary(OP_IMPLICIT_MULTIPLY);
+    parse_tree->addNaryChild(script);
+    ParseNode mult = parse_tree->finishNary(OP_IMPLICIT_MULTIPLY);
 
-    parse_tree.setFlag(pn, mult);
-    parse_tree.setOp(pn, OP_SINGLE_CHAR_MULT_PROXY);
+    parse_tree->setFlag(pn, mult);
+    parse_tree->setOp(pn, OP_SINGLE_CHAR_MULT_PROXY);
 }
 
 void SymbolLexicalResolver::resolveConditional1(
@@ -701,50 +703,50 @@ void SymbolLexicalResolver::resolveConditional1(
         const std::string& name,
         #endif
         ParseNode pn) alloc_except {
-    resolveExpr( parse_tree.arg<0>(pn) );
-    resolveBody( SCOPE_NAME(name)  parse_tree.arg<1>(pn) );
+    resolveExpr( parse_tree->arg<0>(pn) );
+    resolveBody( SCOPE_NAME(name)  parse_tree->arg<1>(pn) );
 }
 
 void SymbolLexicalResolver::resolveConditional2(ParseNode pn) alloc_except {
-    resolveExpr( parse_tree.arg<0>(pn) );
-    resolveBody( SCOPE_NAME("-if-")  parse_tree.arg<1>(pn) );
-    resolveBody( SCOPE_NAME("-else-")  parse_tree.arg<2>(pn) );
+    resolveExpr( parse_tree->arg<0>(pn) );
+    resolveBody( SCOPE_NAME("-if-")  parse_tree->arg<1>(pn) );
+    resolveBody( SCOPE_NAME("-else-")  parse_tree->arg<2>(pn) );
 }
 
 void SymbolLexicalResolver::resolveFor(ParseNode pn) alloc_except {
-    increaseLexicalDepth(SCOPE_NAME("-for-")  parse_tree.getLeft(parse_tree.arg<1>(pn)));
-    resolveStmt(parse_tree.arg<0>(pn));
-    resolveExpr(parse_tree.arg<1>(pn));
-    resolveStmt(parse_tree.arg<2>(pn));
-    resolveStmt(parse_tree.arg<3>(pn));
-    decreaseLexicalDepth(parse_tree.getRight(pn));
+    increaseLexicalDepth(SCOPE_NAME("-for-")  parse_tree->getLeft(parse_tree->arg<1>(pn)));
+    resolveStmt(parse_tree->arg<0>(pn));
+    resolveExpr(parse_tree->arg<1>(pn));
+    resolveStmt(parse_tree->arg<2>(pn));
+    resolveStmt(parse_tree->arg<3>(pn));
+    decreaseLexicalDepth(parse_tree->getRight(pn));
 }
 
 void SymbolLexicalResolver::resolveRangedFor(ParseNode pn) alloc_except {
-    increaseLexicalDepth(SCOPE_NAME("-foreach-")  parse_tree.getLeft(parse_tree.arg<1>(pn)));
-    defineLocalScope(parse_tree.arg<0>(pn));
-    resolveExpr(parse_tree.arg<1>(pn));
-    resolveStmt(parse_tree.arg<2>(pn));
-    decreaseLexicalDepth(parse_tree.getRight(pn));
+    increaseLexicalDepth(SCOPE_NAME("-foreach-")  parse_tree->getLeft(parse_tree->arg<1>(pn)));
+    defineLocalScope(parse_tree->arg<0>(pn));
+    resolveExpr(parse_tree->arg<1>(pn));
+    resolveStmt(parse_tree->arg<2>(pn));
+    decreaseLexicalDepth(parse_tree->getRight(pn));
 }
 
 void SymbolLexicalResolver::resolveSettingsUpdate(ParseNode pn) alloc_except {
     Settings& s = code_model.settings;
-    const auto settings_construct = parse_tree.getFlag(pn);
+    const auto settings_construct = parse_tree->getFlag(pn);
 
     s.updateInherited(settings_construct);
     s.enact(settings_construct);
 }
 
 void SymbolLexicalResolver::resolveSwitch(ParseNode pn) alloc_except {
-    resolveExpr(parse_tree.arg<0>(pn));
-    for(size_t i = 1; i < parse_tree.getNumArgs(pn); i++){
-        ParseNode a = parse_tree.arg(pn, i);
-        increaseLexicalDepth(SCOPE_NAME("case " + parse_tree.str(a))  parse_tree.getLeft(parse_tree.arg<1>(pn)));
-        if(parse_tree.getOp(a) == OP_CASE) resolveExpr(parse_tree.lhs(a));
-        ParseNode stmt = parse_tree.rhs(a);
+    resolveExpr(parse_tree->arg<0>(pn));
+    for(size_t i = 1; i < parse_tree->getNumArgs(pn); i++){
+        ParseNode a = parse_tree->arg(pn, i);
+        increaseLexicalDepth(SCOPE_NAME("case " + parse_tree->str(a))  parse_tree->getLeft(parse_tree->arg<1>(pn)));
+        if(parse_tree->getOp(a) == OP_CASE) resolveExpr(parse_tree->lhs(a));
+        ParseNode stmt = parse_tree->rhs(a);
         if(stmt != NONE) resolveStmt(stmt);
-        decreaseLexicalDepth(parse_tree.getRight(pn));
+        decreaseLexicalDepth(parse_tree->getRight(pn));
     }
 }
 
@@ -753,11 +755,11 @@ void SymbolLexicalResolver::resolveBody(
         const std::string& name,
         #endif
         ParseNode pn) alloc_except {
-    increaseLexicalDepth(SCOPE_NAME(name)  parse_tree.getLeft(pn));
+    increaseLexicalDepth(SCOPE_NAME(name)  parse_tree->getLeft(pn));
     resolveStmt(pn);
-    decreaseLexicalDepth(parse_tree.getRight(pn));
+    decreaseLexicalDepth(parse_tree->getRight(pn));
 
-    switch (parse_tree.getOp(pn)) {
+    switch (parse_tree->getOp(pn)) {
         case OP_EQUAL:
         case OP_ASSIGN:
             error(pn, UNUSED_VAR);
@@ -765,97 +767,97 @@ void SymbolLexicalResolver::resolveBody(
 }
 
 void SymbolLexicalResolver::resolveBlock(ParseNode pn) alloc_except {
-    for(size_t i = 0; i < parse_tree.getNumArgs(pn); i++){
-        ParseNode child = parse_tree.arg(pn, i);
-        if(parse_tree.getOp(child) != OP_ALGORITHM) continue;
-        defineLocalScope(parse_tree.algName(child));
+    for(size_t i = 0; i < parse_tree->getNumArgs(pn); i++){
+        ParseNode child = parse_tree->arg(pn, i);
+        if(parse_tree->getOp(child) != OP_ALGORITHM) continue;
+        defineLocalScope(parse_tree->algName(child));
     }
 
-    for(size_t i = 0; i < parse_tree.getNumArgs(pn); i++)
-        resolveStmt( parse_tree.arg(pn, i) );
+    for(size_t i = 0; i < parse_tree->getNumArgs(pn); i++)
+        resolveStmt( parse_tree->arg(pn, i) );
 
     //Re-order functions
     static std::vector<ParseNode> algs;
-    for(size_t i = parse_tree.getNumArgs(pn); i-->0;){
-        ParseNode child = parse_tree.arg(pn, i);
+    for(size_t i = parse_tree->getNumArgs(pn); i-->0;){
+        ParseNode child = parse_tree->arg(pn, i);
 
         //Non-capturing algorithms are moved to the top
-        if(parse_tree.getOp(child) == OP_ALGORITHM
-           && parse_tree.valCapList(child) == NONE
-           && parse_tree.getNumArgs(parse_tree.refCapList(child)) == 0){
+        if(parse_tree->getOp(child) == OP_ALGORITHM
+           && parse_tree->valCapList(child) == NONE
+           && parse_tree->getNumArgs(parse_tree->refCapList(child)) == 0){
             algs.push_back(child);
         }else{
-            parse_tree.setArg(pn, i+algs.size(), child);
+            parse_tree->setArg(pn, i+algs.size(), child);
         }
     }
     for(size_t i = algs.size(); i-->0;)
-        parse_tree.setArg(pn, algs.size()-i-1, algs[i]);
+        parse_tree->setArg(pn, algs.size()-i-1, algs[i]);
     algs.clear();
 }
 
 void SymbolLexicalResolver::resolveLexicalScope(ParseNode pn) alloc_except {
-    increaseLexicalDepth(SCOPE_NAME("Anonymous")  parse_tree.getLeft(pn));
+    increaseLexicalDepth(SCOPE_NAME("Anonymous")  parse_tree->getLeft(pn));
     resolveBlock(pn);
-    decreaseLexicalDepth(parse_tree.getRight(pn));
+    decreaseLexicalDepth(parse_tree->getRight(pn));
 }
 
 void SymbolLexicalResolver::resolveDefault(ParseNode pn) alloc_except {
-    for(size_t i = 0; i < parse_tree.getNumArgs(pn); i++)
-        resolveExpr(parse_tree.arg(pn, i));
+    for(size_t i = 0; i < parse_tree->getNumArgs(pn); i++)
+        resolveExpr(parse_tree->arg(pn, i));
 }
 
 void SymbolLexicalResolver::resolveLambda(ParseNode pn) alloc_except {
-    increaseClosureDepth(SCOPE_NAME("-lambda-")  parse_tree.getLeft(pn), pn);
+    increaseClosureDepth(SCOPE_NAME("-lambda-")  parse_tree->getLeft(pn), pn);
 
-    ParseNode params = parse_tree.paramList(pn);
-    for(size_t i = 0; i < parse_tree.getNumArgs(params); i++)
-        defineLocalScope( parse_tree.arg(params, i) );
+    ParseNode params = parse_tree->paramList(pn);
+    for(size_t i = 0; i < parse_tree->getNumArgs(params); i++)
+        defineLocalScope( parse_tree->arg(params, i) );
 
-    ParseNode rhs = parse_tree.arg<3>(pn);
+    ParseNode rhs = parse_tree->arg<3>(pn);
     resolveExpr(rhs);
 
-    decreaseClosureDepth(parse_tree.getRight(pn));
+    decreaseClosureDepth(parse_tree->getRight(pn));
 }
 
 void SymbolLexicalResolver::resolveAlgorithm(ParseNode pn) alloc_except {
-    ParseNode name = parse_tree.algName(pn);
-    ParseNode val_cap = parse_tree.valCapList(pn);
-    ParseNode params = parse_tree.paramList(pn);
-    ParseNode body = parse_tree.body(pn);
+    ParseNode name = parse_tree->algName(pn);
+    ParseNode val_cap = parse_tree->valCapList(pn);
+    ParseNode params = parse_tree->paramList(pn);
+    ParseNode body = parse_tree->body(pn);
 
-    const Typeset::Selection sel = parse_tree.getSelection(name);
-    auto lookup = lexical_map.find(sel);
-    assert(lookup != lexical_map.end());
+    const Typeset::Selection sel = parse_tree->getSelection(name);
+    auto lookup = lexical_map->find(sel);
+    assert(lookup != lexical_map->end());
     size_t index = lookup->second;
-    Symbol& sym = symbols[index];
+    Symbol& sym = (*symbols)[index];
     assert(sym.declaration_lexical_depth == lexical_depth);
 
-    size_t val_cap_size = parse_tree.valListSize(val_cap);
+    size_t val_cap_size = parse_tree->valListSize(val_cap);
     if(val_cap != NONE){
-        parse_tree.setFlag(val_cap, scope_segments.size());
+        parse_tree->setFlag(val_cap, scope_segments->size());
         for(size_t i = 0; i < val_cap_size; i++){
-            ParseNode capture = parse_tree.arg(val_cap, i);
+            ParseNode capture = parse_tree->arg(val_cap, i);
             resolveReference(capture);
         }
     }
 
-    increaseClosureDepth(SCOPE_NAME(sel.str())  parse_tree.getLeft(body), pn);
+    increaseClosureDepth(SCOPE_NAME(sel.str())  parse_tree->getLeft(body), pn);
 
     for(size_t i = 0; i < val_cap_size; i++){
-        ParseNode capture = parse_tree.arg(val_cap, i);
+        ParseNode capture = parse_tree->arg(val_cap, i);
         defineLocalScope(capture, false, false);
-        symbols.back().is_captured_by_value = true;
-        symbols.back().is_closure_nested = true;
-        symbols.back().comment = NONE; //EVENTUALLY: maybe take the comment of the referenced var
+        symbols->back().is_captured_by_value = true;
+        symbols->back().is_closure_nested = true;
+        symbols->back().comment = NONE; //EVENTUALLY: maybe take the comment of the referenced var
     }
 
     bool expect_default = false;
-    cutoff = symbols.size();
-    for(size_t i = 0; i < parse_tree.getNumArgs(params); i++){
-        ParseNode param = parse_tree.arg(params, i);
-        if(parse_tree.getOp(param) == OP_EQUAL){
-            resolveExpr(parse_tree.rhs(param));
-            param = parse_tree.lhs(param);
+    cutoff = symbols->size();
+    for(size_t i = 0; i < parse_tree->getNumArgs(params); i++){
+        ParseNode param = parse_tree->arg(params, i);
+        if(parse_tree->getOp(param) == OP_EQUAL){
+            resolveExpr(parse_tree->rhs(param));
+            param = parse_tree->lhs(param);
             expect_default = true;
         }else if(expect_default){
             error(param, EXPECT_DEFAULT_ARG);
@@ -868,38 +870,38 @@ void SymbolLexicalResolver::resolveAlgorithm(ParseNode pn) alloc_except {
 
     resolveStmt(body);
 
-    for(size_t i = 0; i < parse_tree.getNumArgs(params); i++){
-        ParseNode param = parse_tree.arg(params, i);
-        if(parse_tree.getOp(param) == OP_EQUAL) param = parse_tree.lhs(param);
-        if(parse_tree.getOp(param) == OP_ERROR) continue;
-        size_t sym_id = parse_tree.getSymId(param);
+    for(size_t i = 0; i < parse_tree->getNumArgs(params); i++){
+        ParseNode param = parse_tree->arg(params, i);
+        if(parse_tree->getOp(param) == OP_EQUAL) param = parse_tree->lhs(param);
+        if(parse_tree->getOp(param) == OP_ERROR) continue;
+        size_t sym_id = parse_tree->getSymId(param);
         if(sym_id != NONE){
-            Symbol& sym = symbols[sym_id];
+            Symbol& sym = (*symbols)[sym_id];
             sym.is_const = !sym.is_reassigned;
         }
     }
 
-    decreaseClosureDepth(parse_tree.getRight(body));
+    decreaseClosureDepth(parse_tree->getRight(body));
 }
 
 void SymbolLexicalResolver::resolveClass(ParseNode pn) alloc_except {
-    ParseNode name = parse_tree.arg<0>(pn);
-    ParseNode parents = parse_tree.arg<1>(pn);
+    ParseNode name = parse_tree->arg<0>(pn);
+    ParseNode parents = parse_tree->arg<1>(pn);
     if(parents != NONE){
-        for(size_t i = 0; i < parse_tree.getNumArgs(parents); i++){
-            ParseNode parent = parse_tree.arg(parents, i);
+        for(size_t i = 0; i < parse_tree->getNumArgs(parents); i++){
+            ParseNode parent = parse_tree->arg(parents, i);
             resolveReference(parent);
         }
     }
-    ParseNode members = parse_tree.arg<2>(pn);
+    ParseNode members = parse_tree->arg<2>(pn);
 
-    const Typeset::Selection sel = parse_tree.getSelection(name);
-    auto lookup = lexical_map.find(sel);
-    if(lookup == lexical_map.end()){
+    const Typeset::Selection sel = parse_tree->getSelection(name);
+    auto lookup = lexical_map->find(sel);
+    if(lookup == lexical_map->end()){
         makeEntry(sel, name, true);
     }else{
         size_t index = lookup->second;
-        Symbol& sym = symbols[index];
+        Symbol& sym = (*symbols)[index];
         if(sym.declaration_lexical_depth == lexical_depth){
             error(sel, TYPE_ERROR);
         }else{
@@ -907,22 +909,22 @@ void SymbolLexicalResolver::resolveClass(ParseNode pn) alloc_except {
         }
     }
 
-    increaseLexicalDepth(SCOPE_NAME(sel.str())  parse_tree.getLeft(members));
+    increaseLexicalDepth(SCOPE_NAME(sel.str())  parse_tree->getLeft(members));
 
     //EVENTUALLY: do symbol resolution with classes and allow instances
 
-    decreaseLexicalDepth(parse_tree.getRight(members));
+    decreaseLexicalDepth(parse_tree->getRight(members));
 }
 
 void SymbolLexicalResolver::resolveSubscript(ParseNode pn) alloc_except {
-    if(parse_tree.getNumArgs(pn) != 2){ resolveDefault(pn); return; }
+    if(parse_tree->getNumArgs(pn) != 2){ resolveDefault(pn); return; }
 
-    ParseNode id = parse_tree.lhs(pn);
-    ParseNode rhs = parse_tree.rhs(pn);
+    ParseNode id = parse_tree->lhs(pn);
+    ParseNode rhs = parse_tree->rhs(pn);
 
-    bool lhs_type_eligible = (parse_tree.getOp(id) == OP_IDENTIFIER);
-    bool rhs_type_eligible = (parse_tree.getOp(rhs) == OP_IDENTIFIER || parse_tree.getOp(rhs) == OP_INTEGER_LITERAL);
-    #define UNDECLARED_ELEMS (!declared(id) || (parse_tree.getOp(rhs) == OP_IDENTIFIER && !declared(rhs)))
+    bool lhs_type_eligible = (parse_tree->getOp(id) == OP_IDENTIFIER);
+    bool rhs_type_eligible = (parse_tree->getOp(rhs) == OP_IDENTIFIER || parse_tree->getOp(rhs) == OP_INTEGER_LITERAL);
+    #define UNDECLARED_ELEMS (!declared(id) || (parse_tree->getOp(rhs) == OP_IDENTIFIER && !declared(rhs)))
 
     if(lhs_type_eligible && rhs_type_eligible && UNDECLARED_ELEMS){
         resolveReference<true>(pn);
@@ -932,103 +934,103 @@ void SymbolLexicalResolver::resolveSubscript(ParseNode pn) alloc_except {
 }
 
 void SymbolLexicalResolver::resolveBig(ParseNode pn) alloc_except {
-    increaseLexicalDepth(SCOPE_NAME("-big symbol-")  parse_tree.getLeft(pn));
-    ParseNode assign = parse_tree.arg<0>(pn);
-    if( parse_tree.getOp(assign) != OP_ASSIGN ) return;
-    ParseNode id = parse_tree.lhs(assign);
-    ParseNode stop = parse_tree.arg<1>(pn);
-    ParseNode body = parse_tree.arg<2>(pn);
+    increaseLexicalDepth(SCOPE_NAME("-big symbol-")  parse_tree->getLeft(pn));
+    ParseNode assign = parse_tree->arg<0>(pn);
+    if( parse_tree->getOp(assign) != OP_ASSIGN ) return;
+    ParseNode id = parse_tree->lhs(assign);
+    ParseNode stop = parse_tree->arg<1>(pn);
+    ParseNode body = parse_tree->arg<2>(pn);
 
     defineLocalScope(id, false);
     lastDefinedSymbol().is_used = true;
-    resolveExpr( parse_tree.rhs(assign) );
+    resolveExpr( parse_tree->rhs(assign) );
     resolveExpr( stop );
     resolveExpr( body );
 
-    decreaseLexicalDepth(parse_tree.getRight(pn));
+    decreaseLexicalDepth(parse_tree->getRight(pn));
 }
 
 void SymbolLexicalResolver::resolveDerivative(ParseNode pn) alloc_except {
-    ParseNode id = parse_tree.arg<1>(pn);
+    ParseNode id = parse_tree->arg<1>(pn);
     size_t id_index = symIndex(id);
-    if(id_index != NONE) resolveReference(parse_tree.arg<2>(pn));
-    else parse_tree.setArg<2>(pn, NONE);
+    if(id_index != NONE) resolveReference(parse_tree->arg<2>(pn));
+    else parse_tree->setArg<2>(pn, NONE);
 
-    increaseLexicalDepth(SCOPE_NAME("-derivative-")  parse_tree.getLeft(pn));
+    increaseLexicalDepth(SCOPE_NAME("-derivative-")  parse_tree->getLeft(pn));
 
     defineLocalScope(id, true, false);
-    ParseNode expr = parse_tree.arg<0>(pn);
+    ParseNode expr = parse_tree->arg<0>(pn);
     resolveExpr(expr);
 
-    decreaseLexicalDepth(parse_tree.getRight(pn));
+    decreaseLexicalDepth(parse_tree->getRight(pn));
 }
 
 void SymbolLexicalResolver::resolveLimit(ParseNode pn) alloc_except {
-    resolveExpr(parse_tree.arg<1>(pn));
-    increaseLexicalDepth(SCOPE_NAME("-limit-")  parse_tree.getLeft(pn));
+    resolveExpr(parse_tree->arg<1>(pn));
+    increaseLexicalDepth(SCOPE_NAME("-limit-")  parse_tree->getLeft(pn));
 
-    defineLocalScope(parse_tree.arg<0>(pn), true, false);
-    resolveExpr(parse_tree.arg<2>(pn));
+    defineLocalScope(parse_tree->arg<0>(pn), true, false);
+    resolveExpr(parse_tree->arg<2>(pn));
 
-    decreaseLexicalDepth(parse_tree.getRight(pn));
+    decreaseLexicalDepth(parse_tree->getRight(pn));
 }
 
 void SymbolLexicalResolver::resolveIndefiniteIntegral(ParseNode pn) alloc_except {
-    increaseLexicalDepth(SCOPE_NAME("-indef_int-")  parse_tree.getLeft(pn));
+    increaseLexicalDepth(SCOPE_NAME("-indef_int-")  parse_tree->getLeft(pn));
 
-    ParseNode id = parse_tree.arg<0>(pn);
+    ParseNode id = parse_tree->arg<0>(pn);
     if(!declared(id)) defineLocalScope(id, true, false);
-    resolveExpr(parse_tree.arg<1>(pn));
+    resolveExpr(parse_tree->arg<1>(pn));
 
-    decreaseLexicalDepth(parse_tree.getRight(pn));
+    decreaseLexicalDepth(parse_tree->getRight(pn));
 }
 
 void SymbolLexicalResolver::resolveDefiniteIntegral(ParseNode pn) alloc_except {
-    resolveExpr(parse_tree.arg<1>(pn));
-    resolveExpr(parse_tree.arg<2>(pn));
-    increaseLexicalDepth(SCOPE_NAME("-def_int-")  parse_tree.getLeft(pn));
+    resolveExpr(parse_tree->arg<1>(pn));
+    resolveExpr(parse_tree->arg<2>(pn));
+    increaseLexicalDepth(SCOPE_NAME("-def_int-")  parse_tree->getLeft(pn));
 
-    defineLocalScope(parse_tree.arg<0>(pn), true, false);
-    resolveExpr(parse_tree.arg<3>(pn));
+    defineLocalScope(parse_tree->arg<0>(pn), true, false);
+    resolveExpr(parse_tree->arg<3>(pn));
 
-    decreaseLexicalDepth(parse_tree.getRight(pn));
+    decreaseLexicalDepth(parse_tree->getRight(pn));
 }
 
 void SymbolLexicalResolver::resolveSetBuilder(ParseNode pn) alloc_except {
-    increaseLexicalDepth(SCOPE_NAME("-set_builder-")  parse_tree.getLeft(pn));
+    increaseLexicalDepth(SCOPE_NAME("-set_builder-")  parse_tree->getLeft(pn));
 
-    ParseNode var = parse_tree.arg<0>(pn);
-    if(parse_tree.getOp(var) == OP_IN) var = parse_tree.lhs(var);
+    ParseNode var = parse_tree->arg<0>(pn);
+    if(parse_tree->getOp(var) == OP_IN) var = parse_tree->lhs(var);
 
-    if(parse_tree.getOp(var) != OP_IDENTIFIER){
+    if(parse_tree->getOp(var) != OP_IDENTIFIER){
         error(var, ErrorCode::NON_LVALUE);
     }else{
-        defineLocalScope(parse_tree.arg<0>(pn), true, false);
-        resolveExpr(parse_tree.arg<1>(pn));
+        defineLocalScope(parse_tree->arg<0>(pn), true, false);
+        resolveExpr(parse_tree->arg<1>(pn));
     }
 
-    decreaseLexicalDepth(parse_tree.getRight(pn));
+    decreaseLexicalDepth(parse_tree->getRight(pn));
 }
 
 void SymbolLexicalResolver::resolveUnknownDeclaration(ParseNode pn) alloc_except {
-    for(size_t i = 0; i < parse_tree.getNumArgs(pn); i++)
-        defineLocalScope(parse_tree.arg(pn, i));
+    for(size_t i = 0; i < parse_tree->getNumArgs(pn); i++)
+        defineLocalScope(parse_tree->arg(pn, i));
 }
 
 void SymbolLexicalResolver::resolveImport(ParseNode pn) alloc_except {
-    ParseNode file = parse_tree.child(pn);
-    const bool is_file_valid = parse_tree.getOp(file) == OP_FILE_REF;
+    ParseNode file = parse_tree->child(pn);
+    const bool is_file_valid = parse_tree->getOp(file) == OP_FILE_REF;
     if(is_file_valid){
-        const Typeset::Selection sel = parse_tree.getSelection(file);
-        Module* module = reinterpret_cast<Module*>(parse_tree.getFlag(file));
-        symbol_table.module_references.push_back(SymbolExternalUsage(sel, module, file));
+        const Typeset::Selection sel = parse_tree->getSelection(file);
+        Module* module = reinterpret_cast<Module*>(parse_tree->getFlag(file));
+        symbol_table->module_references.push_back(SymbolExternalUsage(sel, module, file));
     }
 
     bool successfully_defined_module;
 
-    ParseNode alias = parse_tree.getFlag(pn);
+    ParseNode alias = parse_tree->getFlag(pn);
     if(alias == NONE){
-        Typeset::Selection id_sel = parse_tree.getSelection(file);
+        Typeset::Selection id_sel = parse_tree->getSelection(file);
         std::string_view file_path = id_sel.strView();
 
         //Constrict the file path to the identifier, e.g. ../foo/bar.π => bar
@@ -1050,77 +1052,77 @@ void SymbolLexicalResolver::resolveImport(ParseNode pn) alloc_except {
             }
         }
 
-        ParseNode id = parse_tree.addTerminal(OP_IDENTIFIER, id_sel);
+        ParseNode id = parse_tree->addTerminal(OP_IDENTIFIER, id_sel);
         successfully_defined_module = defineLocalScope(id);
 
-        parse_tree.setFlag(pn, id);
+        parse_tree->setFlag(pn, id);
     }else{
         successfully_defined_module = defineLocalScope(alias);
     }
 
     if(!successfully_defined_module || !is_file_valid) return;
 
-    Symbol& module = symbols.back();
+    Symbol& module = symbols->back();
     module.type = ValueType_Module;
-    module.value = parse_tree.getFlag(file);  // Symbol value set to Module*
+    module.value = parse_tree->getFlag(file);  // Symbol value set to Module*
 }
 
 void SymbolLexicalResolver::resolveFromImport(ParseNode pn) alloc_except {
-    ParseNode file = parse_tree.arg<0>(pn);
-    assert(parse_tree.getOp(file) == OP_FILE_REF);
-    const Typeset::Selection sel = parse_tree.getSelection(file);
-    Module* module = reinterpret_cast<Module*>(parse_tree.getFlag(file));
-    symbol_table.module_references.push_back(SymbolExternalUsage(sel, module, file));
+    ParseNode file = parse_tree->arg<0>(pn);
+    assert(parse_tree->getOp(file) == OP_FILE_REF);
+    const Typeset::Selection sel = parse_tree->getSelection(file);
+    Module* module = reinterpret_cast<Module*>(parse_tree->getFlag(file));
+    symbol_table->module_references.push_back(SymbolExternalUsage(sel, module, file));
 
-    for(size_t i = 1; i < parse_tree.getNumArgs(pn); i+=2){
-        ParseNode child = parse_tree.arg(pn, i);
-        ParseNode alias = parse_tree.arg(pn, i+1);
+    for(size_t i = 1; i < parse_tree->getNumArgs(pn); i+=2){
+        ParseNode child = parse_tree->arg(pn, i);
+        ParseNode alias = parse_tree->arg(pn, i+1);
         if(alias == NONE){
             const bool success = defineLocalScope(child);
-            if(success) from_imports.push_back(FromImport(module, symbols.size()-1, child));
+            if(success) from_imports.push_back(FromImport(module, symbols->size()-1, child));
             // The child shadows a local variable
         }else{
             defineLocalScope(alias);
-            const Typeset::Selection& sel = parse_tree.getSelection(child);
-            symbol_table.aliased_from_imports.push_back(Code::SymbolExternalUsage(sel, module, child));
+            const Typeset::Selection& sel = parse_tree->getSelection(child);
+            symbol_table->aliased_from_imports.push_back(Code::SymbolExternalUsage(sel, module, child));
         }
     }
 }
 
 void SymbolLexicalResolver::resolveScopeAccess(ParseNode pn) alloc_except {
     //Only resolve the leftmost part here
-    ParseNode lhs = parse_tree.arg<0>(pn);
-    switch (parse_tree.getOp(lhs)) {
+    ParseNode lhs = parse_tree->arg<0>(pn);
+    switch (parse_tree->getOp(lhs)) {
         case OP_IDENTIFIER: resolveReference(lhs); break;
         case OP_SCOPE_ACCESS: resolveScopeAccess(lhs); break;
         default: resolveDefault(lhs); break;
     }
 
     // Scope lookups are cached using post-order traversal; from the leaves upward
-    ParseNode rhs = parse_tree.arg<1>(pn);
-    const Typeset::Selection& sel = parse_tree.getSelection(rhs);
-    symbol_table.scope_lookups.push_back(SymbolExternalUsage(sel, rhs, pn));
+    ParseNode rhs = parse_tree->arg<1>(pn);
+    const Typeset::Selection& sel = parse_tree->getSelection(rhs);
+    symbol_table->scope_lookups.push_back(SymbolExternalUsage(sel, rhs, pn));
 }
 
 bool SymbolLexicalResolver::defineLocalScope(ParseNode pn, bool immutable, bool warn_on_shadow) alloc_except {
-    Typeset::Selection c = parse_tree.getSelection(pn);
+    Typeset::Selection c = parse_tree->getSelection(pn);
 
-    if(parse_tree.getOp(pn) == OP_SUBSCRIPT_ACCESS && !resolvePotentialIdSub(pn)){
+    if(parse_tree->getOp(pn) == OP_SUBSCRIPT_ACCESS && !resolvePotentialIdSub(pn)){
         error(c, ASSIGN_EXPRESSION);
         return false;
     }
 
-    if(parse_tree.getOp(pn) != OP_IDENTIFIER){
+    if(parse_tree->getOp(pn) != OP_IDENTIFIER){
         error(c, ASSIGN_EXPRESSION);
         return false;
     }
 
-    auto [entry, was_inserted] = lexical_map.insert({c, symbols.size()});
+    auto [entry, was_inserted] = lexical_map->insert({c, symbols->size()});
     if(was_inserted){
-        symbol_table.addSymbol(pn, lexical_depth, closure_depth, NONE, immutable);
+        symbol_table->addSymbol(pn, lexical_depth, closure_depth, NONE, immutable);
     }else{
         const SymbolIndex index = entry->second;
-        Symbol& sym = symbols[index];
+        Symbol& sym = (*symbols)[index];
         if(sym.declaration_lexical_depth == lexical_depth){
             bool CONST = sym.is_const;
             error(c, CONST ? REASSIGN_CONSTANT : MUTABLE_CONST_ASSIGN);
@@ -1134,16 +1136,16 @@ bool SymbolLexicalResolver::defineLocalScope(ParseNode pn, bool immutable, bool 
 }
 
 bool SymbolLexicalResolver::declared(ParseNode pn) const noexcept {
-    return lexical_map.find(parse_tree.getSelection(pn)) != lexical_map.end();
+    return lexical_map->find(parse_tree->getSelection(pn)) != lexical_map->end();
 }
 
 size_t SymbolLexicalResolver::symIndex(ParseNode pn) const noexcept {
-    const auto& lookup = lexical_map.find(parse_tree.getSelection(pn));
-    return lookup == lexical_map.end() ? NONE : lookup->second;
+    const auto& lookup = lexical_map->find(parse_tree->getSelection(pn));
+    return lookup == lexical_map->end() ? NONE : lookup->second;
 }
 
 void SymbolLexicalResolver::error(ParseNode pn, ErrorCode code) alloc_except {
-    error(parse_tree.getSelection(pn), code);
+    error(parse_tree->getSelection(pn), code);
 }
 
 void SymbolLexicalResolver::error(const Typeset::Selection& selection, ErrorCode code) alloc_except {
@@ -1165,17 +1167,17 @@ void SymbolLexicalResolver::increaseLexicalDepth(
 void SymbolLexicalResolver::decreaseLexicalDepth(const Typeset::Marker& end) alloc_except {
     closeScope(end);
 
-    for(size_t curr = active_scope_id-1; curr != NONE; curr = scope_segments[curr].prev_lexical_segment_index){
-        const auto& begin = symbols.cbegin() + scope_segments[curr].first_sym_index;
-        const auto& end = symbols.cbegin() + scope_segments[curr+1].first_sym_index;
+    for(size_t curr = active_scope_id-1; curr != NONE; curr = (*scope_segments)[curr].prev_lexical_segment_index){
+        const auto& begin = symbols->cbegin() + (*scope_segments)[curr].first_sym_index;
+        const auto& end = symbols->cbegin() + (*scope_segments)[curr+1].first_sym_index;
         for(auto it = begin; it < end; it++){
             const Symbol& sym = *it;
             assert(sym.declaration_lexical_depth == lexical_depth);
 
             if(sym.index_of_shadowed_var == NONE)
-                lexical_map.erase(sym.sel(parse_tree)); //Much better to erase empty entries than check for them
+                lexical_map->erase(sym.sel(*parse_tree)); //Much better to erase empty entries than check for them
             else
-                lexical_map.find(sym.sel(parse_tree))->second = sym.index_of_shadowed_var;
+                lexical_map->find(sym.sel(*parse_tree))->second = sym.index_of_shadowed_var;
         }
     }
 
@@ -1198,19 +1200,19 @@ void SymbolLexicalResolver::increaseClosureDepth(
 }
 
 void SymbolLexicalResolver::decreaseClosureDepth(const Typeset::Marker& end) alloc_except {
-    ParseNode fn = scope_segments.back().fn;
+    ParseNode fn = scope_segments->back().fn;
 
     decreaseLexicalDepth(end);
     closure_depth--;
 
     //Find variables which are captured by reference in this closure, also modified by inner closures
-    for(size_t seg_index = scope_segments.size()-2;
+    for(size_t seg_index = scope_segments->size()-2;
         seg_index != NONE;
-        seg_index = scope_segments[seg_index].prev_lexical_segment_index){
-        ScopeSegment& closed_seg = scope_segments[seg_index];
+        seg_index = (*scope_segments)[seg_index].prev_lexical_segment_index){
+        ScopeSegment& closed_seg = (*scope_segments)[seg_index];
         for(size_t i = closed_seg.usage_begin; i < closed_seg.usage_end; i++){
-            const SymbolLocalUsage& usage = symbol_usages[i];
-            Symbol& sym = symbols[usage.symbol_index];
+            const SymbolLocalUsage& usage = (*symbol_usages)[i];
+            Symbol& sym = (*symbols)[usage.symbol_index];
             bool is_closed = (usage.prev_usage_index != NONE) && sym.is_closure_nested &&
                     (!sym.is_captured_by_value || sym.declaration_closure_depth <= closure_depth);
             if(!is_closed) continue;
@@ -1224,18 +1226,18 @@ void SymbolLexicalResolver::decreaseClosureDepth(const Typeset::Marker& end) all
 
     size_t cutoff = ref_frames.back();
     ref_frames.pop_back();
-    parse_tree.prepareNary();
+    parse_tree->prepareNary();
     for(size_t i = cutoff; i < refs.size(); i++){
         SymbolIndex sym_index = refs[i];
         if(sym_index == NONE) continue; //Tombstone: this node was promoted and we'll see it later
-        Symbol& sym = symbols[sym_index];
+        Symbol& sym = (*symbols)[sym_index];
         Op op = sym.declaration_closure_depth <= closure_depth ? OP_READ_UPVALUE : OP_IDENTIFIER;
-        Typeset::Selection sel = symbol_table.getSel(sym_index);
+        Typeset::Selection sel = symbol_table->getSel(sym_index);
         assert(sel.left != sel.right);
-        ParseNode n = parse_tree.addTerminal(op, sel);
-        assert(parse_tree.getSelection(n) == sel);
-        parse_tree.setFlag(n, sym_index);
-        parse_tree.addNaryChild(n);
+        ParseNode n = parse_tree->addTerminal(op, sel);
+        assert(parse_tree->getSelection(n) == sel);
+        parse_tree->setFlag(n, sym_index);
+        parse_tree->addNaryChild(n);
         processed_refs.push_back(n);
 
         if(sym.declaration_closure_depth <= (closure_depth - sym.is_captured_by_value)){
@@ -1243,24 +1245,24 @@ void SymbolLexicalResolver::decreaseClosureDepth(const Typeset::Marker& end) all
             sym.type = cutoff++;
         }
     }
-    Typeset::Selection sel = parse_tree.getSelection(fn);
-    ParseNode list = parse_tree.finishNary(OP_LIST, sel);
-    parse_tree.setRefList(fn, list);
+    Typeset::Selection sel = parse_tree->getSelection(fn);
+    ParseNode list = parse_tree->finishNary(OP_LIST, sel);
+    parse_tree->setRefList(fn, list);
 
     refs.resize(cutoff);
 }
 
 void SymbolLexicalResolver::makeEntry(const Typeset::Selection& c, ParseNode pn, bool immutable) alloc_except {
-    assert(lexical_map.find(c) == lexical_map.end());
-    lexical_map[c] = symbols.size();
-    symbol_table.addSymbol(pn, lexical_depth, closure_depth, NONE, immutable);
+    assert(lexical_map->find(c) == lexical_map->end());
+    (*lexical_map)[c] = symbols->size();
+    symbol_table->addSymbol(pn, lexical_depth, closure_depth, NONE, immutable);
 }
 
 void SymbolLexicalResolver::appendEntry(ParseNode pn, size_t& old_entry, bool immutable, bool warn_on_shadow) alloc_except {
     if(warn_on_shadow)
-        code_model.shadowError(symbols[old_entry].sel(parse_tree), parse_tree.getSelection(pn));
-    symbol_table.addSymbol(pn, lexical_depth, closure_depth, old_entry, immutable);
-    old_entry = symbols.size()-1;
+        code_model.shadowError((*symbols)[old_entry].sel(*parse_tree), parse_tree->getSelection(pn));
+    symbol_table->addSymbol(pn, lexical_depth, closure_depth, old_entry, immutable);
+    old_entry = symbols->size()-1;
 }
 
 }

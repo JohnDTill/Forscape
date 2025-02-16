@@ -8,7 +8,7 @@
 */
 
 #include "forscape_parse_tree.h"
-#include "forscape_symbol.h"
+#include "forscape_symbol_table.h"
 
 namespace Forscape {
 
@@ -20,15 +20,14 @@ namespace Forscape {
 // The CAS is not allowed to allocate or otherwise alter memory address space to ensure valid reads.
 // The CAS will only link the ParseTree with additional CAS info when that info has stable memory.
 struct ModuleSharedResources {
-private:
-    bool has_two_owners = true;
-    std::mutex mutex;  // Mutex to simultaneously read and write ownership in thread-safe manner
-
 public:
-    void release() noexcept;
+    ModuleSharedResources() noexcept;
+    #ifndef NDEBUG
+    ~ModuleSharedResources();
+    #endif
 
     Code::ParseTree parse_tree;
-    const std::vector<Symbol> symbols;
+    Code::SymbolTable symbol_table;
     // Need to maintain information for resolved global access, which changes for affected files
     // Unresolved access identifiers need to be lifted
     // Any number literal strings need to be parsed / lifted (probably lifted)
@@ -36,10 +35,10 @@ public:
     // In general, the source file is not needed because the CAS thread can send a message referring to ParseNode,
     // which the GUI thread can use to lookup the source file string.
 
-    // DO THIS: need a mechanism to facilitate multiple spawned CAS threads
-    bool needs_compile = true;  // Set to false when the file is edited
-    // bool finished_local_compile = false;
+    bool is_final;
 };
+
+typedef std::shared_ptr<ModuleSharedResources> RefCountedModuleSharedResources;
 
 // DO THIS: how do you deal with only some files being edited/affected?
 

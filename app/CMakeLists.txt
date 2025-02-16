@@ -236,6 +236,8 @@ set(CODE_STAGES_FILES
     ${STAGES}/02_03_symbol_lexical_resolver.h
     ${STAGES}/04_local_static_eval.cpp
     ${STAGES}/04_local_static_eval.h
+    ${STAGES}/05_global_static_eval.cpp
+    ${STAGES}/05_global_static_eval.h
 )
 
 set(COMPILER_FILES

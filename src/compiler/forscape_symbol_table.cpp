@@ -125,7 +125,7 @@ bool SymbolTable::isLocal(const SymbolExternalUsage* const usage) const noexcept
            || (usage >= scope_lookups.data() && usage < &*scope_lookups.cend());
 }
 
-void SymbolTable::reset(const Typeset::Marker& doc_start) noexcept {
+void SymbolTable::reset() noexcept {
     #ifndef NDEBUG
     for(Symbol& sym : symbols) all_symbols.erase(&sym);
     #endif
@@ -136,7 +136,9 @@ void SymbolTable::reset(const Typeset::Marker& doc_start) noexcept {
     aliased_from_imports.clear();
     scope_lookups.clear();
     module_references.clear();
+}
 
+void SymbolTable::init(const Typeset::Marker& doc_start) {
     #if !defined(NDEBUG) && !defined(FORSCAPE_TYPESET_HEADLESS)
     scope_names = "Global";
     #endif

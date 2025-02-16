@@ -17,22 +17,22 @@ typedef Module CodeModel;
 class SymbolLexicalResolver {
 private:
     CodeModel& code_model;
-    Code::ParseTree& parse_tree;
+    Code::ParseTree* parse_tree;
 
 public:
     SymbolLexicalResolver(CodeModel& code_model) noexcept;
-    void resolveLocal();
+    void resolveLocal(Code::ParseTree& pt, Code::SymbolTable& sym_table);
     void resolveGlobal() noexcept;
     void resetOnAffected() noexcept;
     Module* getModule(ParseNode pn) const noexcept;
-    Code::SymbolTable symbol_table;
+    Code::SymbolTable* symbol_table = nullptr;
     static FORSCAPE_STATIC_MAP<std::string_view, Code::Op> predef;
 
 private:
-    std::vector<Symbol>& symbols;
-    FORSCAPE_UNORDERED_MAP<Typeset::Selection, SymbolIndex>& lexical_map;
-    std::vector<Code::ScopeSegment>& scope_segments;
-    std::vector<Code::SymbolLocalUsage>& symbol_usages;
+    std::vector<Symbol>* symbols;
+    FORSCAPE_UNORDERED_MAP<Typeset::Selection, SymbolIndex>* lexical_map;
+    std::vector<Code::ScopeSegment>* scope_segments;
+    std::vector<Code::SymbolLocalUsage>* symbol_usages;
     size_t active_scope_id;
     static constexpr size_t GLOBAL_DEPTH = 0;
     uint16_t lexical_depth = GLOBAL_DEPTH;

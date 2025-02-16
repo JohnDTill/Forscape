@@ -2,13 +2,13 @@
 
 namespace Forscape {
 
-void ModuleSharedResources::release() noexcept {
-    mutex.lock();
-    const bool should_delete = !has_two_owners;
-    has_two_owners = false;
-    mutex.unlock();
+ModuleSharedResources::ModuleSharedResources() noexcept
+    : symbol_table(parse_tree) {}
 
-    if(should_delete) delete this;
+#ifndef NDEBUG
+ModuleSharedResources::~ModuleSharedResources() {
+    std::cout << "Resources released" << std::endl;
 }
+#endif
 
 }

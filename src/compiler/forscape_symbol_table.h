@@ -146,7 +146,8 @@ public:
     bool isLocal(const Symbol* const sym) const noexcept;
     bool isLocal(const SymbolExternalUsage* const usage) const noexcept;
 
-    void reset(const Typeset::Marker& doc_start) noexcept;
+    void reset() noexcept;
+    void init(const Typeset::Marker& doc_start);
     void addScope(
         #ifdef FORSCAPE_USE_SCOPE_NAME
         const std::string& name,

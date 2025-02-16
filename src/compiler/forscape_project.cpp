@@ -10,35 +10,6 @@
 
 namespace Forscape {
 
-void Project::mainThreadFunc(Project* project, const std::vector<Module*> edited_modules) {
-    std::thread* this_thread = project->computation_main;
-    std::cout << "Thread " << this_thread << " has launched" << std::endl;
-
-    // DO THIS: what does the computation thread do?
-    //   For each file, with caching:
-    //      Convert the parse tree into an AST
-    //      Evaluate the AST locally for the file, with external references symbolic
-    //   Do a global static pass
-    //   Execute the program
-    for(Module* module : edited_modules) module->compileLocal();
-    // DO THIS: edited modules, but you also need to finish parsing any previously edited modules
-    //          which haven't finished from previous compilation
-
-    auto start = std::chrono::steady_clock::now();
-    for(;;){
-        if(project->computation_main != this_thread) break;
-
-        auto end = std::chrono::steady_clock::now();
-        auto duration = std::chrono::duration_cast<std::chrono::milliseconds>(end - start).count();
-        if(duration > 2000){
-            start = end;
-            std::cout << this_thread << " is still running." << std::endl;
-        }
-    }
-
-    std::cout << "Thread " << this_thread << " has ended!" << std::endl;
-}
-
 void Project::clear() noexcept {
     // No need for cleanup - we can dump everything and start over
     for(auto& it : loaded_modules) delete it.second;
@@ -114,7 +85,7 @@ void Project::processSavedModel(Typeset::Model* model) {
 }
 
 void Project::reparse(const std::vector<Module*>& edited_modules) {
-    // DO THIS: step 0 is to signal the active CAS thread to stop
+    parse_counter++;  // This signals the global computation thread(s) to stop
 
     parse_time = std::chrono::steady_clock::now();
 
@@ -140,8 +111,15 @@ void Project::reparse(const std::vector<Module*>& edited_modules) {
     // Repeat module reference resolution
     for(Module* affected_module : dependent_modules) affected_module->runExternalReferenceResolution();
 
+
     // Start a thread for later compiler stages, to run in parallel with the GUI thread
-    computation_main = new std::thread(mainThreadFunc, this, edited_modules);
+    std::vector<RefCountedModuleSharedResources> resources;
+    resources.reserve(all_modules.size());
+    for(Module* module : all_modules) resources.push_back(module->shared_resources);
+
+    std::thread global_compile_thread(GlobalStaticEvaluator::compile,
+        &parse_counter, project_entry_point->shared_resources, resources);
+    global_compile_thread.detach();
 }
 
 void Project::removeModules(const std::vector<Module*>& removed_modules) {

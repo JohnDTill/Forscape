@@ -4,11 +4,11 @@
 #include "forscape_common.h"
 #include "forscape_error.h"
 #include "forscape_lexically_scoped_settings.h"
+#include "forscape_thread_shared_resources.h"
 #include "forscape_token.h"
 #include "00_scanner.h"
 #include "01_parser.h"
 #include "02_03_symbol_lexical_resolver.h"
-#include "04_local_static_eval.h"
 
 class QMenu;
 
@@ -135,10 +135,18 @@ private:
     friend Project;
     friend Symbol;
 
+    RefCountedModuleSharedResources shared_resources;
+
     Scanner scanner; friend Scanner;
     Parser parser; friend Parser;
     SymbolLexicalResolver symbol_lexical_resolver; friend SymbolLexicalResolver;
-    LocalStaticEvaluator local_static_evaluator;
+
+    Code::ParseTree& parseTree() noexcept;
+    const Code::ParseTree& parseTree() const noexcept;
+    Code::SymbolTable& symTable() noexcept;
+    const Code::SymbolTable& symTable() const noexcept;
+    std::vector<Symbol>& symbols() noexcept;
+    const std::vector<Symbol>& symbols() const noexcept;
 
     // Symbolic execution
     void compileLocal();

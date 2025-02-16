@@ -10,6 +10,8 @@
 #include "typeset_text.h"
 #include "typeset_tooltip.h"
 
+#include "04_local_static_eval.h"
+
 namespace Forscape {
 
 Module::Module(Typeset::Model& source_file_document, Project& project) noexcept
@@ -17,8 +19,9 @@ Module::Module(Typeset::Model& source_file_document, Project& project) noexcept
       project(project),
       scanner(*this),
       parser(*this),
-      symbol_lexical_resolver(*this),
-      local_static_evaluator(parser.parse_tree, symbol_lexical_resolver.symbol_table.symbols) {}
+      symbol_lexical_resolver(*this) {
+    shared_resources = std::make_shared<ModuleSharedResources>();
+}
 
 const std::filesystem::path& Module::path() const noexcept {
     return source_file_document.path;
@@ -103,7 +106,7 @@ void Module::resolveTooltip(QPoint pt, size_t index, Typeset::Editor* w) {
             case TokenTypes::TIMES:{
                 ParseNode pn = token.pn;
                 if(pn == NONE) return;
-                w->hovered_words.push_back(parser.parse_tree.getSelection(pn));
+                w->hovered_words.push_back(parseTree().getSelection(pn));
                 // EVENTUALLY: do something better here to show the parse node
                 w->hovered_words.push_back(token.sel);
                 for(size_t i = token.flag; i != index; i = tokens[i].flag)
@@ -127,7 +130,7 @@ void Module::resolveTooltip(QPoint pt, size_t index, Typeset::Editor* w) {
             case TokenTypes::PERCENT:{
                 ParseNode pn = token.pn;
                 if(pn == NONE) return;
-                w->hovered_words.push_back(parser.parse_tree.getSelection(pn));
+                w->hovered_words.push_back(parseTree().getSelection(pn));
                 // EVENTUALLY: do something better here to show the parse node
                 w->hovered_words.push_back(token.sel);
 
@@ -143,7 +146,7 @@ void Module::resolveTooltip(QPoint pt, size_t index, Typeset::Editor* w) {
             case TokenTypes::NOT:{
                 ParseNode pn = token.pn;
                 if(pn == NONE) return;
-                w->hovered_words.push_back(parser.parse_tree.getSelection(pn));
+                w->hovered_words.push_back(parseTree().getSelection(pn));
                 // EVENTUALLY: do something better here to show the parse node
                 w->hovered_words.push_back(token.sel);
 
@@ -169,7 +172,7 @@ void Module::resolveTooltip(QPoint pt, size_t index, Typeset::Editor* w) {
             case TokenTypes::TOKEN_SQRT:{
                 ParseNode pn = token.pn;
                 if(pn == NONE) return;
-                w->hovered_words.push_back(parser.parse_tree.getSelection(pn));
+                w->hovered_words.push_back(parseTree().getSelection(pn));
 
                 Typeset::Tooltip::showText(pt, "Op", w, bounds);
                 w->update();
@@ -204,13 +207,13 @@ void Module::resolveTooltipSymbol(QPoint pt, size_t index, Typeset::Editor* w, c
     const ParseNode pn = token.pn;
     if(pn == NONE) return;
 
-    switch (parser.parse_tree.getOp(pn)) {
+    switch (parseTree().getOp(pn)) {
         case Code::OP_IDENTIFIER:
             resolveTooltipSymbol(pt, getSymbol(index), w, bounds);
             return;
 
         case Code::OP_ACCESSED_VAR:
-            resolveTooltipSymbol(pt, reinterpret_cast<Symbol*>(parser.parse_tree.getFlag(pn)), w, bounds);
+            resolveTooltipSymbol(pt, reinterpret_cast<Symbol*>(parseTree().getFlag(pn)), w, bounds);
             return;
 
         case Code::OP_PI:
@@ -290,7 +293,7 @@ void Module::resolveTooltipSymbol(QPoint pt, const Symbol* sym, Typeset::Editor*
     if(!type.empty()) text += ": " + type;
     Typeset::Tooltip::showText(pt, text, w, bounds, comment);
 
-    symbol_lexical_resolver.symbol_table.getLocalUsages(sym, w->hovered_words);
+    symTable().getLocalUsages(sym, w->hovered_words);
     w->update();
 }
 
@@ -384,15 +387,15 @@ AutocompleteCategory Module::getAutocompletePool(
                 ParseNode pn = token.pn;
                 if(pn == NONE) return AutocompleteFile;
 
-                switch (parser.parse_tree.getOp(pn)) {
+                switch (parseTree().getOp(pn)) {
                     case Code::OP_IMPORT:
                         getAutocompletePaths(candidate_pool, search_phrase);
                         return AutocompleteFile;
 
                     case Code::OP_FROM_IMPORT: {
-                        ParseNode file = parser.parse_tree.arg<0>(pn);
-                        if(parser.parse_tree.getOp(file) != Code::OP_FILE_REF) return AutocompleteDefault;
-                        Module* module = reinterpret_cast<Module*>(parser.parse_tree.getFlag(file));
+                        ParseNode file = parseTree().arg<0>(pn);
+                        if(parseTree().getOp(file) != Code::OP_FILE_REF) return AutocompleteDefault;
+                        Module* module = reinterpret_cast<Module*>(parseTree().getFlag(file));
                         assert(module);
                         module->getGlobalVariables(candidate_pool);
                         return AutocompleteFromImport;
@@ -405,10 +408,10 @@ AutocompleteCategory Module::getAutocompletePool(
 
             case TokenTypes::COMMA: {
                 ParseNode pn = token.pn;
-                if(pn == NONE || parser.parse_tree.getOp(pn) != Code::OP_FROM_IMPORT) break;
-                ParseNode file = parser.parse_tree.arg<0>(pn);
-                if(parser.parse_tree.getOp(file) != Code::OP_FILE_REF) return AutocompleteDefault;
-                Module* module = reinterpret_cast<Module*>(parser.parse_tree.getFlag(file));
+                if(pn == NONE || parseTree().getOp(pn) != Code::OP_FROM_IMPORT) break;
+                ParseNode file = parseTree().arg<0>(pn);
+                if(parseTree().getOp(file) != Code::OP_FILE_REF) return AutocompleteDefault;
+                Module* module = reinterpret_cast<Module*>(parseTree().getFlag(file));
                 assert(module);
                 module->getGlobalVariables(candidate_pool);
                 return AutocompleteFromImport;
@@ -436,13 +439,13 @@ AutocompleteCategory Module::getAutocompletePool(
         candidate_pool.push_back(std::string(entry.first));
 
     // DO THIS: variables in scope
-    symbol_lexical_resolver.symbol_table.populateVariablesInScope(candidate_pool, marker);
+    symTable().populateVariablesInScope(candidate_pool, marker);
 
     return AutocompleteDefault;
 }
 
 void Module::getGlobalVariables(std::vector<std::string>& candidate_pool){
-    for(const auto& entry : symbol_lexical_resolver.symbol_table.lexical_map)
+    for(const auto& entry : symTable().lexical_map)
         candidate_pool.push_back(entry.first.str());
 }
 
@@ -474,7 +477,7 @@ void Module::getAutocompletePaths(std::vector<std::string>& candidate_pool, Type
 size_t Module::getNumSpacesForNewline(const Typeset::Marker& marker) const noexcept {
     assert(marker.text->isTopLevel());
 
-    return parser.parse_tree.getNumSpacesForNewline(marker);
+    return parseTree().getNumSpacesForNewline(marker);
 }
 
 const std::vector<Error>& Module::getErrors() const noexcept {
@@ -486,7 +489,7 @@ const std::vector<Error> &Module::getWarnings() const noexcept {
 }
 
 const Symbol& Module::fileSymbol() const noexcept {
-    return symbol_lexical_resolver.symbol_table.file_entry;
+    return symTable().file_entry;
 }
 
 void Module::populateHighlightWords(std::vector<Typeset::Selection>& highlighted, size_t index) {
@@ -500,7 +503,7 @@ void Module::populateHighlightWords(std::vector<Typeset::Selection>& highlighted
 
         case TokenTypes::IDENTIFIER:
             if(const Symbol* sym = getSymbol(index))
-                symbol_lexical_resolver.symbol_table.getLocalUsages(sym, highlighted);
+                symTable().getLocalUsages(sym, highlighted);
             break;
 
         default: break;
@@ -617,9 +620,17 @@ void Module::resetOnEdit() {
 }
 
 void Module::runCompilerLocalStages() {
+    shared_resources->is_final = true;  // Indicate the resource is overwritten
+    shared_resources = std::make_shared<ModuleSharedResources>();
+
     scanner.scan();
-    parser.parse();
-    symbol_lexical_resolver.resolveLocal();
+    parser.parse(shared_resources->parse_tree);
+    symbol_lexical_resolver.resolveLocal(shared_resources->parse_tree, shared_resources->symbol_table);
+
+    // Spawning a thread for each source file edit generally creates a reasonable number of threads.
+    // It can be excessive, but it's nice to avoid synchronisation issues.
+    std::thread local_compile_thread(LocalStaticEvaluator::compile, shared_resources);
+    local_compile_thread.detach();
 }
 
 void Module::runExternalReferenceResolution() {
@@ -687,7 +698,7 @@ void Module::linkConstructToToken(const Typeset::Selection& sel) {
 void Module::fixSubIdDocMap(ParseNode pn) {
     // Update doc map so that all elements of a scripted identifier, e.g. "rₒ", map to the
     // same resolved variable.
-    const Typeset::Selection sel = parser.parse_tree.getSelection(pn);
+    const Typeset::Selection sel = parseTree().getSelection(pn);
     assert(sel.isPhraseSelection());
     Typeset::Text* main_text = sel.left.text;
     Typeset::Construct* subscript = main_text->nextConstructAsserted();
@@ -749,20 +760,44 @@ const Symbol* Module::getSymbol(size_t index) const noexcept {
     const ParseNode pn = token.pn;
     if(pn == NONE) return nullptr;
 
-    switch(parser.parse_tree.getOp(pn)){
+    switch(parseTree().getOp(pn)){
         case Code::OP_IDENTIFIER:{
-            const size_t symbol_index = parser.parse_tree.getFlag(pn);
+            const size_t symbol_index = parseTree().getFlag(pn);
             if(symbol_index == NONE) return nullptr;
-            const Symbol& symbol = symbol_lexical_resolver.symbol_table.symbols[symbol_index];
+            const Symbol& symbol = symbols()[symbol_index];
             return &symbol;
         }
-        case Code::OP_ACCESSED_VAR: return reinterpret_cast<Symbol*>(parser.parse_tree.getFlag(pn));
+        case Code::OP_ACCESSED_VAR: return reinterpret_cast<Symbol*>(parseTree().getFlag(pn));
         default: return nullptr;
     }
 }
 
+Code::ParseTree& Module::parseTree() noexcept {
+    return shared_resources->parse_tree;
+}
+
+const Code::ParseTree& Module::parseTree() const noexcept {
+    return shared_resources->parse_tree;
+}
+
+Code::SymbolTable& Module::symTable() noexcept {
+    return shared_resources->symbol_table;
+}
+
+const Code::SymbolTable& Module::symTable() const noexcept {
+    return shared_resources->symbol_table;
+}
+
+std::vector<Symbol>& Module::symbols() noexcept {
+    return shared_resources->symbol_table.symbols;
+}
+
+const std::vector<Symbol>& Module::symbols() const noexcept {
+    return shared_resources->symbol_table.symbols;
+}
+
 void Module::compileLocal() {
-    local_static_evaluator.eval();
+    // local_static_evaluator.eval();
     // DO THIS
     //   Convert the parse tree / symbol table to an AST
     //   Simplify locally

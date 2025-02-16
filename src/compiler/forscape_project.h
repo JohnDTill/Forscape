@@ -8,6 +8,8 @@
 #include <thread>
 #include <QAction>
 
+#include "05_global_static_eval.h"
+
 namespace Forscape {
 
 enum ImportResult {
@@ -43,8 +45,7 @@ private:
 
     std::chrono::time_point<std::chrono::steady_clock> parse_time;
 
-    std::thread* computation_main = nullptr;
-    static void mainThreadFunc(Project* project, const std::vector<Module*> edited_modules);
+    size_t parse_counter = 0;
 
 public:
     void clear() noexcept;

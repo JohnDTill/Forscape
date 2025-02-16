@@ -20,9 +20,9 @@ private:
     std::vector<Token>& tokens;
 
 public:
-    Code::ParseTree parse_tree;
+    Code::ParseTree* parse_tree;
     Parser(CodeModel& code_model) noexcept;
-    void parse();
+    void parse(Code::ParseTree& pt);
 
 private:
     size_t index = 0;  // The token (code item) to be processed next

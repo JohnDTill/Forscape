@@ -6,27 +6,18 @@
 // - Collect information for the IDE in a thread-safe manner
 //   - Gated on completion?
 
-#include "forscape_abstract_syntax_tree.h"
 #include <forscape_common.h>
-#include "forscape_symbol.h"
+#include "forscape_thread_shared_resources.h"
 
 namespace Forscape {
 
-class LocalStaticEvaluator {
-private:
-    Code::ParseTree& parse_tree;
-    const std::vector<Symbol>& symbols;
+class ModuleSharedResources;
 
-public:
-    AbstractSyntaxTree ast;
+namespace LocalStaticEvaluator {
 
-public:
-    LocalStaticEvaluator(Code::ParseTree& parse_tree, const std::vector<Symbol>& symbols);
-    void eval();
+void compile(RefCountedModuleSharedResources resources);
 
-private:
-    AstNode convertParseTreeToAST(ParseNode pn);
-};
+}
 
 }
 
