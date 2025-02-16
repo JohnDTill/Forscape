@@ -14,6 +14,18 @@ namespace Forscape {
 
 namespace Code {
 
+#ifndef NDEBUG
+static std::unordered_set<ParseTree*> all_parse_trees;
+
+ParseTree::ParseTree() {
+    all_parse_trees.insert(this);
+}
+
+ParseTree::~ParseTree() {
+    all_parse_trees.erase(this);
+}
+#endif
+
 void ParseTree::clear() noexcept {
     data.clear();
     nary_construction_stack.clear();
@@ -204,8 +216,34 @@ size_t ParseTree::getNumSpacesForNewline(const Typeset::Marker& m) const noexcep
     }
 }
 
+ParseNode* ParseTree::getPointer(ParseNode pn) noexcept {
+    return &data[pn];
+}
+
+#ifndef NDEBUG
+bool ParseTree::parseNodeExists(ParseNode* pn) noexcept {
+    for(ParseTree* parse_tree : all_parse_trees){
+        if(pn < parse_tree->data.data() || pn >= parse_tree->data.data() + parse_tree->data.size())
+            continue;
+        ParseNode node = (pn - parse_tree->data.data());
+        return parse_tree->isNode(node);
+    }
+
+    return false;
+}
+#endif
+
+void ParseTree::setValue(ParseNode* pn, const size_t* val) noexcept {
+    assert(parseNodeExists(pn));
+    pn[VALUE_OFFSET] = reinterpret_cast<size_t>(val);
+}
+
 std::string ParseTree::str(ParseNode pn) const alloc_except {
     return getSelection(pn).str();
+}
+
+std::string_view ParseTree::strView(ParseNode pn) const noexcept {
+    return getSelection(pn).strView();
 }
 
 ParseNode ParseTree::addError(const Typeset::Selection& sel) alloc_except {
@@ -219,6 +257,7 @@ ParseNode ParseTree::addError(const Typeset::Selection& sel) alloc_except {
     setOp(pn, OP_ERROR);
     setSelection(pn, sel);
     setFlag(pn, pn);
+    setValue(pn, 0);
     setNumArgs(pn, 0);
     setArg<0>(pn, pn);
     setArg<1>(pn, pn);
@@ -240,6 +279,7 @@ template<typename T> ParseNode ParseTree::addNode(Op type, const Selection& sel,
     setOp(pn, type);
     setFlag(pn, NONE);
     setSelection(pn, sel);
+    setValue(pn, 0);
     setNumArgs(pn, children.size());
 
     data.insert(data.end(), children.begin(), children.end());
@@ -308,6 +348,7 @@ ParseNode ParseTree::finishNary(Op type, const Selection& sel) alloc_except {
     setOp(pn, type);
     setFlag(pn, NONE);
     setSelection(pn, sel);
+    setValue(pn, 0);
     setNumArgs(pn, N);
     data.insert(data.end(), nary_construction_stack.end()-N, nary_construction_stack.end());
 

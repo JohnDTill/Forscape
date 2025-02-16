@@ -1,4 +1,4 @@
-#include "02_symbol_lexical_resolver.h"
+#include "02_03_symbol_lexical_resolver.h"
 
 #include "forscape_code_model.h"
 #include "typeset_construct.h"

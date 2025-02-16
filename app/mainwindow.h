@@ -73,6 +73,8 @@ private:
     TreeReportWidget* compiler_report;
     MathToolbar* math_toolbar;
     QToolBar* action_toolbar;
+    QAction* action_run;
+    QAction* action_auto_update;
     ProjectBrowser* project_browser;
     Splitter* horizontal_splitter;
     Splitter* vertical_splitter;
@@ -106,10 +108,6 @@ private:
 
 private slots:
     void run();
-    void stop();
-    void parseTree();
-    void symbolTable();
-    void github();
     void onKeyboardNew();
     void on_actionNew_Project_triggered();
     void on_actionOpen_triggered();
@@ -135,7 +133,6 @@ private slots:
     void insertSerial(const QString& str);
     void insertSerialSelection(const QString& A, const QString& B);
     void insertSettings();
-    void on_actionStop_triggered();
     void on_actionPNG_triggered();
     void on_actionSVG_Image_triggered();
     void on_actionTeX_triggered();
@@ -187,6 +184,7 @@ private:
     void updateRecentProjectsFromList();
     void updateRecentProjectsFromCurrent();
     void focusSearchResults();
+    void reparse(Forscape::Module* module);
 
     FORSCAPE_UNORDERED_SET<Forscape::Typeset::Model*> modified_files;
     QStringList recent_projects;

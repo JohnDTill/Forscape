@@ -1,6 +1,7 @@
 [requires]
 eigen/3.4.0
-# gmp/6.3.0
+flint/3.0.1
+gmp/6.3.0
 parallel-hashmap/1.4.1
 rapidfuzz/3.1.1
 readerwriterqueue/1.0.6
@@ -10,3 +11,13 @@ cmake
 cmake_find_package
 
 [options]
+flint:shared=True  # Need to link dynamically since Flint license is LGPL
+
+gmp:shared=True  # Need to link dynamically since GMP license is LGPL
+gmp:enable_cxx=False  # KiCAS has its own wrapper
+
+#Using --enable-fat selects a “fat binary” build on x86, where optimized
+#low level subroutines are chosen at runtime according to the CPU detected.
+#This means more code, but gives good performance on all x86 chips.
+gmp:enable_fat=True
+

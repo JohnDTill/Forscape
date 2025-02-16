@@ -36,7 +36,6 @@
 #include "project_browser.h"
 #include "searchdialog.h"
 #include "splitter.h"
-#include "symboltreeview.h"
 #include "tree_report_widget.h"
 
 #include <chrono>
@@ -44,10 +43,6 @@
 #include <fstream>
 #include <iostream>
 #include <sstream>
-
-#ifndef NDEBUG
-#include "qgraphvizcall.h"
-#endif
 
 #ifdef linux
 #define FORSCAPE_WORKAROUND_QT_LINUX_FILETYPE_FILTER_BUG
@@ -169,42 +164,19 @@ MainWindow::MainWindow(QWidget* parent)
 
     action_toolbar = addToolBar(tr("Action Toolbar"));
     action_toolbar->setObjectName("action_toolbar");
-    QAction* run_act = new QAction("Œ", this);
-    run_act->setToolTip(tr("Run script   Ctrl+R"));
-    run_act->setFont(glyph_font);
-    run_act->setShortcuts(QKeySequence::InsertLineSeparator);
-    connect(run_act, &QAction::triggered, this, &MainWindow::run);
-    action_toolbar->addAction(run_act);
+    action_run = new QAction("ŧ", this);
+    action_run->setToolTip(tr("Run script   Ctrl+R"));
+    action_run->setFont(glyph_font);
+    action_run->setShortcuts(QKeySequence::InsertLineSeparator);
+    connect(action_run, &QAction::triggered, this, &MainWindow::run);
+    action_toolbar->addAction(action_run);
 
-    QAction* stop_act = new QAction("Ŗ", this);
-    stop_act->setToolTip(tr("Stop script"));
-    stop_act->setFont(glyph_font);
-    stop_act->setShortcuts(QKeySequence::InsertLineSeparator);
-    connect(stop_act, &QAction::triggered, this, &MainWindow::stop);
-    action_toolbar->addAction(stop_act);
-
-    #ifndef NDEBUG
-    QAction* ast_act = new QAction("œ", this);
-    ast_act->setToolTip(tr("Show AST"));
-    ast_act->setFont(glyph_font);
-    ast_act->setShortcuts(QKeySequence::InsertLineSeparator);
-    connect(ast_act, &QAction::triggered, this, &MainWindow::parseTree);
-    action_toolbar->addAction(ast_act);
-
-    QAction* sym_act = new QAction("Ŕ", this);
-    sym_act->setToolTip(tr("Show symbol table"));
-    sym_act->setFont(glyph_font);
-    sym_act->setShortcuts(QKeySequence::InsertLineSeparator);
-    connect(sym_act, &QAction::triggered, this, &MainWindow::symbolTable);
-    action_toolbar->addAction(sym_act);
-    #endif
-
-    QAction* github_act = new QAction("ŕ", this);
-    github_act->setToolTip(tr("View on GitHub"));
-    github_act->setFont(glyph_font);
-    github_act->setShortcuts(QKeySequence::InsertLineSeparator);
-    connect(github_act, &QAction::triggered, this, &MainWindow::github);
-    action_toolbar->addAction(github_act);
+    action_auto_update = new QAction("Ţ", this);
+    action_auto_update->setToolTip(tr("Automatically run after edits"));
+    action_auto_update->setFont(glyph_font);
+    action_auto_update->setShortcuts(QKeySequence::InsertLineSeparator);
+    action_auto_update->setCheckable(true);
+    action_toolbar->addAction(action_auto_update);
 
     action_toolbar->addSeparator();
 
@@ -255,13 +227,6 @@ MainWindow::MainWindow(QWidget* parent)
             math_toolbar->hide();
         }
     }
-
-    #ifndef NDEBUG
-    auto action = ui->menuCode->addAction("Parse Tree");
-    connect(action, SIGNAL(triggered(bool)), this, SLOT(parseTree()));
-    action = ui->menuCode->addAction("Symbol Table");
-    connect(action, SIGNAL(triggered(bool)), this, SLOT(symbolTable()));
-    #endif
 
     //Don't apply these regardless of focus
     ui->actionSelect_all->setShortcutContext(Qt::WidgetShortcut);
@@ -424,31 +389,6 @@ void MainWindow::resetViewJumpPointElements() {
 
 void MainWindow::run(){
     // DO THIS
-}
-
-void MainWindow::stop(){
-    // DO THIS
-}
-
-void MainWindow::parseTree() {
-    #ifndef NDEBUG
-    QString dot_src = toQString(editor->getModel()->parseTreeDot());
-    dot_src.replace("\\n", "\\\\n");
-    QGraphvizCall::show(dot_src);
-    #endif
-}
-
-void MainWindow::symbolTable() {
-    #ifndef NDEBUG
-    Typeset::Model* m = editor->getModel();
-    // DO THIS
-    //SymbolTreeView* view = new SymbolTreeView(m->symbol_builder.symbol_table);
-    //view->show();
-    #endif
-}
-
-void MainWindow::github() {
-    QDesktopServices::openUrl(QUrl("https://github.com/JohnDTill/Forscape"));
 }
 
 void MainWindow::onKeyboardNew() {
@@ -775,7 +715,7 @@ void MainWindow::onReplaceInProjectRequested(std::string search_str, std::string
 
     search->setStatusTip(
         "Replaced " + QString::number(num_hits) + " occurences in "
-        + QString::number(num_files) + " files.");
+                + QString::number(num_files) + " files.");
 }
 
 #ifdef FORSCAPE_WORKAROUND_QT_LINUX_FILETYPE_FILTER_BUG
@@ -886,7 +826,7 @@ bool MainWindow::savePrompt(){
         overwritten_model.clear();
         viewModel(&overwritten_model);
         editor->getController().insertSerial(src);
-        project->reparse({overwritten_module});
+        reparse(overwritten_module);
     }else if(was_saved){
         Typeset::Model* new_model = Typeset::Model::fromSerial(editor->toSerial());
         project->addFiles({new_model});
@@ -1195,10 +1135,6 @@ void MainWindow::insertSettings() {
     onTextChanged();
 }
 
-void MainWindow::on_actionStop_triggered(){
-    stop();
-}
-
 void MainWindow::on_actionPNG_triggered(){
     Typeset::Controller c = editor->getController();
     if(!c.hasSelection()) c.selectAll();
@@ -1242,7 +1178,7 @@ void MainWindow::on_actionUnicode_triggered(){
     }
 }
 
-void MainWindow::onTextChanged(bool reparse){
+void MainWindow::onTextChanged(bool should_reparse){
     //EVENTUALLY: doing a deep comparison is terrible. Need a more efficient way to determine if the document is saved
     auto model = editor->getModel();
     const bool changed_from_save = !model->isSavedDeepComparison();
@@ -1255,8 +1191,7 @@ void MainWindow::onTextChanged(bool reparse){
 
     ui->actionSave->setEnabled(saveable);
 
-    // DO THIS: code update
-    if(reparse) project->reparse({project->getModule(model)});
+    if(should_reparse) reparse(project->getModule(model));
     const std::vector<Module*>& discovered = project->getDiscoveredFiles();
     if(!discovered.empty()){
         project_browser->addFiles(discovered);
@@ -1580,7 +1515,7 @@ void MainWindow::on_actionReload_triggered() {
     //EVENTUALLY: leave the controller at the same place as before, if possible
     model->resetUndoRedo();
 
-    project->reparse({project->getModule(model)});
+    reparse(project->getModule(model));
     editor->fullUpdate();
 }
 
@@ -1675,6 +1610,14 @@ void MainWindow::focusSearchResults() {
     search_report->setFocus();
     if(!ui->actionShow_output_pane->isChecked()) on_actionShow_output_pane_toggled(true);
     tab_widget->setCurrentWidget(search_report);
+}
+
+void MainWindow::reparse(Module* module){
+    project->reparse({module});
+
+    // DO THIS: cache the auto update state
+    if(action_auto_update->isChecked())
+        action_run->setText("Ũ");
 }
 
 static bool wasMaximimised;

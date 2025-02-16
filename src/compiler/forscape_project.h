@@ -5,6 +5,7 @@
 #include "forscape_module.h"
 #include <chrono>
 #include <filesystem>
+#include <thread>
 #include <QAction>
 
 namespace Forscape {
@@ -41,6 +42,9 @@ private:
     Module* project_entry_point;
 
     std::chrono::time_point<std::chrono::steady_clock> parse_time;
+
+    std::thread* computation_main = nullptr;
+    static void mainThreadFunc(Project* project, const std::vector<Module*> edited_modules);
 
 public:
     void clear() noexcept;

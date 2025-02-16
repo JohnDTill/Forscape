@@ -760,4 +760,11 @@ const Symbol* Module::getSymbol(size_t index) const noexcept {
     }
 }
 
+void Module::compileLocal() {
+    // DO THIS
+    //   Convert the parse tree / symbol table to an AST
+    //   Simplify locally
+    //   Figure out how to report values in the IDE
+}
+
 }

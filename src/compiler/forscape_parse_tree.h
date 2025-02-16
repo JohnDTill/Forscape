@@ -26,6 +26,11 @@ namespace Code {
 
 class ParseTree {
 public:
+    #ifndef NDEBUG
+    ParseTree();
+    ~ParseTree();
+    #endif
+
     FORSCAPE_AST_FIELD_CODEGEN_DECLARATIONS
 
     void clear() noexcept;
@@ -53,6 +58,7 @@ public:
     ParseNode algName(ParseNode pn) const noexcept;
     size_t valListSize(ParseNode pn) const noexcept;
     std::string str(ParseNode pn) const alloc_except;
+    std::string_view strView(ParseNode pn) const noexcept;
     template<typename T> ParseNode addNode(Op type, const Selection& sel, const T& children) alloc_except;
     template<typename T> ParseNode addNode(Op type, const T& children) alloc_except;
     template<size_t N> ParseNode addNode(Op type, const Selection& sel, const std::array<ParseNode, N>& children) alloc_except;
@@ -83,6 +89,14 @@ public:
     size_t root;
 
     size_t getNumSpacesForNewline(const Typeset::Marker& m) const noexcept;
+
+    ParseNode* getPointer(ParseNode pn) noexcept;
+
+    #ifndef NDEBUG
+    static bool parseNodeExists(ParseNode* pn) noexcept;
+    #endif
+
+    static void setValue(ParseNode* pn, const size_t* val) noexcept;
 
 private:
     std::vector<size_t> data;

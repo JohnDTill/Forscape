@@ -18,6 +18,8 @@ conan_basic_setup(NO_OUTPUT_DIRS KEEP_RPATHS)
 include_directories(${CONAN_INCLUDE_DIRS})
 
 find_package(Eigen3 REQUIRED)
+find_package(libflint REQUIRED)
+find_package(gmp REQUIRED)
 find_package(phmap REQUIRED)
 find_package(rapidfuzz REQUIRED)
 find_package(readerwriterqueue REQUIRED)
@@ -53,11 +55,14 @@ set(TYPE_CORE ${TYPESETTING}/_core)
 set(CONSTRUCT ${TYPESETTING}/constructs)
 set(COMMAND ${TYPESETTING}/commands)
 set(WIDGETS ${TYPESETTING}/widgets)
+SET(KICAS2 ${BASE}/../../KiCAS2/src)
 include_directories(${TYPESETTING})
 include_directories(${TYPE_CORE})
 include_directories(${CONSTRUCT})
 include_directories(${COMMAND})
 include_directories(${WIDGETS})
+include_directories(${KICAS2})
+include_directories(${KICAS2}/generated)
 
 set(COMPILER_DIR ${SRC}/compiler)
 set(STAGES ${COMPILER_DIR}/stages)
@@ -227,12 +232,16 @@ set(CODE_STAGES_FILES
     ${STAGES}/00_scanner.h
     ${STAGES}/01_parser.cpp
     ${STAGES}/01_parser.h
-    ${STAGES}/02_symbol_lexical_resolver.cpp
-    ${STAGES}/02_symbol_lexical_resolver.h
+    ${STAGES}/02_03_symbol_lexical_resolver.cpp
+    ${STAGES}/02_03_symbol_lexical_resolver.h
+    ${STAGES}/04_local_static_eval.cpp
+    ${STAGES}/04_local_static_eval.h
 )
 
 set(COMPILER_FILES
     ${CODE_STAGES_FILES}
+    ${COMPILER_DIR}/forscape_abstract_syntax_tree.cpp
+    ${COMPILER_DIR}/forscape_abstract_syntax_tree.h
     ${COMPILER_DIR}/forscape_code_model.cpp
     ${COMPILER_DIR}/forscape_code_model.h
     ${COMPILER_DIR}/forscape_error.cpp
@@ -251,6 +260,11 @@ set(COMPILER_FILES
     ${COMPILER_DIR}/forscape_symbol_table.cpp
     ${COMPILER_DIR}/forscape_symbol_table.h
     ${COMPILER_DIR}/typeset_code_model_cache.h
+)
+
+set(KI_CAS_FILES
+    ${KICAS2}/ki_cas_2.cpp
+    ${KICAS2}/ki_cas_2.h
 )
 
 set(UTILITY_FILES
@@ -301,7 +315,6 @@ set(APP_FILES
     preferences.cpp
     preferences.h
     preferences.ui
-    qgraphvizcall.h
     searchdialog.cpp
     searchdialog.h
     searchdialog.ui
@@ -309,8 +322,6 @@ set(APP_FILES
     splitter.h
     symbolsubstitutioneditor.cpp
     symbolsubstitutioneditor.h
-    symboltreeview.cpp
-    symboltreeview.h
 )
 
 set(PROJECT_SOURCES
@@ -318,6 +329,7 @@ set(PROJECT_SOURCES
     ${EMBEDDED_RESOURCES}
     ${APP_FILES}
     ${COMPILER_FILES}
+    ${KI_CAS_FILES}
     ${GEN_FILES}
     ${TYPESET_FILES}
     ${UTILITY_FILES}

@@ -52,7 +52,7 @@ Compile from source following the instructions in [source_instructions.sh](./.gi
 
 ## License
 
-This project aims to be financially maintainable while ultimately resulting in an entirely open source codebase. The core is licensed under the MIT License - see the [LICENSE](LICENSE) file for details. Additional modules will be sold commercially for a fixed period starting at release, after which they will be added to the open source core.
+The rights to this experimental fork belong to John Till, all rights reserved.
 
 ## Contributing
 

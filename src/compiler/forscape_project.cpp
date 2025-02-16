@@ -10,6 +10,33 @@
 
 namespace Forscape {
 
+void Project::mainThreadFunc(Project* project, const std::vector<Module*> edited_modules) {
+    std::thread* this_thread = project->computation_main;
+    std::cout << "Thread " << this_thread << " has launched" << std::endl;
+
+    // DO THIS: what does the computation thread do?
+    //   For each file, with caching:
+    //      Convert the parse tree into an AST
+    //      Evaluate the AST locally for the file, with external references symbolic
+    //   Do a global static pass
+    //   Execute the program
+    for(Module* module : edited_modules) module->compileLocal();
+
+    auto start = std::chrono::steady_clock::now();
+    for(;;){
+        if(project->computation_main != this_thread) break;
+
+        auto end = std::chrono::steady_clock::now();
+        auto duration = std::chrono::duration_cast<std::chrono::milliseconds>(end - start).count();
+        if(duration > 2000){
+            start = end;
+            std::cout << this_thread << " is still running." << std::endl;
+        }
+    }
+
+    std::cout << "Thread " << this_thread << " has ended!" << std::endl;
+}
+
 void Project::clear() noexcept {
     // No need for cleanup - we can dump everything and start over
     for(auto& it : loaded_modules) delete it.second;
@@ -110,7 +137,7 @@ void Project::reparse(const std::vector<Module*>& edited_modules) {
     for(Module* affected_module : dependent_modules) affected_module->runExternalReferenceResolution();
 
     // Start a thread for later compiler stages, to run in parallel with the GUI thread
-    // DO THIS
+    computation_main = new std::thread(mainThreadFunc, this, edited_modules);
 }
 
 void Project::removeModules(const std::vector<Module*>& removed_modules) {
