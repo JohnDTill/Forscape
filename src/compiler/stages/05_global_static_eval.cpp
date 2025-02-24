@@ -12,6 +12,8 @@ void GlobalStaticEvaluator::compile(
     const size_t entry_counter = *parse_counter;
     std::cout << "Global thread started at " << entry_counter << std::endl;
 
+    // DO THIS: make this carry-on from the first worker thread, to prevent unnecessary thread creation
+
     for(bool waiting_on_resources = true;
         waiting_on_resources;
         std::this_thread::sleep_for(std::chrono::milliseconds(50))){

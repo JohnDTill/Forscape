@@ -2,13 +2,11 @@
 
 #include "forscape_parse_tree.h"
 
-#include "../../../KiCAS2/src/ki_cas_2.h"
-
 namespace Forscape {
 
 void AbstractSyntaxTree::clear() noexcept {
     node_data.clear();
-    value_data.clear();
+    KiCAS2::clear(cas_ctx);
 }
 
 AstNode AbstractSyntaxTree::addNode(Code::Op op, ParseNode* parse_node, Value value, size_t num_children) {
@@ -28,12 +26,11 @@ void AbstractSyntaxTree::setChild(AstNode parent, AstNode child) noexcept {
 }
 
 void AbstractSyntaxTree::updateParseTree() noexcept {
-    KiCAS2::moveStore(value_data);
     updateParseTree(root);
 }
 
 Value AbstractSyntaxTree::integer(std::string_view str) {
-    return KiCAS2::str2int(str);
+    return KiCAS2::str2int(cas_ctx, str);
 }
 
 Value AbstractSyntaxTree::decimal(std::string_view str, size_t decimal_index) {
@@ -46,7 +43,7 @@ Value AbstractSyntaxTree::decimal(std::string_view str, size_t decimal_index) {
     const size_t deniminator_zeros = str.size() - decimal_index - 1;
     const std::string denominator = '1' + std::string('0', deniminator_zeros);
 
-    return KiCAS2::DIV(KiCAS2::str2int(numerator), KiCAS2::str2int(denominator));
+    return KiCAS2::DIV(cas_ctx, KiCAS2::str2int(cas_ctx, numerator), KiCAS2::str2int(cas_ctx, denominator));
 }
 
 void AbstractSyntaxTree::updateParseTree(AstNode node) const noexcept {

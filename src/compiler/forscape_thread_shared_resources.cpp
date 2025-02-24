@@ -3,12 +3,14 @@
 namespace Forscape {
 
 ModuleSharedResources::ModuleSharedResources() noexcept
-    : symbol_table(parse_tree) {}
+    : symbol_table(parse_tree), cas_ctx(KiCAS2::createContext()) {}
 
-#ifndef NDEBUG
 ModuleSharedResources::~ModuleSharedResources() {
+    #ifndef NDEBUG
     std::cout << "Resources released" << std::endl;
+    #endif
+
+    KiCAS2::freeContext(cas_ctx);
 }
-#endif
 
 }

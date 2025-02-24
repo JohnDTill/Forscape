@@ -9,6 +9,7 @@
 
 #include "forscape_parse_tree.h"
 #include "forscape_symbol_table.h"
+#include <ki_cas_2.h>
 
 namespace Forscape {
 
@@ -28,6 +29,7 @@ public:
 
     Code::ParseTree parse_tree;
     Code::SymbolTable symbol_table;
+    KiCAS2::Context* cas_ctx;
     // Need to maintain information for resolved global access, which changes for affected files
     // Unresolved access identifiers need to be lifted
     // Any number literal strings need to be parsed / lifted (probably lifted)

@@ -4,6 +4,8 @@
 #include "code_parsenode_ops.h"
 #include <forscape_common.h>
 
+#include <ki_cas_2.h>
+
 namespace Forscape {
 
 struct Node {
@@ -20,7 +22,7 @@ struct Node {
 class AbstractSyntaxTree {
 private:
     std::vector<size_t> node_data;
-    std::vector<size_t> value_data;
+    KiCAS2::Context* cas_ctx;
     size_t root;
 
 public:
