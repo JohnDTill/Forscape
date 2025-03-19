@@ -30,7 +30,7 @@ ProjectBrowser::ProjectBrowser(QWidget* parent, Forscape::Project& project, Main
     setMinimumWidth(120);
     setContextMenuPolicy(Qt::CustomContextMenu); // Needed to enable context menu
     setSelectionMode(SelectionMode::ExtendedSelection);
-    setFont(QFontDatabase::font("JuliaMono", "Regular", 10));
+    setFont(QFontDatabase().font("JuliaMono", "Regular", 10));
 
     connect(this, SIGNAL(itemActivated(QTreeWidgetItem*,int)),
             this, SLOT(onItemActivated(QTreeWidgetItem*,int)));
@@ -68,7 +68,7 @@ void ProjectBrowser::setCurrentlyViewed(const Forscape::Module& module) {
     if(currently_viewed) currently_viewed->setFont(0, QFont());
 
     ProjectBrowserFile* entry = layout.getFile(module);
-    entry->setFont(0, QFontDatabase::font("JuliaMono", "Bold", 10));
+    entry->setFont(0, QFontDatabase().font("JuliaMono", "Bold", 10));
     currently_viewed = entry;
 }
 

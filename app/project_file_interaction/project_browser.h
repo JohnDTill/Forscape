@@ -4,6 +4,7 @@
 #include <QTreeWidget>
 
 #include "project_browser_layout.h"
+#include <QAction>
 
 class MainWindow;
 class ProjectBrowserItem;

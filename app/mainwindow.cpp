@@ -500,7 +500,7 @@ void MainWindow::onCodeModelRenameFile() noexcept {
     dialog.setLabelText(tr("New name for") + " \"" + toQString(filename_with_ext) + "\":");
     dialog.setTextValue(toQString(filename_without_ext));
     dialog.setInputMode(QInputDialog::InputMode::TextInput);
-    dialog.setFont(QFontDatabase::font("JuliaMono", "Regular", 10));
+    dialog.setFont(QFontDatabase().font("JuliaMono", "Regular", 10));
     if(dialog.exec() != QDialog::Accepted) return;
 
     std::filesystem::path new_file_name = toCppPath(dialog.textValue());

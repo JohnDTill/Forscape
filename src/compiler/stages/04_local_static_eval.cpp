@@ -23,6 +23,7 @@ static AstNode traverseParseNode(ModuleSharedResources& resources, ParseNodePtr 
                 op, pn, NONE, num_children);
             for(size_t i = 0; i < num_children; i++){
                 ParseNodePtr child_pn = Code::ParseTree::arg(pn, i);
+                if(child_pn == nullptr) continue;
                 AstNode child_ast_node = traverseParseNode(resources, child_pn);
                 resources.abstract_syntax_tree.setChild(node, i, child_ast_node);
             }
@@ -35,6 +36,7 @@ void LocalStaticEvaluator::compile(RefCountedModuleSharedResources resources) {
     // DO THIS: compile the given resources to the extent possible locally
     // for(;;) if(resources->is_final) break;  // DO THIS: this is an early exit indication
 
+    traverseParseNode(*resources.get(), resources->parse_tree.getRootPtr());
     resources->is_final = true;  // Indicate local compilation has completed
 }
 

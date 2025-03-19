@@ -231,6 +231,11 @@ bool ParseTree::parseNodeExists(ParseNodePtr pn) noexcept {
 
     return false;
 }
+
+ParseNodePtr ParseTree::getRootPtr() noexcept {
+    assert(is_finalised);
+    return reinterpret_cast<ParseNodePtr>(root);
+}
 #endif
 
 Op ParseTree::getOp(ParseNodePtr pn) noexcept {

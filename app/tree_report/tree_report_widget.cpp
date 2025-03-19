@@ -18,7 +18,7 @@ TreeReportWidget::TreeReportWidget(Forscape::Typeset::Editor& editor, Forscape::
     setMinimumWidth(120);
     setContextMenuPolicy(Qt::CustomContextMenu); // Needed to enable context menu
     setSelectionMode(SelectionMode::NoSelection);
-    setFont(QFontDatabase::font("JuliaMono", "Regular", 8));
+    setFont(QFontDatabase().font("JuliaMono", "Regular", 8));
 
     connect(this, SIGNAL(itemActivated(QTreeWidgetItem*,int)),
             this, SLOT(onItemActivated(QTreeWidgetItem*,int)));

@@ -102,6 +102,7 @@ public:
     static bool parseNodeExists(ParseNodePtr pn) noexcept;
     #endif
 
+    ParseNodePtr getRootPtr() noexcept;
     static Op getOp(ParseNodePtr pn) noexcept;
     static size_t getFlag(ParseNodePtr pn) noexcept;
     static void setValue(ParseNodePtr pn, const size_t* val) noexcept;
