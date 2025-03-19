@@ -24,6 +24,7 @@ inline constexpr T debug_cast(IN_TYPE in) noexcept {
 }
 
 typedef size_t ParseNode;
+typedef size_t* ParseNodePtr;
 typedef size_t AstNode;
 typedef size_t Value;
 class Module;
@@ -49,6 +50,7 @@ extern inline constexpr double STALE = std::numeric_limits<double>::quiet_NaN();
 namespace Code {
 class ParseTree;
 class Settings;
+class SymbolTable;
 }
 
 namespace Typeset {

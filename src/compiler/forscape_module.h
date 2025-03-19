@@ -120,6 +120,9 @@ private:
     void fixSubIdDocMap(ParseNode pn);
     void updateSubIdToken(size_t token_index, ParseNode pn, const Typeset::Selection& sel) noexcept;
 
+    // Lift source text to reference-counted memory
+    void liftSource(ParseNode pn);
+
     // Report an error
     void error(const Typeset::Selection& sel, Code::ErrorCode code);
     void error(const Typeset::Marker& marker, Code::ErrorCode code);
@@ -127,7 +130,7 @@ private:
     void error(const Error& error, SettingId setting_id);
     void shadowError(const Typeset::Selection& outer, const Typeset::Selection& inner);
 
-    // Register a comma separated number
+    // Register a comma separated numbera number literal
     void registerCommaSeparatedNumber(const Typeset::Selection& sel);
 
     const Symbol* getSymbol(size_t index) const noexcept;

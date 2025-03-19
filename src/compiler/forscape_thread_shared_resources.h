@@ -7,9 +7,9 @@
     This allows the GUI and CAS thread(s) to run asynchronously.
 */
 
+#include "forscape_abstract_syntax_tree.h"
 #include "forscape_parse_tree.h"
 #include "forscape_symbol_table.h"
-#include <ki_cas_2.h>
 
 namespace Forscape {
 
@@ -23,21 +23,28 @@ namespace Forscape {
 struct ModuleSharedResources {
 public:
     ModuleSharedResources() noexcept;
-    #ifndef NDEBUG
-    ~ModuleSharedResources();
-    #endif
 
     Code::ParseTree parse_tree;
     Code::SymbolTable symbol_table;
-    KiCAS2::Context* cas_ctx;
+    AbstractSyntaxTree abstract_syntax_tree;
     // Need to maintain information for resolved global access, which changes for affected files
     // Unresolved access identifiers need to be lifted
     // Any number literal strings need to be parsed / lifted (probably lifted)
+
+    std::string number_literals;
+    std::vector<std::pair<size_t, size_t>> number_literal_str_view;
+
+    std::string_view getSource(ParseNodePtr pn) const noexcept;
 
     // In general, the source file is not needed because the CAS thread can send a message referring to ParseNode,
     // which the GUI thread can use to lookup the source file string.
 
     bool is_final;
+
+    /// Main thread
+
+    // Lift source text to reference-counted memory
+    void liftSource(ParseNode pn);
 };
 
 typedef std::shared_ptr<ModuleSharedResources> RefCountedModuleSharedResources;

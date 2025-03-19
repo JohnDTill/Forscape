@@ -21,17 +21,24 @@ struct Node {
 
 class AbstractSyntaxTree {
 private:
+    Code::ParseTree* parse_tree;
+    Code::SymbolTable* symbol_table;
+
     std::vector<size_t> node_data;
     KiCAS2::Context* cas_ctx;
     size_t root;
 
 public:
+    AbstractSyntaxTree();
+    ~AbstractSyntaxTree() noexcept;
+
     void clear() noexcept;
     AstNode addNode(Code::Op op, ParseNode* parse_node, Value value, size_t num_children);
-    void setChild(AstNode parent, AstNode child) noexcept;
+    void setChild(AstNode parent, size_t index, AstNode child) noexcept;
     void updateParseTree() noexcept;
     Value integer(std::string_view str);
-    Value decimal(std::string_view str, size_t decimal_index);
+    Value decimal(std::string_view str);
+    Value scientific(std::string_view str);
 
 private:
     void updateParseTree(AstNode node) const noexcept;

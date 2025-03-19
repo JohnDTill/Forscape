@@ -4,6 +4,14 @@
 
 namespace Forscape {
 
+AbstractSyntaxTree::AbstractSyntaxTree() {
+    cas_ctx = KiCAS2::createContext();
+}
+
+AbstractSyntaxTree::~AbstractSyntaxTree() noexcept {
+    KiCAS2::freeContext(cas_ctx);
+}
+
 void AbstractSyntaxTree::clear() noexcept {
     node_data.clear();
     KiCAS2::clear(cas_ctx);
@@ -21,8 +29,8 @@ AstNode AbstractSyntaxTree::addNode(Code::Op op, ParseNode* parse_node, Value va
     return node;
 }
 
-void AbstractSyntaxTree::setChild(AstNode parent, AstNode child) noexcept {
-    node_data[parent] = child;
+void AbstractSyntaxTree::setChild(AstNode parent, size_t index, AstNode child) noexcept {
+    node_data[parent + 4 + index] = child;
 }
 
 void AbstractSyntaxTree::updateParseTree() noexcept {
@@ -33,17 +41,12 @@ Value AbstractSyntaxTree::integer(std::string_view str) {
     return KiCAS2::str2int(cas_ctx, str);
 }
 
-Value AbstractSyntaxTree::decimal(std::string_view str, size_t decimal_index) {
-    // DO THIS: the numerator and denominator should not be memoised separately.
-    // A str2decimal function belongs in the CAS.
+Value AbstractSyntaxTree::decimal(std::string_view str) {
+    return KiCAS2::str2decimalNumber(cas_ctx, str);
+}
 
-    assert(str[decimal_index] == '.');
-    const std::string numerator =
-        std::string(str.substr(0, decimal_index)) + std::string(str.substr(decimal_index+1));
-    const size_t deniminator_zeros = str.size() - decimal_index - 1;
-    const std::string denominator = '1' + std::string('0', deniminator_zeros);
-
-    return KiCAS2::DIV(cas_ctx, KiCAS2::str2int(cas_ctx, numerator), KiCAS2::str2int(cas_ctx, denominator));
+Value AbstractSyntaxTree::scientific(std::string_view str) {
+    return KiCAS2::str2scientificNumber(cas_ctx, str);
 }
 
 void AbstractSyntaxTree::updateParseTree(AstNode node) const noexcept {

@@ -90,15 +90,36 @@ public:
 
     size_t getNumSpacesForNewline(const Typeset::Marker& m) const noexcept;
 
-    ParseNode* getPointer(ParseNode pn) noexcept;
+    /// Allow to finalise the ParseTree, so that it can be traversed entirely using pointers.
+    /// This is very helpful when we consider the whole project with multiple source files,
+    /// as it avoids the reference being a combination of the index and specific tree.
+    ///
+    /// Noteably, this only changes the way that traversing through child nodes works.
+    /// Functions which read properties of a single node using the index approach will still
+    /// work.
 
     #ifndef NDEBUG
-    static bool parseNodeExists(ParseNode* pn) noexcept;
+    static bool parseNodeExists(ParseNodePtr pn) noexcept;
     #endif
 
-    static void setValue(ParseNode* pn, const size_t* val) noexcept;
+    static Op getOp(ParseNodePtr pn) noexcept;
+    static size_t getFlag(ParseNodePtr pn) noexcept;
+    static void setValue(ParseNodePtr pn, const size_t* val) noexcept;
+    static size_t numArgs(ParseNodePtr pn) noexcept;
+    static ParseNodePtr arg(ParseNodePtr pn, size_t index) noexcept;
+    static ParseNodePtr* beginArgs(ParseNodePtr pn) noexcept;
+    static ParseNodePtr* endArgs(ParseNodePtr pn) noexcept;
+    static ParseNodePtr* rbeginArgs(ParseNodePtr pn) noexcept;
+    static ParseNodePtr* rendArgs(ParseNodePtr pn) noexcept;
+    void finalise() noexcept;
+
+    #ifndef NDEBUG
+    bool is_finalised = false;
+    #endif
 
 private:
+    ParseNodePtr finalise(ParseNode pn) noexcept;
+
     std::vector<size_t> data;
     std::vector<ParseNode> nary_construction_stack;
     std::vector<size_t> nary_start;

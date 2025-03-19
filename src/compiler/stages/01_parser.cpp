@@ -209,6 +209,11 @@ void Parser::parseModuleDocstring() {
     }
 }
 
+ParseNode Parser::liftSource(ParseNode pn) {
+    code_model.liftSource(pn);
+    return pn;
+}
+
 ParseNode Parser::checkedStatement() alloc_except {
     ParseNode n = statement();
     if(inErrorState()) recover();
@@ -1206,9 +1211,9 @@ ParseNode Parser::rightUnary(ParseNode n) alloc_except {
 ParseNode Parser::primary() alloc_except {
     switch (currentType()) {
         case INTEGER: return integer();
-        case INTEGERSCIENTIFIC: return terminalAndAdvance(OP_INTEGER_LITERAL);
-        case DECIMAL: return terminalAndAdvance(OP_DECIMAL_LITERAL);
-        case DECIMALSCIENTIFIC: return terminalAndAdvance(OP_DECIMAL_LITERAL);
+        case INTEGERSCIENTIFIC: return liftSource(terminalAndAdvance(OP_SCIENTIFIC_LITERAL));
+        case DECIMAL: return liftSource(terminalAndAdvance(OP_DECIMAL_LITERAL));
+        case DECIMALSCIENTIFIC: return liftSource(terminalAndAdvance(OP_SCIENTIFIC_LITERAL));
         case IDENTIFIER: return identifier();
         case STRING: return string();
         case DOUBLESTRUCK_R: return setWithSigns<OP_REALS, OP_POSITIVE_REALS, OP_NEGATIVE_REALS>();
@@ -1730,6 +1735,7 @@ ParseNode Parser::integer() alloc_except {
             else return error(UNRECOGNIZED_SYMBOL);
         }
         default:
+            code_model.liftSource(n);
             return n;
     }
 }

@@ -11,8 +11,6 @@
 
 namespace Forscape {
 
-class ModuleSharedResources;
-
 namespace LocalStaticEvaluator {
 
 void compile(RefCountedModuleSharedResources resources);

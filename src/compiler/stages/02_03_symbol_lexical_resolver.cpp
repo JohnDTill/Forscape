@@ -34,6 +34,7 @@ void SymbolLexicalResolver::resolveLocal(Code::ParseTree& pt, Code::SymbolTable&
     // Note: symbol resolution runs DESPITE parse errors, because the editor needs it
     if(!parse_tree->empty()) resolveBlock(parse_tree->root);
 
+    parse_tree->finalise();
     symbol_table->finalize();
 }
 

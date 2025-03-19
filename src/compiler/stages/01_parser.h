@@ -65,6 +65,7 @@ private:
     ParseNode terminalAndAdvance(Code::Op type);
     ParseNode leadingComment();
     void parseModuleDocstring();
+    ParseNode liftSource(ParseNode pn);
 
     ParseNode checkedStatement() alloc_except;
     ParseNode statement() alloc_except;

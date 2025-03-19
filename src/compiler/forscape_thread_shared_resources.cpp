@@ -3,14 +3,19 @@
 namespace Forscape {
 
 ModuleSharedResources::ModuleSharedResources() noexcept
-    : symbol_table(parse_tree), cas_ctx(KiCAS2::createContext()) {}
+    : symbol_table(parse_tree) {}
 
-ModuleSharedResources::~ModuleSharedResources() {
-    #ifndef NDEBUG
-    std::cout << "Resources released" << std::endl;
-    #endif
+std::string_view ModuleSharedResources::getSource(ParseNodePtr pn) const noexcept {
+    const size_t index = Code::ParseTree::getFlag(pn);
+    const auto [offset, sze] = number_literal_str_view[index];
+    return std::string_view(&number_literals[offset], sze);
+}
 
-    KiCAS2::freeContext(cas_ctx);
+void ModuleSharedResources::liftSource(ParseNode pn) {
+    parse_tree.setFlag(pn, number_literal_str_view.size());
+    std::string_view src = parse_tree.strView(pn);
+    number_literal_str_view.push_back({number_literals.size(), src.size()});
+    number_literals += src;
 }
 
 }
