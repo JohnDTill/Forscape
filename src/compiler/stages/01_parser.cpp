@@ -1216,6 +1216,7 @@ ParseNode Parser::primary() alloc_except {
         case DECIMALSCIENTIFIC: return liftSource(terminalAndAdvance(OP_SCIENTIFIC_LITERAL));
         case IDENTIFIER: return identifier();
         case STRING: return string();
+        case CONSTRUCTSTRING: return constructString();
         case DOUBLESTRUCK_R: return setWithSigns<OP_REALS, OP_POSITIVE_REALS, OP_NEGATIVE_REALS>();
         case DOUBLESTRUCK_Q: return setWithSigns<OP_RATIONALS, OP_POSITIVE_RATIONALS, OP_NEGATIVE_RATIONALS>();
         case DOUBLESTRUCK_Z: return generalSet(OP_INTEGERS);
@@ -1320,6 +1321,13 @@ ParseNode Parser::primary() alloc_except {
 
 ParseNode Parser::string() alloc_except {
     ParseNode pn = terminalAndAdvance(OP_STRING);
+    liftSource(pn);
+    return pn;
+}
+
+ParseNode Parser::constructString() noexcept {
+    ParseNode pn = terminalAndAdvance(OP_STRING);
+    code_model.liftSourcePhrase(pn);
     return pn;
 }
 

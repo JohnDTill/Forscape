@@ -48,7 +48,7 @@ void Scanner::scanToken() noexcept {
 void Scanner::scanString() noexcept {
     const bool terminated = controller.selectToStringEnd();
     controller.formatString();
-    if(terminated) createToken(STRING);
+    if(terminated) createToken(controller.isTextSelection() ? STRING : CONSTRUCTSTRING);
     else error(Code::UNTERMINATED_STRING);
 }
 

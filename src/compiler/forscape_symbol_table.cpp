@@ -24,6 +24,7 @@ bool SymbolTable::isValidSymbolPtr(const Symbol* const ptr) noexcept {
 SymbolTable::~SymbolTable() noexcept {
     for(Symbol& sym : symbols) all_symbols.erase(&sym);
 }
+#endif
 
 void SymbolTable::populateVariablesInScope(std::vector<std::string>& names, const Typeset::Marker& loc) const {
     //Add matching words in scope
@@ -39,7 +40,6 @@ void SymbolTable::populateVariablesInScope(std::vector<std::string>& names, cons
         }
     }
 }
-#endif
 
 SymbolLocalUsage::SymbolLocalUsage() noexcept
     : prev_usage_index(NONE), symbol_index(NONE) {}

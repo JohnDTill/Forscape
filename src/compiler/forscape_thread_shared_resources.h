@@ -45,6 +45,7 @@ public:
 
     // Lift source text to reference-counted memory
     void liftSource(ParseNode pn);
+    void liftSourcePhrase(ParseNode pn);
 };
 
 typedef std::shared_ptr<ModuleSharedResources> RefCountedModuleSharedResources;

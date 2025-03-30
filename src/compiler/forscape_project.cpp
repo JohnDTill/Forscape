@@ -120,7 +120,7 @@ void Project::reparse(const std::vector<Module*>& edited_modules) {
     // Start a thread for the whole program, to run in parallel with the GUI thread
     program_ast = std::make_shared<AbstractSyntaxTree>();
     std::thread global_compile_thread(GlobalStaticEvaluator::compile,
-        &parse_counter, program_ast, resources);
+        &parse_counter, program_ast, project_entry_point->shared_resources.get(), resources);
     global_compile_thread.detach();
 }
 

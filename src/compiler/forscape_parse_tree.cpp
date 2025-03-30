@@ -236,12 +236,12 @@ bool ParseTree::parseNodeExists(ParseNodePtr pn) noexcept {
 
     return false;
 }
+#endif
 
 ParseNodePtr ParseTree::getRootPtr() const noexcept {
     assert(is_finalised);
     return reinterpret_cast<ParseNodePtr>(root);
 }
-#endif
 
 Op ParseTree::getOp(ParseNodePtr pn) noexcept {
     assert(parseNodeExists(pn));
@@ -303,7 +303,9 @@ ParseNodePtr* ParseTree::rendArgs(ParseNodePtr pn) noexcept {
 void ParseTree::finalise() noexcept {
     assert(!is_finalised);
     root = reinterpret_cast<size_t>(finalise(root));
+    #ifndef NDEBUG
     is_finalised = true;
+    #endif
 }
 
 ParseNodePtr ParseTree::finalise(ParseNode pn) noexcept {

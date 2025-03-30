@@ -122,6 +122,7 @@ private:
 
     // Lift source text to reference-counted memory
     void liftSource(ParseNode pn);
+    void liftSourcePhrase(ParseNode pn);
 
     // Report an error
     void error(const Typeset::Selection& sel, Code::ErrorCode code);

@@ -720,6 +720,10 @@ void Module::liftSource(ParseNode pn) {
     shared_resources->liftSource(pn);
 }
 
+void Module::liftSourcePhrase(ParseNode pn) {
+    shared_resources->liftSourcePhrase(pn);
+}
+
 void Module::error(const Typeset::Selection& sel, Code::ErrorCode code) {
     errors.push_back(Error(sel, code));
 }

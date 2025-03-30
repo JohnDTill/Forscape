@@ -40,10 +40,11 @@ public:
     Value decimal(std::string_view str);
     Value scientific(std::string_view str);
 
-private:
-    void updateParseTree(AstNode node) const noexcept;
     Node& getStruct(AstNode node) noexcept;
     const Node& getConstStruct(AstNode node) const noexcept;
+
+private:
+    void updateParseTree(AstNode node) const noexcept;
 };
 
 }

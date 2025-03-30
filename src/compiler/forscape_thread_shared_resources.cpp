@@ -18,4 +18,11 @@ void ModuleSharedResources::liftSource(ParseNode pn) {
     number_literals += src;
 }
 
+void ModuleSharedResources::liftSourcePhrase(ParseNode pn) {
+    parse_tree.setFlag(pn, number_literal_str_view.size());
+    const std::string src = parse_tree.str(pn);
+    number_literal_str_view.push_back({number_literals.size(), src.size()});
+    number_literals += src;
+}
+
 }

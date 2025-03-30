@@ -112,6 +112,7 @@ private:
     ParseNode rightUnary(ParseNode n) alloc_except;
     ParseNode primary() alloc_except;
     ParseNode string() alloc_except;
+    ParseNode constructString() alloc_except;
     ParseNode braceGrouping() alloc_except;
     ParseNode parenGrouping() alloc_except;
     ParseNode paramList() alloc_except;
