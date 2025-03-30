@@ -167,23 +167,28 @@ size_t ParseTree::getNumSpacesForNewline(const Typeset::Marker& m) const noexcep
     // This needs to be declaratively structured somehow to support many rules.
 
     size_t spaces = 0;
-    ParseNode node = root;
+    ParseNodePtr node = getRootPtr();
     for(;;){
         switch(getOp(node)){
             case OP_ALGORITHM: {
                 spaces = getLeft(node).countSpacesLeft();
-                const ParseNode val_captures = arg<0>(node);
-                const ParseNode params = arg<2>(node);
-                const ParseNode body = arg<3>(node);
-                const ParseNode id = arg<4>(node);
+                const ParseNodePtr val_captures = arg(node, 0);
+                const ParseNodePtr params = arg(node, 2);
+                const ParseNodePtr body = arg(node, 3);
+                const ParseNodePtr id = arg(node, 4);
 
                 if(m.precedesInclusive(getLeft(id))) return spaces;
                 if(getRight(body).precedesInclusive(m)) return spaces;
                 if(getOp(body) == OP_BLOCK){
-                    ParseNode last = arg(body, getNumArgs(body)-1);
-                    if(getRight(last).precedesInclusive(m) &&
-                       getRight(body).text == m.text){
-                        return spaces - (getRight(body).index - m.index - 1);
+                    const size_t body_nargs = numArgs(body);
+                    if(body_nargs){
+                        ParseNodePtr last = arg(body, body_nargs-1);
+                        if(getRight(last).precedesInclusive(m) &&
+                           getRight(body).text == m.text){
+                            return spaces - (getRight(body).index - m.index - 1);
+                        }
+                    }else{
+                        return spaces + 4;
                     }
                 }else{
                     return spaces + (getLeft(body).precedesInclusive(m) ? 4 : 0) - m.countSpacesRight();
@@ -197,24 +202,24 @@ size_t ParseTree::getNumSpacesForNewline(const Typeset::Marker& m) const noexcep
             }
 
             case OP_PRINT:
-                if(getSelection(child(node)).containsInclusive(m)) spaces += 4;
+                if(getSelection(arg(node, 0)).containsInclusive(m)) spaces += 4;
                 break;
 
             default: break;
         }
 
-        const size_t nargs = getNumArgs(node);
+        const size_t nargs = numArgs(node);
         if(nargs == 0) return spaces;
 
-        size_t found_node = NONE;
+        ParseNodePtr found_node = nullptr;
         for(size_t i = nargs; i-->0;){
-            ParseNode child = arg(node, i);
+            ParseNodePtr child = arg(node, i);
             if(!getSelection(child).containsInclusive(m)) continue;
             found_node = child;
             break;
         }
 
-        if(found_node == NONE) return spaces;
+        if(found_node == nullptr) return spaces;
         else node = found_node;
     }
 }
@@ -232,7 +237,7 @@ bool ParseTree::parseNodeExists(ParseNodePtr pn) noexcept {
     return false;
 }
 
-ParseNodePtr ParseTree::getRootPtr() noexcept {
+ParseNodePtr ParseTree::getRootPtr() const noexcept {
     assert(is_finalised);
     return reinterpret_cast<ParseNodePtr>(root);
 }
@@ -241,6 +246,21 @@ ParseNodePtr ParseTree::getRootPtr() noexcept {
 Op ParseTree::getOp(ParseNodePtr pn) noexcept {
     assert(parseNodeExists(pn));
     return pn[OP_OFFSET];
+}
+
+const Typeset::Marker& ParseTree::getLeft(ParseNodePtr pn) noexcept {
+    assert(parseNodeExists(pn));
+    return *reinterpret_cast<Typeset::Marker*>(&pn[LEFT_MARKER_OFFSET]);
+}
+
+const Typeset::Marker& ParseTree::getRight(ParseNodePtr pn) noexcept {
+    assert(parseNodeExists(pn));
+    return *reinterpret_cast<Typeset::Marker*>(&pn[RIGHT_MARKER_OFFSET]);
+}
+
+const Typeset::Selection& ParseTree::getSelection(ParseNodePtr pn) noexcept {
+    assert(parseNodeExists(pn));
+    return *reinterpret_cast<Typeset::Selection*>(&pn[SELECTION_OFFSET]);
 }
 
 size_t ParseTree::getFlag(ParseNodePtr pn) noexcept {

@@ -47,6 +47,8 @@ private:
 
     size_t parse_counter = 0;
 
+    std::shared_ptr<AbstractSyntaxTree> program_ast;
+
 public:
     void clear() noexcept;
     bool hasTimePassedSinceParse(double t) const noexcept;

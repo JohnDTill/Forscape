@@ -10,7 +10,7 @@ namespace GlobalStaticEvaluator {
 
 void compile(
         const volatile size_t* parse_counter,
-        RefCountedModuleSharedResources entry_point_resources,
+        std::shared_ptr<AbstractSyntaxTree> program_ast,
         const std::vector<RefCountedModuleSharedResources>&& resources);
 
 }
