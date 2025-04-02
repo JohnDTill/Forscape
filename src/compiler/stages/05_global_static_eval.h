@@ -12,7 +12,7 @@ void compile(
         const volatile size_t* parse_counter,
         std::shared_ptr<AbstractSyntaxTree> program_ast,
         ModuleSharedResources* entry_point_resources,
-        const std::vector<RefCountedModuleSharedResources>&& resources);
+        std::vector<RefCountedModuleSharedResources>&& resources);
 
 }
 

@@ -23,6 +23,7 @@ namespace Forscape {
 struct ModuleSharedResources {
 public:
     ModuleSharedResources() noexcept;
+    void updateParseTreeAndSymbolTableToUsePtrs() noexcept;
 
     Code::ParseTree parse_tree;
     Code::SymbolTable symbol_table;
@@ -31,10 +32,11 @@ public:
     // Unresolved access identifiers need to be lifted
     // Any number literal strings need to be parsed / lifted (probably lifted)
 
-    std::string number_literals;
-    std::vector<std::pair<size_t, size_t>> number_literal_str_view;
+    std::string lifted_source;
+    std::vector<std::pair<size_t, size_t>> lifted_source_str_view;
+    std::vector<ParseNode> lifted_source_nodes;
 
-    std::string_view getSource(ParseNodePtr pn) const noexcept;
+    static std::string_view getSource(ParseNodePtr pn) noexcept;
 
     // In general, the source file is not needed because the CAS thread can send a message referring to ParseNode,
     // which the GUI thread can use to lookup the source file string.

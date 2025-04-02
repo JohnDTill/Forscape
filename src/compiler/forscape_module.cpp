@@ -627,6 +627,9 @@ void Module::runCompilerLocalStages() {
     parser.parse(shared_resources->parse_tree);
     symbol_lexical_resolver.resolveLocal(shared_resources->parse_tree, shared_resources->symbol_table);
 
+    // Alter data structures to use pointers rather than indices
+    shared_resources->updateParseTreeAndSymbolTableToUsePtrs();
+
     // Spawning a thread for each source file edit generally creates a reasonable number of threads.
     // It can be excessive, but it's nice to avoid synchronisation issues.
     std::thread local_compile_thread(LocalStaticEvaluator::compile, shared_resources);

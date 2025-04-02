@@ -32,13 +32,14 @@ void GlobalStaticEvaluator::compile(
         const volatile size_t* parse_counter,
         std::shared_ptr<AbstractSyntaxTree> program_ast,
         ModuleSharedResources* entry_point_resources,
-        const std::vector<RefCountedModuleSharedResources>&& resources) {
+        std::vector<RefCountedModuleSharedResources>&& resources) {
     const size_t entry_counter = *parse_counter;
 
     // DO THIS: make this carry-on from the first worker thread, to prevent unnecessary thread creation
 
     #define STOP_BECAUSE_PROGRAM_EDITED_EXTERNALLY (*parse_counter != entry_counter)
 
+    // Wait on the individual modules to complete
     for(bool waiting_on_resources = true;
         waiting_on_resources;
         std::this_thread::sleep_for(std::chrono::milliseconds(1))){
@@ -50,6 +51,10 @@ void GlobalStaticEvaluator::compile(
             all_ready &= resource->is_final;
         waiting_on_resources = !all_ready;
     }
+
+    // Prepare to combine the module ASTs into the program master AST
+    for(RefCountedModuleSharedResources& resource : resources)
+        resource->abstract_syntax_tree.finalise();
 
     // DO THIS: create the whole program AST from the module ASTs
 

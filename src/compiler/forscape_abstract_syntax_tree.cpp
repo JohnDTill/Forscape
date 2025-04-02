@@ -15,6 +15,7 @@ AbstractSyntaxTree::~AbstractSyntaxTree() noexcept {
 void AbstractSyntaxTree::clear() noexcept {
     node_data.clear();
     KiCAS2::clear(cas_ctx);
+    cas_nodes.clear();
 }
 
 AstNode AbstractSyntaxTree::addNode(Code::Op op, ParseNode* parse_node, Value value, size_t num_children) {
@@ -25,6 +26,8 @@ AstNode AbstractSyntaxTree::addNode(Code::Op op, ParseNode* parse_node, Value va
     n.parse_node = parse_node;
     n.value_index = value;
     n.num_children = num_children;
+
+    if(value != NONE) cas_nodes.push_back(value);
 
     return node;
 }
@@ -38,15 +41,15 @@ void AbstractSyntaxTree::updateParseTree() noexcept {
 }
 
 Value AbstractSyntaxTree::integer(std::string_view str) {
-    return KiCAS2::str2int(cas_ctx, str);
+    return addNode(Code::OP_INTEGER_LITERAL, nullptr, KiCAS2::str2int(cas_ctx, str), 0);
 }
 
 Value AbstractSyntaxTree::decimal(std::string_view str) {
-    return KiCAS2::str2decimalNumber(cas_ctx, str);
+    return addNode(Code::OP_DECIMAL_LITERAL, nullptr, KiCAS2::str2decimalNumber(cas_ctx, str), 0);
 }
 
 Value AbstractSyntaxTree::scientific(std::string_view str) {
-    return KiCAS2::str2scientificNumber(cas_ctx, str);
+    return addNode(Code::OP_SCIENTIFIC_LITERAL, nullptr, KiCAS2::str2scientificNumber(cas_ctx, str), 0);
 }
 
 void AbstractSyntaxTree::updateParseTree(AstNode node) const noexcept {
@@ -64,6 +67,10 @@ Node& AbstractSyntaxTree::getStruct(AstNode node) noexcept {
 
 const Node& AbstractSyntaxTree::getConstStruct(AstNode node) const noexcept {
     return *reinterpret_cast<const Node*>(&node_data[node]);
+}
+
+void AbstractSyntaxTree::finalise() {
+    KiCAS2::resetInstanceMap(cas_ctx, cas_nodes);
 }
 
 }

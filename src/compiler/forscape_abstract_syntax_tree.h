@@ -28,6 +28,8 @@ private:
     KiCAS2::Context* cas_ctx;
     size_t root;
 
+    std::vector<KiCAS2::NodeIndex> cas_nodes;
+
 public:
     AbstractSyntaxTree();
     ~AbstractSyntaxTree() noexcept;
@@ -42,6 +44,8 @@ public:
 
     Node& getStruct(AstNode node) noexcept;
     const Node& getConstStruct(AstNode node) const noexcept;
+
+    void finalise();
 
 private:
     void updateParseTree(AstNode node) const noexcept;
