@@ -139,6 +139,8 @@ MainWindow::MainWindow(QWidget* parent)
     compiler_report = new TreeReportWidget(*editor, *project, this);
     tab_widget->addTab(compiler_report, "Compiler");
 
+    connect(tab_widget, SIGNAL(currentChanged(int)), this, SLOT(onTabChanged(int)));
+
     editor->console = console;
 
     QGuiApplication::setWindowIcon(QIcon(":/lambda.ico"));
@@ -748,17 +750,16 @@ void MainWindow::pollForWorkerThreadMessages() {
             onProgramFinish();
             break;
 
-        case Forscape::MT_Print:{
-            const std::string str(msg.payload.str);
-            // DO THIS: this should use string_view all the way
-            console->appendSerial(str);
-            console->updateWithoutSignal();
-            // DO THIS: why is there a delay?
+        case Forscape::MT_Print:
+            print(msg.payload.str);
             break;
-        }
 
         default: assert(false);
     }
+}
+
+void MainWindow::onTabChanged(int index) {
+    if(index == 0) tab_widget->setTabIcon(0, QIcon());
 }
 
 #ifdef FORSCAPE_WORKAROUND_QT_LINUX_FILETYPE_FILTER_BUG
@@ -1669,8 +1670,20 @@ void MainWindow::onProgramFinish() {
 
     // DO THIS: delete
     static size_t count = 0;
-    console->appendSerial("Finished run " + std::to_string(count++));
+    print("Finished run " + std::to_string(count++));
+    // DO THIS: make console print method with alert if console not active, deactivated on focus
+
+}
+
+void MainWindow::print(std::string_view str) {
+    const std::string full_str(str);
+    // DO THIS: this should use string_view all the way
+    console->appendSerial(full_str);
     console->updateWithoutSignal();
+
+    const auto console_index = tab_widget->indexOf(console);
+    if(tab_widget->currentIndex() == console_index) return;
+    tab_widget->setTabIcon(console_index, QIcon::fromTheme("dialog-information"));
 }
 
 static bool wasMaximimised;

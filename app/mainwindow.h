@@ -169,6 +169,7 @@ private slots:
     void onFindInProjectRequested(std::string str);
     void onReplaceInProjectRequested(std::string search_str, std::string replace_str);
     void pollForWorkerThreadMessages();
+    void onTabChanged(int index);
 
 protected:
     virtual void closeEvent(QCloseEvent* event) override;
@@ -187,6 +188,7 @@ private:
     void focusSearchResults();
     void reparse(Forscape::Module* module);
     void onProgramFinish();
+    void print(std::string_view str);
 
     FORSCAPE_UNORDERED_SET<Forscape::Typeset::Model*> modified_files;
     QStringList recent_projects;
