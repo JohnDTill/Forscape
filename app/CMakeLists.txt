@@ -241,6 +241,8 @@ set(CODE_STAGES_FILES
     ${STAGES}/04_local_static_eval.h
     ${STAGES}/05_global_static_eval.cpp
     ${STAGES}/05_global_static_eval.h
+    ${STAGES}/06_interpreter.cpp
+    ${STAGES}/06_interpreter.h
 )
 
 set(COMPILER_FILES

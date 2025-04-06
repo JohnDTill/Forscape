@@ -21,9 +21,7 @@ enum ImportResult {
 
 struct ProgramData {
     AbstractSyntaxTree ast;
-    moodycamel::ReaderWriterQueue<Message*> msg_queue;
-
-    ~ProgramData() noexcept;
+    moodycamel::ReaderWriterQueue<Message> msg_queue;
 };
 
 class Project : public QObject {
@@ -65,6 +63,7 @@ public:
     Module& addFileNotOnDisk(Typeset::Model& model);
     void processSavedModel(Typeset::Model* model);
     void reparse(const std::vector<Module*>& edited_modules);
+    void run();
     void removeModules(const std::vector<Module*>& removed_modules);
     const std::vector<Module*>& getDiscoveredFiles() const noexcept;
     void clearDiscoveredFileList() noexcept;
@@ -77,6 +76,7 @@ public:
     const FORSCAPE_UNORDERED_SET<Module*>& allModules() const noexcept;
     void rename(const std::filesystem::path& before, const std::filesystem::path& after);
     void respondToDeletion(const std::vector<Module*>& deleted_modules);
+    bool getThreadMessage(Message& msg_out) noexcept;
 
     // DO THIS: handle overwrite by replacing source without changing Model*/Module*, reparsing
 

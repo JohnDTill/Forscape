@@ -5,6 +5,8 @@
 #include "typeset_model.h"
 #include <fstream>
 
+#include "06_interpreter.h"
+
 #ifndef NDEBUG
 #include <iostream>
 #endif
@@ -122,6 +124,11 @@ void Project::reparse(const std::vector<Module*>& edited_modules) {
     std::thread global_compile_thread(GlobalStaticEvaluator::compile,
         &parse_counter, program_data, project_entry_point->shared_resources.get(), resources);
     global_compile_thread.detach();
+}
+
+void Project::run() {
+    std::thread program_thread(Interpreter::run, program_data);
+    program_thread.detach();
 }
 
 void Project::removeModules(const std::vector<Module*>& removed_modules) {
@@ -249,6 +256,10 @@ void Project::respondToDeletion(const std::vector<Module*>& deleted_modules) {
     reparse(dependent_modules);
 }
 
+bool Project::getThreadMessage(Message& msg_out) noexcept {
+    return program_data->msg_queue.try_dequeue(msg_out);
+}
+
 std::vector<Module*> Project::identifyDependentModules(const std::vector<Module*>& edited_modules) const {
     std::vector<Module*> dependent_modules;
     for(Module* module : edited_modules) module->discoverDependentModules(dependent_modules);
@@ -317,14 +328,6 @@ std::pair<ImportResult, Module*> Project::getImport(
 
         return std::make_pair(Success, module);
     }
-}
-
-ProgramData::~ProgramData() noexcept {
-    Message* msg;
-    while(msg_queue.try_dequeue(msg)) delete msg;
-
-    // Messages are deleted when processed by the GUI thread, but there may be unprocessed messages.
-    // Free any data here.
 }
 
 }

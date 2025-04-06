@@ -3,6 +3,7 @@
 #include <chrono>
 #include <thread>
 
+#include <forscape_message.h>
 #include <forscape_project.h>
 
 namespace Forscape {
@@ -62,6 +63,8 @@ void GlobalStaticEvaluator::compile(
     // compile(program_data->ast, entry_point_resources, entry_point_resources->abstract_syntax_tree.getRoot());
 
     //for(;;) if(STOP_BECAUSE_PROGRAM_EDITED_EXTERNALLY) return;  // DO THIS: this is the early exit signal
+
+    program_data->msg_queue.enqueue(Message(MT_CompilationCompleted));
 }
 
 }

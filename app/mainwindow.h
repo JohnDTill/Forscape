@@ -168,6 +168,7 @@ private slots:
     void onFindAllRequested(std::string str);
     void onFindInProjectRequested(std::string str);
     void onReplaceInProjectRequested(std::string search_str, std::string replace_str);
+    void pollForWorkerThreadMessages();
 
 protected:
     virtual void closeEvent(QCloseEvent* event) override;
@@ -185,10 +186,14 @@ private:
     void updateRecentProjectsFromCurrent();
     void focusSearchResults();
     void reparse(Forscape::Module* module);
+    void onProgramFinish();
 
     FORSCAPE_UNORDERED_SET<Forscape::Typeset::Model*> modified_files;
     QStringList recent_projects;
     static constexpr int MAX_DISPLAYED_RECENT_PROJECTS = 20;
     static constexpr int MAX_STORED_RECENT_PROJECTS = 50;
+
+    bool is_compiled = false;
+    bool is_running = false;
 };
 #endif // MAINWINDOW_H

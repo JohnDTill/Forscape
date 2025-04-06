@@ -2,6 +2,7 @@
 #include "./ui_mainwindow.h"
 
 #include <forscape_code_model.h>
+#include "forscape_message.h"
 #include <forscape_serial.h>
 #include <forscape_project.h>
 #include "typeset_command_global_edit.h"
@@ -69,10 +70,12 @@
 #define WINDOW_STATE "win_state"
 #define LAST_DIRECTORY "last_dir"
 #define RECENT_PROJECTS "recent"
+#define CACHE_AUTORUN "autorun"
 
 using namespace Forscape;
 
 static QTimer* external_change_timer;
+static QTimer* thread_message_polling_timer;
 
 static constexpr int CHANGE_CHECK_PERIOD_MS = 500;
 
@@ -94,6 +97,10 @@ MainWindow::MainWindow(QWidget* parent)
     external_change_timer = new QTimer(this);
     connect(external_change_timer, &QTimer::timeout, this, &MainWindow::checkForChanges);
     external_change_timer->start(CHANGE_CHECK_PERIOD_MS);
+
+    thread_message_polling_timer = new QTimer(this);
+    connect(external_change_timer, &QTimer::timeout, this, &MainWindow::pollForWorkerThreadMessages);
+    thread_message_polling_timer->start();
 
     horizontal_splitter = new Splitter(Qt::Horizontal, this);
     project_browser = new ProjectBrowser(horizontal_splitter, *project, *this);
@@ -177,6 +184,9 @@ MainWindow::MainWindow(QWidget* parent)
     action_auto_update->setShortcuts(QKeySequence::InsertLineSeparator);
     action_auto_update->setCheckable(true);
     action_toolbar->addAction(action_auto_update);
+
+    if(settings.contains(CACHE_AUTORUN))
+        action_auto_update->setChecked(settings.value(CACHE_AUTORUN).toBool());
 
     action_toolbar->addSeparator();
 
@@ -327,6 +337,7 @@ MainWindow::~MainWindow(){
     settings.setValue(PROJECT_BROWSER_VISIBLE, ui->actionShow_project_browser->isChecked());
     settings.setValue(WINDOW_STATE, QList({QVariant(saveGeometry()), QVariant(saveState())}));
     settings.setValue(RECENT_PROJECTS, recent_projects);
+    settings.setValue(CACHE_AUTORUN, action_auto_update->isChecked());
     search->saveSettings(settings);
     delete preferences;
     delete ui;
@@ -388,7 +399,12 @@ void MainWindow::resetViewJumpPointElements() {
 }
 
 void MainWindow::run(){
-    // DO THIS
+    action_run->setText("Ũ");
+    action_run->setToolTip(tr("Stop script"));
+    is_running = true;
+    console->clearModel();
+    if(!is_compiled) return;  // run() will be called again upon completing compilation
+    project->run();
 }
 
 void MainWindow::onKeyboardNew() {
@@ -716,6 +732,33 @@ void MainWindow::onReplaceInProjectRequested(std::string search_str, std::string
     search->setStatusTip(
         "Replaced " + QString::number(num_hits) + " occurences in "
                 + QString::number(num_files) + " files.");
+}
+
+void MainWindow::pollForWorkerThreadMessages() {
+    Message msg;
+    if(!project->getThreadMessage(msg)) return;
+
+    switch(msg.type){
+        case Forscape::MT_CompilationCompleted:
+            is_compiled = true;
+            if(is_running) run();
+            break;
+
+        case Forscape::MT_ProgramFinished:
+            onProgramFinish();
+            break;
+
+        case Forscape::MT_Print:{
+            const std::string str(msg.payload.str);
+            // DO THIS: this should use string_view all the way
+            console->appendSerial(str);
+            console->updateWithoutSignal();
+            // DO THIS: why is there a delay?
+            break;
+        }
+
+        default: assert(false);
+    }
 }
 
 #ifdef FORSCAPE_WORKAROUND_QT_LINUX_FILETYPE_FILTER_BUG
@@ -1613,11 +1656,21 @@ void MainWindow::focusSearchResults() {
 }
 
 void MainWindow::reparse(Module* module){
+    is_compiled = false;
+    is_running = false;
+    if(action_auto_update->isChecked()) run();
     project->reparse({module});
+}
 
-    // DO THIS: cache the auto update state
-    if(action_auto_update->isChecked())
-        action_run->setText("Ũ");
+void MainWindow::onProgramFinish() {
+    action_run->setText("ŧ");
+    action_run->setToolTip(tr("Run script   Ctrl+R"));
+    is_running = false;
+
+    // DO THIS: delete
+    static size_t count = 0;
+    console->appendSerial("Finished run " + std::to_string(count++));
+    console->updateWithoutSignal();
 }
 
 static bool wasMaximimised;

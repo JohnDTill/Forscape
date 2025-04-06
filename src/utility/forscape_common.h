@@ -28,7 +28,7 @@ typedef size_t* ParseNodePtr;
 typedef size_t AstNode;
 class Module;
 class Program;
-class Message;
+struct Message;
 extern inline constexpr size_t NONE = std::numeric_limits<size_t>::max();
 extern inline constexpr size_t UNKNOWN_SIZE = 0;
 extern inline constexpr double STALE = std::numeric_limits<double>::quiet_NaN();
