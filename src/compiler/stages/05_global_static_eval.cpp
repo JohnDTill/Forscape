@@ -3,6 +3,8 @@
 #include <chrono>
 #include <thread>
 
+#include <forscape_project.h>
+
 namespace Forscape {
 
 static AstNode compile(AbstractSyntaxTree& program_ast, ModuleSharedResources* active_model, AstNode node){
@@ -12,7 +14,7 @@ static AstNode compile(AbstractSyntaxTree& program_ast, ModuleSharedResources* a
         default:
             const size_t num_children = data.num_children;
 
-            Value value = NONE;  // DO THIS: copy the CAS values!
+            size_t value = program_ast.copyData(active_model->abstract_syntax_tree, node);
 
             AstNode node = program_ast.addNode(
                 data.op, data.parse_node, value, num_children);
@@ -30,7 +32,7 @@ static AstNode compile(AbstractSyntaxTree& program_ast, ModuleSharedResources* a
 
 void GlobalStaticEvaluator::compile(
         const volatile size_t* parse_counter,
-        std::shared_ptr<AbstractSyntaxTree> program_ast,
+        std::shared_ptr<ProgramData> program_data,
         ModuleSharedResources* entry_point_resources,
         std::vector<RefCountedModuleSharedResources>&& resources) {
     const size_t entry_counter = *parse_counter;
@@ -54,12 +56,12 @@ void GlobalStaticEvaluator::compile(
 
     // Prepare to combine the module ASTs into the program master AST
     for(RefCountedModuleSharedResources& resource : resources)
-        resource->abstract_syntax_tree.finalise();
+        resource->abstract_syntax_tree.prepareToZipInstances();
+        // Eventually: this can be parallel
 
-    // DO THIS: create the whole program AST from the module ASTs
+    compile(program_data->ast, entry_point_resources, entry_point_resources->abstract_syntax_tree.getRoot());
 
-    while(*parse_counter == entry_counter) std::this_thread::sleep_for(std::chrono::milliseconds(50));
-    //for(;;) if(parse_counter != entry_counter) return;  // DO THIS: this is the early exit signal
+    //for(;;) if(STOP_BECAUSE_PROGRAM_EDITED_EXTERNALLY) return;  // DO THIS: this is the early exit signal
 }
 
 }

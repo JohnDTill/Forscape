@@ -8,10 +8,12 @@
 
 namespace Forscape {
 
+struct StringViewWrapper;
+
 struct Node {
     Code::Op op;
     ParseNode* parse_node;
-    size_t value_index;
+    size_t value_payload;
     size_t num_children;
 
     #define DUMMY_SIZE_SINCE_NUM_CHILDREN_IS_DYNAMIC (1)
@@ -34,21 +36,21 @@ public:
     AbstractSyntaxTree();
     ~AbstractSyntaxTree() noexcept;
 
+    AstNode getRoot() const noexcept { return root; }
+
     void clear() noexcept;
-    AstNode addNode(Code::Op op, ParseNode* parse_node, Value value, size_t num_children);
+    AstNode addNode(Code::Op op, ParseNode* parse_node, size_t value_payload, size_t num_children);
     void setChild(AstNode parent, size_t index, AstNode child) noexcept;
-    void updateParseTree() noexcept;
-    Value integer(std::string_view str);
-    Value decimal(std::string_view str);
-    Value scientific(std::string_view str);
+    AstNode integer(ParseNodePtr parse_node, std::string_view str);
+    AstNode decimal(ParseNodePtr parse_node, std::string_view str);
+    AstNode scientific(ParseNodePtr parse_node, std::string_view str);
+    AstNode string(ParseNodePtr parse_node, StringViewWrapper* str_view);
 
     Node& getStruct(AstNode node) noexcept;
     const Node& getConstStruct(AstNode node) const noexcept;
 
-    void finalise();
-
-private:
-    void updateParseTree(AstNode node) const noexcept;
+    void prepareToZipInstances();
+    size_t copyData(const AbstractSyntaxTree& source, AstNode source_node);
 };
 
 }

@@ -13,9 +13,13 @@ namespace Forscape {
 static AstNode traverseParseNode(AbstractSyntaxTree& ast, ParseNodePtr pn) {
     const Code::Op op = Code::ParseTree::getOp(pn);
     switch (op) {
-        case Code::OP_INTEGER_LITERAL: return ast.integer(ModuleSharedResources::getSource(pn));
-        case Code::OP_DECIMAL_LITERAL: return ast.decimal(ModuleSharedResources::getSource(pn));
-        case Code::OP_SCIENTIFIC_LITERAL: return ast.scientific(ModuleSharedResources::getSource(pn));
+        case Code::OP_INTEGER_LITERAL: return ast.integer(pn, ModuleSharedResources::getSource(pn));
+        case Code::OP_DECIMAL_LITERAL: return ast.decimal(pn, ModuleSharedResources::getSource(pn));
+        case Code::OP_SCIENTIFIC_LITERAL: return ast.scientific(pn, ModuleSharedResources::getSource(pn));
+        case Code::OP_STRING: return ast.string(pn, reinterpret_cast<StringViewWrapper*>(Code::ParseTree::getFlag(pn)));
+
+        // case Code::OP_IDENTIFIER:  // This could come from another module, including being a function
+        // case Code::OP_SCOPE_ACCESS:  // This could be a type-dependent lookup (you'll need to lift the source)
 
         // DO THIS: what's the deal with variables? What's the deal with external references?
 
@@ -39,6 +43,9 @@ void LocalStaticEvaluator::compile(RefCountedModuleSharedResources resources) {
     // for(;;) if(resources->is_final) break;  // DO THIS: this is an early exit indication
 
     traverseParseNode(resources->abstract_syntax_tree, resources->parse_tree.getRootPtr());
+
+    // DO THIS - any computation after building the AST
+
     resources->is_final = true;  // Indicate local compilation has completed
 }
 

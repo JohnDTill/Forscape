@@ -6,11 +6,13 @@
 
 namespace Forscape {
 
+struct ProgramData;
+
 namespace GlobalStaticEvaluator {
 
 void compile(
         const volatile size_t* parse_counter,
-        std::shared_ptr<AbstractSyntaxTree> program_ast,
+        std::shared_ptr<ProgramData> program_data,
         ModuleSharedResources* entry_point_resources,
         std::vector<RefCountedModuleSharedResources>&& resources);
 

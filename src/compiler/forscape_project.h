@@ -6,6 +6,7 @@
 #include <chrono>
 #include <filesystem>
 #include <thread>
+#include <readerwriterqueue/readerwriterqueue.h>
 #include <QAction>
 
 #include "05_global_static_eval.h"
@@ -16,6 +17,11 @@ enum ImportResult {
     Success,
     FileNotFound,
     FileCorrupted,
+};
+
+struct ProgramData {
+    AbstractSyntaxTree ast;
+    moodycamel::ReaderWriterQueue<void*> msg_queue;
 };
 
 class Project : public QObject {
@@ -47,7 +53,7 @@ private:
 
     size_t parse_counter = 0;
 
-    std::shared_ptr<AbstractSyntaxTree> program_ast;
+    std::shared_ptr<ProgramData> program_data;
 
 public:
     void clear() noexcept;

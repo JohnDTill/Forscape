@@ -13,6 +13,23 @@
 
 namespace Forscape {
 
+struct ModuleSharedResources;
+
+struct StringViewWrapper {
+    const char* str;
+    size_t size;
+
+    StringViewWrapper() noexcept = default;
+    StringViewWrapper(const char* str, size_t size) noexcept : str(str), size(size) {};
+    std::string_view toStrView() const noexcept { return std::string_view(str, size); }
+
+private:
+    friend ModuleSharedResources;
+    StringViewWrapper(size_t index, size_t size) noexcept :
+        str(reinterpret_cast<const char*>(index)), size(size) {};
+    void finalise(const char* src_data) noexcept { str = src_data + reinterpret_cast<size_t>(str); }
+};
+
 // DO THIS: some of the symbol table finalisation will have invalid addresses now!
 //          (minor detail, does not impact design, just need to fix it)
 
@@ -33,7 +50,8 @@ public:
     // Any number literal strings need to be parsed / lifted (probably lifted)
 
     std::string lifted_source;
-    std::vector<std::pair<size_t, size_t>> lifted_source_str_view;
+
+    std::vector<StringViewWrapper> lifted_source_str_view;
     std::vector<ParseNode> lifted_source_nodes;
 
     static std::string_view getSource(ParseNodePtr pn) noexcept;

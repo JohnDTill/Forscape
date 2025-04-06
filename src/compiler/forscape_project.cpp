@@ -111,16 +111,15 @@ void Project::reparse(const std::vector<Module*>& edited_modules) {
     // Repeat module reference resolution
     for(Module* affected_module : dependent_modules) affected_module->runExternalReferenceResolution();
 
-
     // Start threads for each altered module, to run in parallel with the GUI thread
     std::vector<RefCountedModuleSharedResources> resources;
     resources.reserve(all_modules.size());
     for(Module* module : all_modules) resources.push_back(module->shared_resources);
 
     // Start a thread for the whole program, to run in parallel with the GUI thread
-    program_ast = std::make_shared<AbstractSyntaxTree>();
+    program_data = std::make_shared<ProgramData>();
     std::thread global_compile_thread(GlobalStaticEvaluator::compile,
-        &parse_counter, program_ast, project_entry_point->shared_resources.get(), resources);
+        &parse_counter, program_data, project_entry_point->shared_resources.get(), resources);
     global_compile_thread.detach();
 }
 
