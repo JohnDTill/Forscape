@@ -21,7 +21,9 @@ enum ImportResult {
 
 struct ProgramData {
     AbstractSyntaxTree ast;
-    moodycamel::ReaderWriterQueue<void*> msg_queue;
+    moodycamel::ReaderWriterQueue<Message*> msg_queue;
+
+    ~ProgramData() noexcept;
 };
 
 class Project : public QObject {

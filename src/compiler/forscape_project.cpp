@@ -1,5 +1,6 @@
 #include "forscape_project.h"
 
+#include "forscape_message.h"
 #include "forscape_serial.h"
 #include "typeset_model.h"
 #include <fstream>
@@ -316,6 +317,14 @@ std::pair<ImportResult, Module*> Project::getImport(
 
         return std::make_pair(Success, module);
     }
+}
+
+ProgramData::~ProgramData() noexcept {
+    Message* msg;
+    while(msg_queue.try_dequeue(msg)) delete msg;
+
+    // Messages are deleted when processed by the GUI thread, but there may be unprocessed messages.
+    // Free any data here.
 }
 
 }

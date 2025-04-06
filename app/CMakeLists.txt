@@ -69,6 +69,9 @@ set(STAGES ${COMPILER_DIR}/stages)
 include_directories(${COMPILER_DIR})
 include_directories(${STAGES})
 
+set(MESSAGES_DIR ${SRC}/messages)
+include_directories(${MESSAGES_DIR})
+
 set(UTILS ${SRC}/utility)
 include_directories(${UTILS})
 
@@ -271,6 +274,10 @@ set(KI_CAS_FILES
     ${KICAS2}/ki_cas_2.h
 )
 
+SET(MESSAGE_FILES
+    ${MESSAGES_DIR}/forscape_message.h
+)
+
 set(UTILITY_FILES
     ${UTILS}/forscape_common.h
     ${UTILS}/forscape_serial.h
@@ -337,6 +344,7 @@ set(PROJECT_SOURCES
     ${GEN_FILES}
     ${TYPESET_FILES}
     ${UTILITY_FILES}
+    ${MESSAGE_FILES}
 )
 
 if(${QT_VERSION_MAJOR} GREATER_EQUAL 6)
