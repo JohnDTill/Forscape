@@ -1670,6 +1670,7 @@ void MainWindow::onProgramFinish() {
 
     // DO THIS: delete
     static size_t count = 0;
+    std::cout << "Finished run " << std::to_string(count) << std::endl;
     print("Finished run " + std::to_string(count++));
     // DO THIS: make console print method with alert if console not active, deactivated on focus
 

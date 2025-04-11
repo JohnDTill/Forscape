@@ -26,12 +26,15 @@ static AstNode traverseParseNode(AbstractSyntaxTree& ast, ParseNodePtr pn) {
         default:
             const size_t num_children = Code::ParseTree::numArgs(pn);
             AstNode node = ast.addNode(
-                op, pn, NONE, num_children);
+                op, pn, VALUE_NONE, num_children);
             for(size_t i = 0; i < num_children; i++){
                 ParseNodePtr child_pn = Code::ParseTree::arg(pn, i);
-                if(child_pn == nullptr) continue;
-                AstNode child_ast_node = traverseParseNode(ast, child_pn);
-                ast.setChild(node, i, child_ast_node);
+                if(child_pn == nullptr){
+                    ast.setChild(node, i, NONE);
+                }else{
+                    AstNode child_ast_node = traverseParseNode(ast, child_pn);
+                    ast.setChild(node, i, child_ast_node);
+                }
             }
 
             return node;
@@ -42,7 +45,8 @@ void LocalStaticEvaluator::compile(RefCountedModuleSharedResources resources) {
     // DO THIS: compile the given resources to the extent possible locally
     // for(;;) if(resources->is_final) break;  // DO THIS: this is an early exit indication
 
-    traverseParseNode(resources->abstract_syntax_tree, resources->parse_tree.getRootPtr());
+    resources->abstract_syntax_tree.setRoot(
+        traverseParseNode(resources->abstract_syntax_tree, resources->parse_tree.getRootPtr()));
 
     // DO THIS - any computation after building the AST
 

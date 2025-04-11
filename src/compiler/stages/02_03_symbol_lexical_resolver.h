@@ -8,7 +8,7 @@
 namespace Forscape {
 
 enum ValueType {
-    ValueType_Module,
+    ValueType_Module,  // DO THIS: consolidate with values
 };
 
 class Module;

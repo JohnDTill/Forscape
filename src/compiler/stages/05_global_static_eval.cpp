@@ -15,19 +15,22 @@ static AstNode compile(AbstractSyntaxTree& program_ast, ModuleSharedResources* a
         default:
             const size_t num_children = data.num_children;
 
-            size_t value = program_ast.copyData(active_model->abstract_syntax_tree, node);
+            Value value = program_ast.copyData(active_model->abstract_syntax_tree, node);
 
-            AstNode node = program_ast.addNode(
+            AstNode program_node = program_ast.addNode(
                 data.op, data.parse_node, value, num_children);
 
             for(size_t i = 0; i < num_children; i++){
                 AstNode module_child = data.children[i];
-                if(module_child == NONE) continue;
-                AstNode child_ast_node = compile(program_ast, active_model, module_child);
-                program_ast.setChild(node, i, child_ast_node);
+                if(module_child == NONE){
+                    program_ast.setChild(program_node, i, NONE);
+                }else{
+                    AstNode child_ast_node = compile(program_ast, active_model, module_child);
+                    program_ast.setChild(program_node, i, child_ast_node);
+                }
             }
 
-            return node;
+            return program_node;
     }
 }
 
@@ -60,7 +63,8 @@ void GlobalStaticEvaluator::compile(
         resource->abstract_syntax_tree.prepareToZipInstances();
         // Eventually: this can be parallel
 
-    // compile(program_data->ast, entry_point_resources, entry_point_resources->abstract_syntax_tree.getRoot());
+    program_data->ast.setRoot(
+        compile(program_data->ast, entry_point_resources, entry_point_resources->abstract_syntax_tree.getRoot()));
 
     //for(;;) if(STOP_BECAUSE_PROGRAM_EDITED_EXTERNALLY) return;  // DO THIS: this is the early exit signal
 
