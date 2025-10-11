@@ -11,6 +11,8 @@
 
 #include "05_global_static_eval.h"
 
+#include "ast_template.h"
+
 namespace Forscape {
 
 enum ImportResult {
@@ -20,7 +22,7 @@ enum ImportResult {
 };
 
 struct ProgramData {
-    AbstractSyntaxTree ast;
+    Ast::Stmt* ast_root = nullptr;
     moodycamel::ReaderWriterQueue<Message> msg_queue;
 };
 

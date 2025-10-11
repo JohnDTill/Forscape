@@ -7,9 +7,10 @@
     This allows the GUI and CAS thread(s) to run asynchronously.
 */
 
-#include "forscape_abstract_syntax_tree.h"
 #include "forscape_parse_tree.h"
 #include "forscape_symbol_table.h"
+
+#include "ast_template.h"
 
 namespace Forscape {
 
@@ -44,7 +45,6 @@ public:
 
     Code::ParseTree parse_tree;
     Code::SymbolTable symbol_table;
-    AbstractSyntaxTree abstract_syntax_tree;
     // Need to maintain information for resolved global access, which changes for affected files
     // Unresolved access identifiers need to be lifted
     // Any number literal strings need to be parsed / lifted (probably lifted)
@@ -66,6 +66,9 @@ public:
     // Lift source text to reference-counted memory
     void liftSource(ParseNode pn);
     void liftSourcePhrase(ParseNode pn);
+
+
+    Ast::Stmt* ast_root;
 };
 
 typedef std::shared_ptr<ModuleSharedResources> RefCountedModuleSharedResources;

@@ -8,32 +8,6 @@
 
 namespace Forscape {
 
-static AstNode compile(AbstractSyntaxTree& program_ast, ModuleSharedResources* active_model, AstNode node){
-    const auto& data = active_model->abstract_syntax_tree.getConstStruct(node);
-
-    switch (data.op) {
-        default:
-            const size_t num_children = data.num_children;
-
-            Value value = program_ast.copyData(active_model->abstract_syntax_tree, node);
-
-            AstNode program_node = program_ast.addNode(
-                data.op, data.parse_node, value, num_children);
-
-            for(size_t i = 0; i < num_children; i++){
-                AstNode module_child = data.children[i];
-                if(module_child == NONE){
-                    program_ast.setChild(program_node, i, NONE);
-                }else{
-                    AstNode child_ast_node = compile(program_ast, active_model, module_child);
-                    program_ast.setChild(program_node, i, child_ast_node);
-                }
-            }
-
-            return program_node;
-    }
-}
-
 void GlobalStaticEvaluator::compile(
         const volatile size_t* parse_counter,
         std::shared_ptr<ProgramData> program_data,
@@ -59,12 +33,12 @@ void GlobalStaticEvaluator::compile(
     }
 
     // Prepare to combine the module ASTs into the program master AST
-    for(RefCountedModuleSharedResources& resource : resources)
-        resource->abstract_syntax_tree.prepareToZipInstances();
+    // for(RefCountedModuleSharedResources& resource : resources)
+        // resource->abstract_syntax_tree.prepareToZipInstances();
         // Eventually: this can be parallel
 
-    program_data->ast.setRoot(
-        compile(program_data->ast, entry_point_resources, entry_point_resources->abstract_syntax_tree.getRoot()));
+    // ast_root = compile(entry_point_resources, entry_point_resources->ast_root));
+    program_data->ast_root = entry_point_resources->ast_root;
 
     //for(;;) if(STOP_BECAUSE_PROGRAM_EDITED_EXTERNALLY) return;  // DO THIS: this is the early exit signal
 

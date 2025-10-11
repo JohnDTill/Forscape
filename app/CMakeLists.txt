@@ -69,6 +69,21 @@ set(STAGES ${COMPILER_DIR}/stages)
 include_directories(${COMPILER_DIR})
 include_directories(${STAGES})
 
+set(AST_DIR ${COMPILER_DIR}/ast)
+include_directories(${AST_DIR})
+
+set(EXPR_DIR ${AST_DIR}/expressions)
+include_directories(${EXPR_DIR})
+
+set(STMT_DIR ${AST_DIR}/statements)
+include_directories(${STMT_DIR})
+
+set(TYPE_DIR ${AST_DIR}/types)
+include_directories(${TYPE_DIR})
+
+set(VALUE_DIR ${AST_DIR}/values)
+include_directories(${VALUE_DIR})
+
 set(MESSAGES_DIR ${SRC}/messages)
 include_directories(${MESSAGES_DIR})
 
@@ -245,10 +260,48 @@ set(CODE_STAGES_FILES
     ${STAGES}/06_interpreter.h
 )
 
+set(EXPR_FILES
+    ${EXPR_DIR}/expr_literal.cpp
+    ${EXPR_DIR}/expr_literal.h
+    ${EXPR_DIR}/expr_read_var.cpp
+    ${EXPR_DIR}/expr_read_var.h
+)
+
+set(STMT_FILES
+    ${STMT_DIR}/stmt_body.cpp
+    ${STMT_DIR}/stmt_body.h
+    ${STMT_DIR}/stmt_print.cpp
+    ${STMT_DIR}/stmt_print.h
+)
+
+set(TYPE_FILES
+    ${TYPE_DIR}/type_any.cpp
+    ${TYPE_DIR}/type_any.h
+    ${TYPE_DIR}/type_float.cpp
+    ${TYPE_DIR}/type_float.h
+)
+
+set(VALUE_FILES
+    ${VALUE_DIR}/value_algorithm.cpp
+    ${VALUE_DIR}/value_algorithm.h
+    ${VALUE_DIR}/value_float.cpp
+    ${VALUE_DIR}/value_float.h
+    ${VALUE_DIR}/value_string.cpp
+    ${VALUE_DIR}/value_string.h
+)
+
+set(AST_FILES
+    ${AST_DIR}/ast_template.cpp
+    ${AST_DIR}/ast_template.h
+    ${EXPR_FILES}
+    ${STMT_FILES}
+    ${TYPE_FILES}
+    ${VALUE_FILES}
+)
+
 set(COMPILER_FILES
+    ${AST_FILES}
     ${CODE_STAGES_FILES}
-    ${COMPILER_DIR}/forscape_abstract_syntax_tree.cpp
-    ${COMPILER_DIR}/forscape_abstract_syntax_tree.h
     ${COMPILER_DIR}/forscape_code_model.cpp
     ${COMPILER_DIR}/forscape_code_model.h
     ${COMPILER_DIR}/forscape_error.cpp
@@ -342,7 +395,7 @@ set(PROJECT_SOURCES
     ${EMBEDDED_RESOURCES}
     ${APP_FILES}
     ${COMPILER_FILES}
-    ${KI_CAS_FILES}
+    # ${KI_CAS_FILES}  # DO THIS: Make it happen!
     ${GEN_FILES}
     ${TYPESET_FILES}
     ${UTILITY_FILES}

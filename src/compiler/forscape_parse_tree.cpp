@@ -263,6 +263,11 @@ const Typeset::Selection& ParseTree::getSelection(ParseNodePtr pn) noexcept {
     return *reinterpret_cast<Typeset::Selection*>(&pn[SELECTION_OFFSET]);
 }
 
+std::string_view ParseTree::strView(ParseNodePtr pn) noexcept {
+    assert(parseNodeExists(pn));
+    return getSelection(pn).strView();
+}
+
 size_t ParseTree::getFlag(ParseNodePtr pn) noexcept {
     assert(parseNodeExists(pn));
     return pn[FLAG_OFFSET];
