@@ -104,7 +104,7 @@ void CodeAction::setupVariable(QMenu& menu, const Forscape::Symbol& symbol) {
 
     if(symbol.type == Forscape::ValueType_Module){
         menu.addAction(action_go_to_file);
-        module_action_module = reinterpret_cast<Forscape::Module*>(symbol.value);
+        module_action_module = reinterpret_cast<Forscape::Module*>(symbol.flag);
     }
 
     menu.addAction(action_find_usages);

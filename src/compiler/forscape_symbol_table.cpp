@@ -46,8 +46,9 @@ SymbolLocalUsage::SymbolLocalUsage() noexcept
 
 SymbolLocalUsage::SymbolLocalUsage(SymbolUsageIndex prev_usage_index,
         SymbolIndex symbol_index,
-        const Typeset::Selection& sel) noexcept
-    : sel(sel), prev_usage_index(prev_usage_index), symbol_index(symbol_index) {}
+        const Typeset::Selection& sel,
+        ParseNode parse_node) noexcept
+    : sel(sel), prev_usage_index(prev_usage_index), symbol_index(symbol_index), parse_node(parse_node) {}
 
 ScopeSegment::ScopeSegment(
         #ifdef FORSCAPE_USE_SCOPE_NAME
@@ -71,7 +72,7 @@ void SymbolTable::addSymbol(size_t pn, size_t lexical_depth, size_t closure_dept
     symbols.back().comment = comment;
     symbols.back().last_local_usage = symbol_usages.size();
 
-    symbol_usages.push_back(SymbolLocalUsage(NONE, symbols.size()-1, parse_tree.getSelection(pn)));
+    symbol_usages.push_back(SymbolLocalUsage(NONE, symbols.size()-1, parse_tree.getSelection(pn), pn));
 }
 
 size_t SymbolTable::containingScope(const Typeset::Marker& m) const noexcept {
@@ -198,16 +199,6 @@ void SymbolTable::finalize() noexcept {
     for(auto& entry : lexical_map) entry.second = reinterpret_cast<SymbolIndex>(symbol_offset + entry.second);
 }
 
-#ifndef NDEBUG
-void SymbolTable::verifyIdentifier(ParseNode pn) const noexcept {
-    assert(parse_tree.getOp(pn) == OP_IDENTIFIER);
-    size_t sym_id = parse_tree.getSymId(pn);
-    assert(sym_id < symbols.size());
-    const Symbol& sym = symbols[sym_id];
-    assert(parse_tree.getSelection(pn) == sym.sel(parse_tree));
-}
-#endif
-
 void SymbolTable::resolveReference(ParseNode pn, size_t sym_id, size_t closure_depth) alloc_except {
     assert(parse_tree.getOp(pn) == OP_IDENTIFIER);
     Symbol& sym = symbols[sym_id];
@@ -216,7 +207,7 @@ void SymbolTable::resolveReference(ParseNode pn, size_t sym_id, size_t closure_d
 
     sym.is_closure_nested |= sym.declaration_closure_depth && (closure_depth != sym.declaration_closure_depth);
 
-    symbol_usages.push_back(SymbolLocalUsage(sym.last_local_usage, sym_id, parse_tree.getSelection(pn)));
+    symbol_usages.push_back(SymbolLocalUsage(sym.last_local_usage, sym_id, parse_tree.getSelection(pn), pn));
     sym.last_local_usage = symbol_usages.size()-1;
 }
 

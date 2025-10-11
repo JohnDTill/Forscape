@@ -34,7 +34,7 @@ Symbol::Symbol(size_t pn, size_t lexical_depth, size_t closure_depth, size_t sha
       declaration_closure_depth(closure_depth),
       // DO THIS: settings
       //use_level(Program::instance()->settings.warningLevel<WARN_UNUSED_VARIABLE>()),
-      flag(pn),
+      parse_node(pn),
       is_const(is_const) {}
 
 const Selection* Symbol::getComment() const noexcept {
@@ -49,7 +49,7 @@ size_t Symbol::closureIndex() const noexcept {
 }
 
 const Typeset::Selection& Symbol::sel(const ParseTree& parse_tree) const noexcept {
-    return parse_tree.getSelection(flag);
+    return parse_tree.getSelection(parse_node);
 }
 
 const Typeset::Selection& Symbol::firstOccurenceInFile() const noexcept {

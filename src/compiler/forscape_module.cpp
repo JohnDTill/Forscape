@@ -280,7 +280,7 @@ void Module::resolveTooltipSymbol(QPoint pt, const Symbol* sym, Typeset::Editor*
     std::string type;
     switch (sym->type) {
         case ValueType_Module:
-            comment = reinterpret_cast<Module*>(sym->value)->docstring;
+            comment = reinterpret_cast<Module*>(sym->flag)->docstring;
             type = "Module";
             break;
         default:

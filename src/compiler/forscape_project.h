@@ -21,9 +21,17 @@ enum ImportResult {
     FileCorrupted,
 };
 
+struct SymbolInstance {
+    const Ast::Value* value;
+    Ast::Type* lowest_type;
+    Ast::Type* highest_type;
+    size_t last_instance_id = NONE;
+};
+
 struct ProgramData {
     Ast::Stmt* ast_root = nullptr;
     moodycamel::ReaderWriterQueue<Message> msg_queue;
+    std::vector<SymbolInstance> symbol_instances;
 };
 
 class Project : public QObject {

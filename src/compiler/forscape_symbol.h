@@ -22,9 +22,6 @@ struct Symbol {
     // but for scripted identifiers it points to an allocated string in an std::list<std::string>.
     std::string_view str_view;
 
-    // The occurences act as a singly-linked list, with each entry point to the tail (this).
-    ParseNode last_occurence;
-
     // The contexts act as a single-linked list. The list will be traversed to find appropriate
     // info based on the scope's active context.
     //CodeItemIndex last_invocation_context_info;
@@ -51,9 +48,9 @@ private:
 public:
     uint8_t declaration_closure_depth  DEBUG_INIT_UNITIALISED(uint8_t);
     uint8_t use_level; //EVENTUALLY: could consolidate with is_used?
-    size_t flag = NONE;
+    size_t parse_node = NONE;
     size_t type = NONE;
-    size_t value = NONE;
+    size_t flag = NONE;
     ParseNode comment = NONE;
     bool is_const;
     bool is_used = false;

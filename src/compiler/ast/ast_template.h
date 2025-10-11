@@ -3,6 +3,7 @@
 
 // TODO: how do exceptions and errors fit into the framework?
 
+#include "forscape_common.h"
 #include <cassert>
 #include <string>
 #include <vector>
@@ -108,11 +109,14 @@ public:
 class Expr : public AstNode {
 public:
     /**
-     * @brief evaluate
-     * @param runtime_env
-     * @return
+     * Return the value resulting from this expression.
      */
     virtual const Value* evaluate(const ProgramData& runtime_env) = 0;
+
+    /**
+     * Return a writeable location for this expression.
+     */
+    virtual size_t getLValue(ProgramData& runtime_env) { return NONE; }
 
     /**
      * Get the broadest type the value is allowed to be.

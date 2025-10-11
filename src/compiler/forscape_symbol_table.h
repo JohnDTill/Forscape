@@ -57,12 +57,14 @@ struct SymbolLocalUsage {
     const Typeset::Selection sel;
     SymbolUsageIndex prev_usage_index  DEBUG_INIT_UNITIALISED(SymbolUsageIndex);
     SymbolIndex symbol_index  DEBUG_INIT_UNITIALISED(SymbolIndex);
+    ParseNode parse_node  DEBUG_INIT_NONE;
 
     SymbolLocalUsage() noexcept;
     SymbolLocalUsage(
         SymbolUsageIndex prev_usage_index,
         SymbolIndex symbol_index,
-        const Typeset::Selection& sel) noexcept;
+        const Typeset::Selection& sel,
+        ParseNode parse_node) noexcept;
     SymbolLocalUsage* prevUsage() const noexcept { return reinterpret_cast<SymbolLocalUsage*>(prev_usage_index); }
     Symbol* symbol() const noexcept { return reinterpret_cast<Symbol*>(symbol_index); }
     bool isDeclaration() const noexcept { return prevUsage() == nullptr; }
@@ -155,10 +157,6 @@ public:
         const Typeset::Marker& start, ParseNode closure = NONE) alloc_except;
     void closeScope(const Typeset::Marker& stop) alloc_except;
     void finalize() noexcept;
-
-    #ifndef NDEBUG
-    void verifyIdentifier(ParseNode pn) const noexcept;
-    #endif
 
     struct ScopedVarKey {
         SymbolIndex symbol_index;

@@ -5,10 +5,24 @@
 
 namespace Forscape {
 
+class Symbol;
+
 namespace Ast {
 
 class ReadVar : public Expr {
+private:
+    Symbol* symbol;
 
+public:
+    ReadVar(Symbol* symbol) noexcept;
+
+    virtual AstNode* compile() override;
+
+    virtual const Value* evaluate(const ProgramData& runtime_env) override;
+
+    virtual size_t getLValue(ProgramData& runtime_env) override;
+
+    virtual const Type* getTypeConstraint(const ProgramData& runtime_env) override;
 };
 
 }

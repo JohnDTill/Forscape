@@ -73,7 +73,7 @@ Module* SymbolLexicalResolver::getModule(ParseNode pn) const noexcept {
         default: return nullptr;
     }
 
-    return (sym->type == ValueType_Module) ? reinterpret_cast<Module*>(sym->value) : nullptr;
+    return (sym->type == ValueType_Module) ? reinterpret_cast<Module*>(sym->flag) : nullptr;
 }
 
 void SymbolLexicalResolver::resolveExternalFromImports() noexcept {
@@ -143,7 +143,7 @@ void SymbolLexicalResolver::resolveExternalAccessors() noexcept {
         // passes, e.g. a class field. Wait for typing pass to evaluate errors.
         if(sym->type != ValueType_Module) continue;
 
-        usage.module = reinterpret_cast<Module*>(sym->value);
+        usage.module = reinterpret_cast<Module*>(sym->flag);
         const auto& ext_sym_table = usage.module->symbol_lexical_resolver.symbol_table->lexical_map;
         const auto it = ext_sym_table.find(usage.sel);
         if(it == ext_sym_table.cend()){
@@ -1062,7 +1062,7 @@ void SymbolLexicalResolver::resolveImport(ParseNode pn) alloc_except {
 
     Symbol& module = symbols->back();
     module.type = ValueType_Module;
-    module.value = parse_tree->getFlag(file);  // Symbol value set to Module*
+    module.flag = parse_tree->getFlag(file);  // Symbol value set to Module*
 }
 
 void SymbolLexicalResolver::resolveFromImport(ParseNode pn) alloc_except {
