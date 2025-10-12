@@ -13,12 +13,7 @@ public:
     std::vector<Expr*> arguments;
 
     Call(Expr* l_value, const std::vector<Expr*> arguments);
-
-    virtual AstNode* compile() override;
-
     virtual const Value* evaluate(ProgramData& runtime_env) override;
-
-    virtual const Type* getTypeConstraint(const ProgramData& runtime_env) override;
 };
 
 }

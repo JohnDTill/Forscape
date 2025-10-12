@@ -274,8 +274,8 @@ set(EXPR_FILES
 set(STMT_FILES
     ${STMT_DIR}/stmt_assign.cpp
     ${STMT_DIR}/stmt_assign.h
-    ${STMT_DIR}/stmt_body.cpp
-    ${STMT_DIR}/stmt_body.h
+    ${STMT_DIR}/stmt_block.cpp
+    ${STMT_DIR}/stmt_block.h
     ${STMT_DIR}/stmt_print.cpp
     ${STMT_DIR}/stmt_print.h
 )

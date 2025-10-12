@@ -7,19 +7,13 @@ namespace Forscape {
 
 namespace Ast {
 
-Assign::Assign(AstNode* lvalue, AstNode* rvalue) {
-    children.push_back(lvalue);
-    children.push_back(rvalue);
-}
-
-AstNode* Assign::compile() {
-    return this;  // DO THIS
-}
+Assign::Assign(Expr* lvalue, Expr* rvalue)
+    : lvalue(lvalue), rvalue(rvalue) {}
 
 void Assign::execute(ProgramData& runtime_env) {
-    size_t value_index = debug_cast<Expr*>(children[0])->getLValue(runtime_env);
+    size_t value_index = lvalue->getLValue(runtime_env);
     runtime_env.symbol_instances[value_index].value =
-        debug_cast<Expr*>(children[1])->evaluate(runtime_env);
+        debug_cast<Expr*>(rvalue)->evaluate(runtime_env);
 }
 
 }

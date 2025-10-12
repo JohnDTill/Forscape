@@ -8,8 +8,11 @@ namespace Forscape {
 namespace Ast {
 
 class Print : public Stmt {
+private:
+    std::vector<Expr*> children;
+
 public:
-    virtual AstNode* compile() override;
+    Print(const std::vector<Expr*>& children);
     virtual void execute(ProgramData& runtime_env) override;
 };
 

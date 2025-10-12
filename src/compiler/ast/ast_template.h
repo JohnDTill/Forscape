@@ -66,43 +66,12 @@ public:
      * All Types must have a different parent Type, except for `Any` which returns nullptr.
      */
     virtual const Type* parentType() const noexcept = 0;
-
-    bool isSubtype(const Type* candidate_parent) const noexcept;
-
-    static const Type* getLeastCommonAncestor(const Type* A, const Type* B) noexcept;
-
-    static const Type* getLeastCommonAncestor(std::vector<const Type*>& types) {
-        assert(!types.empty());
-        if(types.size() == 1) return types.front();
-        const Type* lca = getLeastCommonAncestor(types[0], types[1]);
-        for(std::size_t i = 2; i < types.size(); i++)
-            lca = getLeastCommonAncestor(lca, types[i]);
-
-        return lca;
-    }
-
-    // TODO: What about constraints?
-    // std::vector<Expr*> constraints;
-};
-
-/**
- * The `AstNode` generalises everything belonging to the AST, including statements and expressions.
- */
-class AstNode {
-public:
-    std::vector<AstNode*> children;
-
-    /**
-     * Do any simplifications possible with the available compile time data.
-     * Return `this` if no simplification is possible.
-     */
-    virtual AstNode* compile() = 0;
 };
 
 /**
  * The statement node produces a side effect.
  */
-class Stmt : public AstNode {
+class Stmt {
 public:
     /**
      * Produce a side effect in the runtime environment.
@@ -114,7 +83,7 @@ public:
  * The expression node produces a Value. Most operations implicitly depend on the runtime environment,
  * since a subexpression may read a variable.
  */
-class Expr : public AstNode {
+class Expr {
 public:
     /**
      * Return the value resulting from this expression.
@@ -125,11 +94,6 @@ public:
      * Return a writeable location for this expression.
      */
     virtual size_t getLValue(ProgramData& runtime_env) { return NONE; }
-
-    /**
-     * Get the broadest type the value is allowed to be.
-     */
-    virtual const Type* getTypeConstraint(const ProgramData& runtime_env) = 0;
 };
 
 class EnumType {

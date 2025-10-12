@@ -8,9 +8,12 @@ namespace Forscape {
 namespace Ast {
 
 class Assign : public Stmt {
+private:
+    Expr* lvalue;
+    Expr* rvalue;
+
 public:
-    Assign(AstNode* lvalue, AstNode* rvalue);
-    virtual AstNode* compile() override;
+    Assign(Expr* lvalue, Expr* rvalue);
     virtual void execute(ProgramData& runtime_env) override;
 };
 

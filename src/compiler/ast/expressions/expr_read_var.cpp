@@ -10,10 +10,6 @@ namespace Ast {
 ReadVar::ReadVar(Symbol* symbol) noexcept
     : symbol(symbol) {}
 
-AstNode* ReadVar::compile() {
-    return this;
-}
-
 const Value* ReadVar::evaluate(ProgramData& runtime_env) {
     const size_t instance_index = symbol->flag;
     return runtime_env.symbol_instances[instance_index].value;
@@ -28,11 +24,6 @@ size_t ReadVar::getLValue(ProgramData& runtime_env) {
 
     const size_t instance_index = symbol->flag;
     return instance_index;
-}
-
-const Type* ReadVar::getTypeConstraint(const ProgramData& runtime_env) {
-    const size_t instance_index = symbol->flag;
-    return runtime_env.symbol_instances[instance_index].highest_type;
 }
 
 }

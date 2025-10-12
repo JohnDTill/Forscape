@@ -11,12 +11,7 @@ class Literal : public Expr {
 public:
     const Value* const value;
     Literal(const Value* value) noexcept : value(value) {}
-
-    virtual AstNode* compile() override;
-
     virtual const Value* evaluate(ProgramData& runtime_env) override;
-
-    virtual const Type* getTypeConstraint(const ProgramData& runtime_env) override;
 };
 
 }
