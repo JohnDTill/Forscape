@@ -87,12 +87,12 @@ void SymbolLexicalResolver::resolveExternalFromImports() noexcept {
             Symbol* external_symbol = reinterpret_cast<Symbol*>(it->second);
             Symbol* local_symbol = &(*symbols)[usage.symbol_index];
             // To insert this symbol in the double-linked list, first adopt the next item
-            Symbol* next = external_symbol->next_import_alias;
-            local_symbol->next_import_alias = next;
-            if(next) next->prev_import_alias = local_symbol;
+            Symbol* next = external_symbol->next_from_import;
+            local_symbol->next_from_import = next;
+            if(next) next->prev_from_import = local_symbol;
             // Now link the earlier symbol to this alias
-            external_symbol->next_import_alias = local_symbol;
-            local_symbol->prev_import_alias = external_symbol;
+            external_symbol->next_from_import = local_symbol;
+            local_symbol->prev_from_import = external_symbol;
         }
     }
 }

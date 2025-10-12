@@ -121,6 +121,9 @@ void Project::reparse(const std::vector<Module*>& edited_modules) {
 
     // Start a thread for the whole program, to run in parallel with the GUI thread
     program_data = std::make_shared<ProgramData>();
+    for(Module* module : all_modules)
+        program_data->module_runtime_info.insert({module, {module->shared_resources.get(), false}});
+
     std::thread global_compile_thread(GlobalStaticEvaluator::compile,
         &parse_counter, program_data, project_entry_point->shared_resources.get(), resources);
     global_compile_thread.detach();
@@ -223,10 +226,10 @@ const std::unordered_set<Module*>& Project::allModules() const noexcept {
 }
 
 void Project::rename(const std::filesystem::path& before, const std::filesystem::path& after){
-    auto old_entry = loaded_modules.find(before);
+    const auto old_entry = loaded_modules.find(before);
     if(old_entry == loaded_modules.end()) return;
 
-    auto [new_entry, was_inserted] = loaded_modules.insert({after, nullptr});
+    const auto [new_entry, was_inserted] = loaded_modules.insert({after, nullptr});
     if(!was_inserted) return;
 
     std::filesystem::rename(before, after);

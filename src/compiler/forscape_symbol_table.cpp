@@ -90,13 +90,13 @@ const Typeset::Selection& SymbolTable::getSel(size_t sym_index) const noexcept {
 void SymbolTable::getLocalUsages(
         const Symbol* symbol, std::vector<Typeset::Selection>& occurences) const {
     getLocalUsagesWithoutAlias(symbol, occurences);
-    for(const Symbol* s = symbol; s->prev_import_alias;){
-        s = s->prev_import_alias;
+    for(const Symbol* s = symbol; s->prev_from_import;){
+        s = s->prev_from_import;
         assert(s != symbol);
         getLocalUsagesWithoutAlias(s, occurences);
     }
-    for(const Symbol* s = symbol; s->next_import_alias;){
-        s = s->next_import_alias;
+    for(const Symbol* s = symbol; s->next_from_import;){
+        s = s->next_from_import;
         assert(s != symbol);
         getLocalUsagesWithoutAlias(s, occurences);
     }

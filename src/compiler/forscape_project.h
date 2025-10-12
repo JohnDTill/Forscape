@@ -28,9 +28,18 @@ struct SymbolInstance {
     size_t last_instance_id = NONE;
 };
 
+// Since the threads are designed to be safe with no synchronisation, the module resources
+// must be read-only. The program must do some bookkeeping for which modules it has used.
+struct ModuleRuntimeWrapper {
+    const ModuleSharedResources* rsc = nullptr;
+    bool is_init = false;
+};
+
 struct ProgramData {
     Ast::Stmt* ast_root = nullptr;
     moodycamel::ReaderWriterQueue<Message> msg_queue;
+
+    FORSCAPE_UNORDERED_MAP<Module*, ModuleRuntimeWrapper> module_runtime_info;
 };
 
 class Project : public QObject {

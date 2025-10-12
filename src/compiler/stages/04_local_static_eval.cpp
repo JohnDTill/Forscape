@@ -5,6 +5,7 @@
 #include <expr_read_var.h>
 #include <stmt_assign.h>
 #include <stmt_block.h>
+#include <stmt_import.h>
 #include <stmt_no_op.h>
 #include <stmt_print.h>
 #include <value_algorithm.h>
@@ -78,10 +79,12 @@ static Ast::Stmt* convertParseNodeToStmt(ParseNodePtr pn, ModuleSharedResources*
         }
 
         case Code::OP_FROM_IMPORT:
-            // DO THIS: how are variables linked?
-
-        case Code::OP_IMPORT:
-            return new Ast::NoOp();  // Imports are fully static and resolved earlier
+        case Code::OP_IMPORT: {
+            ParseNodePtr file_ref = Code::ParseTree::arg(pn, 0);
+            assert(Code::ParseTree::getOp(file_ref) == Code::OP_FILE_REF);
+            const Module* module = reinterpret_cast<Module*>(Code::ParseTree::getFlag(file_ref));
+            return new Ast::Import(module);
+        }
 
         default:
             std::cout << "Parse node of type " << op << " is not handled." << std::endl;
@@ -97,9 +100,17 @@ static Ast::Expr* convertParseNodeToExpr(ParseNodePtr pn, ModuleSharedResources*
         case Code::OP_DECIMAL_LITERAL: return new Ast::Literal(new Ast::Float(Code::ParseTree::strView(pn)));
 
         case Code::OP_IDENTIFIER: {
+            // DO THIS: what do you do if the symbol was imported?
             const SymbolIndex index = Code::ParseTree::getFlag(pn);
             assert(index != NONE);
             return new Ast::ReadVar(&rsc->symbol_table.symbols[index]);
+
+            // DO THIS: you cannot modify the module shared resources during whole-program execution,
+            // so Symbols are currently handled incorrectly!
+            // Using a dictionary for Symbols here seems tragic- there has to be a better
+            // way to maintain thread-safety.
+
+            // Anyway, you're going to communicate information back to the GUI. How does that work?
         }
 
         case Code::OP_CALL:

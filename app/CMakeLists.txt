@@ -276,6 +276,8 @@ set(STMT_FILES
     ${STMT_DIR}/stmt_assign.h
     ${STMT_DIR}/stmt_block.cpp
     ${STMT_DIR}/stmt_block.h
+    ${STMT_DIR}/stmt_import.cpp
+    ${STMT_DIR}/stmt_import.h
     ${STMT_DIR}/stmt_no_op.cpp
     ${STMT_DIR}/stmt_no_op.h
     ${STMT_DIR}/stmt_print.cpp

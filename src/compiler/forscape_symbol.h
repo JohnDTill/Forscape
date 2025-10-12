@@ -34,8 +34,8 @@ struct Symbol {
     //CodeItemIndex active_invocation_context;
 
     // Double-linked list for project usages, external to the local file
-    Symbol* next_import_alias = nullptr;
-    Symbol* prev_import_alias = nullptr;
+    Symbol* next_from_import = nullptr;
+    Symbol* prev_from_import = nullptr;
     Code::SymbolExternalUsage* first_external_usage = nullptr;
 
     private: friend SymbolLexicalResolver; friend Code::SymbolTable; //Fields for the lexical pass

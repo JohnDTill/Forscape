@@ -13,12 +13,12 @@ void Symbol::respondToFileAffectedByEdit() noexcept {
 
 void Symbol::invalidateLink() noexcept {
     // Remove from list by attaching adjacent entries
-    if(prev_import_alias) prev_import_alias->next_import_alias = next_import_alias;
-    if(next_import_alias) next_import_alias->prev_import_alias = prev_import_alias;
+    if(prev_from_import) prev_from_import->next_from_import = next_from_import;
+    if(next_from_import) next_from_import->prev_from_import = prev_from_import;
 
     // Invalidate links (this is not strictly necessary- it would be a bug to access them before they are set)
-    prev_import_alias = nullptr;
-    next_import_alias = nullptr;
+    prev_from_import = nullptr;
+    next_from_import = nullptr;
 }
 
 void Symbol::invalidateRuntimeData() noexcept {
@@ -39,7 +39,7 @@ Symbol::Symbol(size_t pn, size_t lexical_depth, size_t closure_depth, size_t sha
 
 const Selection* Symbol::getComment() const noexcept {
     const Symbol* s = this;
-    while(s->prev_import_alias) s = s->prev_import_alias;
+    while(s->prev_from_import) s = s->prev_from_import;
     return reinterpret_cast<const Selection*>(s->comment);
 }
 
@@ -60,18 +60,18 @@ const Typeset::Selection& Symbol::firstOccurenceInFile() const noexcept {
 
 const Selection& Symbol::definition() const noexcept {
     const Symbol* s = this;
-    while(s->prev_import_alias) s = s->prev_import_alias;
+    while(s->prev_from_import) s = s->prev_from_import;
     return s->firstOccurenceInFile();
 }
 
 void Symbol::populateProjectOccurences(std::vector<Typeset::Selection>& occurences) const {
     populateProjectOccurencesWithoutAlias(occurences);
-    for(const Symbol* s = this; s->prev_import_alias;){
-        s = s->prev_import_alias;
+    for(const Symbol* s = this; s->prev_from_import;){
+        s = s->prev_from_import;
         s->populateProjectOccurencesWithoutAlias(occurences);
     }
-    for(const Symbol* s = this; s->next_import_alias;){
-        s = s->next_import_alias;
+    for(const Symbol* s = this; s->next_from_import;){
+        s = s->next_from_import;
         s->populateProjectOccurencesWithoutAlias(occurences);
     }
 }
