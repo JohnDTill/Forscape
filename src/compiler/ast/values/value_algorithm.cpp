@@ -21,6 +21,15 @@ void Algorithm::toString(std::string& out) const noexcept {
     // DO THIS
 }
 
+Value* Algorithm::call(const std::vector<const Value*>& args) const {
+    // DO THIS: supplement args with default args
+    // DO THIS: parse keyword args
+    // DO THIS: create a new stack frame
+    // DO THIS: handle closures
+    // DO THIS: invoke the call
+    // DO THIS: remove the stack frame
+}
+
 }
 
 }

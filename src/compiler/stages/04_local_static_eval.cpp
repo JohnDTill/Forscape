@@ -5,6 +5,7 @@
 #include <expr_read_var.h>
 #include <stmt_assign.h>
 #include <stmt_block.h>
+#include <stmt_no_op.h>
 #include <stmt_print.h>
 #include <value_algorithm.h>
 #include <value_float.h>
@@ -76,8 +77,11 @@ static Ast::Stmt* convertParseNodeToStmt(ParseNodePtr pn, ModuleSharedResources*
                 alg_lit);
         }
 
-        case Code::OP_CALL:
-            // DO THIS
+        case Code::OP_FROM_IMPORT:
+            // DO THIS: how are variables linked?
+
+        case Code::OP_IMPORT:
+            return new Ast::NoOp();  // Imports are fully static and resolved earlier
 
         default:
             std::cout << "Parse node of type " << op << " is not handled." << std::endl;
@@ -99,6 +103,9 @@ static Ast::Expr* convertParseNodeToExpr(ParseNodePtr pn, ModuleSharedResources*
         }
 
         case Code::OP_CALL:
+            // DO THIS
+
+        case Code::OP_SCOPE_ACCESS:
             // DO THIS
 
         default:
