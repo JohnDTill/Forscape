@@ -1,0 +1,28 @@
+#ifndef FORSCAPE_EXPR_CALL_H
+#define FORSCAPE_EXPR_CALL_H
+
+#include <ast_template.h>
+
+namespace Forscape {
+
+namespace Ast {
+
+class Call : public Expr {
+public:
+    Expr* l_value;
+    std::vector<Expr*> arguments;
+
+    Call(Expr* l_value, const std::vector<Expr*> arguments);
+
+    virtual AstNode* compile() override;
+
+    virtual const Value* evaluate(ProgramData& runtime_env) override;
+
+    virtual const Type* getTypeConstraint(const ProgramData& runtime_env) override;
+};
+
+}
+
+}
+
+#endif  // #define FORSCAPE_EXPR_CALL_H

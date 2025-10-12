@@ -1457,6 +1457,7 @@ ParseNode Parser::paramList() alloc_except {
     const size_t open_index = index-1;
     Typeset::Marker left = lMarkPrev();
 
+    // Check for empty parameter list
     if(peek(RIGHTPAREN)){
         Typeset::Selection sel(left, rMark());
         advance();
@@ -1828,8 +1829,17 @@ ParseNode Parser::isolatedIdentifier() alloc_except {
 }
 
 ParseNode Parser::param() alloc_except {
-    ParseNode id = isolatedIdentifier();
-    return match(EQUALS) ? parse_tree->addNode<2>(OP_EQUAL, {id, expression()}) : id;
+    ParseNode param_node = isolatedIdentifier();
+
+    // Type specifier
+    if(match(COLON) || match(MEMBER))
+        param_node = parse_tree->addNode<2>(OP_IN, {param_node, expression()});
+
+    // Default value
+    if(match(EQUALS))
+        param_node = parse_tree->addNode<2>(OP_EQUAL, {param_node, expression()});
+
+    return param_node;
 }
 
 ParseNode Parser::lambda(ParseNode params) alloc_except {

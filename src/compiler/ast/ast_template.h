@@ -15,6 +15,7 @@ struct ProgramData;
 namespace Ast {
 
 class Type;
+class Expr;
 
 /**
  * A `Value` is just an abstraction of any possible program data. It could be an integer,
@@ -32,6 +33,13 @@ public:
      * All Values are convertible to string for the purposes of program output.
      */
     virtual void toString(std::string& out) const noexcept = 0;
+
+    /**
+     * Some values can be called
+     */
+    virtual Value* call(const std::vector<Expr*>& args) const {
+        // DO THIS: default is not callable
+    }
 };
 
 /**
@@ -111,7 +119,7 @@ public:
     /**
      * Return the value resulting from this expression.
      */
-    virtual const Value* evaluate(const ProgramData& runtime_env) = 0;
+    virtual const Value* evaluate(ProgramData& runtime_env) = 0;
 
     /**
      * Return a writeable location for this expression.

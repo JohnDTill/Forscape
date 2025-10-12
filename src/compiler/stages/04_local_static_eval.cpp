@@ -1,10 +1,12 @@
 #include "04_local_static_eval.h"
 
+#include <expr_call.h>
 #include <expr_literal.h>
 #include <expr_read_var.h>
 #include <stmt_assign.h>
 #include <stmt_body.h>
 #include <stmt_print.h>
+#include <value_algorithm.h>
 #include <value_float.h>
 
 namespace Forscape {
@@ -25,7 +27,6 @@ static Ast::AstNode* convertParseNodeToAstNode(ParseNodePtr pn, ModuleSharedReso
         case Code::OP_PRINT: ast_node = new Ast::Print(); break;
         case Code::OP_DECIMAL_LITERAL: return new Ast::Literal(new Ast::Float(Code::ParseTree::strView(pn)));
 
-        // DO THIS: how are these populated?
         case Code::OP_ASSIGN:
             return new Ast::Assign(
                 convertParseNodeToAstNode(Code::ParseTree::arg(pn, 0), rsc),
@@ -36,6 +37,23 @@ static Ast::AstNode* convertParseNodeToAstNode(ParseNodePtr pn, ModuleSharedReso
             assert(index != NONE);
             return new Ast::ReadVar(&rsc->symbol_table.symbols[index]);
         }
+
+        case Code::OP_ALGORITHM: {
+            Ast::AstNode* body = convertParseNodeToAstNode(Code::ParseTree::arg(pn, 1), rsc);
+
+            // DO THIS: get arguments workings
+            Ast::Value* value = new Ast::Algorithm(
+                debug_cast<Ast::Stmt*>(body), {}, {}, {});
+
+            Ast::Expr* alg_lit = new Ast::Literal(value);
+
+            return new Ast::Assign(
+                convertParseNodeToAstNode(Code::ParseTree::arg(pn, 0), rsc),
+                alg_lit);
+        }
+
+        case Code::OP_CALL:
+            // DO THIS
 
         default:
             std::cout << "Parse node of type " << op << " is not handled." << std::endl;

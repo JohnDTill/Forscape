@@ -14,7 +14,7 @@ public:
 
     virtual AstNode* compile() override;
 
-    virtual const Value* evaluate(const ProgramData& runtime_env) override;
+    virtual const Value* evaluate(ProgramData& runtime_env) override;
 
     virtual const Type* getTypeConstraint(const ProgramData& runtime_env) override;
 };

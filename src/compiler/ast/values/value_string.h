@@ -1,5 +1,5 @@
-#ifndef FORSCAPE_STRING_ALGORITHM_H
-#define FORSCAPE_STRING_ALGORITHM_H
+#ifndef FORSCAPE_VALUE_STRING_H
+#define FORSCAPE_VALUE_STRING_H
 
 #include <ast_template.h>
 
@@ -15,4 +15,4 @@ class String : public Value {
 
 }
 
-#endif  // #define FORSCAPE_STRING_ALGORITHM_H
+#endif  // #define FORSCAPE_VALUE_STRING_H

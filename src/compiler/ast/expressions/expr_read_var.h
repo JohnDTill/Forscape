@@ -18,7 +18,7 @@ public:
 
     virtual AstNode* compile() override;
 
-    virtual const Value* evaluate(const ProgramData& runtime_env) override;
+    virtual const Value* evaluate(ProgramData& runtime_env) override;
 
     virtual size_t getLValue(ProgramData& runtime_env) override;
 

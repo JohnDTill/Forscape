@@ -1,5 +1,5 @@
-#ifndef FORSCAPE_FLOAT_ALGORITHM_H
-#define FORSCAPE_FLOAT_ALGORITHM_H
+#ifndef FORSCAPE_VALUE_FLOAT_H
+#define FORSCAPE_VALUE_FLOAT_H
 
 #include <ast_template.h>
 
@@ -24,4 +24,4 @@ public:
 
 }
 
-#endif  // #define FORSCAPE_FLOAT_ALGORITHM_H
+#endif  // #define FORSCAPE_VALUE_FLOAT_H

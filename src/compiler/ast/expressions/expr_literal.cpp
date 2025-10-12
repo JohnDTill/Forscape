@@ -8,7 +8,7 @@ AstNode* Literal::compile() {
     return this;
 }
 
-const Value* Literal::evaluate(const ProgramData& runtime_env) {
+const Value* Literal::evaluate(ProgramData& runtime_env) {
     return value;
 }
 

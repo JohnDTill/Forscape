@@ -14,7 +14,7 @@ AstNode* ReadVar::compile() {
     return this;
 }
 
-const Value* ReadVar::evaluate(const ProgramData& runtime_env) {
+const Value* ReadVar::evaluate(ProgramData& runtime_env) {
     const size_t instance_index = symbol->flag;
     return runtime_env.symbol_instances[instance_index].value;
 }

@@ -261,8 +261,12 @@ set(CODE_STAGES_FILES
 )
 
 set(EXPR_FILES
+    ${EXPR_DIR}/expr_call.cpp
+    ${EXPR_DIR}/expr_call.h
     ${EXPR_DIR}/expr_literal.cpp
     ${EXPR_DIR}/expr_literal.h
+    ${EXPR_DIR}/expr_read_field.cpp
+    ${EXPR_DIR}/expr_read_field.h
     ${EXPR_DIR}/expr_read_var.cpp
     ${EXPR_DIR}/expr_read_var.h
 )
@@ -277,6 +281,8 @@ set(STMT_FILES
 )
 
 set(TYPE_FILES
+    ${TYPE_DIR}/type_algorithm.cpp
+    ${TYPE_DIR}/type_algorithm.h
     ${TYPE_DIR}/type_any.cpp
     ${TYPE_DIR}/type_any.h
     ${TYPE_DIR}/type_float.cpp
@@ -286,6 +292,8 @@ set(TYPE_FILES
 set(VALUE_FILES
     ${VALUE_DIR}/value_algorithm.cpp
     ${VALUE_DIR}/value_algorithm.h
+    ${VALUE_DIR}/value_class.cpp
+    ${VALUE_DIR}/value_class.h
     ${VALUE_DIR}/value_float.cpp
     ${VALUE_DIR}/value_float.h
     ${VALUE_DIR}/value_string.cpp
