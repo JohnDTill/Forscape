@@ -11,9 +11,8 @@ Assign::Assign(Expr* lvalue, Expr* rvalue)
     : lvalue(lvalue), rvalue(rvalue) {}
 
 void Assign::execute(ProgramData& runtime_env) {
-    size_t value_index = lvalue->getLValue(runtime_env);
-    runtime_env.symbol_instances[value_index].value =
-        debug_cast<Expr*>(rvalue)->evaluate(runtime_env);
+    const Value*& lval = lvalue->getLValue(runtime_env);
+    lval = rvalue->evaluate(runtime_env);
 }
 
 }

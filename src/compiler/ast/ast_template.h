@@ -37,7 +37,7 @@ public:
     /**
      * Some values can be called
      */
-    virtual Value* call(const std::vector<Expr*>& args) const {
+    virtual Value* call(const std::vector<const Value*>& args) const {
         // DO THIS: default is not callable
     }
 };
@@ -93,7 +93,10 @@ public:
     /**
      * Return a writeable location for this expression.
      */
-    virtual size_t getLValue(ProgramData& runtime_env) { return NONE; }
+    virtual const Value*& getLValue(ProgramData& runtime_env) {
+        static const Value* not_supported = nullptr;
+        return not_supported;
+    }
 };
 
 class EnumType {

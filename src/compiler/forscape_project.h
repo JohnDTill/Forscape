@@ -31,7 +31,6 @@ struct SymbolInstance {
 struct ProgramData {
     Ast::Stmt* ast_root = nullptr;
     moodycamel::ReaderWriterQueue<Message> msg_queue;
-    std::vector<SymbolInstance> symbol_instances;
 };
 
 class Project : public QObject {

@@ -10,12 +10,16 @@ Call::Call(Expr* l_value, const std::vector<Expr*> arguments)
     : l_value(l_value), arguments(arguments){}
 
 const Value* Call::evaluate(ProgramData& runtime_env) {
-    const size_t value_index = l_value->getLValue(runtime_env);
-    const Value* called_value = runtime_env.symbol_instances[value_index].value;
+    const Value*& called_value = l_value->getLValue(runtime_env);
 
-    // DO THIS: this should really be a list of values, but fundamentally I need
-    // a clearer picture of the design.
-    return called_value->call(arguments);
+    std::vector<const Value*> arg_vals;
+    for(Expr* arg_expr : arguments)
+        arg_vals.push_back(arg_expr->evaluate(runtime_env));
+
+    // DO THIS: default arguments
+    // DO THIS: keyword arguments
+
+    return called_value->call(arg_vals);
 }
 
 }

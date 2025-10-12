@@ -16,7 +16,7 @@ private:
 public:
     ReadVar(Symbol* symbol) noexcept;
     virtual const Value* evaluate(ProgramData& runtime_env) override;
-    virtual size_t getLValue(ProgramData& runtime_env) override;
+    virtual const Value*& getLValue(ProgramData& runtime_env) override;
 };
 
 }
