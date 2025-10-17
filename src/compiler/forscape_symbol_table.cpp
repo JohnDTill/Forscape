@@ -1,6 +1,7 @@
 #include "forscape_symbol_table.h"
 
 #include "forscape_lexically_scoped_settings.h"
+#include "forscape_module.h"
 #include "forscape_parse_tree.h"
 #include <algorithm>
 #include <cassert>
@@ -68,7 +69,7 @@ bool ScopeSegment::isStartOfScope() const noexcept {
 void SymbolTable::addSymbol(size_t pn, size_t lexical_depth, size_t closure_depth, size_t shadowed, bool is_const) alloc_except {
     const size_t comment = parse_tree.getFlag(pn);
     parse_tree.setSymId(pn, symbols.size());
-    symbols.push_back(Symbol(pn, lexical_depth, closure_depth, shadowed, is_const));
+    symbols.push_back(Symbol(rsc.module_id, pn, lexical_depth, closure_depth, shadowed, is_const));
     symbols.back().comment = comment;
     symbols.back().last_local_usage = symbol_usages.size();
 
@@ -123,7 +124,12 @@ bool SymbolTable::isLocal(const Symbol* const sym) const noexcept {
 
 bool SymbolTable::isLocal(const SymbolExternalUsage* const usage) const noexcept {
     return (usage >= aliased_from_imports.data() && usage < &*aliased_from_imports.cend())
-           || (usage >= scope_lookups.data() && usage < &*scope_lookups.cend());
+            || (usage >= scope_lookups.data() && usage < &*scope_lookups.cend());
+}
+
+size_t SymbolTable::getIndex(const Symbol* const sym) const noexcept {
+    assert(isLocal(sym));
+    return (sym - symbols.data()) / sizeof(Symbol);
 }
 
 void SymbolTable::reset() noexcept {
@@ -217,6 +223,10 @@ SymbolExternalUsage::SymbolExternalUsage(
 
 SymbolExternalUsage::SymbolExternalUsage(const Typeset::Selection& sel, Module* module, ParseNode field) noexcept
     : sel(sel), module(module), field(field) {}
+
+SymbolExternalUsage::SymbolExternalUsage(
+        const Typeset::Selection& sel, Module* module, ParseNode field, ParseNode access_pn) noexcept
+    : sel(sel), module(module), field(field), access_pn(access_pn) {}
 
 void SymbolExternalUsage::linkToParseNode(ParseTree& parse_tree) noexcept {
     parse_tree.setFlag(field, reinterpret_cast<size_t>(symbol));

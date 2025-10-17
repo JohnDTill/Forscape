@@ -7,15 +7,15 @@ namespace Forscape {
 
 namespace Ast {
 
-ReadVar::ReadVar(Symbol* symbol) noexcept
-    : symbol(symbol) {}
+ReadVar::ReadVar(size_t module_id, size_t symbol_id) noexcept
+    : module_id(module_id), symbol_id(symbol_id) {}
 
 const Value* ReadVar::evaluate(ProgramData& runtime_env) {
-    return reinterpret_cast<const Value*>(symbol->flag);
+    return runtime_env.symbol_runtime_info[symbol_id].value;
 }
 
 const Value*& ReadVar::getLValue(ProgramData& runtime_env) {
-    return *reinterpret_cast<const Value**>(&symbol->flag);
+    return runtime_env.symbol_runtime_info[symbol_id].value;
 }
 
 }

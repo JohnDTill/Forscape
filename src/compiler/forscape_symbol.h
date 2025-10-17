@@ -38,6 +38,9 @@ struct Symbol {
     Symbol* prev_from_import = nullptr;
     Code::SymbolExternalUsage* first_external_usage = nullptr;
 
+    // This is a singly-linked list to find the original variable
+    Symbol* prev_from_import_including_alias = nullptr;
+
     private: friend SymbolLexicalResolver; friend Code::SymbolTable; //Fields for the lexical pass
 private:
     SymbolIndex index_of_shadowed_var  DEBUG_INIT_UNITIALISED(SymbolIndex);
@@ -50,7 +53,7 @@ public:
     uint8_t use_level; //EVENTUALLY: could consolidate with is_used?
     size_t parse_node = NONE;
     size_t type = NONE;
-    size_t flag = NONE;
+    size_t module_id  DEBUG_INIT_NONE;
     ParseNode comment = NONE;
     bool is_const;
     bool is_used = false;
@@ -60,7 +63,13 @@ public:
     bool is_captured_by_value = false;
 
     Symbol() noexcept;
-    Symbol(size_t pn, size_t lexical_depth, size_t closure_depth, size_t shadowed_var, bool is_const) noexcept;
+    Symbol(
+        size_t module_id,
+        size_t pn,
+        size_t lexical_depth,
+        size_t closure_depth,
+        size_t shadowed_var,
+        bool is_const) noexcept;
     const Typeset::Selection* getComment() const noexcept;
     size_t closureIndex() const noexcept;
     const Typeset::Selection& firstOccurenceInFile() const noexcept;
@@ -75,6 +84,8 @@ public:
     void setShadowedVar(Symbol* sym) noexcept { index_of_shadowed_var = reinterpret_cast<size_t>(sym); }
 
     void respondToFileAffectedByEdit() noexcept;
+
+    const Symbol* getOriginalSymbol() const noexcept;
 
 private:
     void invalidateLink() noexcept;

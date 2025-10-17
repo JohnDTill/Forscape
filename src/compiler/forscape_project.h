@@ -15,6 +15,10 @@
 
 namespace Forscape {
 
+namespace Ast {
+    class Value;
+}
+
 enum ImportResult {
     Success,
     FileNotFound,
@@ -37,16 +41,24 @@ struct ModuleRuntimeInfo {
 };
 
 struct SymbolRuntimeInfo {
-
+    const Ast::Value* value;
 };
 
 struct ProgramData {
     moodycamel::ReaderWriterQueue<Message> msg_queue;
 
     std::vector<ModuleRuntimeInfo> module_runtime_info;
+    std::vector<size_t> symbol_to_runtime_info_map;
     std::vector<SymbolRuntimeInfo> symbol_runtime_info;
 
     Ast::Stmt* ast_root = nullptr;
+
+    SymbolRuntimeInfo& getSymbolInfo(size_t module_id, size_t symbol_id) noexcept {
+        const size_t global_index = module_runtime_info[module_id].symbol_offset + symbol_id;
+        const size_t unique_index = symbol_to_runtime_info_map[global_index];
+
+        return symbol_runtime_info[unique_index];
+    }
 };
 
 class Project : public QObject {
@@ -113,6 +125,8 @@ private:
     std::pair<ImportResult, Module*> getImport(
             const std::filesystem::path& callee_path, std::string_view import_str);
     friend Module;
+
+    void mapModuleDataToProgramData();
 
 signals:
     void filenameChange(Forscape::Module&);

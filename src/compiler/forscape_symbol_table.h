@@ -17,6 +17,8 @@
 
 namespace Forscape {
 
+struct ModuleSharedResources;
+
 namespace Code {
 
 class ParseTree;
@@ -82,6 +84,7 @@ struct SymbolExternalUsage {
     SymbolExternalUsage() noexcept = default;
     SymbolExternalUsage(const Typeset::Selection& sel, ParseNode field, ParseNode access_pn) noexcept;
     SymbolExternalUsage(const Typeset::Selection& sel, Module* module, ParseNode field) noexcept;
+    SymbolExternalUsage(const Typeset::Selection& sel, Module* module, ParseNode field, ParseNode access_pn) noexcept;
 
     void linkToParseNode(ParseTree& parse_tree) noexcept;
 
@@ -115,6 +118,7 @@ public:
     std::vector<ScopeSegment> scope_segments;
     std::vector<SymbolLocalUsage> symbol_usages;
     ParseTree& parse_tree;
+    ModuleSharedResources& rsc;
 
     // Used in global resolution phase
     std::vector<SymbolExternalUsage> aliased_from_imports;
@@ -135,8 +139,8 @@ public:
     }
     #endif
 
-    SymbolTable(ParseTree& parse_tree) noexcept
-        : parse_tree(parse_tree) {
+    SymbolTable(ModuleSharedResources& rsc, ParseTree& parse_tree) noexcept
+        : parse_tree(parse_tree), rsc(rsc) {
         file_entry.last_local_usage = reinterpret_cast<size_t>(nullptr);
     }
 
@@ -147,6 +151,7 @@ public:
     void getLocalUsagesWithoutAlias(const Symbol* symbol, std::vector<Typeset::Selection>& occurences) const;
     bool isLocal(const Symbol* const sym) const noexcept;
     bool isLocal(const SymbolExternalUsage* const usage) const noexcept;
+    size_t getIndex(const Symbol* const sym) const noexcept;
 
     void reset() noexcept;
     void init(const Typeset::Marker& doc_start);

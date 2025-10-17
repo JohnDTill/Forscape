@@ -3,7 +3,7 @@
 namespace Forscape {
 
 ModuleSharedResources::ModuleSharedResources() noexcept
-    : symbol_table(parse_tree) {}
+    : symbol_table(*this, parse_tree) {}
 
 void ModuleSharedResources::updateParseTreeAndSymbolTableToUsePtrs() noexcept {
     parse_tree.finalise();

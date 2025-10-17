@@ -100,17 +100,11 @@ static Ast::Expr* convertParseNodeToExpr(ParseNodePtr pn, ModuleSharedResources*
         case Code::OP_DECIMAL_LITERAL: return new Ast::Literal(new Ast::Float(Code::ParseTree::strView(pn)));
 
         case Code::OP_IDENTIFIER: {
-            // DO THIS: what do you do if the symbol was imported?
             const SymbolIndex index = Code::ParseTree::getFlag(pn);
             assert(index != NONE);
-            return new Ast::ReadVar(&rsc->symbol_table.symbols[index]);
+            const Symbol& symbol = rsc->symbol_table.symbols[index];
 
-            // DO THIS: you cannot modify the module shared resources during whole-program execution,
-            // so Symbols are currently handled incorrectly!
-            // Using a dictionary for Symbols here seems tragic- there has to be a better
-            // way to maintain thread-safety.
-
-            // Anyway, you're going to communicate information back to the GUI. How does that work?
+            return new Ast::ReadVar(symbol.module_id, index);
         }
 
         case Code::OP_CALL:

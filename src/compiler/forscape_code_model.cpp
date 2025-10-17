@@ -105,7 +105,7 @@ void CodeAction::setupVariable(QMenu& menu, const Forscape::Symbol& symbol, Fors
 
     if(symbol.type == Forscape::ValueType_Module){
         menu.addAction(action_go_to_file);
-        const size_t module_id = symbol.flag;
+        const size_t module_id = symbol.module_id;
         module_action_module = project.getModule(module_id);
     }
 
