@@ -82,9 +82,8 @@ static Ast::Stmt* convertParseNodeToStmt(ParseNodePtr pn, ModuleSharedResources*
         case Code::OP_IMPORT: {
             ParseNodePtr file_ref = Code::ParseTree::arg(pn, 0);
             assert(Code::ParseTree::getOp(file_ref) == Code::OP_FILE_REF);
-            const ModuleSharedResources* module = reinterpret_cast<ModuleSharedResources*>(
-                Code::ParseTree::getFlag(file_ref));
-            return new Ast::Import(module);
+            const size_t module_id = Code::ParseTree::getFlag(file_ref);
+            return new Ast::Import(module_id);
         }
 
         default:

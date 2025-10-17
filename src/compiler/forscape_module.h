@@ -154,6 +154,7 @@ private:
     const Code::SymbolTable& symTable() const noexcept;
     std::vector<Symbol>& symbols() noexcept;
     const std::vector<Symbol>& symbols() const noexcept;
+    Module* getModule(size_t module_id) const noexcept;
 
     // Symbolic execution
     void compileLocal();

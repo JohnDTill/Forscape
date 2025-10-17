@@ -21,7 +21,7 @@ std::string fileName();
 const std::filesystem::path& filePath() noexcept;
 Forscape::Module& goToFileDestination() noexcept;
 QAction& actionGoToDefinition() noexcept;
-void setupVariable(QMenu& menu, const Forscape::Symbol& symbol);
+void setupVariable(QMenu& menu, const Forscape::Symbol& symbol, Forscape::Project& project);
 const Forscape::Typeset::Selection& varDefinition() noexcept;
 void goToDefinition(const Forscape::Symbol& symbol) noexcept;
 QAction& actionFindUsages() noexcept;

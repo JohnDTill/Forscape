@@ -31,6 +31,7 @@ struct SymbolInstance {
 // Since the threads are designed to be safe with no synchronisation, the module resources
 // must be read-only. The program must do some bookkeeping for which modules it has used.
 struct ModuleRuntimeInfo {
+    ModuleSharedResources* rsc;
     bool is_init = false;
     size_t symbol_offset;
 };
@@ -66,6 +67,7 @@ private:
 
     // A dependent list used for easy access - should be consistent with the above
     FORSCAPE_UNORDERED_SET<Module*> all_modules;
+    std::vector<Module*> modules_list;
 
     // A list of files found while following the project entry point imports, to be
     // shown in the IDE file browser.
@@ -78,8 +80,6 @@ private:
     size_t parse_counter = 0;
 
     std::shared_ptr<ProgramData> program_data;
-
-    size_t num_registered_modules = 0;
 
 public:
     void clear() noexcept;
@@ -98,6 +98,7 @@ public:
     bool hasEntryPoint() const noexcept;
     Module* getModule(const std::filesystem::path& path) const noexcept;
     Module* getModule(const Typeset::Model* model) const noexcept;
+    Module* getModule(size_t module_id) noexcept;
     bool doesModuleExist(Module* module) const noexcept;
     const FORSCAPE_UNORDERED_SET<Module*>& allModules() const noexcept;
     void rename(const std::filesystem::path& before, const std::filesystem::path& after);

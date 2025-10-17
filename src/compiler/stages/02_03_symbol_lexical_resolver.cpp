@@ -1020,8 +1020,9 @@ void SymbolLexicalResolver::resolveImport(ParseNode pn) alloc_except {
     const bool is_file_valid = parse_tree->getOp(file) == OP_FILE_REF;
     if(is_file_valid){
         const Typeset::Selection sel = parse_tree->getSelection(file);
-        ModuleSharedResources* module_rsc = reinterpret_cast<ModuleSharedResources*>(parse_tree->getFlag(file));
-        symbol_table->module_references.push_back(SymbolExternalUsage(sel, module_rsc->module, file));
+        const size_t module_id = parse_tree->getFlag(file);
+        Module* module = code_model.getModule(module_id);
+        symbol_table->module_references.push_back(SymbolExternalUsage(sel, module, file));
     }
 
     bool successfully_defined_module;
@@ -1069,20 +1070,21 @@ void SymbolLexicalResolver::resolveFromImport(ParseNode pn) alloc_except {
     ParseNode file = parse_tree->arg<0>(pn);
     assert(parse_tree->getOp(file) == OP_FILE_REF);
     const Typeset::Selection sel = parse_tree->getSelection(file);
-    ModuleSharedResources* module_rsc = reinterpret_cast<ModuleSharedResources*>(parse_tree->getFlag(file));
-    symbol_table->module_references.push_back(SymbolExternalUsage(sel, module_rsc->module, file));
+    const size_t module_id = parse_tree->getFlag(file);
+    Module* module = code_model.getModule(module_id);
+    symbol_table->module_references.push_back(SymbolExternalUsage(sel, module, file));
 
     for(size_t i = 1; i < parse_tree->getNumArgs(pn); i+=2){
         ParseNode child = parse_tree->arg(pn, i);
         ParseNode alias = parse_tree->arg(pn, i+1);
         if(alias == NONE){
             const bool success = defineLocalScope(child);
-            if(success) from_imports.push_back(FromImport(module_rsc->module, symbols->size()-1, child));
+            if(success) from_imports.push_back(FromImport(module, symbols->size()-1, child));
             // The child shadows a local variable
         }else{
             defineLocalScope(alias);
             const Typeset::Selection& sel = parse_tree->getSelection(child);
-            symbol_table->aliased_from_imports.push_back(Code::SymbolExternalUsage(sel, module_rsc->module, child));
+            symbol_table->aliased_from_imports.push_back(Code::SymbolExternalUsage(sel, module, child));
         }
     }
 }

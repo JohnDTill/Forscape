@@ -1,5 +1,6 @@
 #include "forscape_code_model.h"
 
+#include "forscape_project.h"
 #include "typeset_model.h"
 #include <QAction>
 #include <QMenu>
@@ -98,13 +99,14 @@ const std::filesystem::path& CodeAction::filePath() noexcept {
     return module_action_module->source_file_document.path;
 }
 
-void CodeAction::setupVariable(QMenu& menu, const Forscape::Symbol& symbol) {
+void CodeAction::setupVariable(QMenu& menu, const Forscape::Symbol& symbol, Forscape::Project& project) {
     menu.addAction(action_rename_var);
     menu.addAction(action_go_to_definition);
 
     if(symbol.type == Forscape::ValueType_Module){
         menu.addAction(action_go_to_file);
-        module_action_module = reinterpret_cast<Forscape::Module*>(symbol.flag);
+        const size_t module_id = symbol.flag;
+        module_action_module = project.getModule(module_id);
     }
 
     menu.addAction(action_find_usages);

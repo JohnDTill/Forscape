@@ -691,7 +691,7 @@ ParseNode Parser::filename() alloc_except {
     ParseNode file = terminalAndAdvance(OP_FILE_REF);
 
     // Parse node flag set to ModuleSharedResources*
-    parse_tree->setFlag(file, reinterpret_cast<size_t>(module->shared_resources.get()));
+    parse_tree->setFlag(file, module->module_id);
 
     return file;
 }

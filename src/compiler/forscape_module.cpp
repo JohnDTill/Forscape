@@ -50,7 +50,7 @@ void Module::populateContextMenu(QMenu& menu, size_t index) {
             CodeAction::setupGoToFile(menu, *reinterpret_cast<Module*>(token.flag));
             break;
         case TokenTypes::IDENTIFIER:
-            if(const Symbol* sym = getSymbol(index)) CodeAction::setupVariable(menu, *sym);
+            if(const Symbol* sym = getSymbol(index)) CodeAction::setupVariable(menu, *sym, project);
             break;
         default: break;
     }
@@ -808,6 +808,10 @@ std::vector<Symbol>& Module::symbols() noexcept {
 
 const std::vector<Symbol>& Module::symbols() const noexcept {
     return shared_resources->symbol_table.symbols;
+}
+
+Module* Module::getModule(size_t module_id) const noexcept {
+    return project.getModule(module_id);
 }
 
 void Module::compileLocal() {

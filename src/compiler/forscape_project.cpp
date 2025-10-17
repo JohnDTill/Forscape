@@ -19,8 +19,8 @@ void Project::clear() noexcept {
     loaded_modules.clear();
     modules_not_on_disk.clear();
     all_modules.clear();
+    modules_list.clear();
     discovered_files.clear();
-    num_registered_modules = 0;
 }
 
 bool Project::hasTimePassedSinceParse(double t) const noexcept {
@@ -123,10 +123,11 @@ void Project::reparse(const std::vector<Module*>& edited_modules) {
     // Start a thread for the whole program, to run in parallel with the GUI thread
     program_data = std::make_shared<ProgramData>();
     std::vector<ModuleRuntimeInfo>& module_runtime_info = program_data->module_runtime_info;
-    module_runtime_info.resize(num_registered_modules);
+    module_runtime_info.resize(modules_list.size());
     size_t num_program_symbols = 0;
     for(Module* module : all_modules){
         ModuleRuntimeInfo& info = module_runtime_info[module->module_id];
+        info.rsc = module->shared_resources.get();
         info.symbol_offset = num_program_symbols;
         num_program_symbols += module->symbols().size();
     }
@@ -225,6 +226,13 @@ Module* Project::getModule(const Typeset::Model* model) const noexcept {
     return modules_not_on_disk.find(model)->second;
 }
 
+Module* Project::getModule(size_t module_id) noexcept {
+    assert(module_id < modules_list.size());
+    assert(all_modules.find(modules_list[module_id]) != all_modules.end());  // Cannot request a deleted module
+
+    return modules_list[module_id];
+}
+
 bool Project::doesModuleExist(Module* module) const noexcept {
     return all_modules.find(module) != all_modules.cend();
 }
@@ -272,8 +280,9 @@ bool Project::getThreadMessage(Message& msg_out) noexcept {
 }
 
 void Project::registerModule(Module* module) noexcept {
-    module->module_id = num_registered_modules++;
+    module->module_id = modules_list.size();
     module->shared_resources->module_id = module->module_id;
+    modules_list.push_back(module);
     const auto [it, success] = all_modules.insert(module);
     assert(success);
 }
