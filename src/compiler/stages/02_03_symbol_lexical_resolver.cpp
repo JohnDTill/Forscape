@@ -50,7 +50,7 @@ void SymbolLexicalResolver::resetOnAffected() noexcept {
     for(Code::SymbolExternalUsage& usage : symbol_table->module_references) usage.removeFromSymbol();
 }
 
-Module* SymbolLexicalResolver::getModule(ParseNode pn) const noexcept {
+ModuleSharedResources* SymbolLexicalResolver::getModule(ParseNode pn) const noexcept {
     if(pn == NONE || parse_tree->getOp(pn) != OP_SCOPE_ACCESS) return nullptr;
 
     // Get the module from the LHS
@@ -73,7 +73,7 @@ Module* SymbolLexicalResolver::getModule(ParseNode pn) const noexcept {
         default: return nullptr;
     }
 
-    return (sym->type == ValueType_Module) ? reinterpret_cast<Module*>(sym->flag) : nullptr;
+    return (sym->type == ValueType_Module) ? reinterpret_cast<ModuleSharedResources*>(sym->flag) : nullptr;
 }
 
 void SymbolLexicalResolver::resolveExternalFromImports() noexcept {
@@ -143,7 +143,7 @@ void SymbolLexicalResolver::resolveExternalAccessors() noexcept {
         // passes, e.g. a class field. Wait for typing pass to evaluate errors.
         if(sym->type != ValueType_Module) continue;
 
-        usage.module = reinterpret_cast<Module*>(sym->flag);
+        usage.module = reinterpret_cast<ModuleSharedResources*>(sym->flag)->module;
         const auto& ext_sym_table = usage.module->symbol_lexical_resolver.symbol_table->lexical_map;
         const auto it = ext_sym_table.find(usage.sel);
         if(it == ext_sym_table.cend()){
@@ -1020,8 +1020,8 @@ void SymbolLexicalResolver::resolveImport(ParseNode pn) alloc_except {
     const bool is_file_valid = parse_tree->getOp(file) == OP_FILE_REF;
     if(is_file_valid){
         const Typeset::Selection sel = parse_tree->getSelection(file);
-        Module* module = reinterpret_cast<Module*>(parse_tree->getFlag(file));
-        symbol_table->module_references.push_back(SymbolExternalUsage(sel, module, file));
+        ModuleSharedResources* module_rsc = reinterpret_cast<ModuleSharedResources*>(parse_tree->getFlag(file));
+        symbol_table->module_references.push_back(SymbolExternalUsage(sel, module_rsc->module, file));
     }
 
     bool successfully_defined_module;
@@ -1062,27 +1062,27 @@ void SymbolLexicalResolver::resolveImport(ParseNode pn) alloc_except {
 
     Symbol& module = symbols->back();
     module.type = ValueType_Module;
-    module.flag = parse_tree->getFlag(file);  // Symbol value set to Module*
+    module.flag = parse_tree->getFlag(file);  // Symbol value set to ModuleSharedResources*
 }
 
 void SymbolLexicalResolver::resolveFromImport(ParseNode pn) alloc_except {
     ParseNode file = parse_tree->arg<0>(pn);
     assert(parse_tree->getOp(file) == OP_FILE_REF);
     const Typeset::Selection sel = parse_tree->getSelection(file);
-    Module* module = reinterpret_cast<Module*>(parse_tree->getFlag(file));
-    symbol_table->module_references.push_back(SymbolExternalUsage(sel, module, file));
+    ModuleSharedResources* module_rsc = reinterpret_cast<ModuleSharedResources*>(parse_tree->getFlag(file));
+    symbol_table->module_references.push_back(SymbolExternalUsage(sel, module_rsc->module, file));
 
     for(size_t i = 1; i < parse_tree->getNumArgs(pn); i+=2){
         ParseNode child = parse_tree->arg(pn, i);
         ParseNode alias = parse_tree->arg(pn, i+1);
         if(alias == NONE){
             const bool success = defineLocalScope(child);
-            if(success) from_imports.push_back(FromImport(module, symbols->size()-1, child));
+            if(success) from_imports.push_back(FromImport(module_rsc->module, symbols->size()-1, child));
             // The child shadows a local variable
         }else{
             defineLocalScope(alias);
             const Typeset::Selection& sel = parse_tree->getSelection(child);
-            symbol_table->aliased_from_imports.push_back(Code::SymbolExternalUsage(sel, module, child));
+            symbol_table->aliased_from_imports.push_back(Code::SymbolExternalUsage(sel, module_rsc->module, child));
         }
     }
 }

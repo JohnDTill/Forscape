@@ -27,6 +27,7 @@ typedef size_t ParseNode;
 typedef size_t* ParseNodePtr;
 typedef size_t AstNode;
 class Module;
+struct ModuleSharedResources;
 class Program;
 struct Message;
 extern inline constexpr size_t NONE = std::numeric_limits<size_t>::max();

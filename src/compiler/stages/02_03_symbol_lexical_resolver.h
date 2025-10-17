@@ -12,6 +12,7 @@ enum ValueType {
 };
 
 class Module;
+struct ModuleSharedResources;
 typedef Module CodeModel;
 
 class SymbolLexicalResolver {
@@ -24,7 +25,7 @@ public:
     void resolveLocal(Code::ParseTree& pt, Code::SymbolTable& sym_table);
     void resolveGlobal() noexcept;
     void resetOnAffected() noexcept;
-    Module* getModule(ParseNode pn) const noexcept;
+    ModuleSharedResources* getModule(ParseNode pn) const noexcept;
     Code::SymbolTable* symbol_table = nullptr;
     static FORSCAPE_STATIC_MAP<std::string_view, Code::Op> predef;
 

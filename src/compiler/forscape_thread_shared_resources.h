@@ -49,6 +49,9 @@ public:
     // Unresolved access identifiers need to be lifted
     // Any number literal strings need to be parsed / lifted (probably lifted)
 
+    Module* module;  // Always valid for the GUI, not necessarily for the runtime
+    size_t module_id;
+
     std::string lifted_source;
 
     std::vector<StringViewWrapper> lifted_source_str_view;

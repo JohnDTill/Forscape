@@ -10,10 +10,10 @@ namespace Ast {
 
 class Import : public Stmt {
 private:
-    const Module* module;  // Note it is unsafe to access this directly!
+    const ModuleSharedResources* module_rsc;
 
 public:
-    Import(const Module* module);
+    Import(const ModuleSharedResources* module_rsc);
     virtual void execute(ProgramData& runtime_env) override;
 };
 

@@ -21,6 +21,7 @@ Module::Module(Typeset::Model& source_file_document, Project& project) noexcept
       parser(*this),
       symbol_lexical_resolver(*this) {
     shared_resources = std::make_shared<ModuleSharedResources>();
+    shared_resources->module = this;
 }
 
 const std::filesystem::path& Module::path() const noexcept {
@@ -280,7 +281,7 @@ void Module::resolveTooltipSymbol(QPoint pt, const Symbol* sym, Typeset::Editor*
     std::string type;
     switch (sym->type) {
         case ValueType_Module:
-            comment = reinterpret_cast<Module*>(sym->flag)->docstring;
+            comment = reinterpret_cast<ModuleSharedResources*>(sym->flag)->module->docstring;
             type = "Module";
             break;
         default:
@@ -420,8 +421,8 @@ AutocompleteCategory Module::getAutocompletePool(
             }
 
             case TokenTypes::PERIOD:
-                if(Module* module = symbol_lexical_resolver.getModule(token.pn))
-                    module->getGlobalVariables(candidate_pool);
+                if(ModuleSharedResources* module_rsc = symbol_lexical_resolver.getModule(token.pn))
+                    module_rsc->module->getGlobalVariables(candidate_pool);
                 return AutocompleteDefault;
 
             default: break;
@@ -622,6 +623,8 @@ void Module::resetOnEdit() {
 void Module::runCompilerLocalStages() {
     shared_resources->is_final = true;  // Indicate the resource is overwritten
     shared_resources = std::make_shared<ModuleSharedResources>();
+    shared_resources->module_id = module_id;
+    shared_resources->module = this;
 
     scanner.scan();
     parser.parse(shared_resources->parse_tree);

@@ -30,16 +30,22 @@ struct SymbolInstance {
 
 // Since the threads are designed to be safe with no synchronisation, the module resources
 // must be read-only. The program must do some bookkeeping for which modules it has used.
-struct ModuleRuntimeWrapper {
-    const ModuleSharedResources* rsc = nullptr;
+struct ModuleRuntimeInfo {
     bool is_init = false;
+    size_t symbol_offset;
+};
+
+struct SymbolRuntimeInfo {
+
 };
 
 struct ProgramData {
-    Ast::Stmt* ast_root = nullptr;
     moodycamel::ReaderWriterQueue<Message> msg_queue;
 
-    FORSCAPE_UNORDERED_MAP<Module*, ModuleRuntimeWrapper> module_runtime_info;
+    std::vector<ModuleRuntimeInfo> module_runtime_info;
+    std::vector<SymbolRuntimeInfo> symbol_runtime_info;
+
+    Ast::Stmt* ast_root = nullptr;
 };
 
 class Project : public QObject {
@@ -73,6 +79,8 @@ private:
 
     std::shared_ptr<ProgramData> program_data;
 
+    size_t num_registered_modules = 0;
+
 public:
     void clear() noexcept;
     bool hasTimePassedSinceParse(double t) const noexcept;
@@ -99,6 +107,7 @@ public:
     // DO THIS: handle overwrite by replacing source without changing Model*/Module*, reparsing
 
 private:
+    void registerModule(Module* module) noexcept;
     std::vector<Module*> identifyDependentModules(const std::vector<Module*>& edited_modules) const;
     std::pair<ImportResult, Module*> getImport(
             const std::filesystem::path& callee_path, std::string_view import_str);

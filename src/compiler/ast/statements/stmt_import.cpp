@@ -6,19 +6,18 @@ namespace Forscape {
 
 namespace Ast {
 
-Import::Import(const Module* module)
-    : module(module) {}
+Import::Import(const ModuleSharedResources* module_rsc)
+    : module_rsc(module_rsc) {}
 
 void Import::execute(ProgramData& runtime_env) {
     // Since ModuleSharedResources are a read-only resource potentially used by multiple
     // thread simultaneously, this resorts to a hash lookup to determine if the module
     // is initialised in this context.
-    const auto it = runtime_env.module_runtime_info.find(module);
-    if(it == runtime_env.module_runtime_info.cend()) return;
-    if(it->second.is_init) return;
+    ModuleRuntimeInfo& info = runtime_env.module_runtime_info[module_rsc->module_id];
+    if(info.is_init) return;
 
-    it->second.is_init = true;
-    it->second.rsc->ast_root->execute(runtime_env);
+    info.is_init = true;
+    module_rsc->ast_root->execute(runtime_env);
 }
 
 }

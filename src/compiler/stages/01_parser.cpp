@@ -687,8 +687,11 @@ ParseNode Parser::fromStatement() alloc_except {
 
 ParseNode Parser::filename() alloc_except {
     if(!peek(FILEPATH)) return error(EXPECTED_FILEPATH);
+    Module* module = reinterpret_cast<Module*>(tokens[index].flag);
     ParseNode file = terminalAndAdvance(OP_FILE_REF);
-    parse_tree->setFlag(file, tokens[index-1].flag);  // Parse node flag set to Module*
+
+    // Parse node flag set to ModuleSharedResources*
+    parse_tree->setFlag(file, reinterpret_cast<size_t>(module->shared_resources.get()));
 
     return file;
 }

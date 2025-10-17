@@ -40,6 +40,9 @@ private:
     std::vector<Error> errors;
     std::vector<Error> warnings;
 
+    // Id: allow mapping module+symbol to a location without a dictionary lookup in arbitarily many runtimes
+    size_t module_id = NONE;
+
 public:
     Module(Typeset::Model& source_file_document, Project& project) noexcept;
     const std::filesystem::path& path() const noexcept;

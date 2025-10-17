@@ -20,6 +20,7 @@ void Project::clear() noexcept {
     modules_not_on_disk.clear();
     all_modules.clear();
     discovered_files.clear();
+    num_registered_modules = 0;
 }
 
 bool Project::hasTimePassedSinceParse(double t) const noexcept {
@@ -37,7 +38,7 @@ const std::vector<Module*>& Project::openProject(Typeset::Model& entry_file) {
         modules_not_on_disk.insert({&entry_file, project_entry_point});
     }
 
-    all_modules.insert(project_entry_point);
+    registerModule(project_entry_point);
     reparse({project_entry_point});
     discovered_files.push_back(project_entry_point);
 
@@ -55,7 +56,7 @@ void Project::addFiles(const std::vector<Typeset::Model*>& files) {
 
         Module* module = new Module(*model, *this);
         module_map_entry = module;
-        all_modules.insert(module);
+        registerModule(module);
         new_modules.push_back(module);
 
         // Don't update discovered file list
@@ -68,7 +69,7 @@ Module& Project::addFileNotOnDisk(Typeset::Model& model) {
     Module* module = new Module(model, *this);
     assert(modules_not_on_disk.find(&model) == modules_not_on_disk.end());
     modules_not_on_disk.insert({&model, module});
-    all_modules.insert(module);
+    registerModule(module);
 
     return *module;
 }
@@ -121,8 +122,15 @@ void Project::reparse(const std::vector<Module*>& edited_modules) {
 
     // Start a thread for the whole program, to run in parallel with the GUI thread
     program_data = std::make_shared<ProgramData>();
-    for(Module* module : all_modules)
-        program_data->module_runtime_info.insert({module, {module->shared_resources.get(), false}});
+    std::vector<ModuleRuntimeInfo>& module_runtime_info = program_data->module_runtime_info;
+    module_runtime_info.resize(num_registered_modules);
+    size_t num_program_symbols = 0;
+    for(Module* module : all_modules){
+        ModuleRuntimeInfo& info = module_runtime_info[module->module_id];
+        info.symbol_offset = num_program_symbols;
+        num_program_symbols += module->symbols().size();
+    }
+    program_data->symbol_runtime_info.resize(num_program_symbols);
 
     std::thread global_compile_thread(GlobalStaticEvaluator::compile,
         &parse_counter, program_data, project_entry_point->shared_resources.get(), resources);
@@ -263,6 +271,13 @@ bool Project::getThreadMessage(Message& msg_out) noexcept {
     return program_data->msg_queue.try_dequeue(msg_out);
 }
 
+void Project::registerModule(Module* module) noexcept {
+    module->module_id = num_registered_modules++;
+    module->shared_resources->module_id = module->module_id;
+    const auto [it, success] = all_modules.insert(module);
+    assert(success);
+}
+
 std::vector<Module*> Project::identifyDependentModules(const std::vector<Module*>& edited_modules) const {
     std::vector<Module*> dependent_modules;
     for(Module* module : edited_modules) module->discoverDependentModules(dependent_modules);
@@ -325,7 +340,7 @@ std::pair<ImportResult, Module*> Project::getImport(
         model->path = canonical_path;
 
         Module* module = new Module(*model, *this);
-        all_modules.insert(module);
+        registerModule(module);
         discovered_files.push_back(module);
         module_map_entry = canonical_module_map_entry = module;
 
