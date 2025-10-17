@@ -102,16 +102,19 @@ static Ast::Expr* convertParseNodeToExpr(ParseNodePtr pn, ModuleSharedResources*
         case Code::OP_IDENTIFIER: {
             const SymbolIndex index = Code::ParseTree::getFlag(pn);
             assert(index != NONE);
-            const Symbol& symbol = rsc->symbol_table.symbols[index];
-
-            return new Ast::ReadVar(symbol.module_id, index);
+            return new Ast::ReadVar(&rsc->symbol_table.symbols[index]);
         }
 
         case Code::OP_CALL:
             // DO THIS
 
         case Code::OP_SCOPE_ACCESS:
-            // DO THIS
+            if(Code::ParseTree::getFlag(pn) != NONE) {
+                // Module access was resolved in global symbol resolution stage.
+                const Symbol* symbol = reinterpret_cast<Symbol*>(Code::ParseTree::getFlag(pn));
+                return new Ast::ReadVar(symbol);
+            }
+            // DO THIS - classes / dynamic fields
 
         default:
             std::cout << "Parse node of type " << op << " is not handled." << std::endl;

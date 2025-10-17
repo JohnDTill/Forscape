@@ -50,8 +50,8 @@ void SymbolLexicalResolver::resetOnAffected() noexcept {
     for(Code::SymbolExternalUsage& usage : symbol_table->module_references) usage.removeFromSymbol();
 }
 
-ModuleSharedResources* SymbolLexicalResolver::getModule(ParseNode pn) const noexcept {
-    if(pn == NONE || parse_tree->getOp(pn) != OP_SCOPE_ACCESS) return nullptr;
+size_t SymbolLexicalResolver::getModuleId(ParseNode pn) const noexcept {
+    if(pn == NONE || parse_tree->getOp(pn) != OP_SCOPE_ACCESS) return NONE;
 
     // Get the module from the LHS
     ParseNode lhs = parse_tree->lhs(pn);
@@ -59,21 +59,21 @@ ModuleSharedResources* SymbolLexicalResolver::getModule(ParseNode pn) const noex
     switch (parse_tree->getOp(lhs)) {
         case OP_IDENTIFIER: {
             const size_t sym_index = parse_tree->getFlag(lhs);
-            if(sym_index == NONE) return nullptr;
+            if(sym_index == NONE) return NONE;
             sym = &(*symbols)[sym_index];
             break;
         }
         case OP_SCOPE_ACCESS: {
             // Check if a cached scope var exists from a previous lookup
             const size_t lhs_flag = parse_tree->getFlag(lhs);
-            if(lhs_flag == NONE) return nullptr;
+            if(lhs_flag == NONE) return NONE;
             sym = reinterpret_cast<Symbol*>(lhs_flag);
             break;
         }
-        default: return nullptr;
+        default: return NONE;
     }
 
-    return (sym->type == ValueType_Module) ? reinterpret_cast<ModuleSharedResources*>(sym->module_id) : nullptr;
+    return (sym->type == ValueType_Module) ? sym->module_id : NONE;
 }
 
 void SymbolLexicalResolver::resolveExternalFromImports() noexcept {
@@ -125,24 +125,24 @@ void SymbolLexicalResolver::resolveExternalAccessors() noexcept {
         usage.module = nullptr;
 
         // Get the module from the LHS
-        ParseNode lhs = parse_tree->lhs(access);
+        ParseNodePtr lhs = ParseTree::arg(parse_tree->getPtr(access), 0);
         const Symbol* sym = nullptr;
         switch (parse_tree->getOp(lhs)) {
             case OP_IDENTIFIER: {
-                const size_t sym_index = parse_tree->getFlag(lhs);
+                const size_t sym_index = ParseTree::getFlag(lhs);
                 if(sym_index == NONE) continue;
                 sym = &(*symbols)[sym_index];
                 break;
             }
             case OP_SCOPE_ACCESS: {
                 // Check if a cached scope var exists from a previous lookup
-                const size_t lhs_flag = parse_tree->getFlag(lhs);
+                const size_t lhs_flag = ParseTree::getFlag(lhs);
                 if(lhs_flag == NONE) continue;
                 sym = reinterpret_cast<Symbol*>(lhs_flag);
                 break;
             }
             default:
-                error(lhs, Code::NOT_A_SCOPE);
+                error(ParseTree::getSelection(lhs), Code::NOT_A_SCOPE);
                 continue;
         }
 
@@ -150,13 +150,14 @@ void SymbolLexicalResolver::resolveExternalAccessors() noexcept {
         // passes, e.g. a class field. Wait for typing pass to evaluate errors.
         if(sym->type != ValueType_Module) continue;
 
-        usage.module = reinterpret_cast<ModuleSharedResources*>(sym->module_id)->module;
+        usage.module = code_model.getModule(sym->module_id);
         const auto& ext_sym_table = usage.module->symbol_lexical_resolver.symbol_table->lexical_map;
         const auto it = ext_sym_table.find(usage.sel);
         if(it == ext_sym_table.cend()){
             error(usage.sel, Code::MODULE_FIELD_NOT_FOUND);
         }else{
-            usage.linkToSymbol(reinterpret_cast<Symbol*>(it->second));
+            Symbol* sym = reinterpret_cast<Symbol*>(it->second);
+            usage.linkToSymbol(sym);
 
             // Cache the variable in case there is another lookup
             parse_tree->setFlag(access, it->second);

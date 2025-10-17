@@ -420,10 +420,12 @@ AutocompleteCategory Module::getAutocompletePool(
                 // EVENTUALLY: what if from-import supports newlines? Is this still the right approach?
             }
 
-            case TokenTypes::PERIOD:
-                if(ModuleSharedResources* module_rsc = symbol_lexical_resolver.getModule(token.pn))
-                    module_rsc->module->getGlobalVariables(candidate_pool);
+            case TokenTypes::PERIOD:{
+                const size_t module_id = symbol_lexical_resolver.getModuleId(token.pn);
+                if(module_id != NONE)
+                    project.getModule(module_id)->getGlobalVariables(candidate_pool);
                 return AutocompleteDefault;
+            }
 
             default: break;
         }

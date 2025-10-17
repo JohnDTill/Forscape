@@ -103,12 +103,14 @@ public:
     #endif
 
     ParseNodePtr getRootPtr() const noexcept;
+    ParseNodePtr getPtr(ParseNode pn) noexcept;
     static Op getOp(ParseNodePtr pn) noexcept;
     static const Typeset::Marker& getLeft(ParseNodePtr pn) noexcept;
     static const Typeset::Marker& getRight(ParseNodePtr pn) noexcept;
     static const Typeset::Selection& getSelection(ParseNodePtr pn) noexcept;
     static std::string_view strView(ParseNodePtr pn) noexcept;
     static size_t getFlag(ParseNodePtr pn) noexcept;
+    static void setFlag(ParseNodePtr pn, size_t val) noexcept;
     static void setValue(ParseNodePtr pn, const size_t* val) noexcept;
     static size_t numArgs(ParseNodePtr pn) noexcept;
     static ParseNodePtr arg(ParseNodePtr pn, size_t index) noexcept;

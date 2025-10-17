@@ -11,11 +11,10 @@ namespace Ast {
 
 class ReadVar : public Expr {
 private:
-    const size_t module_id;
-    const size_t symbol_id;
+    const Symbol* symbol;
 
 public:
-    ReadVar(size_t module_id, size_t symbol_id) noexcept;
+    ReadVar(const Symbol* symbol) noexcept;
     virtual const Value* evaluate(ProgramData& runtime_env) override;
     virtual const Value*& getLValue(ProgramData& runtime_env) override;
 };

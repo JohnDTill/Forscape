@@ -243,6 +243,10 @@ ParseNodePtr ParseTree::getRootPtr() const noexcept {
     return reinterpret_cast<ParseNodePtr>(root);
 }
 
+ParseNodePtr ParseTree::getPtr(ParseNode pn) noexcept {
+    return &data[pn];
+}
+
 Op ParseTree::getOp(ParseNodePtr pn) noexcept {
     assert(parseNodeExists(pn));
     return pn[OP_OFFSET];
@@ -271,6 +275,11 @@ std::string_view ParseTree::strView(ParseNodePtr pn) noexcept {
 size_t ParseTree::getFlag(ParseNodePtr pn) noexcept {
     assert(parseNodeExists(pn));
     return pn[FLAG_OFFSET];
+}
+
+void ParseTree::setFlag(ParseNodePtr pn, size_t val) noexcept {
+    assert(parseNodeExists(pn));
+    pn[FLAG_OFFSET] = val;
 }
 
 void ParseTree::setValue(ParseNode* pn, const size_t* val) noexcept {
