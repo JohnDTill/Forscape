@@ -9,6 +9,7 @@ namespace Forscape {
 
 enum ValueType {
     ValueType_Module,  // DO THIS: consolidate with values
+    ValueType_Algorithm,
 };
 
 class Module;
@@ -118,6 +119,7 @@ private:
     void resolveDefault(ParseNode pn) alloc_except;
     void resolveLambda(ParseNode pn) alloc_except;
     void resolveAlgorithm(ParseNode pn) alloc_except;
+    void resolveCall(ParseNode pn) alloc_except;
     void resolveClass(ParseNode pn) alloc_except;
     void resolveSubscript(ParseNode pn) alloc_except;
     void resolveBig(ParseNode pn) alloc_except;

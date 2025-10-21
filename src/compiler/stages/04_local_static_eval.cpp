@@ -1,6 +1,7 @@
 #include "04_local_static_eval.h"
 
 #include <expr_call.h>
+#include <expr_lambda.h>
 #include <expr_literal.h>
 #include <expr_read_var.h>
 #include <stmt_assign.h>
@@ -8,6 +9,7 @@
 #include <stmt_import.h>
 #include <stmt_no_op.h>
 #include <stmt_print.h>
+#include <stmt_return.h>
 #include <value_algorithm.h>
 #include <value_float.h>
 
@@ -52,31 +54,106 @@ std::vector<Ast::Expr*> parseChildExpressions(ParseNodePtr pn, ModuleSharedResou
     return children;
 }
 
+static Ast::Lambda* convertAlgorithmOrLambdaToExpr(ParseNodePtr pn, ModuleSharedResources* rsc) {
+    assert(Code::ParseTree::getOp(pn) == Code::OP_ALGORITHM
+           || Code::ParseTree::getOp(pn) == Code::OP_LAMBDA);
+
+    ParseNodePtr val_cap_list_pn = Code::ParseTree::arg(pn, 0);
+    ParseNodePtr ref_cap_list_pn = Code::ParseTree::arg(pn, 1);
+    ParseNodePtr param_list_pn = Code::ParseTree::arg(pn, 2);
+    ParseNodePtr body_pn = Code::ParseTree::arg(pn, 3);
+
+    // Get Symbols captured by value
+    std::vector<const Symbol*> val_caps;
+    if(val_cap_list_pn){
+        const size_t val_cap_nargs = Code::ParseTree::numArgs(val_cap_list_pn);
+        val_caps.resize(val_cap_nargs);
+        for(size_t i = val_cap_nargs; i-->0;){
+            ParseNodePtr child = Code::ParseTree::arg(val_cap_list_pn, i);
+            const size_t val_cap_var_id = Code::ParseTree::getFlag(child);
+            val_caps[i] = &rsc->symbol_table.symbols[val_cap_var_id];
+        }
+    }
+
+    // Get Symbols captured by reference
+    std::vector<const Symbol*> ref_caps;
+    const size_t ref_cap_nargs = Code::ParseTree::numArgs(ref_cap_list_pn);
+    ref_caps.resize(ref_cap_nargs);
+    for(size_t i = ref_cap_nargs; i-->0;){
+        ParseNodePtr child = Code::ParseTree::arg(ref_cap_list_pn, i);
+        const size_t ref_cap_var_id = Code::ParseTree::getFlag(child);
+        ref_caps[i] = &rsc->symbol_table.symbols[ref_cap_var_id];
+    }
+
+    // Get parameters
+    std::vector<Ast::Expr*> type_constraints;
+    std::vector<Ast::Expr*> default_args;
+    const size_t param_nargs = Code::ParseTree::numArgs(param_list_pn);
+    type_constraints.resize(param_nargs);
+    bool begun_default_args = false;
+    for(size_t i = 0; i < param_nargs; i++){
+        ParseNodePtr child = Code::ParseTree::arg(param_list_pn, i);
+
+        // Parse any default argument
+        if(Code::ParseTree::getOp(child) == Code::OP_EQUAL){
+            if(!begun_default_args){
+                begun_default_args = true;
+                default_args.reserve(param_nargs - i);
+            }
+            ParseNodePtr default_arg_pn = Code::ParseTree::arg(child, 1);
+            Ast::Expr* default_arg_expr = convertParseNodeToExpr(default_arg_pn, rsc);
+            default_args.push_back(default_arg_expr);
+
+            child = Code::ParseTree::arg(child, 0);
+        }else{
+            assert(!begun_default_args);  // DO THIS: user error message
+        }
+
+        // Parse any type constraint
+        if(Code::ParseTree::getOp(child) == Code::OP_IN){
+            ParseNodePtr type_pn = Code::ParseTree::arg(child, 1);
+            Ast::Expr* type_expr = convertParseNodeToExpr(type_pn, rsc);
+            type_constraints[i] = type_expr;
+        }else{
+            type_constraints[i] = nullptr;
+            // DO THIS: how to add Any type?
+            //    I think types constraints need to be expressions?
+            //    How do Types relate to Expressions and Values?
+        }
+    }
+
+    Ast::Stmt* body = convertParseNodeToStmt(body_pn, rsc);
+
+    const size_t last_scope_segment_index = Code::ParseTree::getFlag(pn);
+
+    return new Ast::Lambda(
+        rsc->module_id,
+        rsc->symbol_table,
+        last_scope_segment_index,
+        val_caps,
+        ref_caps,
+        type_constraints,
+        default_args,
+        body);
+}
+
 static Ast::Stmt* convertParseNodeToStmt(ParseNodePtr pn, ModuleSharedResources* rsc) {
     const Code::Op op = Code::ParseTree::getOp(pn);
-    Ast::Stmt* ast_node = nullptr;
     switch (op) {
-        case Code::OP_BLOCK: ast_node = new Ast::Block(parseChildStatements(pn, rsc)); break;
-        case Code::OP_PRINT: ast_node = new Ast::Print(parseChildExpressions(pn, rsc)); break;
-
         case Code::OP_ASSIGN:
             return new Ast::Assign(
                 convertParseNodeToExpr(Code::ParseTree::arg(pn, 0), rsc),
                 convertParseNodeToExpr(Code::ParseTree::arg(pn, 1), rsc));
 
-        case Code::OP_ALGORITHM: {
-            Ast::Stmt* body = convertParseNodeToStmt(Code::ParseTree::arg(pn, 1), rsc);
-
-            // DO THIS: get arguments workings
-            Ast::Value* value = new Ast::Algorithm(
-                debug_cast<Ast::Stmt*>(body), {}, {}, {});
-
-            Ast::Expr* alg_lit = new Ast::Literal(value);
-
+        case Code::OP_ALGORITHM:
             return new Ast::Assign(
-                convertParseNodeToExpr(Code::ParseTree::arg(pn, 0), rsc),
-                alg_lit);
-        }
+                convertParseNodeToExpr(Code::ParseTree::arg(pn, 4), rsc),
+                convertAlgorithmOrLambdaToExpr(pn, rsc));
+
+        case Code::OP_BLOCK: return new Ast::Block(parseChildStatements(pn, rsc)); break;
+
+        // DO THIS: this is terrible
+        case Code::OP_EXPR_STMT: return new Ast::Return(convertParseNodeToExpr(Code::ParseTree::arg(pn, 0), rsc));
 
         case Code::OP_FROM_IMPORT:
         case Code::OP_IMPORT: {
@@ -86,12 +163,14 @@ static Ast::Stmt* convertParseNodeToStmt(ParseNodePtr pn, ModuleSharedResources*
             return new Ast::Import(module_id);
         }
 
+        case Code::OP_PRINT: return new Ast::Print(parseChildExpressions(pn, rsc));
+
+        case Code::OP_RETURN: return new Ast::Return(convertParseNodeToExpr(Code::ParseTree::arg(pn, 0), rsc));
+
         default:
             std::cout << "Parse node of type " << op << " is not handled." << std::endl;
             assert(false);
     }
-
-    return ast_node;
 }
 
 static Ast::Expr* convertParseNodeToExpr(ParseNodePtr pn, ModuleSharedResources* rsc) {
@@ -105,8 +184,30 @@ static Ast::Expr* convertParseNodeToExpr(ParseNodePtr pn, ModuleSharedResources*
             return new Ast::ReadVar(&rsc->symbol_table.symbols[index]);
         }
 
-        case Code::OP_CALL:
-            // DO THIS
+        case Code::OP_LAMBDA: return convertAlgorithmOrLambdaToExpr(pn, rsc);
+
+        case Code::OP_CALL:{
+            Ast::Expr* l_value = convertParseNodeToExpr(Code::ParseTree::arg(pn, 0), rsc);
+
+            const size_t num_positional_args = Code::ParseTree::getFlag(pn);
+            std::vector<Ast::Expr*> positional_args;
+            positional_args.resize(num_positional_args);
+            for(size_t i = num_positional_args; i-->0;)
+                positional_args[i] = convertParseNodeToExpr(Code::ParseTree::arg(pn, i+1), rsc);
+
+            const size_t num_named_args = Code::ParseTree::numArgs(pn) - num_positional_args - 1;
+            std::vector<std::pair<ParseNodePtr, Ast::Expr*>> named_args;
+            named_args.resize(num_named_args);
+            for(size_t i = num_named_args; i-->0;){
+                ParseNodePtr named_arg_pn = Code::ParseTree::arg(pn, i + 1 + num_positional_args);
+                // DO THIS: passing parse nodes beyond this point seems naff
+                ParseNodePtr name_pn = Code::ParseTree::arg(named_arg_pn, 0);
+                Ast::Expr* arg_value = convertParseNodeToExpr(Code::ParseTree::arg(named_arg_pn, 1), rsc);
+                named_args[i] = std::make_pair(name_pn, arg_value);
+            }
+
+            return new Ast::Call(l_value, positional_args, named_args);
+        }
 
         case Code::OP_SCOPE_ACCESS:
             if(Code::ParseTree::getFlag(pn) != NONE) {
@@ -114,6 +215,7 @@ static Ast::Expr* convertParseNodeToExpr(ParseNodePtr pn, ModuleSharedResources*
                 const Symbol* symbol = reinterpret_cast<Symbol*>(Code::ParseTree::getFlag(pn));
                 return new Ast::ReadVar(symbol);
             }
+            assert(false);
             // DO THIS - classes / dynamic fields
 
         default:

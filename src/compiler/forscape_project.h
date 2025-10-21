@@ -51,11 +51,15 @@ struct ProgramData {
     std::vector<size_t> symbol_to_runtime_info_map;
     std::vector<SymbolRuntimeInfo> symbol_runtime_info;
 
+    std::vector<const Ast::Value*> stack;
+    const Ast::Value* ret_val;
+
     Ast::Stmt* ast_root = nullptr;
 
     SymbolRuntimeInfo& getSymbolInfo(size_t module_id, size_t symbol_id) noexcept {
         const size_t global_index = module_runtime_info[module_id].symbol_offset + symbol_id;
         const size_t unique_index = symbol_to_runtime_info_map[global_index];
+        assert(unique_index < symbol_runtime_info.size());
 
         return symbol_runtime_info[unique_index];
     }

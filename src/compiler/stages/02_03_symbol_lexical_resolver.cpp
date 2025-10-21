@@ -313,6 +313,7 @@ void SymbolLexicalResolver::resolveExpr(ParseNode pn) alloc_except {
         case OP_LIMIT: resolveLimit(pn); break;
         case OP_INTEGRAL: resolveIndefiniteIntegral(pn); break;
         case OP_DEFINITE_INTEGRAL: resolveDefiniteIntegral(pn); break;
+        case OP_CALL: resolveCall(pn); break;
 
         case OP_SUMMATION:
         case OP_PRODUCT:
@@ -837,10 +838,10 @@ void SymbolLexicalResolver::resolveAlgorithm(ParseNode pn) alloc_except {
     size_t index = lookup->second;
     Symbol& sym = (*symbols)[index];
     assert(sym.declaration_lexical_depth == lexical_depth);
+    sym.type = ValueType_Algorithm;
 
     size_t val_cap_size = parse_tree->valListSize(val_cap);
     if(val_cap != NONE){
-        parse_tree->setFlag(val_cap, scope_segments->size());
         for(size_t i = 0; i < val_cap_size; i++){
             ParseNode capture = parse_tree->arg(val_cap, i);
             resolveReference(capture);
@@ -888,6 +889,25 @@ void SymbolLexicalResolver::resolveAlgorithm(ParseNode pn) alloc_except {
     }
 
     decreaseClosureDepth(parse_tree->getRight(body));
+}
+
+void Forscape::SymbolLexicalResolver::resolveCall(ParseNode pn) alloc_except {
+    resolveExpr(parse_tree->arg(pn, 0));
+    bool encountered_named_arg = false;
+    size_t num_positional_args = 0;
+    for(size_t i = 1; i < parse_tree->getNumArgs(pn); i++){
+        ParseNode arg = parse_tree->arg(pn, i);
+        if(parse_tree->getOp(arg) == OP_EQUAL){
+            encountered_named_arg = true;
+            if(parse_tree->getNumArgs(arg) != 2) error(arg, AMBIGIOUS_DEFAULT_ARG);
+            else resolveExpr(parse_tree->rhs(arg));
+        }else{
+            if(encountered_named_arg) error(arg, POSITIONAL_ARG_AFTER_NAMED_ARGS);
+            else { resolveExpr(arg); num_positional_args++; }
+        }
+    }
+
+    parse_tree->setFlag(pn, num_positional_args);
 }
 
 void SymbolLexicalResolver::resolveClass(ParseNode pn) alloc_except {
@@ -1209,6 +1229,7 @@ void SymbolLexicalResolver::increaseClosureDepth(
 
 void SymbolLexicalResolver::decreaseClosureDepth(const Typeset::Marker& end) alloc_except {
     ParseNode fn = scope_segments->back().fn;
+    parse_tree->setFlag(fn, scope_segments->size()-1);
 
     decreaseLexicalDepth(end);
     closure_depth--;

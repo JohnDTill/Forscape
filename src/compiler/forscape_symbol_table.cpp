@@ -129,7 +129,7 @@ bool SymbolTable::isLocal(const SymbolExternalUsage* const usage) const noexcept
 
 size_t SymbolTable::getIndex(const Symbol* const sym) const noexcept {
     assert(isLocal(sym));
-    return (sym - symbols.data()) / sizeof(Symbol);
+    return sym - symbols.data();
 }
 
 void SymbolTable::reset() noexcept {
@@ -169,7 +169,6 @@ void SymbolTable::addScope(
 void SymbolTable::closeScope(const Typeset::Marker& stop) alloc_except {
     ScopeSegment& closed_scope = scope_segments.back();
     closed_scope.usage_end = symbol_usages.size();
-    closed_scope.is_end_of_scope = true;
 
     size_t prev_index = closed_scope.parent_lexical_segment_index;
     ScopeSegment& prev_scope = scope_segments[prev_index];
@@ -179,7 +178,6 @@ void SymbolTable::closeScope(const Typeset::Marker& stop) alloc_except {
 
 void SymbolTable::finalize() noexcept {
     ScopeSegment& scope = scope_segments.back();
-    scope.is_end_of_scope = true;
     scope.usage_end = symbol_usages.size();
 
     #ifndef NDEBUG

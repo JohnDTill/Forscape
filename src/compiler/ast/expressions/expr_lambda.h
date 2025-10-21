@@ -1,0 +1,40 @@
+#ifndef FORSCAPE_EXPR_LAMBDA_H
+#define FORSCAPE_EXPR_LAMBDA_H
+
+#include <ast_template.h>
+
+namespace Forscape {
+
+class Symbol;
+
+namespace Ast {
+
+class Lambda : public Expr {
+public:
+    const size_t module_id;
+    const Code::SymbolTable& sym_table;
+    const size_t last_scope_segment_index;
+    const std::vector<const Symbol*> val_caps;
+    const std::vector<const Symbol*> ref_caps;
+    std::vector<Ast::Expr*> type_constraints;
+    std::vector<Ast::Expr*> default_args;
+    Stmt* body;
+
+    Lambda(
+        const size_t module_id,
+        const Code::SymbolTable& sym_table,
+        const size_t last_scope_segment_index,
+        const std::vector<const Symbol*>& val_caps,
+        const std::vector<const Symbol*>& ref_caps,
+        const std::vector<Ast::Expr*>& type_constraints,
+        const std::vector<Ast::Expr*>& default_args,
+        Stmt* body);
+
+    virtual const Value* evaluate(ProgramData& runtime_env) override;
+};
+
+}
+
+}
+
+#endif  // #define FORSCAPE_EXPR_LAMBDA_H

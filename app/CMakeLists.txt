@@ -263,6 +263,8 @@ set(CODE_STAGES_FILES
 set(EXPR_FILES
     ${EXPR_DIR}/expr_call.cpp
     ${EXPR_DIR}/expr_call.h
+    ${EXPR_DIR}/expr_lambda.cpp
+    ${EXPR_DIR}/expr_lambda.h
     ${EXPR_DIR}/expr_literal.cpp
     ${EXPR_DIR}/expr_literal.h
     ${EXPR_DIR}/expr_read_field.cpp
@@ -282,6 +284,8 @@ set(STMT_FILES
     ${STMT_DIR}/stmt_no_op.h
     ${STMT_DIR}/stmt_print.cpp
     ${STMT_DIR}/stmt_print.h
+    ${STMT_DIR}/stmt_return.cpp
+    ${STMT_DIR}/stmt_return.h
 )
 
 set(TYPE_FILES

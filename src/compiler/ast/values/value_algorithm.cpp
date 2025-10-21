@@ -1,5 +1,6 @@
 #include "value_algorithm.h"
 
+#include "forscape_project.h"
 #include <type_algorithm.h>
 
 namespace Forscape {
@@ -7,11 +8,23 @@ namespace Forscape {
 namespace Ast {
 
 Algorithm::Algorithm(
-        Stmt* body,
-        const std::vector<Expr*>& parameters,
-        const std::vector<Expr*>& referenceCaptures,
-        const std::vector<Expr*>& valueCaptures)
-    : body(body), parameters(parameters), referenceCaptures(referenceCaptures), valueCaptures(valueCaptures) {}
+        const std::vector<const Value*> closure_values,
+        const size_t module_id,
+        const Code::SymbolTable& sym_table,
+        const size_t last_scope_segment_index,
+        const std::vector<Ast::Expr*>& type_constraints,
+        const std::vector<Ast::Expr*>& default_args,
+        Stmt* body)
+    : module_id(module_id),
+      sym_table(sym_table),
+      last_scope_segment_index(last_scope_segment_index),
+      type_constraints(type_constraints),
+      default_args(default_args),
+      body(body) {
+    closed_values.resize(closure_values.size());
+    for(size_t i = 0; i < closure_values.size(); i++)
+        closed_values[i] = std::make_shared<const Value*>(closure_values[i]);
+}
 
 Type* Algorithm::type() const noexcept {
     return ALGORITHM_TYPE;
@@ -19,15 +32,66 @@ Type* Algorithm::type() const noexcept {
 
 void Algorithm::toString(std::string& out) const noexcept {
     // DO THIS
+    out += "Alg";
 }
 
-Value* Algorithm::call(const std::vector<const Value*>& args) const {
-    // DO THIS: supplement args with default args
-    // DO THIS: parse keyword args
-    // DO THIS: create a new stack frame
-    // DO THIS: handle closures
-    // DO THIS: invoke the call
-    // DO THIS: remove the stack frame
+const Value* Algorithm::call(
+        ProgramData& runtime_env,
+        const std::vector<Expr*>& positional_args,
+        const std::vector<std::pair<ParseNodePtr,Expr*>>& named_args) const {
+    const size_t stack_offset = createStackFrame(runtime_env);
+
+    // DO THIS: activate closures
+    // DO THIS: verify the arguments, supplement args with default args, parse keyword args
+
+    body->execute(runtime_env);
+
+    removeStackFrame(runtime_env, stack_offset);
+
+    return runtime_env.ret_val;
+}
+
+size_t Algorithm::createStackFrame(ProgramData& runtime_env) const {
+    const size_t stack_offset = runtime_env.stack.size();
+    const size_t sym_map_offset = runtime_env.module_runtime_info[module_id].symbol_offset;
+    for(size_t i = last_scope_segment_index; i != NONE;){
+
+        const size_t sym_end = sym_table.scope_segments[i+1].first_sym_index;
+        const size_t sym_begin = sym_table.scope_segments[i].first_sym_index;
+        const auto& scope_segment = sym_table.scope_segments[i];
+        for(size_t sym_index = sym_end; sym_index-->sym_begin;){
+            const size_t symbol_slot = runtime_env.symbol_to_runtime_info_map[sym_map_offset + sym_index];
+            const Value* val = runtime_env.symbol_runtime_info[symbol_slot].value;
+            runtime_env.stack.push_back(val);
+
+            #ifndef NDEBUG
+            runtime_env.symbol_runtime_info[symbol_slot].value = nullptr;
+            #endif
+        }
+
+        i = scope_segment.prev_lexical_segment_index;
+    }
+
+    return stack_offset;
+}
+
+void Algorithm::removeStackFrame(ProgramData& runtime_env, size_t stack_offset) const noexcept {
+    const size_t sym_map_offset = runtime_env.module_runtime_info[module_id].symbol_offset;
+    size_t moving_offset = 0;
+    for(size_t i = last_scope_segment_index; i != NONE;){
+
+        const size_t sym_end = sym_table.scope_segments[i+1].first_sym_index;
+        const size_t sym_begin = sym_table.scope_segments[i].first_sym_index;
+        const auto& scope_segment = sym_table.scope_segments[i];
+
+        for(size_t sym_index = sym_end; sym_index-->sym_begin;){
+            const size_t symbol_slot = runtime_env.symbol_to_runtime_info_map[sym_map_offset + sym_index];
+            runtime_env.symbol_runtime_info[symbol_slot].value = runtime_env.stack[stack_offset + moving_offset++];
+        }
+
+        i = scope_segment.prev_lexical_segment_index;
+    }
+    runtime_env.stack.resize(stack_offset);
 }
 
 }

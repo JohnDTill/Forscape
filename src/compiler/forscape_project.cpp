@@ -115,6 +115,10 @@ void Project::reparse(const std::vector<Module*>& edited_modules) {
     // Repeat module reference resolution
     for(Module* affected_module : dependent_modules) affected_module->runExternalReferenceResolution();
 
+    // Run local stages (DO THIS: this is naff. It should be fully independent and run in the local
+    // stage as before, but I've violated that by using inter-module links here)
+    for(Module* edited_module : dependent_modules) edited_module->compileLocal();
+
     // Start threads for each altered module, to run in parallel with the GUI thread
     std::vector<RefCountedModuleSharedResources> resources;
     resources.reserve(all_modules.size());
@@ -381,8 +385,8 @@ void Project::mapModuleDataToProgramData() {
     for(Module* aliased_module : all_modules){
         const size_t aliased_module_offset = module_runtime_info[aliased_module->module_id].symbol_offset;
         for(size_t aliased_symbol_index = aliased_module->symbols().size(); aliased_symbol_index-->0;){
-            const Symbol* aliased_symbol = aliased_module->getSymbol(aliased_symbol_index);
-            if(aliased_symbol == nullptr) continue;
+            const Symbol* aliased_symbol = &aliased_module->symbols()[aliased_symbol_index];
+            if(aliased_symbol->type == 0) continue;  // References to modules aren't included
             const size_t aliased_global_index = aliased_module_offset + aliased_symbol_index;
 
             const Symbol* original_symbol = aliased_symbol->getOriginalSymbol();

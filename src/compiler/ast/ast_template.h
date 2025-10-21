@@ -37,8 +37,12 @@ public:
     /**
      * Some values can be called
      */
-    virtual Value* call(const std::vector<const Value*>& args) const {
+    virtual const Value* call(
+            ProgramData& runtime_env,
+            const std::vector<Expr*>& positional_args,
+            const std::vector<std::pair<ParseNodePtr,Expr*>>& named_args) const {
         // DO THIS: default is not callable
+        assert(false);
     }
 };
 
@@ -97,37 +101,6 @@ public:
         static const Value* not_supported = nullptr;
         return not_supported;
     }
-};
-
-class EnumType {
-
-};
-
-class EnumValue {
-
-};
-
-class ClassType {
-
-};
-
-class ClassValue {
-
-};
-
-class DictionaryType {
-
-};
-
-class DictionaryValue {
-
-};
-
-class SymbolInstance {
-public:
-    SymbolInstance* last_instance = nullptr;
-    Type* type_constraint;
-    Type* type_observed_lca;
 };
 
 }

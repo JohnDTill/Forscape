@@ -637,8 +637,8 @@ void Module::runCompilerLocalStages() {
 
     // Spawning a thread for each source file edit generally creates a reasonable number of threads.
     // It can be excessive, but it's nice to avoid synchronisation issues.
-    std::thread local_compile_thread(LocalStaticEvaluator::compile, shared_resources);
-    local_compile_thread.detach();
+    // std::thread local_compile_thread(LocalStaticEvaluator::compile, shared_resources);
+    // local_compile_thread.detach();
 }
 
 void Module::runExternalReferenceResolution() {
@@ -817,11 +817,10 @@ Module* Module::getModule(size_t module_id) const noexcept {
 }
 
 void Module::compileLocal() {
-    // local_static_evaluator.eval();
-    // DO THIS
-    //   Convert the parse tree / symbol table to an AST
-    //   Simplify locally
-    //   Figure out how to report values in the IDE
+    // Spawning a thread for each source file edit generally creates a reasonable number of threads.
+    // It can be excessive, but it's nice to avoid synchronisation issues.
+     std::thread local_compile_thread(LocalStaticEvaluator::compile, shared_resources);
+     local_compile_thread.detach();
 }
 
 }

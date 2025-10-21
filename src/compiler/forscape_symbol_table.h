@@ -27,11 +27,9 @@ struct ScopeSegment {
     SymbolIndex first_sym_index  DEBUG_INIT_UNITIALISED(SymbolIndex);
     ScopeSegmentIndex parent_lexical_segment_index  DEBUG_INIT_UNITIALISED(ScopeSegmentIndex);
     ScopeSegmentIndex prev_lexical_segment_index  DEBUG_INIT_UNITIALISED(ScopeSegmentIndex);
-    bool is_end_of_scope = false;
     Typeset::Marker start_of_selection;
     ParseNode fn  DEBUG_INIT_UNITIALISED(ParseNode);
     size_t usage_begin  DEBUG_INIT_UNITIALISED(size_t);
-    ScopeSegmentIndex prev_namespace_segment  DEBUG_INIT_UNITIALISED(ScopeSegmentIndex);
     size_t usage_end = NONE;
 
     #ifdef FORSCAPE_USE_SCOPE_NAME
