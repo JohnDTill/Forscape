@@ -899,8 +899,21 @@ void Forscape::SymbolLexicalResolver::resolveCall(ParseNode pn) alloc_except {
         ParseNode arg = parse_tree->arg(pn, i);
         if(parse_tree->getOp(arg) == OP_EQUAL){
             encountered_named_arg = true;
-            if(parse_tree->getNumArgs(arg) != 2) error(arg, AMBIGIOUS_DEFAULT_ARG);
-            else resolveExpr(parse_tree->rhs(arg));
+            if(parse_tree->getNumArgs(arg) != 2){
+                error(arg, AMBIGIOUS_DEFAULT_ARG);
+                resolveDefault(arg);
+                continue;
+            }
+
+            ParseNode lhs = parse_tree->lhs(arg);
+            if(parse_tree->getOp(lhs) != OP_IDENTIFIER){
+                error(lhs, NON_LVALUE);
+                resolveDefault(arg);
+                continue;
+            }
+
+            code_model.liftSource(lhs);
+            resolveExpr(parse_tree->rhs(arg));
         }else{
             if(encountered_named_arg) error(arg, POSITIONAL_ARG_AFTER_NAMED_ARGS);
             else { resolveExpr(arg); num_positional_args++; }

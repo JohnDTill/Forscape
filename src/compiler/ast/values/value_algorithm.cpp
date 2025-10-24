@@ -37,12 +37,24 @@ void Algorithm::toString(std::string& out) const noexcept {
 
 const Value* Algorithm::call(
         ProgramData& runtime_env,
-        const std::vector<Expr*>& positional_args,
-        const std::vector<std::pair<ParseNodePtr,Expr*>>& named_args) const {
+        const std::vector<const Value*>& positional_args,
+        const std::vector<std::pair<size_t, const Value*>>& named_args) const {
     const size_t stack_offset = createStackFrame(runtime_env);
 
     // DO THIS: activate closures
+
     // DO THIS: verify the arguments, supplement args with default args, parse keyword args
+
+    // There are n non-default parameters, m default parameters,
+    // p positional parameters, and k named_args.
+
+    // For the p positional parameters, set values
+    // For the k named_args, set values and colour nodes as 1
+    // For the n non-default parameters, confirm values are set, colour as 0
+    // For the m default parameters, do default if value unset, colour as 0
+    // For the k named_args, confirm all 0
+
+    // Except you want to verify signature before any evaluation...
 
     body->execute(runtime_env);
 

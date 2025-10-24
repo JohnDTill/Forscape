@@ -39,8 +39,8 @@ public:
 
     virtual const Value* call(
         ProgramData& runtime_env,
-        const std::vector<Expr*>& positional_args,
-        const std::vector<std::pair<ParseNodePtr,Expr*>>& named_args) const override;
+        const std::vector<const Value*>& positional_args,
+        const std::vector<std::pair<size_t, const Value*>>& named_args) const override;
 
 private:
     size_t createStackFrame(ProgramData& runtime_env) const;

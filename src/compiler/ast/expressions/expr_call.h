@@ -11,12 +11,12 @@ class Call : public Expr {
 public:
     Expr* l_value;
     const std::vector<Expr*> positional_args;
-    const std::vector<std::pair<ParseNodePtr,Expr*>> named_args;
+    const std::vector<std::pair<std::string_view,Expr*>> named_args;
 
     Call(
         Expr* l_value,
         const std::vector<Expr*>& positional_args,
-        const std::vector<std::pair<ParseNodePtr,Expr*>>& named_args);
+        const std::vector<std::pair<std::string_view,Expr*>>& named_args);
     virtual const Value* evaluate(ProgramData& runtime_env) override;
 };
 

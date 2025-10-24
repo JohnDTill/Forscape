@@ -18,10 +18,6 @@ namespace Code {
 }
 
 struct Symbol {
-    // This is used for symbol resolution. It generally points to the document source string,
-    // but for scripted identifiers it points to an allocated string in an std::list<std::string>.
-    std::string_view str_view;
-
     // The contexts act as a single-linked list. The list will be traversed to find appropriate
     // info based on the scope's active context.
     //CodeItemIndex last_invocation_context_info;
@@ -54,6 +50,7 @@ public:
     size_t parse_node = NONE;
     size_t type = NONE;
     size_t module_id  DEBUG_INIT_NONE;
+    size_t lifted_source_index DEBUG_INIT_NONE;
     ParseNode comment = NONE;
     bool is_const;
     bool is_used = false;

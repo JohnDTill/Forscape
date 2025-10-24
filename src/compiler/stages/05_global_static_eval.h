@@ -11,10 +11,10 @@ struct ProgramData;
 namespace GlobalStaticEvaluator {
 
 void compile(
-        const volatile size_t* parse_counter,
-        std::shared_ptr<ProgramData> program_data,
-        ModuleSharedResources* entry_point_resources,
-        std::vector<RefCountedModuleSharedResources>&& resources);
+    const volatile size_t* parse_counter,
+    std::shared_ptr<ProgramData> program_data,
+    ModuleSharedResources* entry_point_resources,
+    std::vector<RefCountedModuleSharedResources>&& resources);
 
 }
 

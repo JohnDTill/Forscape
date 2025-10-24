@@ -330,6 +330,8 @@ set(COMPILER_FILES
     ${COMPILER_DIR}/forscape_module.h
     ${COMPILER_DIR}/forscape_parse_tree.cpp
     ${COMPILER_DIR}/forscape_parse_tree.h
+    ${COMPILER_DIR}/forscape_program_data.cpp
+    ${COMPILER_DIR}/forscape_program_data.h
     ${COMPILER_DIR}/forscape_project.cpp
     ${COMPILER_DIR}/forscape_project.h
     ${COMPILER_DIR}/forscape_token.h

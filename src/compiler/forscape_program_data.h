@@ -1,0 +1,46 @@
+#ifndef FORSCAPE_PROGRAM_DATA_H
+#define FORSCAPE_PROGRAM_DATA_H
+
+#include "ast_template.h"
+#include "forscape_common.h"
+#include <readerwriterqueue/readerwriterqueue.h>
+
+namespace Forscape {
+
+// Since the threads are designed to be safe with no synchronisation, the module resources
+// must be read-only. The program must do some bookkeeping for which modules it has used.
+struct ModuleRuntimeInfo {
+    ModuleSharedResources* rsc;
+    bool is_init = false;
+    size_t symbol_offset;
+};
+
+struct SymbolRuntimeInfo {
+    const Ast::Value* value;
+};
+
+struct IdentifierRuntimeInfo {
+    uint8_t colour = 0;
+};
+
+struct ProgramData {
+    moodycamel::ReaderWriterQueue<Message> msg_queue;
+
+    std::vector<ModuleRuntimeInfo> module_runtime_info;
+    std::vector<size_t> symbol_to_runtime_info_map;
+    std::vector<SymbolRuntimeInfo> symbol_runtime_info;
+    SymbolRuntimeInfo& getSymbolInfo(size_t module_id, size_t symbol_id) noexcept;
+
+    std::vector<const Ast::Value*> stack;
+    const Ast::Value* ret_val;
+
+    Ast::Stmt* ast_root = nullptr;
+
+    FORSCAPE_UNORDERED_MAP<std::string_view, size_t> memoised_identifiers;
+    std::vector<IdentifierRuntimeInfo> identifier_info;
+    size_t memoiseIdentifier(std::string_view str);
+};
+
+}
+
+#endif  // #define FORSCAPE_PROGRAM_DATA_H

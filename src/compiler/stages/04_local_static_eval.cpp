@@ -196,14 +196,14 @@ static Ast::Expr* convertParseNodeToExpr(ParseNodePtr pn, ModuleSharedResources*
                 positional_args[i] = convertParseNodeToExpr(Code::ParseTree::arg(pn, i+1), rsc);
 
             const size_t num_named_args = Code::ParseTree::numArgs(pn) - num_positional_args - 1;
-            std::vector<std::pair<ParseNodePtr, Ast::Expr*>> named_args;
+            std::vector<std::pair<std::string_view, Ast::Expr*>> named_args;
             named_args.resize(num_named_args);
             for(size_t i = num_named_args; i-->0;){
                 ParseNodePtr named_arg_pn = Code::ParseTree::arg(pn, i + 1 + num_positional_args);
-                // DO THIS: passing parse nodes beyond this point seems naff
                 ParseNodePtr name_pn = Code::ParseTree::arg(named_arg_pn, 0);
+                const std::string_view name = rsc->getSource(name_pn);
                 Ast::Expr* arg_value = convertParseNodeToExpr(Code::ParseTree::arg(named_arg_pn, 1), rsc);
-                named_args[i] = std::make_pair(name_pn, arg_value);
+                named_args[i] = std::make_pair(name, arg_value);
             }
 
             return new Ast::Call(l_value, positional_args, named_args);

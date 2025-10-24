@@ -77,7 +77,7 @@ using namespace Forscape;
 static QTimer* external_change_timer;
 static QTimer* thread_message_polling_timer;
 
-static constexpr int CHANGE_CHECK_PERIOD_MS = 500;
+static constexpr int PROGRAM_CHANGE_CHECK_PERIOD_MS = 0;
 
 static constexpr int FILE_BROWSER_WIDTH = 200;
 static bool program_control_of_hsplitter = false;
@@ -96,7 +96,7 @@ MainWindow::MainWindow(QWidget* parent)
 
     external_change_timer = new QTimer(this);
     connect(external_change_timer, &QTimer::timeout, this, &MainWindow::checkForChanges);
-    external_change_timer->start(CHANGE_CHECK_PERIOD_MS);
+    external_change_timer->start(PROGRAM_CHANGE_CHECK_PERIOD_MS);
 
     thread_message_polling_timer = new QTimer(this);
     connect(external_change_timer, &QTimer::timeout, this, &MainWindow::pollForWorkerThreadMessages);

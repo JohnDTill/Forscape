@@ -3,66 +3,19 @@
 
 #include "forscape_common.h"
 #include "forscape_module.h"
+#include "forscape_program_data.h"
 #include <chrono>
 #include <filesystem>
 #include <thread>
 #include <readerwriterqueue/readerwriterqueue.h>
 #include <QAction>
 
-#include "05_global_static_eval.h"
-
-#include "ast_template.h"
-
 namespace Forscape {
-
-namespace Ast {
-    class Value;
-}
 
 enum ImportResult {
     Success,
     FileNotFound,
     FileCorrupted,
-};
-
-struct SymbolInstance {
-    const Ast::Value* value;
-    Ast::Type* lowest_type;
-    Ast::Type* highest_type;
-    size_t last_instance_id = NONE;
-};
-
-// Since the threads are designed to be safe with no synchronisation, the module resources
-// must be read-only. The program must do some bookkeeping for which modules it has used.
-struct ModuleRuntimeInfo {
-    ModuleSharedResources* rsc;
-    bool is_init = false;
-    size_t symbol_offset;
-};
-
-struct SymbolRuntimeInfo {
-    const Ast::Value* value;
-};
-
-struct ProgramData {
-    moodycamel::ReaderWriterQueue<Message> msg_queue;
-
-    std::vector<ModuleRuntimeInfo> module_runtime_info;
-    std::vector<size_t> symbol_to_runtime_info_map;
-    std::vector<SymbolRuntimeInfo> symbol_runtime_info;
-
-    std::vector<const Ast::Value*> stack;
-    const Ast::Value* ret_val;
-
-    Ast::Stmt* ast_root = nullptr;
-
-    SymbolRuntimeInfo& getSymbolInfo(size_t module_id, size_t symbol_id) noexcept {
-        const size_t global_index = module_runtime_info[module_id].symbol_offset + symbol_id;
-        const size_t unique_index = symbol_to_runtime_info_map[global_index];
-        assert(unique_index < symbol_runtime_info.size());
-
-        return symbol_runtime_info[unique_index];
-    }
 };
 
 class Project : public QObject {
@@ -98,6 +51,7 @@ private:
     std::shared_ptr<ProgramData> program_data;
 
 public:
+    Project();
     void clear() noexcept;
     bool hasTimePassedSinceParse(double t) const noexcept;
     const std::vector<Module*>& openProject(Typeset::Model& entry_file);

@@ -5,6 +5,7 @@
 #include "typeset_model.h"
 #include <fstream>
 
+#include "05_global_static_eval.h"
 #include "06_interpreter.h"
 
 #ifndef NDEBUG
@@ -12,6 +13,9 @@
 #endif
 
 namespace Forscape {
+
+Project::Project()
+    : program_data(new ProgramData) {}
 
 void Project::clear() noexcept {
     // No need for cleanup - we can dump everything and start over
