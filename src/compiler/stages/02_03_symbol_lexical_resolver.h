@@ -117,8 +117,7 @@ private:
     void resolveBlock(ParseNode pn) alloc_except;
     void resolveLexicalScope(ParseNode pn) alloc_except;
     void resolveDefault(ParseNode pn) alloc_except;
-    void resolveLambda(ParseNode pn) alloc_except;
-    void resolveAlgorithm(ParseNode pn) alloc_except;
+    template<bool is_lambda> void resolveAlgorithm(ParseNode pn) alloc_except;
     void resolveCall(ParseNode pn) alloc_except;
     void resolveClass(ParseNode pn) alloc_except;
     void resolveSubscript(ParseNode pn) alloc_except;

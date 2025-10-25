@@ -280,7 +280,7 @@ size_t SymbolLexicalResolver::symbolIndexFromSelection(const Typeset::Selection&
 
 void SymbolLexicalResolver::resolveStmt(ParseNode pn) alloc_except {
     switch (parse_tree->getOp(pn)) {
-        case OP_ALGORITHM: resolveAlgorithm(pn); break;
+        case OP_ALGORITHM: resolveAlgorithm<false>(pn); break;
         case OP_ASSIGN: resolveAssignment(pn); break;
         case OP_BLOCK: resolveBlock(pn); break;
         case OP_CLASS: resolveClass(pn); break;
@@ -308,7 +308,7 @@ void SymbolLexicalResolver::resolveStmt(ParseNode pn) alloc_except {
 void SymbolLexicalResolver::resolveExpr(ParseNode pn) alloc_except {
     switch (parse_tree->getOp(pn)) {
         case OP_IDENTIFIER: resolveReference<true>(pn); break;
-        case OP_LAMBDA: resolveLambda(pn); break;
+        case OP_LAMBDA: resolveAlgorithm<true>(pn); break;
         case OP_SUBSCRIPT_ACCESS: resolveSubscript(pn); break;
         case OP_LIMIT: resolveLimit(pn); break;
         case OP_INTEGRAL: resolveIndefiniteIntegral(pn); break;
@@ -813,32 +813,34 @@ void SymbolLexicalResolver::resolveDefault(ParseNode pn) alloc_except {
         resolveExpr(parse_tree->arg(pn, i));
 }
 
-void SymbolLexicalResolver::resolveLambda(ParseNode pn) alloc_except {
-    increaseClosureDepth(SCOPE_NAME("-lambda-")  parse_tree->getLeft(pn), pn);
-
-    ParseNode params = parse_tree->paramList(pn);
-    for(size_t i = 0; i < parse_tree->getNumArgs(params); i++)
-        defineLocalScope( parse_tree->arg(params, i) );
-
-    ParseNode rhs = parse_tree->arg<3>(pn);
-    resolveExpr(rhs);
-
-    decreaseClosureDepth(parse_tree->getRight(pn));
-}
-
+template<bool is_lambda>
 void SymbolLexicalResolver::resolveAlgorithm(ParseNode pn) alloc_except {
-    ParseNode name = parse_tree->algName(pn);
+    #ifndef NDEBUG
+    std::string closure_name;
+    #endif
+
+    if(is_lambda){
+        #ifndef NDEBUG
+        closure_name = "-lambda-";
+        #endif
+    }else{
+        ParseNode name = parse_tree->algName(pn);
+        const Typeset::Selection sel = parse_tree->getSelection(name);
+        auto lookup = lexical_map->find(sel);
+        assert(lookup != lexical_map->end());
+        size_t index = lookup->second;
+        Symbol& sym = (*symbols)[index];
+        assert(sym.declaration_lexical_depth == lexical_depth);
+        sym.type = ValueType_Algorithm;
+
+        #ifndef NDEBUG
+        closure_name = sel.str();
+        #endif
+    }
+
     ParseNode val_cap = parse_tree->valCapList(pn);
     ParseNode params = parse_tree->paramList(pn);
     ParseNode body = parse_tree->body(pn);
-
-    const Typeset::Selection sel = parse_tree->getSelection(name);
-    auto lookup = lexical_map->find(sel);
-    assert(lookup != lexical_map->end());
-    size_t index = lookup->second;
-    Symbol& sym = (*symbols)[index];
-    assert(sym.declaration_lexical_depth == lexical_depth);
-    sym.type = ValueType_Algorithm;
 
     size_t val_cap_size = parse_tree->valListSize(val_cap);
     if(val_cap != NONE){
@@ -848,7 +850,7 @@ void SymbolLexicalResolver::resolveAlgorithm(ParseNode pn) alloc_except {
         }
     }
 
-    increaseClosureDepth(SCOPE_NAME(sel.str())  parse_tree->getLeft(body), pn);
+    increaseClosureDepth(SCOPE_NAME(closure_name)  parse_tree->getLeft(body), pn);
 
     for(size_t i = 0; i < val_cap_size; i++){
         ParseNode capture = parse_tree->arg(val_cap, i);
@@ -860,8 +862,11 @@ void SymbolLexicalResolver::resolveAlgorithm(ParseNode pn) alloc_except {
 
     bool expect_default = false;
     cutoff = symbols->size();
+    parse_tree->setFlag(params, code_model.getNumLiftedPhrases());
     for(size_t i = 0; i < parse_tree->getNumArgs(params); i++){
         ParseNode param = parse_tree->arg(params, i);
+
+        // Handle default arguments
         if(parse_tree->getOp(param) == OP_EQUAL){
             resolveExpr(parse_tree->rhs(param));
             param = parse_tree->lhs(param);
@@ -870,12 +875,23 @@ void SymbolLexicalResolver::resolveAlgorithm(ParseNode pn) alloc_except {
             error(param, EXPECT_DEFAULT_ARG);
         }
 
+        // Handle type specifications
+        if(parse_tree->getOp(param) == OP_IN){
+            resolveExpr(parse_tree->rhs(param));
+            param = parse_tree->lhs(param);
+        }
+
+        code_model.liftParameter(param);
         bool success = defineLocalScope( param, false );
         if(!success) error(param, REDEFINE_PARAMETER);
     }
     cutoff = std::numeric_limits<size_t>::max();
 
-    resolveStmt(body);
+    if(is_lambda){
+        resolveExpr(body);
+    }else{
+        resolveStmt(body);
+    }
 
     for(size_t i = 0; i < parse_tree->getNumArgs(params); i++){
         ParseNode param = parse_tree->arg(params, i);

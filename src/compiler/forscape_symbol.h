@@ -50,7 +50,6 @@ public:
     size_t parse_node = NONE;
     size_t type = NONE;
     size_t module_id  DEBUG_INIT_NONE;
-    size_t lifted_source_index DEBUG_INIT_NONE;
     ParseNode comment = NONE;
     bool is_const;
     bool is_used = false;

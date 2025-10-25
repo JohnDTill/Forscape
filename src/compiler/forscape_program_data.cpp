@@ -10,9 +10,9 @@ SymbolRuntimeInfo& ProgramData::getSymbolInfo(size_t module_id, size_t symbol_id
     return symbol_runtime_info[unique_index];
 }
 
-size_t ProgramData::memoiseIdentifier(std::string_view str) {
-    const auto [it, success] = memoised_identifiers.insert({str, identifier_info.size()});
-    if(success) identifier_info.push_back(IdentifierRuntimeInfo());
+size_t ProgramData::memoiseParameterOrArgumentId(std::string_view str) {
+    const auto [it, success] = memoised_identifiers.insert({str, parameter_info.size()});
+    if(success) parameter_info.push_back(ParameterInfo());
 
     return it->second;
 }

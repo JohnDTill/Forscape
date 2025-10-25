@@ -86,6 +86,7 @@ static Ast::Lambda* convertAlgorithmOrLambdaToExpr(ParseNodePtr pn, ModuleShared
     }
 
     // Get parameters
+    const size_t parameter_source_offset = Code::ParseTree::getFlag(param_list_pn);
     std::vector<Ast::Expr*> type_constraints;
     std::vector<Ast::Expr*> default_args;
     const size_t param_nargs = Code::ParseTree::numArgs(param_list_pn);
@@ -132,6 +133,7 @@ static Ast::Lambda* convertAlgorithmOrLambdaToExpr(ParseNodePtr pn, ModuleShared
         last_scope_segment_index,
         val_caps,
         ref_caps,
+        parameter_source_offset,
         type_constraints,
         default_args,
         body);

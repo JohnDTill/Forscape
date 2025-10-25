@@ -39,8 +39,8 @@ public:
      */
     virtual const Value* call(
             ProgramData& runtime_env,
-            const std::vector<const Value*>& positional_args,
-            const std::vector<std::pair<size_t, const Value*>>& named_args) const {
+            const std::vector<Expr*>& positional_args,
+            const std::vector<std::pair<size_t, Expr*>>& named_args) const {
         // DO THIS: default is not callable
         assert(false);
     }

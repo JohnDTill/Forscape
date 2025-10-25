@@ -1,7 +1,8 @@
 #include "expr_read_var.h"
 
-#include "forscape_project.h"
+#include "forscape_program_data.h"
 #include "forscape_symbol.h"
+#include "forscape_thread_shared_resources.h"
 
 namespace Forscape {
 

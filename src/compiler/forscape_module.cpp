@@ -725,11 +725,20 @@ void Module::updateSubIdToken(
 }
 
 void Module::liftSource(ParseNode pn) {
-    shared_resources->liftSource(pn);
+    shared_resources->liftSourceAndLinkPn(pn);
 }
 
 void Module::liftSourcePhrase(ParseNode pn) {
-    shared_resources->liftSourcePhrase(pn);
+    shared_resources->liftSourcePhraseAndLinkPn(pn);
+}
+
+size_t Module::getNumLiftedPhrases() const noexcept {
+    return shared_resources->lifted_source_str_view.size();
+}
+
+void Module::liftParameter(ParseNode pn) {
+    if(parseTree().getSelection(pn).isTextSelection()) shared_resources->liftSource(pn);
+    else shared_resources->liftSourcePhrase(pn);
 }
 
 void Module::error(const Typeset::Selection& sel, Code::ErrorCode code) {

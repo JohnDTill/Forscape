@@ -67,9 +67,10 @@ public:
     /// Main thread
 
     // Lift source text to reference-counted memory
+    void liftSourceAndLinkPn(ParseNode pn);
+    void liftSourcePhraseAndLinkPn(ParseNode pn);
     void liftSource(ParseNode pn);
     void liftSourcePhrase(ParseNode pn);
-
 
     Ast::Stmt* ast_root;
 };

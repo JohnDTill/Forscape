@@ -24,20 +24,28 @@ std::string_view ModuleSharedResources::getSource(ParseNodePtr pn) noexcept {
     return std::string_view(str, sze);
 }
 
-void ModuleSharedResources::liftSource(ParseNode pn) {
+void ModuleSharedResources::liftSourceAndLinkPn(ParseNode pn) {
     parse_tree.setFlag(pn, lifted_source_str_view.size());
+    lifted_source_nodes.push_back(pn);
+    liftSource(pn);
+}
+
+void ModuleSharedResources::liftSourcePhraseAndLinkPn(ParseNode pn) {
+    parse_tree.setFlag(pn, lifted_source_str_view.size());
+    lifted_source_nodes.push_back(pn);
+    liftSourcePhrase(pn);
+}
+
+void ModuleSharedResources::liftSource(ParseNode pn) {
     std::string_view src = parse_tree.strView(pn);
     lifted_source_str_view.push_back(StringViewWrapper(lifted_source.size(), src.size()));
     lifted_source += src;
-    lifted_source_nodes.push_back(pn);
 }
 
 void ModuleSharedResources::liftSourcePhrase(ParseNode pn) {
-    parse_tree.setFlag(pn, lifted_source_str_view.size());
     const std::string src = parse_tree.str(pn);
     lifted_source_str_view.push_back(StringViewWrapper(lifted_source.size(), src.size()));
     lifted_source += src;
-    lifted_source_nodes.push_back(pn);
 }
 
 }

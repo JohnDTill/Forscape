@@ -19,8 +19,8 @@ struct SymbolRuntimeInfo {
     const Ast::Value* value;
 };
 
-struct IdentifierRuntimeInfo {
-    uint8_t colour = 0;
+struct ParameterInfo {
+    Ast::Expr* expr DEBUG_INIT_NULLPTR;
 };
 
 struct ProgramData {
@@ -37,8 +37,8 @@ struct ProgramData {
     Ast::Stmt* ast_root = nullptr;
 
     FORSCAPE_UNORDERED_MAP<std::string_view, size_t> memoised_identifiers;
-    std::vector<IdentifierRuntimeInfo> identifier_info;
-    size_t memoiseIdentifier(std::string_view str);
+    std::vector<ParameterInfo> parameter_info;
+    size_t memoiseParameterOrArgumentId(std::string_view str);
 };
 
 }

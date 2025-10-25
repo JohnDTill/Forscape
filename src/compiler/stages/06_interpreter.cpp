@@ -1,7 +1,7 @@
 #include "06_interpreter.h"
 
 #include "forscape_message.h"
-#include "forscape_project.h"
+#include "forscape_program_data.h"
 
 namespace Forscape {
 

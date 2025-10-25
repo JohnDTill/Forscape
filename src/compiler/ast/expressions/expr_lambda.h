@@ -16,6 +16,7 @@ public:
     const size_t last_scope_segment_index;
     const std::vector<const Symbol*> val_caps;
     const std::vector<const Symbol*> ref_caps;
+    const size_t parameter_source_offset;
     std::vector<Ast::Expr*> type_constraints;
     std::vector<Ast::Expr*> default_args;
     Stmt* body;
@@ -26,6 +27,7 @@ public:
         const size_t last_scope_segment_index,
         const std::vector<const Symbol*>& val_caps,
         const std::vector<const Symbol*>& ref_caps,
+        size_t parameter_source_offset,
         const std::vector<Ast::Expr*>& type_constraints,
         const std::vector<Ast::Expr*>& default_args,
         Stmt* body);

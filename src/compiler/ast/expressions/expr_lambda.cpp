@@ -1,5 +1,7 @@
 #include "expr_lambda.h"
 
+#include "forscape_program_data.h"
+#include "forscape_thread_shared_resources.h"
 #include "value_algorithm.h"
 
 namespace Forscape {
@@ -12,6 +14,7 @@ Lambda::Lambda(
         const size_t last_scope_segment_index,
         const std::vector<const Symbol*>& val_caps,
         const std::vector<const Symbol*>& ref_caps,
+        size_t parameter_source_offset,
         const std::vector<Ast::Expr*>& type_constraints,
         const std::vector<Ast::Expr*>& default_args,
         Stmt* body)
@@ -20,19 +23,38 @@ Lambda::Lambda(
       last_scope_segment_index(last_scope_segment_index),
       val_caps(val_caps),
       ref_caps(ref_caps),
+      parameter_source_offset(parameter_source_offset),
       type_constraints(type_constraints),
       default_args(default_args),
       body(body) {}
 
 const Value* Lambda::evaluate(ProgramData& runtime_env) {
-    // DO THIS: create closure (need to manage symbol slot lifetimes)
+    // Record value captures
+    const auto& symbol_table = runtime_env.module_runtime_info[module_id].rsc->symbol_table;
     std::vector<const Value*> closed_values;
+    for(size_t i = 0; i < ref_caps.size(); i++){
+        const Symbol* captured_sym = ref_caps[i];
+        const size_t sym_id = symbol_table.getIndex(captured_sym);
+        SymbolRuntimeInfo& info = runtime_env.getSymbolInfo(captured_sym->module_id, sym_id);
+        closed_values.push_back(info.value);
+    }
+
+    // Reference captures...
+    // DO THIS
+    // You could have a list of all referenced variables from an outer scope
+
+    // Take parameter names
+    std::vector<std::string_view> parameter_names;
+    const auto& strings = runtime_env.module_runtime_info[module_id].rsc->lifted_source_str_view;
+    for(size_t i = 0; i < type_constraints.size(); i++)
+        parameter_names.push_back(strings[i + parameter_source_offset].toStrView());
 
     return new Algorithm(
         closed_values,
         module_id,
         sym_table,
         last_scope_segment_index,
+        parameter_names,
         type_constraints,
         default_args,
         body);
