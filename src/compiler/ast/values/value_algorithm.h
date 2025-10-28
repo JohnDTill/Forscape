@@ -15,7 +15,7 @@ namespace Ast {
 
 class Algorithm : public Value {
 public:
-    std::vector<std::shared_ptr<const Value*>> closed_values;
+    std::vector<size_t> closed_values;
 
     const size_t module_id;
     const Code::SymbolTable& sym_table;
@@ -27,7 +27,7 @@ public:
     Stmt* body;
 
     Algorithm(
-        const std::vector<const Value*> closure_values,
+        const std::vector<size_t>& closed_values,
         const size_t module_id,
         const Code::SymbolTable& sym_table,
         const size_t last_scope_segment_index,
@@ -45,7 +45,6 @@ public:
         const std::vector<std::pair<size_t, Expr*>>& named_args) const override;
 
 private:
-    void activateClosure(ProgramData& runtime_env, size_t first_sym_offset) const noexcept;
     void resolveCallArgs(
         ProgramData& runtime_env,
         const std::vector<Expr*>& positional_args,

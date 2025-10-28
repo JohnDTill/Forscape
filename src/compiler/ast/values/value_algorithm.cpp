@@ -9,7 +9,7 @@ namespace Forscape {
 namespace Ast {
 
 Algorithm::Algorithm(
-        const std::vector<const Value*> closure_values,
+        const std::vector<size_t>& closed_values,
         const size_t module_id,
         const Code::SymbolTable& sym_table,
         const size_t last_scope_segment_index,
@@ -17,17 +17,14 @@ Algorithm::Algorithm(
         const std::vector<Ast::Expr*>& type_constraints,
         const std::vector<Ast::Expr*>& default_args,
         Stmt* body)
-    : module_id(module_id),
+    : closed_values(closed_values),
+      module_id(module_id),
       sym_table(sym_table),
       last_scope_segment_index(last_scope_segment_index),
       parameter_names(parameter_names),
       type_constraints(type_constraints),
       default_args(default_args),
-      body(body) {
-    closed_values.resize(closure_values.size());
-    for(size_t i = 0; i < closure_values.size(); i++)
-        closed_values[i] = std::make_shared<const Value*>(closure_values[i]);
-}
+      body(body) {}
 
 Type* Algorithm::type() const noexcept {
     return ALGORITHM_TYPE;
@@ -43,22 +40,11 @@ const Value* Algorithm::call(
         const std::vector<Expr*>& positional_args,
         const std::vector<std::pair<size_t, Expr*>>& named_args) const {
     const auto [stack_offset, first_sym_offset] = createStackFrame(runtime_env);
-    activateClosure(runtime_env, first_sym_offset);
     resolveCallArgs(runtime_env, positional_args, named_args, first_sym_offset);
     body->execute(runtime_env);
     removeStackFrame(runtime_env, stack_offset);
 
     return runtime_env.ret_val;
-}
-
-void Algorithm::activateClosure(ProgramData& runtime_env, size_t first_sym_offset) const noexcept {
-    // Set value captures
-    const size_t value_cap_offset = runtime_env.module_runtime_info[module_id].symbol_offset + first_sym_offset;
-    for(size_t i = 0; i < closed_values.size(); i++)
-        runtime_env.symbol_runtime_info[value_cap_offset + i].value = *closed_values[i].get();
-
-    // Set reference captures
-    // DO THIS
 }
 
 void Algorithm::resolveCallArgs(
@@ -131,7 +117,18 @@ void Algorithm::resolveCallArgs(
         + first_sym_offset + closed_values.size();
     for(size_t i = 0; i < num_parameters; i++){
         const Value* val = parameter_expressions[i]->evaluate(runtime_env);
-        runtime_env.symbol_runtime_info[parameter_offset + i].value = val;
+        runtime_env.symbol_runtime_info[parameter_offset + i].data.value = val;
+
+        std::string out;
+        val->toString(out);
+        std::cout << "Created value " << out << " in slot " << parameter_offset + i << std::endl;
+
+        std::cout << "Reading slot " << parameter_offset + i << ", module " << module_id << std::endl;
+        std::cout << "(offset " << runtime_env.module_runtime_info[module_id].symbol_offset << ")" << std::endl;
+        std::cout << "Unique id: " << runtime_env.symbol_to_runtime_info_map[parameter_offset + i] << std::endl;
+        std::string out2;
+        runtime_env.getSymbolInfo(module_id, parameter_offset + i).data.value->toString(out2);
+        std::cout << "... " << out << std::endl;
     }
 }
 
@@ -140,21 +137,15 @@ std::pair<size_t, size_t> Algorithm::createStackFrame(ProgramData& runtime_env) 
     // by mapping each symbol to a persistent slot, and the outer lexical scopes are backed
     // up in the stack.
     const size_t stack_offset = runtime_env.stack.size();
-    const size_t sym_map_offset = runtime_env.module_runtime_info[module_id].symbol_offset;
     size_t sym_begin DEBUG_INIT_NONE;
     for(size_t i = last_scope_segment_index; i != NONE;){
-
         const size_t sym_end = sym_table.scope_segments[i+1].first_sym_index;
         sym_begin = sym_table.scope_segments[i].first_sym_index;
         const auto& scope_segment = sym_table.scope_segments[i];
         for(size_t sym_index = sym_end; sym_index-->sym_begin;){
-            const size_t symbol_slot = runtime_env.symbol_to_runtime_info_map[sym_map_offset + sym_index];
-            const Value* val = runtime_env.symbol_runtime_info[symbol_slot].value;
+            if(sym_table.symbols[sym_index].is_closure_nested) continue;
+            const Value* val = runtime_env.getValue(module_id, sym_index);
             runtime_env.stack.push_back(val);
-
-            #ifndef NDEBUG
-            runtime_env.symbol_runtime_info[symbol_slot].value = nullptr;
-            #endif
         }
 
         i = scope_segment.prev_lexical_segment_index;
@@ -174,8 +165,9 @@ void Algorithm::removeStackFrame(ProgramData& runtime_env, size_t stack_offset) 
         const auto& scope_segment = sym_table.scope_segments[i];
 
         for(size_t sym_index = sym_end; sym_index-->sym_begin;){
+            if(sym_table.symbols[sym_index].is_closure_nested) continue;
             const size_t symbol_slot = runtime_env.symbol_to_runtime_info_map[sym_map_offset + sym_index];
-            runtime_env.symbol_runtime_info[symbol_slot].value = runtime_env.stack[stack_offset + moving_offset++];
+            runtime_env.symbol_runtime_info[symbol_slot].data.value = runtime_env.stack[stack_offset + moving_offset++];
         }
 
         i = scope_segment.prev_lexical_segment_index;

@@ -73,6 +73,10 @@ void SymbolTable::addSymbol(size_t pn, size_t lexical_depth, size_t closure_dept
     symbols.back().comment = comment;
     symbols.back().last_local_usage = symbol_usages.size();
 
+    #ifndef NDEBUG
+    symbols.back().identifier = parse_tree.str(pn);
+    #endif
+
     symbol_usages.push_back(SymbolLocalUsage(NONE, symbols.size()-1, parse_tree.getSelection(pn), pn));
 }
 
@@ -91,12 +95,12 @@ const Typeset::Selection& SymbolTable::getSel(size_t sym_index) const noexcept {
 void SymbolTable::getLocalUsages(
         const Symbol* symbol, std::vector<Typeset::Selection>& occurences) const {
     getLocalUsagesWithoutAlias(symbol, occurences);
-    for(const Symbol* s = symbol; s->prev_from_import;){
+    for(const Symbol* s = symbol; s->prev_from_import != nullptr;){
         s = s->prev_from_import;
         assert(s != symbol);
         getLocalUsagesWithoutAlias(s, occurences);
     }
-    for(const Symbol* s = symbol; s->next_from_import;){
+    for(const Symbol* s = symbol; s->next_from_import != nullptr;){
         s = s->next_from_import;
         assert(s != symbol);
         getLocalUsagesWithoutAlias(s, occurences);

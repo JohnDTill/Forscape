@@ -815,6 +815,17 @@ void SymbolLexicalResolver::resolveDefault(ParseNode pn) alloc_except {
 
 template<bool is_lambda>
 void SymbolLexicalResolver::resolveAlgorithm(ParseNode pn) alloc_except {
+    ParseNode val_cap = parse_tree->valCapList(pn);
+    ParseNode params = parse_tree->paramList(pn);
+    ParseNode body = parse_tree->body(pn);
+
+    size_t val_cap_size = parse_tree->valListSize(val_cap);
+    for(size_t i = 0; i < val_cap_size; i++){
+        ParseNode capture = parse_tree->arg(val_cap, i);
+        resolveReference(capture);
+        std::cout << "Resolved capture variable: " << parse_tree->getFlag(capture) << std::endl;
+    }
+
     #ifndef NDEBUG
     std::string closure_name;
     #endif
@@ -836,18 +847,6 @@ void SymbolLexicalResolver::resolveAlgorithm(ParseNode pn) alloc_except {
         #ifndef NDEBUG
         closure_name = sel.str();
         #endif
-    }
-
-    ParseNode val_cap = parse_tree->valCapList(pn);
-    ParseNode params = parse_tree->paramList(pn);
-    ParseNode body = parse_tree->body(pn);
-
-    size_t val_cap_size = parse_tree->valListSize(val_cap);
-    if(val_cap != NONE){
-        for(size_t i = 0; i < val_cap_size; i++){
-            ParseNode capture = parse_tree->arg(val_cap, i);
-            resolveReference(capture);
-        }
     }
 
     increaseClosureDepth(SCOPE_NAME(closure_name)  parse_tree->getLeft(body), pn);
@@ -927,6 +926,9 @@ void Forscape::SymbolLexicalResolver::resolveCall(ParseNode pn) alloc_except {
                 resolveDefault(arg);
                 continue;
             }
+
+            // DO THIS: keyword args must be linked in the whole-program stage in general
+            parse_tree->setOp(lhs, OP_IMAGINARY);
 
             code_model.liftSource(lhs);
             resolveExpr(parse_tree->rhs(arg));

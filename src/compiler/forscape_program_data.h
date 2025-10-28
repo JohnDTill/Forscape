@@ -16,7 +16,22 @@ struct ModuleRuntimeInfo {
 };
 
 struct SymbolRuntimeInfo {
+    union {
+        const Ast::Value* value;
+        size_t upvalue_index;
+    } data;
+
+    #ifndef NDEBUG
+    bool is_upvalue;
+    #endif
+
+    SymbolRuntimeInfo() noexcept { data.upvalue_index = NONE; }
+};
+
+struct UpvalueInfo {
     const Ast::Value* value;
+    size_t reference_count = 1;
+    size_t unique_symbol_index;
 };
 
 struct ParameterInfo {
@@ -29,10 +44,18 @@ struct ProgramData {
     std::vector<ModuleRuntimeInfo> module_runtime_info;
     std::vector<size_t> symbol_to_runtime_info_map;
     std::vector<SymbolRuntimeInfo> symbol_runtime_info;
+    size_t getSymbolUniqueIndex(size_t module_id, size_t symbol_id) const noexcept;
     SymbolRuntimeInfo& getSymbolInfo(size_t module_id, size_t symbol_id) noexcept;
+
+    const Ast::Value* getValue(size_t module_id, size_t symbol_id) const noexcept;
+    size_t getHeapIndex(size_t module_id, size_t symbol_id) const noexcept;
+    size_t createUpvalue(size_t module_id, size_t symbol_id, const Ast::Value* value);
 
     std::vector<const Ast::Value*> stack;
     const Ast::Value* ret_val;
+
+    std::vector<UpvalueInfo> upvalues;
+    std::vector<size_t> available_upvalue_indices;
 
     Ast::Stmt* ast_root = nullptr;
 

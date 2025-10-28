@@ -58,6 +58,10 @@ public:
     bool is_ewise_index = false;
     bool is_captured_by_value = false;
 
+    #ifndef NDEBUG
+    std::string identifier;
+    #endif
+
     Symbol() noexcept;
     Symbol(
         size_t module_id,

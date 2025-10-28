@@ -388,7 +388,9 @@ void Project::mapModuleDataToProgramData() {
     size_t num_unique_symbols = 0;
     for(Module* aliased_module : all_modules){
         const size_t aliased_module_offset = module_runtime_info[aliased_module->module_id].symbol_offset;
-        for(size_t aliased_symbol_index = aliased_module->symbols().size(); aliased_symbol_index-->0;){
+        for(size_t aliased_symbol_index = 0;
+            aliased_symbol_index < aliased_module->symbols().size();
+            aliased_symbol_index++){
             const Symbol* aliased_symbol = &aliased_module->symbols()[aliased_symbol_index];
             if(aliased_symbol->type == 0) continue;  // References to modules aren't included
             const size_t aliased_global_index = aliased_module_offset + aliased_symbol_index;
@@ -408,6 +410,18 @@ void Project::mapModuleDataToProgramData() {
         }
     }
     program_data->symbol_runtime_info.resize(num_unique_symbols);
+
+    // Add additonal information for debugging
+    #ifndef NDEBUG
+    for(Module* aliased_module : all_modules){
+        for(size_t aliased_symbol_index = aliased_module->symbols().size(); aliased_symbol_index-->0;){
+            const Symbol& aliased_symbol = aliased_module->symbols()[aliased_symbol_index];
+            const size_t unique_index = program_data->getSymbolUniqueIndex(
+                aliased_module->module_id, aliased_symbol_index);
+            program_data->symbol_runtime_info[unique_index].is_upvalue = aliased_symbol.is_closure_nested;
+        }
+    }
+    #endif
 }
 
 }
