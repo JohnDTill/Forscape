@@ -15,11 +15,11 @@ Call::Call(
 const Value* Call::evaluate(ProgramData& runtime_env) {
     // DO THIS: do this once per program!
     // How do you map from Module + AST node to a unique program entry?
-    std::vector<std::pair<size_t, Expr*>> named_arg_ids;
+    std::vector<std::pair<KeywordId, Expr*>> named_arg_ids;
     named_arg_ids.reserve(named_args.size());
     for(const auto &[name, expr] : named_args){
-        const size_t id_index = runtime_env.memoiseParameterOrArgumentId(name);
-        named_arg_ids.push_back({id_index, expr});
+        const KeywordId keyword_id = runtime_env.workspace.memoiseKeyword(name);
+        named_arg_ids.push_back({keyword_id, expr});
     }
 
     const Value* called_value = l_value->evaluate(runtime_env);

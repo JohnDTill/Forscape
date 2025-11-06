@@ -77,12 +77,15 @@ static Ast::Lambda* convertAlgorithmOrLambdaToExpr(ParseNodePtr pn, ModuleShared
 
     // Get Symbols captured by reference
     std::vector<const Symbol*> ref_caps;
+    std::vector<const Symbol*> ref_creations;
     const size_t ref_cap_nargs = Code::ParseTree::numArgs(ref_cap_list_pn);
-    ref_caps.resize(ref_cap_nargs);
     for(size_t i = ref_cap_nargs; i-->0;){
         ParseNodePtr child = Code::ParseTree::arg(ref_cap_list_pn, i);
         const size_t ref_cap_var_id = Code::ParseTree::getFlag(child);
-        ref_caps[i] = &rsc->symbol_table.symbols[ref_cap_var_id];
+        const bool is_declared = Code::ParseTree::getOp(child) != Code::OP_READ_UPVALUE;
+        const Symbol* sym = &rsc->symbol_table.symbols[ref_cap_var_id];
+        if(is_declared) ref_creations.push_back(sym);
+        else ref_caps.push_back(sym);
     }
 
     // Get parameters
@@ -125,13 +128,14 @@ static Ast::Lambda* convertAlgorithmOrLambdaToExpr(ParseNodePtr pn, ModuleShared
 
     Ast::Stmt* body = convertParseNodeToStmt(body_pn, rsc);
 
-    const size_t last_scope_segment_index = Code::ParseTree::getFlag(pn);
+    std::vector<const Symbol*> scope_vars;
+    rsc->symbol_table.getScopeSymbols(pn, scope_vars);
 
     return new Ast::Lambda(
         rsc->module_id,
-        rsc->symbol_table,
-        last_scope_segment_index,
+        scope_vars,
         val_caps,
+        ref_creations,
         ref_caps,
         parameter_source_offset,
         type_constraints,

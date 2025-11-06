@@ -15,7 +15,7 @@
 namespace Forscape {
 
 Project::Project()
-    : program_data(new ProgramData) {}
+    : program_data(new ProgramData({}, {}, 0)) {}
 
 void Project::clear() noexcept {
     // No need for cleanup - we can dump everything and start over
@@ -126,11 +126,18 @@ void Project::reparse(const std::vector<Module*>& edited_modules) {
     // Start threads for each altered module, to run in parallel with the GUI thread
     std::vector<RefCountedModuleSharedResources> resources;
     resources.reserve(all_modules.size());
-    for(Module* module : all_modules) resources.push_back(module->shared_resources);
+    size_t max_module_id = 0;
+    for(Module* module : all_modules){
+        resources.push_back(module->shared_resources);
+        max_module_id = std::max(max_module_id, module->module_id);
+    }
+
+    std::vector<const ModuleSharedResources*> rsc_map;
+    for(const Module* module : modules_list)
+        rsc_map.push_back(module ? module->shared_resources.get() : nullptr);
 
     // Start a thread for the whole program, to run in parallel with the GUI thread
-    program_data = std::make_shared<ProgramData>();
-    mapModuleDataToProgramData();
+    program_data = std::make_shared<ProgramData>(resources, rsc_map, max_module_id);
 
     std::thread global_compile_thread(GlobalStaticEvaluator::compile,
         &parse_counter, program_data, project_entry_point->shared_resources.get(), resources);
@@ -354,74 +361,6 @@ std::pair<ImportResult, Module*> Project::getImport(
 
         return std::make_pair(Success, module);
     }
-}
-
-void Project::mapModuleDataToProgramData() {
-    // The asynchronous thread scheduling philosophy means multiple interpreter instances may simultaneously
-    // access the same ModuleRuntimeInfo. Therefore, ModuleRuntimeInfo must be read-only. We need a way to map
-    // Module + Symbol => SymbolRuntimeInfo.
-    //
-    // One obvious way is a dictionary, which would work, but have a large constant cost.
-    // Instead, we can use two layers of indexing to map ModuleIndex + SymbolIndex => GlobalIndex which does not
-    // follow Symbol aliases, then a second map GlobalIndex => UniqueIndex which does account for aliasing.
-    //
-    // The first layer is necessary because the inter-module linking of aliased symbols is allowed to change
-    // asynchronously within the lifetime of a ModuleRuntimeInfo, so the UniqueIndex cannot be written
-    // on the Symbol. However, the ModuleIndex will never change in the Module lifetime, and
-    // the ModuleRuntimeInfo is finished populating the symbol table, so
-    // ModuleIndex + SymbolIndex => GlobalIndex is possible.
-
-    // Create a mapping from module symbol indices to a global index
-    std::vector<ModuleRuntimeInfo>& module_runtime_info = program_data->module_runtime_info;
-    module_runtime_info.resize(modules_list.size());
-    size_t num_program_symbols = 0;
-    for(Module* module : all_modules){
-        ModuleRuntimeInfo& info = module_runtime_info[module->module_id];
-        info.rsc = module->shared_resources.get();
-        info.symbol_offset = num_program_symbols;
-        num_program_symbols += module->symbols().size();
-    }
-    std::vector<size_t> map_from_original_symbols_to_runtime_info_slots;
-    map_from_original_symbols_to_runtime_info_slots.resize(num_program_symbols, NONE);
-        // Create a mapping from symbol global index to a single slot shared for all aliases
-    program_data->symbol_to_runtime_info_map.resize(num_program_symbols);
-    size_t num_unique_symbols = 0;
-    for(Module* aliased_module : all_modules){
-        const size_t aliased_module_offset = module_runtime_info[aliased_module->module_id].symbol_offset;
-        for(size_t aliased_symbol_index = 0;
-            aliased_symbol_index < aliased_module->symbols().size();
-            aliased_symbol_index++){
-            const Symbol* aliased_symbol = &aliased_module->symbols()[aliased_symbol_index];
-            if(aliased_symbol->type == 0) continue;  // References to modules aren't included
-            const size_t aliased_global_index = aliased_module_offset + aliased_symbol_index;
-
-            const Symbol* original_symbol = aliased_symbol->getOriginalSymbol();
-            const size_t original_module_index = original_symbol->module_id;
-            const size_t original_module_offset = module_runtime_info[original_module_index].symbol_offset;
-            const size_t original_symbol_index = getModule(original_module_index)->symTable().getIndex(original_symbol);
-            const size_t original_global_index = original_module_offset + original_symbol_index;
-
-            if(map_from_original_symbols_to_runtime_info_slots[original_global_index] == NONE)
-                map_from_original_symbols_to_runtime_info_slots[original_global_index] =
-                    num_unique_symbols++;
-
-            program_data->symbol_to_runtime_info_map[aliased_global_index]
-                = map_from_original_symbols_to_runtime_info_slots[original_global_index];
-        }
-    }
-    program_data->symbol_runtime_info.resize(num_unique_symbols);
-
-    // Add additonal information for debugging
-    #ifndef NDEBUG
-    for(Module* aliased_module : all_modules){
-        for(size_t aliased_symbol_index = aliased_module->symbols().size(); aliased_symbol_index-->0;){
-            const Symbol& aliased_symbol = aliased_module->symbols()[aliased_symbol_index];
-            const size_t unique_index = program_data->getSymbolUniqueIndex(
-                aliased_module->module_id, aliased_symbol_index);
-            program_data->symbol_runtime_info[unique_index].is_upvalue = aliased_symbol.is_closure_nested;
-        }
-    }
-    #endif
 }
 
 }

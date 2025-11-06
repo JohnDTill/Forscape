@@ -136,6 +136,25 @@ size_t SymbolTable::getIndex(const Symbol* const sym) const noexcept {
     return sym - symbols.data();
 }
 
+void SymbolTable::getScopeSymbols(ParseNodePtr closure_pn, std::vector<const Symbol*>& scope_vars) const {
+    assert(ParseTree::getOp(closure_pn) == OP_LAMBDA || ParseTree::getOp(closure_pn) == OP_ALGORITHM);
+    size_t scope_segment_index = parse_tree.getFlag(closure_pn);
+
+    do {
+        const ScopeSegment& segment = scope_segments[scope_segment_index];
+        assert(parse_tree.getPtr(segment.fn) == closure_pn);
+
+        const size_t start = segment.first_sym_index;
+        assert(scope_segment_index+1 < scope_segments.size());
+        const size_t end = scope_segments[scope_segment_index+1].first_sym_index;
+        for(size_t i = end; i-->start;) scope_vars.push_back(&symbols[i]);
+
+        scope_segment_index = segment.prev_lexical_segment_index;
+    } while (scope_segment_index != NONE);
+
+    std::reverse(scope_vars.begin(), scope_vars.end());
+}
+
 void SymbolTable::reset() noexcept {
     #ifndef NDEBUG
     for(Symbol& sym : symbols) all_symbols.erase(&sym);

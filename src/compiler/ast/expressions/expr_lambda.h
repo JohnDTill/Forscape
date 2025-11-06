@@ -12,9 +12,9 @@ namespace Ast {
 class Lambda : public Expr {
 public:
     const size_t module_id;
-    const Code::SymbolTable& sym_table;
-    const size_t last_scope_segment_index;
+    const std::vector<const Symbol*> scope_vars;
     const std::vector<const Symbol*> val_caps;
+    const std::vector<const Symbol*> ref_creations;
     const std::vector<const Symbol*> ref_caps;
     const size_t parameter_source_offset;
     std::vector<Ast::Expr*> type_constraints;
@@ -23,9 +23,9 @@ public:
 
     Lambda(
         const size_t module_id,
-        const Code::SymbolTable& sym_table,
-        const size_t last_scope_segment_index,
+        const std::vector<const Symbol*>& scope_vars,
         const std::vector<const Symbol*>& val_caps,
+        const std::vector<const Symbol*> ref_creations,
         const std::vector<const Symbol*>& ref_caps,
         size_t parameter_source_offset,
         const std::vector<Ast::Expr*>& type_constraints,

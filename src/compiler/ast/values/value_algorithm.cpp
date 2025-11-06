@@ -9,18 +9,18 @@ namespace Forscape {
 namespace Ast {
 
 Algorithm::Algorithm(
-        const std::vector<size_t>& closed_values,
+        const std::vector<std::pair<const Symbol*, UpvalueIndex>>& closure,
+        size_t num_val_cap,
         const size_t module_id,
-        const Code::SymbolTable& sym_table,
-        const size_t last_scope_segment_index,
+        const std::vector<const Symbol*>& scope_vars,
         const std::vector<std::string_view>& parameter_names,
         const std::vector<Ast::Expr*>& type_constraints,
         const std::vector<Ast::Expr*>& default_args,
         Stmt* body)
-    : closed_values(closed_values),
+    : closure(closure),
+      num_val_cap(num_val_cap),
       module_id(module_id),
-      sym_table(sym_table),
-      last_scope_segment_index(last_scope_segment_index),
+      scope_vars(scope_vars),
       parameter_names(parameter_names),
       type_constraints(type_constraints),
       default_args(default_args),
@@ -39,10 +39,10 @@ const Value* Algorithm::call(
         ProgramData& runtime_env,
         const std::vector<Expr*>& positional_args,
         const std::vector<std::pair<size_t, Expr*>>& named_args) const {
-    const auto [stack_offset, first_sym_offset] = createStackFrame(runtime_env);
-    resolveCallArgs(runtime_env, positional_args, named_args, first_sym_offset);
+    runtime_env.workspace.backupScopeValues(scope_vars);
+    resolveCallArgs(runtime_env, positional_args, named_args);
     body->execute(runtime_env);
-    removeStackFrame(runtime_env, stack_offset);
+    runtime_env.workspace.restoreScopeValues(scope_vars);
 
     return runtime_env.ret_val;
 }
@@ -50,12 +50,13 @@ const Value* Algorithm::call(
 void Algorithm::resolveCallArgs(
         ProgramData& runtime_env,
         const std::vector<Expr*>& positional_args,
-        const std::vector<std::pair<size_t, Expr*>>& named_args,
-        size_t first_sym_offset) const {
+        const std::vector<std::pair<KeywordId, Expr*>>& named_args) const {
+    // DO THIS: are parameters as upvalues handled correctly?
+
     // DO THIS: minimise how often memoisation is done
-    std::vector<size_t> parameter_ids;
+    std::vector<KeywordId> parameter_ids;
     for(const std::string_view& parameter_name : parameter_names)
-        parameter_ids.push_back(runtime_env.memoiseParameterOrArgumentId(parameter_name));
+        parameter_ids.push_back(runtime_env.workspace.memoiseKeyword(parameter_name));
 
     const size_t num_positional_args = positional_args.size();
     const size_t num_parameters = parameter_ids.size();
@@ -66,113 +67,48 @@ void Algorithm::resolveCallArgs(
 
     // Set positional arguments
     for(size_t i = 0; i < num_positional_args; i++)
-        runtime_env.parameter_info[parameter_ids[i]].expr = positional_args[i];
+        runtime_env.workspace.setParameter(parameter_ids[i], positional_args[i]);
 
     // Parameters not set by positional arguments are uninitialised
     for(size_t i = num_positional_args; i < num_parameters; i++)
-        runtime_env.parameter_info[parameter_ids[i]].expr = nullptr;
+        runtime_env.workspace.clearParameter(parameter_ids[i]);
 
     // Set parameters from keyword arguments
-    for(const auto& [id, expr] : named_args){
-        Expr*& dest = runtime_env.parameter_info[id].expr;
-        if(dest != nullptr){
+    for(const auto& [id, expr] : named_args)
+        if(!runtime_env.workspace.initialiseParameter(id, expr)){
             // DO THIS: ERROR: overwritting parameter which is already set
         }
-        dest = expr;
-
         // Note: `id` may not be in `parameter_ids` if a keyword argument is supplied
         // for a non-existant parameter. This is checked later in O(n) time.
-    }
 
     // Set parameters from default arguments
     const size_t num_default_args = default_args.size();
     const size_t num_non_default_args = num_parameters - num_default_args;
     for(size_t i = 0; i < num_default_args; i++){
-        Expr*& dest = runtime_env.parameter_info[parameter_ids[num_non_default_args + i]].expr;
-        if(dest == nullptr) dest = default_args[i];
+        const KeywordId parameter_id = parameter_ids[num_non_default_args + i];
+        runtime_env.workspace.initialiseParameter(parameter_id, default_args[i]);
     }
 
     // Ensure every parameter has been set
     std::vector<Expr*> parameter_expressions;
     parameter_expressions.resize(num_parameters);
-    size_t unset_index = NONE;  // An error for bad keyword args is more helpful than an error
+    KeywordId unset_index = NONE;  // An error for bad keyword args is more helpful than an error
                                 // for unset parameters, so hold off on reporting.
-    for(size_t i = num_parameters; i-->0;){
-        Expr*& expr = runtime_env.parameter_info[parameter_ids[i]].expr;
-        if(expr == nullptr) unset_index = i;
-        parameter_expressions[i] = expr;
-        expr = nullptr;
-    }
+    for(size_t i = num_parameters; i-->0;)
+        if(!runtime_env.workspace.removeParameter(parameter_ids[i], parameter_expressions[i]))
+            unset_index = i;
 
     // Ensure every keyword arg corresponded to a parameter
-    for(const auto& [id, expr] : named_args){
-        Expr*& dest = runtime_env.parameter_info[id].expr;
-        if(dest != nullptr){
+    for(const auto& [id, expr] : named_args)
+        if(runtime_env.workspace.hasValue(id)){
             // DO THIS: ERROR: named argument does not exist in function signature
         }
-    }
 
     // Evaluate arguments and set parameters
-    const size_t parameter_offset = runtime_env.module_runtime_info[module_id].symbol_offset
-        + first_sym_offset + closed_values.size();
     for(size_t i = 0; i < num_parameters; i++){
         const Value* val = parameter_expressions[i]->evaluate(runtime_env);
-        runtime_env.symbol_runtime_info[parameter_offset + i].data.value = val;
-
-        std::string out;
-        val->toString(out);
-        std::cout << "Created value " << out << " in slot " << parameter_offset + i << std::endl;
-
-        std::cout << "Reading slot " << parameter_offset + i << ", module " << module_id << std::endl;
-        std::cout << "(offset " << runtime_env.module_runtime_info[module_id].symbol_offset << ")" << std::endl;
-        std::cout << "Unique id: " << runtime_env.symbol_to_runtime_info_map[parameter_offset + i] << std::endl;
-        std::string out2;
-        runtime_env.getSymbolInfo(module_id, parameter_offset + i).data.value->toString(out2);
-        std::cout << "... " << out << std::endl;
+        runtime_env.workspace.setValue(*scope_vars[i + num_val_cap], val);
     }
-}
-
-std::pair<size_t, size_t> Algorithm::createStackFrame(ProgramData& runtime_env) const {
-    // While the typical pattern would be to map each symbol to a stack slot, this differs
-    // by mapping each symbol to a persistent slot, and the outer lexical scopes are backed
-    // up in the stack.
-    const size_t stack_offset = runtime_env.stack.size();
-    size_t sym_begin DEBUG_INIT_NONE;
-    for(size_t i = last_scope_segment_index; i != NONE;){
-        const size_t sym_end = sym_table.scope_segments[i+1].first_sym_index;
-        sym_begin = sym_table.scope_segments[i].first_sym_index;
-        const auto& scope_segment = sym_table.scope_segments[i];
-        for(size_t sym_index = sym_end; sym_index-->sym_begin;){
-            if(sym_table.symbols[sym_index].is_closure_nested) continue;
-            const Value* val = runtime_env.getValue(module_id, sym_index);
-            runtime_env.stack.push_back(val);
-        }
-
-        i = scope_segment.prev_lexical_segment_index;
-    }
-
-    return {stack_offset, sym_begin};
-}
-
-void Algorithm::removeStackFrame(ProgramData& runtime_env, size_t stack_offset) const noexcept {
-    // Restore the values from the outer lexical scope
-    const size_t sym_map_offset = runtime_env.module_runtime_info[module_id].symbol_offset;
-    size_t moving_offset = 0;
-    for(size_t i = last_scope_segment_index; i != NONE;){
-
-        const size_t sym_end = sym_table.scope_segments[i+1].first_sym_index;
-        const size_t sym_begin = sym_table.scope_segments[i].first_sym_index;
-        const auto& scope_segment = sym_table.scope_segments[i];
-
-        for(size_t sym_index = sym_end; sym_index-->sym_begin;){
-            if(sym_table.symbols[sym_index].is_closure_nested) continue;
-            const size_t symbol_slot = runtime_env.symbol_to_runtime_info_map[sym_map_offset + sym_index];
-            runtime_env.symbol_runtime_info[symbol_slot].data.value = runtime_env.stack[stack_offset + moving_offset++];
-        }
-
-        i = scope_segment.prev_lexical_segment_index;
-    }
-    runtime_env.stack.resize(stack_offset);
 }
 
 }

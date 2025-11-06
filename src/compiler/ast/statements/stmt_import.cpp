@@ -14,11 +14,11 @@ void Import::execute(ProgramData& runtime_env) {
     // Since ModuleSharedResources are a read-only resource potentially used by multiple
     // thread simultaneously, this resorts to a hash lookup to determine if the module
     // is initialised in this context.
-    ModuleRuntimeInfo& info = runtime_env.module_runtime_info[module_id];
-    if(info.is_init) return;
+    if(runtime_env.isModuleInitialised(module_id)) return;
+    runtime_env.setModuleInitialised(module_id);
 
-    info.is_init = true;
-    info.rsc->ast_root->execute(runtime_env);
+    const ModuleSharedResources* rsc = runtime_env.getModuleResources(module_id);
+    rsc->ast_root->execute(runtime_env);
 }
 
 }

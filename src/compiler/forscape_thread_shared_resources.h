@@ -42,6 +42,7 @@ struct ModuleSharedResources {
 public:
     ModuleSharedResources() noexcept;
     void updateParseTreeAndSymbolTableToUsePtrs() noexcept;
+    const std::vector<Symbol>& symbols() noexcept;
 
     Code::ParseTree parse_tree;
     Code::SymbolTable symbol_table;

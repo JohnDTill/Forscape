@@ -40,12 +40,18 @@ extern inline constexpr double STALE = std::numeric_limits<double>::quiet_NaN();
 #define DEBUG_INIT_UNITIALISED(type) =std::numeric_limits<type>::max()-1
 #define DEBUG_INIT_STALE =STALE
 #define do_and_assert(x) assert(x)
+#define DEBUG_PARAM(x) , x  /* Include this parameter in debug mode */
+#define DEBUG_ARG(x) , x  /* Include this argument in debug mode */
+#define DEBUG_ONLY(x) x  /* Include this code in debug mode */
 #else
 #define DEBUG_INIT_NONE
 #define DEBUG_INIT_NULLPTR
 #define DEBUG_INIT_UNITIALISED(type)
 #define DEBUG_INIT_STALE
 #define do_and_assert(x) x
+#define DEBUG_PARAM(x)  /* Do not include this parameter in release mode */
+#define DEBUG_ARG(x)  /* Do not include this argument in release mode */
+#define DEBUG_ONLY(x)  /* Do not include this code in release mode */
 #endif
 
 namespace Code {

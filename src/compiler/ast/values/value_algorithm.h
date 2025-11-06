@@ -10,16 +10,18 @@ struct ScopeSegment;
 }
 
 class Symbol;
+typedef size_t KeywordId;
+typedef size_t UpvalueIndex;
 
 namespace Ast {
 
 class Algorithm : public Value {
 public:
-    std::vector<size_t> closed_values;
+    std::vector<std::pair<const Symbol*, UpvalueIndex>> closure;
+    const size_t num_val_cap;
 
     const size_t module_id;
-    const Code::SymbolTable& sym_table;
-    const size_t last_scope_segment_index;
+    const std::vector<const Symbol*> scope_vars;
 
     std::vector<std::string_view> parameter_names;
     std::vector<Ast::Expr*> type_constraints;
@@ -27,10 +29,10 @@ public:
     Stmt* body;
 
     Algorithm(
-        const std::vector<size_t>& closed_values,
+        const std::vector<std::pair<const Symbol*, UpvalueIndex>>& closure,
+        size_t num_val_cap,
         const size_t module_id,
-        const Code::SymbolTable& sym_table,
-        const size_t last_scope_segment_index,
+        const std::vector<const Symbol*>& scope_vars,
         const std::vector<std::string_view>& parameter_names,
         const std::vector<Ast::Expr*>& type_constraints,
         const std::vector<Ast::Expr*>& default_args,
@@ -48,10 +50,7 @@ private:
     void resolveCallArgs(
         ProgramData& runtime_env,
         const std::vector<Expr*>& positional_args,
-        const std::vector<std::pair<size_t, Expr*>>& named_args,
-        size_t first_sym_offset) const;
-    std::pair<size_t, size_t> createStackFrame(ProgramData& runtime_env) const;
-    void removeStackFrame(ProgramData& runtime_env, size_t stack_offset) const noexcept;
+        const std::vector<std::pair<size_t, Expr*>>& named_args) const;
 };
 
 }

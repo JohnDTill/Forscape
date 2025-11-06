@@ -84,8 +84,6 @@ private:
             const std::filesystem::path& callee_path, std::string_view import_str);
     friend Module;
 
-    void mapModuleDataToProgramData();
-
 signals:
     void filenameChange(Forscape::Module&);
 };

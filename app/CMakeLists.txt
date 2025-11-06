@@ -311,6 +311,12 @@ set(VALUE_FILES
 set(AST_FILES
     ${AST_DIR}/ast_template.cpp
     ${AST_DIR}/ast_template.h
+    ${AST_DIR}/forscape_runtime_heap.cpp
+    ${AST_DIR}/forscape_runtime_heap.h
+    ${AST_DIR}/forscape_runtime_keyword_matcher.cpp
+    ${AST_DIR}/forscape_runtime_keyword_matcher.h
+    ${AST_DIR}/forscape_runtime_workspace.cpp
+    ${AST_DIR}/forscape_runtime_workspace.h
     ${EXPR_FILES}
     ${STMT_FILES}
     ${TYPE_FILES}

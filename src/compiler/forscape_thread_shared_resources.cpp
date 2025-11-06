@@ -19,6 +19,10 @@ void ModuleSharedResources::updateParseTreeAndSymbolTableToUsePtrs() noexcept {
         map.finalise(lifted_source.data());
 }
 
+const std::vector<Symbol>& ModuleSharedResources::symbols() noexcept {
+    return symbol_table.symbols;
+}
+
 std::string_view ModuleSharedResources::getSource(ParseNodePtr pn) noexcept {
     const auto [str, sze] = *reinterpret_cast<std::pair<const char*, size_t>*>(Code::ParseTree::getFlag(pn));
     return std::string_view(str, sze);
