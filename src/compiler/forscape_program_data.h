@@ -11,7 +11,7 @@ namespace Forscape {
 struct ProgramData {
 private:
     std::vector<bool> is_module_initialised;
-    std::vector<const ModuleSharedResources*> module_resources;
+    const std::vector<const ModuleSharedResources*> module_resources;
 
 public:
     moodycamel::ReaderWriterQueue<Message> msg_queue;

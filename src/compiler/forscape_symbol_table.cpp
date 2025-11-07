@@ -222,6 +222,8 @@ void SymbolTable::finalize() noexcept {
 
         assert(usage.symbol_index != NONE);
         usage.symbol_index = reinterpret_cast<SymbolIndex>(symbol_offset + usage.symbol_index);
+
+        if(usage.symbol()->is_closure_nested) usage.sel.format(SEM_LINK);
     }
     for(auto& entry : lexical_map) entry.second = reinterpret_cast<SymbolIndex>(symbol_offset + entry.second);
 }

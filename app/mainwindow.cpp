@@ -872,6 +872,7 @@ bool MainWindow::savePrompt(){
         editor->getController().insertSerial(src);
         reparse(overwritten_module);
     }else if(was_saved){
+        // DO THIS: this path is broken
         Typeset::Model* new_model = Typeset::Model::fromSerial(editor->toSerial());
         project->addFiles({new_model});
         viewModel(new_model);

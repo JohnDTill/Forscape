@@ -823,7 +823,6 @@ void SymbolLexicalResolver::resolveAlgorithm(ParseNode pn) alloc_except {
     for(size_t i = 0; i < val_cap_size; i++){
         ParseNode capture = parse_tree->arg(val_cap, i);
         resolveReference(capture);
-        std::cout << "Resolved capture variable: " << parse_tree->getFlag(capture) << std::endl;
     }
 
     #ifndef NDEBUG

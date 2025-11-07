@@ -22,6 +22,7 @@ Workspace::Workspace(
 
     // Create a mapping from module symbol indices to a global index
     // This is just the module accumulated symbol offset plus the local symbol offset
+
     module_global_index_start.resize(max_module_id+1);
     size_t num_program_symbols = 0;
     for(const auto& module : modules){
@@ -44,7 +45,8 @@ Workspace::Workspace(
             aliased_symbol_index < aliased_module->symbols().size();
             aliased_symbol_index++){
             const Symbol* aliased_symbol = &aliased_module->symbols()[aliased_symbol_index];
-            if(aliased_symbol->type == 0) continue;  // References to modules aren't included
+            if(aliased_symbol->module_id != aliased_module->module_id)
+                continue;  // References to modules aren't included
             const size_t aliased_global_index = aliased_module_offset + aliased_symbol_index;
 
             const Symbol* original_symbol = aliased_symbol->getOriginalSymbol();
@@ -61,23 +63,24 @@ Workspace::Workspace(
 
                 map_from_original_symbols_to_runtime_info_slots[original_global_index] =
                     num_unique_symbols++;
+
+                #ifndef NDEBUG
+                symbol_runtime_info.push_back(SymbolRuntimeInfo());
+                symbol_runtime_info.back().debug_symbol = original_symbol;
+                #endif
             }
 
             const size_t unique_index = map_from_original_symbols_to_runtime_info_slots[original_global_index];
             symbol_global_index_to_unique_index_map[aliased_global_index] = unique_index;
 
+            assert(unique_index < symbol_runtime_info.size());
+            assert(symbol_runtime_info[unique_index].debug_symbol == original_symbol);
             assert(debug_map[original_symbol] == unique_index);
             assert(aliased_symbol == original_symbol
                    || debug_map.insert({aliased_symbol, unique_index}).second);
         }
     }
     symbol_runtime_info.resize(num_unique_symbols);
-
-    // Add additonal information for debugging
-    #ifndef NDEBUG
-    for(const auto& [symbol, index] : debug_map)
-        symbol_runtime_info[index].debug_symbol = symbol->getOriginalSymbol();
-    #endif
 }
 
 const Ast::Value* Workspace::getValue(const Symbol& sym) {
@@ -156,6 +159,7 @@ bool Workspace::hasValue(KeywordId param_id) const noexcept {
 }
 
 Workspace::SymbolRuntimeInfo& Workspace::getSymbolRuntimeInfo(const Symbol& symbol) noexcept {
+    assert(symbol.module_id < rsc_map.size());
     const ModuleSharedResources* module = rsc_map[symbol.module_id];
     const size_t symbol_global_index =
         module_global_index_start[module->module_id] + module->symbol_table.getIndex(&symbol);
@@ -175,6 +179,10 @@ Workspace::SymbolRuntimeInfo& Workspace::getSymbolRuntimeInfo(const Symbol& symb
             << symbol.getOriginalSymbol()
             << ")"
             << std::endl;
+
+        std::cout << "Module ID: " << symbol.module_id
+                  << "\nSymbol ID: " << module->symbol_table.getIndex(&symbol)
+                  << "\nUnique index: " << unique_index << std::endl;
     }
     assert(symbol.getOriginalSymbol() == info.debug_symbol);
 

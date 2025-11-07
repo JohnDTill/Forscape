@@ -10,10 +10,6 @@ ProgramData::ProgramData(
         size_t max_module_id)
         : module_resources(rsc_map), workspace(modules, module_resources, max_module_id) {
     is_module_initialised.resize(max_module_id + 1, false);
-    module_resources.resize(max_module_id + 1, nullptr);
-    for(const RefCountedModuleSharedResources& rsc : modules)
-        if(rsc.get() != nullptr)
-            module_resources[rsc->module_id] = rsc.get();
 }
 
 bool ProgramData::isModuleInitialised(size_t module_id) const noexcept {
