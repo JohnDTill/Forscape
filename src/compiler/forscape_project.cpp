@@ -145,6 +145,13 @@ void Project::reparse(const std::vector<Module*>& edited_modules) {
 }
 
 void Project::run() {
+    if(project_entry_point->shared_resources->first_error != nullptr){
+        Message msg(MT_Error);
+        msg.payload.error = *project_entry_point->shared_resources->first_error;
+        program_data->msg_queue.enqueue(msg);
+        return;
+    }
+
     std::thread program_thread(Interpreter::run, program_data);
     program_thread.detach();
 }
@@ -285,8 +292,8 @@ bool Project::getThreadMessage(Message& msg_out) noexcept {
     return program_data->msg_queue.try_dequeue(msg_out);
 }
 
-void Project::getStackTrace(std::string& out) const {
-    program_data->getStackTrace(out);
+const std::vector<CallFrame>& Project::getStackTrace() const noexcept {
+    return program_data->getStackTrace();
 }
 
 void Project::registerModule(Module* module) noexcept {

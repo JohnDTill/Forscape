@@ -22,7 +22,7 @@ void Import::execute(ProgramData& runtime_env) {
     runtime_env.pushCallFrame(pn, dest_root_pn);
 
     if(rsc->first_error != nullptr){
-        runtime_env.terminateWithRuntimeError();
+        runtime_env.terminateWithRuntimeError(*rsc->first_error);
     }else{
         rsc->ast_root->execute(runtime_env);
     }

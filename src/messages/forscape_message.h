@@ -1,6 +1,7 @@
 #ifndef FORSCAPE_MESSAGE_H
 #define FORSCAPE_MESSAGE_H
 
+#include "forscape_error.h"
 #include <string>
 
 namespace Forscape {
@@ -15,6 +16,7 @@ enum MessageType {
 union MessagePayload {
     void* nothing_to_allow_default_construction;
     std::string_view str;
+    Error error;
 };
 
 // A class to generalise data passed from the computation thread to the GUI thread

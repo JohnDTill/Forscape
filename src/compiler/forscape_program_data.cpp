@@ -32,54 +32,25 @@ const ModuleSharedResources* ProgramData::getModuleResources(size_t module_id) n
 }
 
 void ProgramData::pushCallFrame(ParseNodePtr origin, ParseNodePtr destination){
-    call_stack.push_back(CallFrame(origin, destination));
-}
-
-void ProgramData::getStackTrace(std::string& out) const {
-    if(call_stack.size() == 1){
-        const Typeset::Selection& entry = Code::ParseTree::getSelection(call_stack[0].destination);
-        const Typeset::Model* entry_model = entry.getModel();
-
-        out += "In ";
-        // DO THIS: make a link to the main file
-        out += entry_model->path.empty() ? "main file" : entry_model->path;
-        out += ':';
-        out += '\n';
-    }
-
-    for(size_t i = 1; i < call_stack.size(); i++){
-        const CallFrame& call_frame = call_stack[i];
-        const Typeset::Selection& origin = Code::ParseTree::getSelection(call_frame.origin);
-        const Typeset::Selection& destination = Code::ParseTree::getSelection(call_frame.destination);
-
-        out += "From ";
-        out += origin.getModel()->path;
-        // DO THIS: make link
-        out += ':';
-        out += '\n';
-        out += "    Line ";
-        out += std::to_string(origin.getStartLine()->id + 1);
-        out += ": ";
-        out += origin.str();
-        // DO THIS: make link
-        out += "\n⇒ ";
-        out += destination.getModel()->path;
-        // DO THIS: make link
-    }
+    stack_trace.push_back(CallFrame(
+        &Code::ParseTree::getSelection(origin),
+        &Code::ParseTree::getSelection(destination)));
 }
 
 void ProgramData::popCallFrame(DEBUG_ONLY(ParseNodePtr origin)  DEBUG_ARG(ParseNodePtr destination)) noexcept {
-    assert(!call_stack.empty());
-    assert(call_stack.back().origin == origin);
-    assert(call_stack.back().destination == destination);
+    assert(!stack_trace.empty());
+    assert(stack_trace.back().origin == &Code::ParseTree::getSelection(origin));
+    assert(stack_trace.back().destination == &Code::ParseTree::getSelection(destination));
 
-    call_stack.pop_back();
+    stack_trace.pop_back();
 }
 
-void ProgramData::terminateWithRuntimeError() {
+void ProgramData::terminateWithRuntimeError(const Error& error) {
+    // DO THIS: what information is needed? In general, we want a message describing what went wrong,
+    // with plentiful links.
+
     Message msg(MT_Error);
-    std::string* str = new std::string;
-    msg.payload.str = *str;
+    msg.payload.error = error;
     msg_queue.enqueue(msg);
 
     // Exceptions are generally frowned upon because the runtime cost of throwing is relatively high.
@@ -91,6 +62,10 @@ void ProgramData::terminateWithRuntimeError() {
     // The only thing potentially faster would be a jump, but that avoids stack unwinding which calls
     // destructors on scope exit, so would need careful scrutiny for memory safety.
     throw RuntimeError();
+}
+
+const std::vector<CallFrame>& Forscape::ProgramData::getStackTrace() const noexcept {
+    return stack_trace;
 }
 
 }

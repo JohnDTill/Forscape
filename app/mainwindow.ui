@@ -216,6 +216,9 @@
    <property name="text">
     <string>Run</string>
    </property>
+   <property name="shortcut">
+    <string>Ctrl+R</string>
+   </property>
   </action>
   <action name="actionZoom_in">
    <property name="text">
@@ -401,9 +404,6 @@
    </property>
    <property name="toolTip">
     <string>Replace occurences of selected text</string>
-   </property>
-   <property name="shortcut">
-    <string>Ctrl+R</string>
    </property>
    <property name="visible">
     <bool>true</bool>

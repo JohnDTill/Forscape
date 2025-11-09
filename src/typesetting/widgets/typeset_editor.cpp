@@ -154,14 +154,6 @@ void Editor::drawBackgroundStub(Painter& painter, double yT, double yB) {
 
     // Paint occurences of hovered identifier
     for(const Selection& c : hovered_words){
-        // DO THIS: delete this logging after finding the issue
-        if(c.getModel() != model){
-            std::cout << "Painting " << model->path.filename() << std::endl;
-            std::cout << "There are " << hovered_words.size() << " hovered words, belonging to" << std::endl;
-            for(const Selection& c : hovered_words){
-                std::cout << c.getModel()->path.filename() << std::endl;
-            }
-        }
         assert(c.getModel() == model);
         if(c.overlapsY(yT, yB)) c.paintHighlight(painter);
     }

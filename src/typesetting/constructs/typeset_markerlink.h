@@ -14,12 +14,14 @@ class Line;
 
 class MarkerLink final : public Construct {
 private:
+    std::string text;
     size_t line_id;
     Editor& editor;
     Module& module;
 
 public:
     MarkerLink(Line& line, Editor& editor, Module& module);
+    MarkerLink(const std::string& text, size_t line_id, Editor& editor, Module& module);
 
     virtual char constructCode() const noexcept override;
     virtual void writePrefix(std::string& out) const noexcept override;

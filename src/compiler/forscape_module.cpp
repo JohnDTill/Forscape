@@ -639,10 +639,7 @@ void Module::runCompilerLocalStages() {
     // Alter data structures to use pointers rather than indices
     shared_resources->updateParseTreeAndSymbolTableToUsePtrs();
 
-    if(!errors.empty()){
-        shared_resources->first_error = &errors.front();
-        std::cout << "Error!" << std::endl;
-    }
+    if(!errors.empty()) shared_resources->first_error = &errors.front();
 
     // Spawning a thread for each source file edit generally creates a reasonable number of threads.
     // It can be excessive, but it's nice to avoid synchronisation issues.

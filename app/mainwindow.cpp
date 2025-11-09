@@ -743,6 +743,7 @@ void MainWindow::pollForWorkerThreadMessages() {
     switch(msg.type){
         case Forscape::MT_CompilationCompleted:
             is_compiled = true;
+            updateCompilerTab();
             if(is_running) run();
             break;
 
@@ -750,12 +751,19 @@ void MainWindow::pollForWorkerThreadMessages() {
             onProgramFinish();
             break;
 
-        case Forscape::MT_Error:
-            printStackTraceToConsole();
-            // DO THIS: print stack trace
-            // DO THIS: print error message, with links and values where appropriate
-            printToConsole("Error!");
+        case Forscape::MT_Error:{
+            console->reportRuntimeError(
+                *project,
+                *editor,
+                project->entryPoint().source_file_document,
+                project->getStackTrace(),
+                msg.payload.error);
+            onProgramFinish();
+            const auto console_index = tab_widget->indexOf(console);
+            if(tab_widget->currentIndex() == console_index) return;
+            tab_widget->setTabIcon(console_index, QIcon::fromTheme("dialog-error"));
             break;
+        }
 
         case Forscape::MT_Print:
             printToConsole(msg.payload.str);
@@ -1675,13 +1683,6 @@ void MainWindow::onProgramFinish() {
     action_run->setText("ŧ");
     action_run->setToolTip(tr("Run script   Ctrl+R"));
     is_running = false;
-
-    // DO THIS: delete
-    static size_t count = 0;
-    std::cout << "Finished run " << std::to_string(count) << std::endl;
-    printToConsole("Finished run " + std::to_string(count++));
-    // DO THIS: make console print method with alert if console not active, deactivated on focus
-
 }
 
 void MainWindow::printToConsole(std::string_view str) {
@@ -1695,10 +1696,12 @@ void MainWindow::printToConsole(std::string_view str) {
     tab_widget->setTabIcon(console_index, QIcon::fromTheme("dialog-information"));
 }
 
-void MainWindow::printStackTraceToConsole() {
-    std::string stack_trace;
-    project->getStackTrace(stack_trace);
-    printToConsole(stack_trace);
+void MainWindow::updateCompilerTab() {
+    // DO THIS: convenient list of errors and warnings
+    // const auto compiler_index = tab_widget->indexOf(compiler_report);
+    // if(tab_widget->currentIndex() == compiler_index) return;
+    // tab_widget->setTabIcon(compiler_index, QIcon::fromTheme("dialog-error"));
+    // tab_widget->setTabIcon(compiler_index, QIcon::fromTheme("mail-mark-important"));
 }
 
 static bool wasMaximimised;

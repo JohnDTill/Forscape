@@ -8,6 +8,15 @@
 
 namespace Forscape {
 
+struct CallFrame {
+    const Typeset::Selection* origin  DEBUG_INIT_NULLPTR;
+    const Typeset::Selection* destination  DEBUG_INIT_NULLPTR;
+
+    CallFrame() noexcept = default;
+    CallFrame(const Typeset::Selection* origin, const Typeset::Selection* destination) noexcept :
+        origin(origin), destination(destination) {}
+};
+
 struct RuntimeError {};
 
 struct ProgramData {
@@ -15,17 +24,9 @@ private:
     std::vector<bool> is_module_initialised;
     const std::vector<const ModuleSharedResources*> module_resources;
 
-    /// The call stack is not used by the runtime, but is constructed
+    /// The stack trace is not used by the runtime, but is constructed
     /// for error reporting in the main thread
-    struct CallFrame {
-        const ParseNodePtr origin  DEBUG_INIT_NULLPTR;
-        const ParseNodePtr destination  DEBUG_INIT_NULLPTR;
-
-        CallFrame() noexcept = default;
-        CallFrame(const ParseNodePtr origin, const ParseNodePtr destination) noexcept :
-            origin(origin), destination(destination) {}
-    };
-    std::vector<CallFrame> call_stack;
+    std::vector<CallFrame> stack_trace;
 
 public:
     moodycamel::ReaderWriterQueue<Message> msg_queue;
@@ -42,8 +43,8 @@ public:
     const ModuleSharedResources* getModuleResources(size_t module_id) noexcept;
     void pushCallFrame(ParseNodePtr origin, ParseNodePtr destination);
     void popCallFrame(DEBUG_ONLY(ParseNodePtr origin)  DEBUG_ARG(ParseNodePtr destination)) noexcept;
-    void getStackTrace(std::string& out) const;
-    void terminateWithRuntimeError();
+    void terminateWithRuntimeError(const Error& error);
+    const std::vector<CallFrame>& getStackTrace() const noexcept;
 };
 
 }
