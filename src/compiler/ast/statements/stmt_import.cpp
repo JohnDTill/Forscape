@@ -7,8 +7,8 @@ namespace Forscape {
 
 namespace Ast {
 
-Import::Import(size_t module_id)
-    : module_id(module_id) {}
+Import::Import(size_t module_id, ParseNodePtr pn)
+    : module_id(module_id), pn(pn) {}
 
 void Import::execute(ProgramData& runtime_env) {
     // Since ModuleSharedResources are a read-only resource potentially used by multiple
@@ -18,7 +18,16 @@ void Import::execute(ProgramData& runtime_env) {
     runtime_env.setModuleInitialised(module_id);
 
     const ModuleSharedResources* rsc = runtime_env.getModuleResources(module_id);
-    rsc->ast_root->execute(runtime_env);
+    ParseNodePtr dest_root_pn = rsc->parse_tree.getRootPtr();
+    runtime_env.pushCallFrame(pn, dest_root_pn);
+
+    if(rsc->first_error != nullptr){
+        runtime_env.terminateWithRuntimeError();
+    }else{
+        rsc->ast_root->execute(runtime_env);
+    }
+
+    runtime_env.popCallFrame(DEBUG_ONLY(pn)  DEBUG_ARG(dest_root_pn));
 }
 
 }

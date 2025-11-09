@@ -10,9 +10,10 @@ namespace Ast {
 class Import : public Stmt {
 private:
     const size_t module_id;
+    const ParseNodePtr pn;
 
 public:
-    Import(size_t module_id);
+    Import(size_t module_id, ParseNodePtr pn);
     virtual void execute(ProgramData& runtime_env) override;
 };
 

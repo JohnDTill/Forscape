@@ -17,7 +17,8 @@ Lambda::Lambda(
         size_t parameter_source_offset,
         const std::vector<Ast::Expr*>& type_constraints,
         const std::vector<Ast::Expr*>& default_args,
-        Stmt* body)
+        Stmt* body,
+        ParseNodePtr pn)
     : module_id(module_id),
       scope_vars(scope_vars),
       val_caps(val_caps),
@@ -26,7 +27,8 @@ Lambda::Lambda(
       parameter_source_offset(parameter_source_offset),
       type_constraints(type_constraints),
       default_args(default_args),
-      body(body) {}
+      body(body),
+      pn(pn) {}
 
 const Value* Lambda::evaluate(ProgramData& runtime_env) {
     // Create heap variables for value capture
@@ -67,7 +69,8 @@ const Value* Lambda::evaluate(ProgramData& runtime_env) {
         parameter_names,
         type_constraints,
         default_args,
-        body);
+        body,
+        pn);
 }
 
 }

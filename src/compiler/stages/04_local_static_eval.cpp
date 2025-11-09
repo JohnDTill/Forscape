@@ -23,6 +23,14 @@ namespace Forscape {
 // An AST node has a type, whereas a ParseNode is generic... but that isn't convincing, because the AST is refinement typed.
 // Encapsulation at the cost of more interfaces between systems
 
+static void makeError(ParseNodePtr pn, Code::ErrorCode code, ModuleSharedResources* rsc) {
+    const Typeset::Selection& sel = Code::ParseTree::getSelection(pn);
+    Error error(sel, code);
+    rsc->error_list.addError(error);
+
+    if(rsc->first_error == nullptr) rsc->first_error = &rsc->error_list.getHead()->getError();
+}
+
 static Ast::Stmt* convertParseNodeToStmt(ParseNodePtr pn, ModuleSharedResources* rsc);
 static Ast::Expr* convertParseNodeToExpr(ParseNodePtr pn, ModuleSharedResources* rsc);
 
@@ -140,7 +148,8 @@ static Ast::Lambda* convertAlgorithmOrLambdaToExpr(ParseNodePtr pn, ModuleShared
         parameter_source_offset,
         type_constraints,
         default_args,
-        body);
+        body,
+        pn);
 }
 
 static Ast::Stmt* convertParseNodeToStmt(ParseNodePtr pn, ModuleSharedResources* rsc) {
@@ -166,7 +175,7 @@ static Ast::Stmt* convertParseNodeToStmt(ParseNodePtr pn, ModuleSharedResources*
             ParseNodePtr file_ref = Code::ParseTree::arg(pn, 0);
             assert(Code::ParseTree::getOp(file_ref) == Code::OP_FILE_REF);
             const size_t module_id = Code::ParseTree::getFlag(file_ref);
-            return new Ast::Import(module_id);
+            return new Ast::Import(module_id, pn);
         }
 
         case Code::OP_PRINT: return new Ast::Print(parseChildExpressions(pn, rsc));
@@ -174,8 +183,8 @@ static Ast::Stmt* convertParseNodeToStmt(ParseNodePtr pn, ModuleSharedResources*
         case Code::OP_RETURN: return new Ast::Return(convertParseNodeToExpr(Code::ParseTree::arg(pn, 0), rsc));
 
         default:
-            std::cout << "Parse node of type " << op << " is not handled." << std::endl;
-            assert(false);
+            makeError(pn, Code::ErrorCode::UNRECOGNIZED_STMT, rsc);
+            return new Ast::NoOp();
     }
 }
 
@@ -212,7 +221,7 @@ static Ast::Expr* convertParseNodeToExpr(ParseNodePtr pn, ModuleSharedResources*
                 named_args[i] = std::make_pair(name, arg_value);
             }
 
-            return new Ast::Call(l_value, positional_args, named_args);
+            return new Ast::Call(l_value, positional_args, named_args, pn);
         }
 
         case Code::OP_SCOPE_ACCESS:
@@ -221,12 +230,11 @@ static Ast::Expr* convertParseNodeToExpr(ParseNodePtr pn, ModuleSharedResources*
                 const Symbol* symbol = reinterpret_cast<Symbol*>(Code::ParseTree::getFlag(pn));
                 return new Ast::ReadVar(symbol);
             }
-            assert(false);
             // DO THIS - classes / dynamic fields
 
         default:
-            std::cout << "Parse node of type " << op << " is not handled." << std::endl;
-            assert(false);
+            makeError(pn, Code::ErrorCode::UNRECOGNIZED_EXPR, rsc);
+            return new Ast::Literal(new Ast::Float(0));
     }
 }
 

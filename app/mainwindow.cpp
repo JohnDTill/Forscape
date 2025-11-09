@@ -750,8 +750,15 @@ void MainWindow::pollForWorkerThreadMessages() {
             onProgramFinish();
             break;
 
+        case Forscape::MT_Error:
+            printStackTraceToConsole();
+            // DO THIS: print stack trace
+            // DO THIS: print error message, with links and values where appropriate
+            printToConsole("Error!");
+            break;
+
         case Forscape::MT_Print:
-            print(msg.payload.str);
+            printToConsole(msg.payload.str);
             break;
 
         default: assert(false);
@@ -1672,12 +1679,12 @@ void MainWindow::onProgramFinish() {
     // DO THIS: delete
     static size_t count = 0;
     std::cout << "Finished run " << std::to_string(count) << std::endl;
-    print("Finished run " + std::to_string(count++));
+    printToConsole("Finished run " + std::to_string(count++));
     // DO THIS: make console print method with alert if console not active, deactivated on focus
 
 }
 
-void MainWindow::print(std::string_view str) {
+void MainWindow::printToConsole(std::string_view str) {
     const std::string full_str(str);
     // DO THIS: this should use string_view all the way
     console->appendSerial(full_str);
@@ -1686,6 +1693,12 @@ void MainWindow::print(std::string_view str) {
     const auto console_index = tab_widget->indexOf(console);
     if(tab_widget->currentIndex() == console_index) return;
     tab_widget->setTabIcon(console_index, QIcon::fromTheme("dialog-information"));
+}
+
+void MainWindow::printStackTraceToConsole() {
+    std::string stack_trace;
+    project->getStackTrace(stack_trace);
+    printToConsole(stack_trace);
 }
 
 static bool wasMaximimised;

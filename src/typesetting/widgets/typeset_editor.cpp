@@ -44,6 +44,11 @@ void Editor::populateContextMenuFromModel(QMenu& menu, double x, double y) {
         for(const auto& err : project.getModule(model)->getErrors())
             if(err.sel.containsWithEmptyMargin(x, y))
                 err.populateContextMenu(menu);
+        for(const ModuleError* err = project.getModule(model)->getModuleErrors();
+            err != nullptr;
+            err = err->getNext())
+            if(err->getError().sel.containsWithEmptyMargin(x, y))
+                err->getError().populateContextMenu(menu);
         for(const auto& err : project.getModule(model)->getWarnings())
             if(err.sel.containsWithEmptyMargin(x, y))
                 err.populateContextMenu(menu);
@@ -133,6 +138,12 @@ void Editor::drawBackgroundStub(Painter& painter, double yT, double yB) {
             assert(error.sel.getModel() == model);
             error.sel.paintError(painter);
         }
+        for(const ModuleError* err = project.getModule(model)->getModuleErrors();
+            err != nullptr;
+            err = err->getNext()){
+            assert(err->getError().sel.getModel() == model);
+            err->getError().sel.paintError(painter);
+        }
     }
 
     // Paint occurences of identifier under text cursor
@@ -201,6 +212,24 @@ void Editor::resolveHoverStub(double x, double y) {
     // Report error reason
     if(showErrors())
         for(const auto& err : project.getModule(model)->getErrors()){
+            if(err.sel.containsWithEmptyMargin(x, y)){
+                const QPoint msg_pos = QPoint(xScreen(x), yScreen(y));
+                const double x_left = xScreen(err.sel.left.x());
+                const double x_right = xScreen(err.sel.right.x());
+                const double y_top = yScreen(err.sel.yTop());
+                const double y_bot = yScreen(err.sel.yBot());
+                const QRect bounds(QPoint(x_left, y_top), QSize(x_right-x_left, y_bot - y_top));
+                Tooltip::showError(msg_pos, std::string(getMessage(err.code)), this, bounds);
+                return;
+            }
+        }
+
+    if(showErrors())
+        for(const ModuleError* module_error = project.getModule(model)->getModuleErrors();
+                module_error != nullptr;
+                module_error = module_error->getNext()){
+
+            const Error& err = module_error->getError();
             if(err.sel.containsWithEmptyMargin(x, y)){
                 const QPoint msg_pos = QPoint(xScreen(x), yScreen(y));
                 const double x_left = xScreen(err.sel.left.x());

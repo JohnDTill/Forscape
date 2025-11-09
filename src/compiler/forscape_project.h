@@ -74,6 +74,7 @@ public:
     void rename(const std::filesystem::path& before, const std::filesystem::path& after);
     void respondToDeletion(const std::vector<Module*>& deleted_modules);
     bool getThreadMessage(Message& msg_out) noexcept;
+    void getStackTrace(std::string& out) const;
 
     // DO THIS: handle overwrite by replacing source without changing Model*/Module*, reparsing
 

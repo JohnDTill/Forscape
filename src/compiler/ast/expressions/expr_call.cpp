@@ -9,8 +9,9 @@ namespace Ast {
 Call::Call(
         Expr* l_value,
         const std::vector<Expr*>& positional_args,
-        const std::vector<std::pair<std::string_view,Expr*>>& named_args)
-    : l_value(l_value), positional_args(positional_args), named_args(named_args) {}
+        const std::vector<std::pair<std::string_view,Expr*>>& named_args,
+        const ParseNodePtr pn)
+    : l_value(l_value), positional_args(positional_args), named_args(named_args), pn(pn) {}
 
 const Value* Call::evaluate(ProgramData& runtime_env) {
     // DO THIS: do this once per program!
@@ -23,7 +24,7 @@ const Value* Call::evaluate(ProgramData& runtime_env) {
     }
 
     const Value* called_value = l_value->evaluate(runtime_env);
-    return called_value->call(runtime_env, positional_args, named_arg_ids);
+    return called_value->call(runtime_env, positional_args, named_arg_ids, pn);
 }
 
 }

@@ -285,6 +285,10 @@ bool Project::getThreadMessage(Message& msg_out) noexcept {
     return program_data->msg_queue.try_dequeue(msg_out);
 }
 
+void Project::getStackTrace(std::string& out) const {
+    program_data->getStackTrace(out);
+}
+
 void Project::registerModule(Module* module) noexcept {
     module->module_id = modules_list.size();
     module->shared_resources->module_id = module->module_id;

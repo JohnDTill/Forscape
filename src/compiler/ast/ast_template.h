@@ -40,8 +40,9 @@ public:
     virtual const Value* call(
             ProgramData& runtime_env,
             const std::vector<Expr*>& positional_args,
-            const std::vector<std::pair<size_t, Expr*>>& named_args) const {
-        // DO THIS: default is not callable
+            const std::vector<std::pair<size_t, Expr*>>& named_args,
+            const ParseNodePtr call_site_pn) const {
+        // DO THIS: default is not callable, report an error
         assert(false);
     }
 };

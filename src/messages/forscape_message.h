@@ -7,6 +7,7 @@ namespace Forscape {
 
 enum MessageType {
     MT_CompilationCompleted,
+    MT_Error,
     MT_ProgramFinished,
     MT_Print,
 };

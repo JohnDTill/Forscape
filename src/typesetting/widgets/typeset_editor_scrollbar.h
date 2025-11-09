@@ -6,6 +6,8 @@
 
 namespace Forscape {
 
+class ModuleError;
+
 namespace Typeset {
 
 class Editor::VerticalScrollBar : public QScrollBar {
@@ -17,7 +19,11 @@ private:
     int errorRegionPixelWidth() const noexcept;
     void paintErrorsProportional(QPainter& painter) const;
     template<typename T>
-    void paintAbsolute(QPainter& painter, const std::vector<T>& errors, const double w) const;
+    void paintAbsolute(
+        QPainter& painter,
+        const std::vector<T>& errors,
+        const ModuleError* module_error,
+        const double w) const;
     void paintErrorsAbsolute(QPainter& painter) const;
 
 public:

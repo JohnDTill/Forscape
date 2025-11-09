@@ -27,6 +27,7 @@ public:
     std::vector<Ast::Expr*> type_constraints;
     std::vector<Ast::Expr*> default_args;
     Stmt* body;
+    const ParseNodePtr pn;
 
     Algorithm(
         const std::vector<std::pair<const Symbol*, UpvalueIndex>>& closure,
@@ -36,7 +37,8 @@ public:
         const std::vector<std::string_view>& parameter_names,
         const std::vector<Ast::Expr*>& type_constraints,
         const std::vector<Ast::Expr*>& default_args,
-        Stmt* body);
+        Stmt* body,
+        ParseNodePtr pn);
 
     virtual Type* type() const noexcept override;
     virtual void toString(std::string& out) const noexcept override;
@@ -44,7 +46,8 @@ public:
     virtual const Value* call(
         ProgramData& runtime_env,
         const std::vector<Expr*>& positional_args,
-        const std::vector<std::pair<size_t, Expr*>>& named_args) const override;
+        const std::vector<std::pair<size_t, Expr*>>& named_args,
+        const ParseNodePtr call_site_pn) const override;
 
 private:
     void resolveCallArgs(

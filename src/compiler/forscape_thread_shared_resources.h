@@ -9,6 +9,7 @@
 
 #include "forscape_parse_tree.h"
 #include "forscape_symbol_table.h"
+#include "forscape_threadsafe_module_errors.h"
 
 #include "ast_template.h"
 
@@ -49,6 +50,9 @@ public:
     // Need to maintain information for resolved global access, which changes for affected files
     // Unresolved access identifiers need to be lifted
     // Any number literal strings need to be parsed / lifted (probably lifted)
+
+    ModuleErrorList error_list;
+    const Error* first_error = nullptr;
 
     Module* module;  // Always valid for the GUI, not necessarily for the runtime
     size_t module_id;

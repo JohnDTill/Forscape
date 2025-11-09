@@ -487,8 +487,12 @@ const std::vector<Error>& Module::getErrors() const noexcept {
     return errors;
 }
 
-const std::vector<Error> &Module::getWarnings() const noexcept {
+const std::vector<Error>& Module::getWarnings() const noexcept {
     return warnings;
+}
+
+const ModuleError* Module::getModuleErrors() const noexcept {
+    return shared_resources->error_list.getHead();
 }
 
 const Symbol& Module::fileSymbol() const noexcept {
@@ -634,6 +638,11 @@ void Module::runCompilerLocalStages() {
 
     // Alter data structures to use pointers rather than indices
     shared_resources->updateParseTreeAndSymbolTableToUsePtrs();
+
+    if(!errors.empty()){
+        shared_resources->first_error = &errors.front();
+        std::cout << "Error!" << std::endl;
+    }
 
     // Spawning a thread for each source file edit generally creates a reasonable number of threads.
     // It can be excessive, but it's nice to avoid synchronisation issues.

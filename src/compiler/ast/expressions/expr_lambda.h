@@ -20,6 +20,7 @@ public:
     std::vector<Ast::Expr*> type_constraints;
     std::vector<Ast::Expr*> default_args;
     Stmt* body;
+    const ParseNodePtr pn;
 
     Lambda(
         const size_t module_id,
@@ -30,7 +31,8 @@ public:
         size_t parameter_source_offset,
         const std::vector<Ast::Expr*>& type_constraints,
         const std::vector<Ast::Expr*>& default_args,
-        Stmt* body);
+        Stmt* body,
+        ParseNodePtr pn);
 
     virtual const Value* evaluate(ProgramData& runtime_env) override;
 };

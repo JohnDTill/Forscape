@@ -16,7 +16,8 @@ Algorithm::Algorithm(
         const std::vector<std::string_view>& parameter_names,
         const std::vector<Ast::Expr*>& type_constraints,
         const std::vector<Ast::Expr*>& default_args,
-        Stmt* body)
+        Stmt* body,
+        ParseNodePtr pn)
     : closure(closure),
       num_val_cap(num_val_cap),
       module_id(module_id),
@@ -24,7 +25,8 @@ Algorithm::Algorithm(
       parameter_names(parameter_names),
       type_constraints(type_constraints),
       default_args(default_args),
-      body(body) {}
+      body(body),
+      pn(pn) {}
 
 Type* Algorithm::type() const noexcept {
     return ALGORITHM_TYPE;
@@ -38,11 +40,15 @@ void Algorithm::toString(std::string& out) const noexcept {
 const Value* Algorithm::call(
         ProgramData& runtime_env,
         const std::vector<Expr*>& positional_args,
-        const std::vector<std::pair<size_t, Expr*>>& named_args) const {
+        const std::vector<std::pair<size_t, Expr*>>& named_args,
+        const ParseNodePtr call_site_pn) const {
     runtime_env.workspace.backupScopeValues(scope_vars);
     resolveCallArgs(runtime_env, positional_args, named_args);
+
+    runtime_env.pushCallFrame(call_site_pn, pn);
     body->execute(runtime_env);
     runtime_env.workspace.restoreScopeValues(scope_vars);
+    runtime_env.popCallFrame(DEBUG_ONLY(call_site_pn)  DEBUG_ARG(pn));
 
     return runtime_env.ret_val;
 }

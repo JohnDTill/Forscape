@@ -188,7 +188,8 @@ private:
     void focusSearchResults();
     void reparse(Forscape::Module* module);
     void onProgramFinish();
-    void print(std::string_view str);
+    void printToConsole(std::string_view str);
+    void printStackTraceToConsole();
 
     FORSCAPE_UNORDERED_SET<Forscape::Typeset::Model*> modified_files;
     QStringList recent_projects;

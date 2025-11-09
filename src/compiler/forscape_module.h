@@ -76,6 +76,7 @@ public:
     size_t getNumSpacesForNewline(const Typeset::Marker& marker) const noexcept;
     const std::vector<Error>& getErrors() const noexcept;
     const std::vector<Error>& getWarnings() const noexcept;
+    const ModuleError* getModuleErrors() const noexcept;
     const Symbol& fileSymbol() const noexcept;
 
 private:
