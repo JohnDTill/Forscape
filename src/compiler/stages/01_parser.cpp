@@ -744,15 +744,40 @@ ParseNode Parser::classStatement() alloc_except {
     const size_t open_index = index;
     Typeset::Marker bracket_left = lMark();
     CONSUME(LEFTBRACKET);
+
+    if(comment == NONE && match(COMMENT)){
+        // DO THIS: update comment
+    }
+    parse_tree->setFlag(name, comment);
+
     skipNewlines();
 
     parse_tree->prepareNary();
     while(noErrors() && !match(RIGHTBRACKET)){
-        bool is_static = match(STATIC);
-        ParseNode member = isolatedIdentifier();
-        parse_tree->setFlag(member, is_static);
-        match(COMMA);
-        skipNewline();
+        switch (currentType()) {
+            case ALGORITHM:
+                parse_tree->addNaryChild(algStatement());
+                break;
+            case CLASS:
+                parse_tree->addNaryChild(classStatement());
+                break;
+            case ENUM:
+                parse_tree->addNaryChild(enumStatement());
+                break;
+            case PRIVATE:
+                parse_tree->addNaryChild(terminalAndAdvance(OP_PRIVATE));
+                match(COLON);
+                break;
+            case PUBLIC:
+                parse_tree->addNaryChild(terminalAndAdvance(OP_PUBLIC));
+                match(COLON);
+                break;
+            default:
+                ParseNode member = param<true>();
+                parse_tree->addNaryChild(member);
+        }
+
+        skipNewlines();
     }
 
     if(prev.type == RIGHTBRACKET){
@@ -1831,6 +1856,7 @@ ParseNode Parser::isolatedIdentifier() alloc_except {
     }
 }
 
+template<bool allow_mutable_default>
 ParseNode Parser::param() alloc_except {
     ParseNode param_node = isolatedIdentifier();
 
@@ -1841,6 +1867,8 @@ ParseNode Parser::param() alloc_except {
     // Default value
     if(match(EQUALS))
         param_node = parse_tree->addNode<2>(OP_EQUAL, {param_node, expression()});
+    else if(allow_mutable_default && match(LEFTARROW))
+        param_node = parse_tree->addNode<2>(OP_ASSIGN, {param_node, expression()});
 
     return param_node;
 }

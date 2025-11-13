@@ -3,6 +3,7 @@
 #include <expr_call.h>
 #include <expr_lambda.h>
 #include <expr_literal.h>
+#include <expr_read_field.h>
 #include <expr_read_var.h>
 #include <stmt_assign.h>
 #include <stmt_block.h>
@@ -224,13 +225,13 @@ static Ast::Expr* convertParseNodeToExpr(ParseNodePtr pn, ModuleSharedResources*
             return new Ast::Call(l_value, positional_args, named_args, pn);
         }
 
-        case Code::OP_SCOPE_ACCESS:
-            if(Code::ParseTree::getFlag(pn) != NONE) {
-                // Module access was resolved in global symbol resolution stage.
-                const Symbol* symbol = reinterpret_cast<Symbol*>(Code::ParseTree::getFlag(pn));
-                return new Ast::ReadVar(symbol);
-            }
-            // DO THIS - classes / dynamic fields
+        case Code::OP_SCOPE_ACCESS: {
+            Ast::Expr* lhs = convertParseNodeToExpr(Code::ParseTree::arg(pn, 0), rsc);
+            const std::string_view keyword = rsc->getSource(Code::ParseTree::arg(pn, 1));
+            const Typeset::Selection& sel = Code::ParseTree::getSelection(pn);
+
+            return new Ast::ReadField(lhs, pn, keyword, sel);
+        }
 
         default:
             makeError(pn, Code::ErrorCode::UNRECOGNIZED_EXPR, rsc);

@@ -5,10 +5,23 @@
 
 namespace Forscape {
 
+class Symbol;
+
 namespace Ast {
 
 class ReadField : public Expr {
+private:
+    Expr* lhs;
+    const ParseNodePtr accessor;
+    const std::string_view field_name;
+    const Typeset::Selection& selection;
+
 public:
+    ReadField(
+        Expr* lhs,
+        ParseNodePtr accessor,
+        const std::string_view& field_name,
+        const Typeset::Selection& selection) noexcept;
     virtual const Value* evaluate(ProgramData& runtime_env) override;
 };
 

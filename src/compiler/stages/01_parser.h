@@ -128,7 +128,7 @@ private:
     ParseNode identifier() alloc_except;
     ParseNode identifierFollowOn(ParseNode id) alloc_except;
     ParseNode isolatedIdentifier() alloc_except;
-    ParseNode param() alloc_except;
+    template<bool allow_mutable_default=false> ParseNode param() alloc_except;
     ParseNode lambda(ParseNode params) alloc_except;
     ParseNode fraction() alloc_except;
     ParseNode fractionDeriv(const Typeset::Selection& c, Code::Op type, TokenTypes::TokenType tt) alloc_except;

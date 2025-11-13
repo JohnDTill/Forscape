@@ -951,21 +951,31 @@ void SymbolLexicalResolver::resolveClass(ParseNode pn) alloc_except {
     }
     ParseNode members = parse_tree->arg<2>(pn);
 
+    const size_t sym_index = symbols->size();
+    const bool success = defineLocalScope(name);
+    if(!success) return;
     const Typeset::Selection sel = parse_tree->getSelection(name);
-    auto lookup = lexical_map->find(sel);
-    if(lookup == lexical_map->end()){
-        makeEntry(sel, name, true);
-    }else{
-        size_t index = lookup->second;
-        Symbol& sym = (*symbols)[index];
-        if(sym.declaration_lexical_depth == lexical_depth){
-            error(sel, TYPE_ERROR);
-        }else{
-            appendEntry(name, lookup->second, true);
+
+    // DO THIS: should class support closures?
+    increaseLexicalDepth(SCOPE_NAME(sel.str())  parse_tree->getLeft(members));
+
+    // Can only declare symbols at this stage - need global stage to resolve class references
+    // as the class may reference parents in other modules.
+
+    bool is_public = true;
+    for(size_t i = 0; i < parse_tree->getNumArgs(members); i++){
+        ParseNode member = parse_tree->arg(members, i);
+        switch (parse_tree->getOp(member)) {
+            case OP_PUBLIC:
+                is_public = true;
+                break;
+            case OP_PRIVATE:
+                is_public = false;
+                break;
+        default:
+            break;
         }
     }
-
-    increaseLexicalDepth(SCOPE_NAME(sel.str())  parse_tree->getLeft(members));
 
     //EVENTUALLY: do symbol resolution with classes and allow instances
 

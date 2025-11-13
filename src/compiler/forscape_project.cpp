@@ -119,10 +119,6 @@ void Project::reparse(const std::vector<Module*>& edited_modules) {
     // Repeat module reference resolution
     for(Module* affected_module : dependent_modules) affected_module->runExternalReferenceResolution();
 
-    // Run local stages (DO THIS: this is naff. It should be fully independent and run in the local
-    // stage as before, but I've violated that by using inter-module links here)
-    for(Module* edited_module : dependent_modules) edited_module->compileLocal();
-
     // Start threads for each altered module, to run in parallel with the GUI thread
     std::vector<RefCountedModuleSharedResources> resources;
     resources.reserve(all_modules.size());
