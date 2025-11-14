@@ -776,8 +776,9 @@ void SymbolLexicalResolver::resolveBody(
 void SymbolLexicalResolver::resolveBlock(ParseNode pn) alloc_except {
     for(size_t i = 0; i < parse_tree->getNumArgs(pn); i++){
         ParseNode child = parse_tree->arg(pn, i);
-        if(parse_tree->getOp(child) != OP_ALGORITHM) continue;
-        defineLocalScope(parse_tree->algName(child));
+        const Op op = parse_tree->getOp(child);
+        if(op == OP_ALGORITHM) defineLocalScope(parse_tree->algName(child));
+        else if(op == OP_CLASS) defineLocalScope(parse_tree->arg(child, 0));
     }
 
     for(size_t i = 0; i < parse_tree->getNumArgs(pn); i++)
@@ -789,9 +790,11 @@ void SymbolLexicalResolver::resolveBlock(ParseNode pn) alloc_except {
         ParseNode child = parse_tree->arg(pn, i);
 
         //Non-capturing algorithms are moved to the top
-        if(parse_tree->getOp(child) == OP_ALGORITHM
+        const Op op = parse_tree->getOp(child);
+        if((op == OP_ALGORITHM
            && parse_tree->valCapList(child) == NONE
-           && parse_tree->getNumArgs(parse_tree->refCapList(child)) == 0){
+           && parse_tree->getNumArgs(parse_tree->refCapList(child)) == 0)
+           || (op == OP_CLASS)){
             algs.push_back(child);
         }else{
             parse_tree->setArg(pn, i+algs.size(), child);
@@ -941,7 +944,6 @@ void Forscape::SymbolLexicalResolver::resolveCall(ParseNode pn) alloc_except {
 }
 
 void SymbolLexicalResolver::resolveClass(ParseNode pn) alloc_except {
-    ParseNode name = parse_tree->arg<0>(pn);
     ParseNode parents = parse_tree->arg<1>(pn);
     if(parents != NONE){
         for(size_t i = 0; i < parse_tree->getNumArgs(parents); i++){
@@ -951,13 +953,9 @@ void SymbolLexicalResolver::resolveClass(ParseNode pn) alloc_except {
     }
     ParseNode members = parse_tree->arg<2>(pn);
 
-    const size_t sym_index = symbols->size();
-    const bool success = defineLocalScope(name);
-    if(!success) return;
-    const Typeset::Selection sel = parse_tree->getSelection(name);
-
     // DO THIS: should class support closures?
-    increaseLexicalDepth(SCOPE_NAME(sel.str())  parse_tree->getLeft(members));
+    increaseLexicalDepth(SCOPE_NAME(parse_tree->getSelection(parse_tree->arg<0>(pn)).str())
+                         parse_tree->getLeft(members));
 
     // Can only declare symbols at this stage - need global stage to resolve class references
     // as the class may reference parents in other modules.
@@ -972,8 +970,8 @@ void SymbolLexicalResolver::resolveClass(ParseNode pn) alloc_except {
             case OP_PRIVATE:
                 is_public = false;
                 break;
-        default:
-            break;
+            default:
+                break;
         }
     }
 
