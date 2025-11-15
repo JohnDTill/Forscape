@@ -15,16 +15,11 @@ ReadField::ReadField(
 
 const Value* ReadField::evaluate(ProgramData& runtime_env) {
     const Symbol* preresolved_symbol = reinterpret_cast<Symbol*>(Code::ParseTree::getFlag(accessor));
+    if(preresolved_symbol != nullptr) return runtime_env.workspace.getValue(*preresolved_symbol);
 
-    if(preresolved_symbol != nullptr)
-        return runtime_env.workspace.getValue(*preresolved_symbol);
+    const Value* lhs_val = lhs->evaluate(runtime_env);
 
-    Error error(selection, Code::ErrorCode::MODULE_FIELD_NOT_FOUND);
-    runtime_env.terminateWithRuntimeError(error);
-
-    // const Value* lhs_val = lhs->evaluate(runtime_env);
-
-    return nullptr;
+    return lhs_val->access(runtime_env, field_name, accessor);
 }
 
 }

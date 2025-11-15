@@ -1,6 +1,7 @@
 #include "04_local_static_eval.h"
 
 #include <expr_call.h>
+#include <expr_class.h>
 #include <expr_lambda.h>
 #include <expr_literal.h>
 #include <expr_read_field.h>
@@ -183,6 +184,22 @@ static Ast::Stmt* convertParseNodeToStmt(ParseNodePtr pn, ModuleSharedResources*
 
         case Code::OP_RETURN: return new Ast::Return(convertParseNodeToExpr(Code::ParseTree::arg(pn, 0), rsc));
 
+        case Code::OP_CLASS:{
+            // Get member variables
+            const size_t scope_index = Code::ParseTree::getFlag(pn);
+            const auto& scopes = rsc->symbol_table.scope_segments;
+            const size_t members_begin = scopes[scope_index].first_sym_index;
+            const size_t members_end = scopes[scope_index+1].first_sym_index;
+
+            std::vector<Ast::Stmt*> members;
+            Ast::Expr* class_expr = new Ast::ClassExpr(members);
+                // parseChildStatements(Code::ParseTree::arg(pn, 3), rsc));
+
+            return new Ast::Assign(
+                convertParseNodeToExpr(Code::ParseTree::arg(pn, 4), rsc),
+                class_expr);
+        }
+
         default:
             makeError(pn, Code::ErrorCode::UNRECOGNIZED_STMT, rsc);
             return new Ast::NoOp();
@@ -227,6 +244,7 @@ static Ast::Expr* convertParseNodeToExpr(ParseNodePtr pn, ModuleSharedResources*
 
         case Code::OP_SCOPE_ACCESS: {
             Ast::Expr* lhs = convertParseNodeToExpr(Code::ParseTree::arg(pn, 0), rsc);
+            std::cout << Code::ParseTree::getSelection(pn).str() << std::endl;
             const std::string_view keyword = rsc->getSource(Code::ParseTree::arg(pn, 1));
             const Typeset::Selection& sel = Code::ParseTree::getSelection(pn);
 

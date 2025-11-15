@@ -10,6 +10,7 @@ namespace Forscape {
 enum ValueType {
     ValueType_Module,  // DO THIS: consolidate with values
     ValueType_Algorithm,
+    ValueType_Class,
 };
 
 class Module;
@@ -46,6 +47,8 @@ private:
     std::vector<ParseNode> processed_refs;
 
     std::vector<ParseNode> potential_loop_vars;
+
+    bool in_class = false;
 
     // To be resolved in global stage after local lexical resolution
     struct FromImport {

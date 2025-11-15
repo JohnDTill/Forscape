@@ -55,7 +55,9 @@ public:
     ParseNode paramList(ParseNode pn) const noexcept;
     ParseNode body(ParseNode pn) const noexcept;
     void setBody(ParseNode pn, ParseNode body) noexcept;
-    ParseNode algName(ParseNode pn) const noexcept;
+    ParseNode algOrClassName(ParseNode pn) const noexcept;
+    ParseNode parentList(ParseNode pn) const noexcept;
+    ParseNode memberList(ParseNode pn) const noexcept;
     size_t valListSize(ParseNode pn) const noexcept;
     std::string str(ParseNode pn) const alloc_except;
     std::string_view strView(ParseNode pn) const noexcept;

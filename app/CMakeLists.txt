@@ -263,6 +263,8 @@ set(CODE_STAGES_FILES
 set(EXPR_FILES
     ${EXPR_DIR}/expr_call.cpp
     ${EXPR_DIR}/expr_call.h
+    ${EXPR_DIR}/expr_class.cpp
+    ${EXPR_DIR}/expr_class.h
     ${EXPR_DIR}/expr_lambda.cpp
     ${EXPR_DIR}/expr_lambda.h
     ${EXPR_DIR}/expr_literal.cpp
@@ -304,6 +306,8 @@ set(VALUE_FILES
     ${VALUE_DIR}/value_class.h
     ${VALUE_DIR}/value_float.cpp
     ${VALUE_DIR}/value_float.h
+    ${VALUE_DIR}/value_object.cpp
+    ${VALUE_DIR}/value_object.h
     ${VALUE_DIR}/value_string.cpp
     ${VALUE_DIR}/value_string.h
 )

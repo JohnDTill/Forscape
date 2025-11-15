@@ -38,13 +38,18 @@ public:
      * Some values can be called
      */
     virtual const Value* call(
-            ProgramData& runtime_env,
-            const std::vector<Expr*>& positional_args,
-            const std::vector<std::pair<size_t, Expr*>>& named_args,
-            const ParseNodePtr call_site_pn) const {
-        // DO THIS: default is not callable, report an error
-        assert(false);
-    }
+        ProgramData& runtime_env,
+        const std::vector<Expr*>& positional_args,
+        const std::vector<std::pair<size_t, Expr*>>& named_args,
+        const ParseNodePtr call_site_pn) const;
+
+    /**
+     * Some values have accessible fields
+     */
+    virtual const Value* access(
+        ProgramData& runtime_env,
+        std::string_view field_name,
+        const ParseNodePtr accessor_pn) const;
 };
 
 /**

@@ -109,12 +109,12 @@ ParseNode ParseTree::child(ParseNode pn) const noexcept {
 }
 
 ParseNode ParseTree::valCapList(ParseNode pn) const noexcept {
-    assert(getOp(pn) == OP_ALGORITHM || getOp(pn) == OP_LAMBDA);
+    assert(getOp(pn) == OP_ALGORITHM || getOp(pn) == OP_LAMBDA || getOp(pn) == OP_CLASS);
     return arg<0>(pn);
 }
 
 ParseNode ParseTree::refCapList(ParseNode pn) const noexcept {
-    assert(getOp(pn) == OP_ALGORITHM || getOp(pn) == OP_LAMBDA);
+    assert(getOp(pn) == OP_ALGORITHM || getOp(pn) == OP_LAMBDA || getOp(pn) == OP_CLASS);
     return arg<1>(pn);
 }
 
@@ -130,13 +130,13 @@ size_t ParseTree::getSymId(ParseNode pn) const noexcept {
     return getFlag(pn);
 }
 
-void ParseTree::setRefList(ParseNode fn, ParseNode list) noexcept {
-    assert(getOp(fn) == OP_ALGORITHM || getOp(fn) == OP_LAMBDA);
-    setArg<1>(fn, list);
+void ParseTree::setRefList(ParseNode pn, ParseNode list) noexcept {
+    assert(getOp(pn) == OP_ALGORITHM || getOp(pn) == OP_LAMBDA || getOp(pn) == OP_CLASS);
+    setArg<1>(pn, list);
 }
 
 ParseNode ParseTree::paramList(ParseNode pn) const noexcept {
-    assert(getOp(pn) == OP_ALGORITHM || getOp(pn) == OP_LAMBDA);
+    assert(getOp(pn) == OP_ALGORITHM || getOp(pn) == OP_LAMBDA || getOp(pn) == OP_CLASS);
     return arg<2>(pn);
 }
 
@@ -150,9 +150,19 @@ void ParseTree::setBody(ParseNode pn, ParseNode body) noexcept {
     setArg<3>(pn, body);
 }
 
-ParseNode ParseTree::algName(ParseNode pn) const noexcept {
-    assert(getOp(pn) == OP_ALGORITHM);
+ParseNode ParseTree::algOrClassName(ParseNode pn) const noexcept {
+    assert(getOp(pn) == OP_ALGORITHM || getOp(pn) == OP_CLASS);
     return arg<4>(pn);
+}
+
+ParseNode ParseTree::parentList(ParseNode pn) const noexcept {
+    assert(getOp(pn) == OP_CLASS);
+    return arg<2>(pn);
+}
+
+ParseNode ParseTree::memberList(ParseNode pn) const noexcept {
+    assert(getOp(pn) == OP_CLASS);
+    return arg<3>(pn);
 }
 
 size_t ParseTree::valListSize(ParseNode pn) const noexcept {
