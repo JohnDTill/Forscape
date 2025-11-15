@@ -13,16 +13,17 @@ class Object : public Value {
 private:
     const Class& class_declaration;
     std::vector<Value*> members;
+    friend Class;
 
 public:
     Object(const Class& class_declaration);
     virtual Type* type() const noexcept override;
     virtual void toString(std::string& out) const noexcept override;
 
-    virtual const Value* access(
+    virtual Value*& access(
         ProgramData& runtime_env,
         std::string_view field_name,
-        const ParseNodePtr accessor_pn) const override;
+        const ParseNodePtr accessor_pn) override;
 };
 
 }

@@ -83,7 +83,7 @@ Workspace::Workspace(
     symbol_runtime_info.resize(num_unique_symbols);
 }
 
-const Ast::Value* Workspace::getValue(const Symbol& sym) {
+Ast::Value* Workspace::getValue(const Symbol& sym) {
     const SymbolRuntimeInfo& info = getSymbolRuntimeInfo(sym);
 
     if(sym.is_closure_nested){
@@ -94,7 +94,7 @@ const Ast::Value* Workspace::getValue(const Symbol& sym) {
     }
 }
 
-const Ast::Value*& Workspace::getLValue(const Symbol& sym) {
+Ast::Value*& Workspace::getLValue(const Symbol& sym) {
     SymbolRuntimeInfo& info = getSymbolRuntimeInfo(sym);
 
     if(sym.is_closure_nested){
@@ -105,7 +105,7 @@ const Ast::Value*& Workspace::getLValue(const Symbol& sym) {
     }
 }
 
-void Workspace::setValue(const Symbol& sym, const Ast::Value* value){
+void Workspace::setValue(const Symbol& sym, Ast::Value* value){
     SymbolRuntimeInfo& info = getSymbolRuntimeInfo(sym);
 
     if(sym.is_closure_nested){
@@ -116,7 +116,7 @@ void Workspace::setValue(const Symbol& sym, const Ast::Value* value){
     }
 }
 
-UpvalueIndex Workspace::createUpvalue(const Symbol& sym, const Ast::Value* value) {
+UpvalueIndex Workspace::createUpvalue(const Symbol& sym, Ast::Value* value) {
     assert(sym.is_closure_nested);
     SymbolRuntimeInfo& info = getSymbolRuntimeInfo(sym);
     const size_t upvalue_index = heap.createUpvalue(value  DEBUG_ARG(&sym));

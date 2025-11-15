@@ -154,16 +154,116 @@ static Ast::Lambda* convertAlgorithmOrLambdaToExpr(ParseNodePtr pn, ModuleShared
         pn);
 }
 
+static Ast::ClassExpr* convertParseNodeToClass(ParseNodePtr pn, ModuleSharedResources* rsc) {
+    // The class has two responsibilities:
+    // 1) Bind keywords to members
+    // 2) Provide an implicit "this" in each method
+
+    // ParseNodePtr captures = Code::ParseTree::arg(pn, 0);
+    // const size_t num_captures = captures == nullptr ? 0 : Code::ParseTree::numArgs(captures);
+    const size_t num_captures = 0;  // DO THIS: get this working
+
+    // Get member variables
+    size_t scope_index = Code::ParseTree::getFlag(pn);
+    const auto& scopes = rsc->symbol_table.scope_segments;
+    for(;;){
+        const size_t next_index = scopes[scope_index].prev_lexical_segment_index;
+        if(next_index == NONE) break;
+        scope_index = next_index;
+    }
+    const size_t members_begin = scopes[scope_index].first_sym_index + num_captures;
+
+    FORSCAPE_UNORDERED_MAP<std::string_view, Ast::MemberInfo> class_member_map;
+
+    // Add expressions to lookup parents later
+    ParseNodePtr parents = Code::ParseTree::arg(pn, 2);
+    std::vector<Ast::Expr*> parent_exprs;
+    if(parents) parseChildExpressions(parents, rsc);
+
+    // Get member initialisers
+    ParseNodePtr members = Code::ParseTree::arg(pn, 3);
+    const size_t num_member_nodes = Code::ParseTree::numArgs(members);
+    for(size_t i = 0; i < num_member_nodes; i++){
+        ParseNodePtr member = Code::ParseTree::arg(members, i);
+        const Code::Op op = Code::ParseTree::getOp(member);
+        switch(op){
+            case Code::OP_PUBLIC: break;
+            case Code::OP_PRIVATE: break;
+
+            case Code::OP_ALGORITHM: {
+                ParseNodePtr name = Code::ParseTree::arg(member, 4);
+                if(Code::ParseTree::getOp(name) != Code::OP_IDENTIFIER) break;
+                const Symbol& symbol = rsc->symbol_table.symbols[Code::ParseTree::getFlag(name)];
+                const size_t local_index = rsc->symbol_table.getIndex(&symbol) - members_begin;
+                Ast::Expr* initialiser = convertAlgorithmOrLambdaToExpr(member, rsc);
+                const Ast::MemberInfo info(local_index, initialiser);
+                class_member_map.insert({rsc->getSource(symbol), info});
+            }
+            break;
+
+            case Code::OP_CLASS: {
+                ParseNodePtr name = Code::ParseTree::arg(member, 4);
+                if(Code::ParseTree::getOp(name) != Code::OP_IDENTIFIER) break;
+                const Symbol& symbol = rsc->symbol_table.symbols[Code::ParseTree::getFlag(name)];
+                const size_t local_index = rsc->symbol_table.getIndex(&symbol) - members_begin;
+                Ast::Expr* initialiser = convertParseNodeToClass(member, rsc);
+                const Ast::MemberInfo info(local_index, initialiser);
+                class_member_map.insert({rsc->getSource(symbol), info});
+            }
+            break;
+
+            case Code::OP_ASSIGN:
+            case Code::OP_EQUAL:{
+                Ast::Expr* type_constraint = nullptr;
+                ParseNodePtr lhs = Code::ParseTree::arg(member, 0);
+                if(Code::ParseTree::getOp(lhs) == Code::OP_IN){
+                    ParseNodePtr type_node = Code::ParseTree::arg(lhs, 1);
+                    type_constraint = convertParseNodeToExpr(type_node, rsc);
+                    lhs = Code::ParseTree::arg(lhs, 0);
+                }
+
+                if(Code::ParseTree::getOp(lhs) != Code::OP_IDENTIFIER) break;
+                const Symbol& symbol = rsc->symbol_table.symbols[Code::ParseTree::getFlag(lhs)];
+                const size_t local_index = rsc->symbol_table.getIndex(&symbol) - members_begin;
+                ParseNodePtr init_node = Code::ParseTree::arg(member, 1);
+                Ast::Expr* initialiser = convertParseNodeToExpr(init_node, rsc);
+                const Ast::MemberInfo info(local_index, initialiser, type_constraint);
+                class_member_map.insert({rsc->getSource(symbol), info});
+            }
+            break;
+
+            case Code::OP_IDENTIFIER: {
+                if(Code::ParseTree::getOp(pn) != Code::OP_IDENTIFIER) break;
+                const Symbol& symbol = rsc->symbol_table.symbols[Code::ParseTree::getFlag(pn)];
+                const size_t local_index = rsc->symbol_table.getIndex(&symbol) - members_begin;
+                const Ast::MemberInfo info(local_index);
+                class_member_map.insert({rsc->getSource(symbol), info});
+            }
+            break;
+
+            default:
+                assert(rsc->first_error != nullptr);
+                break;
+        }
+    }
+
+    Ast::ClassExpr* class_expr = new Ast::ClassExpr(class_member_map);
+
+    return class_expr;
+}
+
 static Ast::Stmt* convertParseNodeToStmt(ParseNodePtr pn, ModuleSharedResources* rsc) {
     const Code::Op op = Code::ParseTree::getOp(pn);
     switch (op) {
         case Code::OP_ASSIGN:
             return new Ast::Assign(
+                Code::ParseTree::arg(pn, 0),
                 convertParseNodeToExpr(Code::ParseTree::arg(pn, 0), rsc),
                 convertParseNodeToExpr(Code::ParseTree::arg(pn, 1), rsc));
 
         case Code::OP_ALGORITHM:
             return new Ast::Assign(
+                Code::ParseTree::arg(pn, 4),
                 convertParseNodeToExpr(Code::ParseTree::arg(pn, 4), rsc),
                 convertAlgorithmOrLambdaToExpr(pn, rsc));
 
@@ -184,21 +284,10 @@ static Ast::Stmt* convertParseNodeToStmt(ParseNodePtr pn, ModuleSharedResources*
 
         case Code::OP_RETURN: return new Ast::Return(convertParseNodeToExpr(Code::ParseTree::arg(pn, 0), rsc));
 
-        case Code::OP_CLASS:{
-            // Get member variables
-            const size_t scope_index = Code::ParseTree::getFlag(pn);
-            const auto& scopes = rsc->symbol_table.scope_segments;
-            const size_t members_begin = scopes[scope_index].first_sym_index;
-            const size_t members_end = scopes[scope_index+1].first_sym_index;
-
-            std::vector<Ast::Stmt*> members;
-            Ast::Expr* class_expr = new Ast::ClassExpr(members);
-                // parseChildStatements(Code::ParseTree::arg(pn, 3), rsc));
-
-            return new Ast::Assign(
-                convertParseNodeToExpr(Code::ParseTree::arg(pn, 4), rsc),
-                class_expr);
-        }
+        case Code::OP_CLASS: return new Ast::Assign(
+            Code::ParseTree::arg(pn, 4),
+            convertParseNodeToExpr(Code::ParseTree::arg(pn, 4), rsc),
+            convertParseNodeToClass(pn, rsc));
 
         default:
             makeError(pn, Code::ErrorCode::UNRECOGNIZED_STMT, rsc);
@@ -244,8 +333,9 @@ static Ast::Expr* convertParseNodeToExpr(ParseNodePtr pn, ModuleSharedResources*
 
         case Code::OP_SCOPE_ACCESS: {
             Ast::Expr* lhs = convertParseNodeToExpr(Code::ParseTree::arg(pn, 0), rsc);
-            std::cout << Code::ParseTree::getSelection(pn).str() << std::endl;
-            const std::string_view keyword = rsc->getSource(Code::ParseTree::arg(pn, 1));
+            // DO THIS: lifting source is so error prone. Why not just lift all identifiers?
+            // const std::string_view keyword = rsc->getSource(Code::ParseTree::arg(pn, 1));
+            const std::string_view keyword = Code::ParseTree::getSelection(Code::ParseTree::arg(pn, 1)).strView();
             const Typeset::Selection& sel = Code::ParseTree::getSelection(pn);
 
             return new Ast::ReadField(lhs, pn, keyword, sel);

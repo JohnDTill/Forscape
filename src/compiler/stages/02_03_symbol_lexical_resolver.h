@@ -49,6 +49,7 @@ private:
     std::vector<ParseNode> potential_loop_vars;
 
     bool in_class = false;
+    bool is_public = true;
 
     // To be resolved in global stage after local lexical resolution
     struct FromImport {

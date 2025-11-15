@@ -11,20 +11,21 @@ namespace Ast {
 
 class Class : public Value {
 private:
-    FORSCAPE_UNORDERED_MAP<std::string_view, Symbol*> members;
+    const FORSCAPE_UNORDERED_MAP<std::string_view, MemberInfo> member_map;
 
 public:
-    Class(FORSCAPE_UNORDERED_MAP<std::string_view, Symbol*>& members);
+    Class(const FORSCAPE_UNORDERED_MAP<std::string_view, MemberInfo>& member_map);
     virtual Type* type() const noexcept override;
     virtual void toString(std::string& out) const noexcept override;
 
-    virtual const Value* call(
+    virtual Value* call(
         ProgramData& runtime_env,
         const std::vector<Expr*>& positional_args,
         const std::vector<std::pair<size_t, Expr*>>& named_args,
         const ParseNodePtr call_site_pn) const override;
 
-    size_t getMemberIndex(const std::string_view field_name);
+    MemberIndex getMemberIndex(const std::string_view field_name) const noexcept;
+    size_t numMembers() const noexcept;
 };
 
 }

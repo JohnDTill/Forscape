@@ -6,8 +6,8 @@ namespace Forscape {
 
 namespace Ast {
 
-Class::Class(phmap::flat_hash_map<std::string_view, Symbol*>& members)
-    : members(members) {}
+Class::Class(const FORSCAPE_UNORDERED_MAP<std::string_view, MemberInfo>& member_map)
+    : member_map(member_map) {}
 
 Type* Class::type() const noexcept {
     return nullptr;  // DO THIS
@@ -17,7 +17,7 @@ void Class::toString(std::string& out) const noexcept {
     out += "class";  // DO THIS
 }
 
-const Value* Class::call(
+Value* Class::call(
         ProgramData& runtime_env,
         const std::vector<Expr*>& positional_args,
         const std::vector<std::pair<size_t, Expr*>>& named_args,
@@ -25,7 +25,31 @@ const Value* Class::call(
     // DO THIS: support constructors
     assert(positional_args.empty() && named_args.empty());
 
-    return new Object(*this);
+    Object* object = new Object(*this);
+    std::vector<Expr*> initialisers(member_map.size(), nullptr);
+    for(const auto& entry : member_map) initialisers[entry.second.index] = entry.second.initialiser;
+
+    object->members.resize(member_map.size());
+    for(size_t i = 0; i < object->members.size(); i++)
+        object->members[i] = initialisers[i]->evaluate(runtime_env);
+
+    return object;
+}
+
+MemberIndex Class::getMemberIndex(const std::string_view field_name) const noexcept {
+    std::cout << "Attempting member access of " << field_name << std::endl;
+    std::cout << member_map.size() << std::endl;
+    for(const auto& entry : member_map){
+        std::cout << "    " << entry.first << std::endl;
+    }
+
+    const auto lookup = member_map.find(field_name);
+    if(lookup == member_map.cend()) return NONE;
+    else return lookup->second.index;
+}
+
+size_t Class::numMembers() const noexcept {
+    return member_map.size();
 }
 
 }

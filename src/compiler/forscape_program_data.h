@@ -32,7 +32,7 @@ public:
     moodycamel::ReaderWriterQueue<Message> msg_queue;
     Workspace workspace;
     Ast::Stmt* ast_root = nullptr;
-    const Ast::Value* ret_val;
+    Ast::Value* ret_val;
 
     ProgramData(
         const std::vector<RefCountedModuleSharedResources>& modules,

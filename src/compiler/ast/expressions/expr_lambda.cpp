@@ -30,14 +30,14 @@ Lambda::Lambda(
       body(body),
       pn(pn) {}
 
-const Value* Lambda::evaluate(ProgramData& runtime_env) {
+Value* Lambda::evaluate(ProgramData& runtime_env) {
     // Create heap variables for value capture
     std::vector<std::pair<const Symbol*, UpvalueIndex>> closure;
     for(size_t i = 0; i < val_caps.size(); i++){
         const Symbol* sym_dest = val_caps[i];
         const Symbol* sym_src = sym_dest->shadowedVar();
 
-        const Value* symbol_value = runtime_env.workspace.getValue(*sym_src);
+        Value* symbol_value = runtime_env.workspace.getValue(*sym_src);
         const UpvalueIndex upvalue_index = runtime_env.workspace.createUpvalue(*sym_dest, symbol_value);
         closure.push_back({sym_dest, upvalue_index});
     }

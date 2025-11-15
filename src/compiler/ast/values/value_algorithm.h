@@ -43,7 +43,7 @@ public:
     virtual Type* type() const noexcept override;
     virtual void toString(std::string& out) const noexcept override;
 
-    virtual const Value* call(
+    virtual Value* call(
         ProgramData& runtime_env,
         const std::vector<Expr*>& positional_args,
         const std::vector<std::pair<size_t, Expr*>>& named_args,

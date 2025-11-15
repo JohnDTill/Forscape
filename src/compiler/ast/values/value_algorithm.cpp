@@ -37,7 +37,7 @@ void Algorithm::toString(std::string& out) const noexcept {
     out += "Alg";
 }
 
-const Value* Algorithm::call(
+Value* Algorithm::call(
         ProgramData& runtime_env,
         const std::vector<Expr*>& positional_args,
         const std::vector<std::pair<size_t, Expr*>>& named_args,
@@ -112,7 +112,7 @@ void Algorithm::resolveCallArgs(
 
     // Evaluate arguments and set parameters
     for(size_t i = 0; i < num_parameters; i++){
-        const Value* val = parameter_expressions[i]->evaluate(runtime_env);
+        Value* val = parameter_expressions[i]->evaluate(runtime_env);
         runtime_env.workspace.setValue(*scope_vars[i + num_val_cap], val);
     }
 }

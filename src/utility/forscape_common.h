@@ -26,6 +26,7 @@ inline constexpr T debug_cast(IN_TYPE in) noexcept {
 typedef size_t ParseNode;
 typedef size_t* ParseNodePtr;
 typedef size_t AstNode;
+typedef size_t MemberIndex;
 class Module;
 struct ModuleSharedResources;
 class Program;

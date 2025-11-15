@@ -78,6 +78,10 @@ void SymbolTable::addSymbol(size_t pn, size_t lexical_depth, size_t closure_dept
     #endif
 
     symbol_usages.push_back(SymbolLocalUsage(NONE, symbols.size()-1, parse_tree.getSelection(pn), pn));
+
+    // EVENTUALLY: it is not neccessary to lift the source of all variables, but doing it selectively
+    // is tedious and would require an extensive working test suite.
+    symbols.back().lifted_source_index = rsc.liftSource(parse_tree.getSelection(pn));
 }
 
 size_t SymbolTable::containingScope(const Typeset::Marker& m) const noexcept {

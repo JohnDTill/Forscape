@@ -9,11 +9,13 @@ namespace Ast {
 
 class ClassExpr : public Expr {
 private:
-    std::vector<Stmt*> members;
+    const std::vector<Expr*> member_initialisers;
+    const FORSCAPE_UNORDERED_MAP<std::string_view, MemberInfo> member_map;
 
 public:
-    ClassExpr(const std::vector<Stmt*>& members);
-    virtual const Value* evaluate(ProgramData& runtime_env) override;
+    ClassExpr(
+        const FORSCAPE_UNORDERED_MAP<std::string_view, MemberInfo>& member_map);
+    virtual Value* evaluate(ProgramData& runtime_env) override;
 };
 
 }

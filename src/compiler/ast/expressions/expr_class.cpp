@@ -6,12 +6,13 @@ namespace Forscape {
 
 namespace Ast {
 
-ClassExpr::ClassExpr(const std::vector<Stmt*>& members) : members(members) {}
+ClassExpr::ClassExpr(
+        const FORSCAPE_UNORDERED_MAP<std::string_view, MemberInfo>& member_map)
+    : member_map(member_map) {}
 
-const Value* ClassExpr::evaluate(ProgramData& runtime_env){
-    // DO THIS
-    FORSCAPE_UNORDERED_MAP<std::string_view, Symbol*> members;
-    return new Class(members);
+Value* ClassExpr::evaluate(ProgramData& runtime_env){
+    // DO THIS: resolve inheritance
+    return new Class(member_map);
 }
 
 }

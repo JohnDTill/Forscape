@@ -15,12 +15,12 @@ public:
         const std::vector<RefCountedModuleSharedResources>& modules,
         const std::vector<const ModuleSharedResources*>& rsc_map,
         size_t max_module_id) noexcept;
-    const Ast::Value* getValue(const Symbol& sym);
-    const Ast::Value*& getLValue(const Symbol& sym);
-    void setValue(const Symbol& sym, const Ast::Value* value);
+    Ast::Value* getValue(const Symbol& sym);
+    Ast::Value*& getLValue(const Symbol& sym);
+    void setValue(const Symbol& sym, Ast::Value* value);
     void backupScopeValues(const std::vector<const Symbol*>& scope_vars);
     void restoreScopeValues(const std::vector<const Symbol*>& scope_vars) noexcept;
-    UpvalueIndex createUpvalue(const Symbol& sym, const Ast::Value* value);
+    UpvalueIndex createUpvalue(const Symbol& sym, Ast::Value* value);
     UpvalueIndex getUpvalueCountedReference(const Symbol& sym) noexcept;
 
     KeywordId memoiseKeyword(std::string_view str);
@@ -35,7 +35,7 @@ private:
 
     struct SymbolRuntimeInfo {
         union Data {
-            const Ast::Value* value;
+            Ast::Value* value;
             UpvalueIndex upvalue_index;
             Data() noexcept { upvalue_index = NONE; }
         } data;
@@ -51,7 +51,7 @@ private:
     std::vector<SymbolRuntimeInfo> symbol_runtime_info;
 
     // Stack
-    std::vector<const Ast::Value*> stack;
+    std::vector<Ast::Value*> stack;
 
     // Heap
     Heap heap;

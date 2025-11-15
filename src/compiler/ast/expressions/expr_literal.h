@@ -9,9 +9,9 @@ namespace Ast {
 
 class Literal : public Expr {
 public:
-    const Value* const value;
-    Literal(const Value* value) noexcept : value(value) {}
-    virtual const Value* evaluate(ProgramData& runtime_env) override;
+    Value* value;
+    Literal(Value* value) noexcept : value(value) {}
+    virtual Value* evaluate(ProgramData& runtime_env) override;
 };
 
 }

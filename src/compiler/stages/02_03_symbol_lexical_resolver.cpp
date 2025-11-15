@@ -54,18 +54,19 @@ size_t SymbolLexicalResolver::getModuleId(ParseNode pn) const noexcept {
     if(pn == NONE || parse_tree->getOp(pn) != OP_SCOPE_ACCESS) return NONE;
 
     // Get the module from the LHS
-    ParseNode lhs = parse_tree->lhs(pn);
+    ParseNodePtr ptr = parse_tree->getPtr(pn);
+    ParseNodePtr lhs = Code::ParseTree::arg(ptr, 0);
     const Symbol* sym = nullptr;
     switch (parse_tree->getOp(lhs)) {
         case OP_IDENTIFIER: {
-            const size_t sym_index = parse_tree->getFlag(lhs);
+            const size_t sym_index = Code::ParseTree::getFlag(lhs);
             if(sym_index == NONE) return NONE;
             sym = &(*symbols)[sym_index];
             break;
         }
         case OP_SCOPE_ACCESS: {
             // Check if a cached scope var exists from a previous lookup
-            const size_t lhs_flag = parse_tree->getFlag(lhs);
+            const size_t lhs_flag = Code::ParseTree::getFlag(lhs);
             if(lhs_flag == NONE) return NONE;
             sym = reinterpret_cast<Symbol*>(lhs_flag);
             break;
@@ -518,11 +519,10 @@ void SymbolLexicalResolver::resolveReference(ParseNode pn) alloc_except {
             const Typeset::Marker right = parse_tree->getRight(pn);
             if(left.text == right.text) resolveIdMult(pn, left, right);
             else resolveScriptMult(pn, left, right);
-        }else if(in_class){
-            // DO THIS: allow implicitly referencing parent members
-            assert(false);
         }else{
-            code_model.error(c, SettingId::WARN_IMPLICIT_SYM_DECL);
+            if(in_class) parse_tree->setOp(pn, OP_MAYBE_MEMBER);
+            else code_model.error(c, SettingId::WARN_IMPLICIT_SYM_DECL);
+
             defineLocalScope(pn);
         }
     }else{
@@ -884,7 +884,6 @@ void SymbolLexicalResolver::resolveAlgorithm(ParseNode pn) alloc_except {
             param = parse_tree->lhs(param);
         }
 
-        code_model.liftParameter(param);
         bool success = defineLocalScope( param, false );
         if(!success) error(param, REDEFINE_PARAMETER);
     }
@@ -946,7 +945,6 @@ void Forscape::SymbolLexicalResolver::resolveCall(ParseNode pn) alloc_except {
 }
 
 void SymbolLexicalResolver::resolveClass(ParseNode pn) alloc_except {
-
     // Resolve value captures
     ParseNode val_cap = parse_tree->valCapList(pn);
     size_t val_cap_size = parse_tree->valListSize(val_cap);
@@ -984,8 +982,6 @@ void SymbolLexicalResolver::resolveClass(ParseNode pn) alloc_except {
     closure_name = sel.str();
     #endif
 
-    parse_tree->setFlag(pn, scope_segments->size());
-
     increaseClosureDepth(SCOPE_NAME(closure_name)  parse_tree->getLeft(members), pn);
 
     // Declare captures in class scope
@@ -998,8 +994,7 @@ void SymbolLexicalResolver::resolveClass(ParseNode pn) alloc_except {
     }
 
     // Declare member functions
-    bool is_public = true;
-
+    is_public = true;
     const size_t num_members = parse_tree->getNumArgs(members);
     for(size_t i = 0; i < num_members; i++){
         ParseNode member = parse_tree->arg(members, i);
@@ -1012,7 +1007,6 @@ void SymbolLexicalResolver::resolveClass(ParseNode pn) alloc_except {
             case OP_ALGORITHM:
             case OP_CLASS:
                 defineLocalScope(parse_tree->algOrClassName(member));
-                symbols->back().use_level = is_public;
                 break;
             default: break;
         }
@@ -1024,7 +1018,8 @@ void SymbolLexicalResolver::resolveClass(ParseNode pn) alloc_except {
 
     for(size_t i = 0; i < num_members; i++){
         ParseNode member = parse_tree->arg(members, i);
-        switch (parse_tree->getOp(member)) {
+        const Op op = parse_tree->getOp(member);
+        switch (op) {
             case OP_PUBLIC:
                 is_public = true;
                 break;
@@ -1036,22 +1031,20 @@ void SymbolLexicalResolver::resolveClass(ParseNode pn) alloc_except {
                 assert(parse_tree->getOp(parse_tree->lhs(member)) == OP_IDENTIFIER);
                 resolveExpr(parse_tree->rhs(member));
                 defineLocalScope(parse_tree->lhs(member));
-                symbols->back().use_level = is_public;
                 break;
             case OP_ASSIGN:
-            case OP_EQUAL:
+            case OP_EQUAL:{
                 resolveExpr(parse_tree->rhs(member));
                 member = parse_tree->lhs(member);
                 if(parse_tree->getOp(member) == OP_IN){
                     resolveExpr(parse_tree->rhs(member));
                     member = parse_tree->lhs(member);
                 }
-                defineLocalScope(member);
-                symbols->back().use_level = is_public;
+                defineLocalScope(member, op == OP_EQUAL);
                 break;
+            }
             case OP_IDENTIFIER:
-                defineLocalScope(member);
-                symbols->back().use_level = is_public;
+                defineLocalScope(member, false);
                 break;
             case OP_ENUM:
                 // DO THIS
@@ -1071,6 +1064,7 @@ void SymbolLexicalResolver::resolveClass(ParseNode pn) alloc_except {
     }
 
     in_class = false;
+    is_public = true;
 
     // Decrease closure depth
     decreaseClosureDepth(parse_tree->getRight(members));
@@ -1302,6 +1296,8 @@ bool SymbolLexicalResolver::defineLocalScope(ParseNode pn, bool immutable, bool 
             appendEntry(pn, entry->second, immutable, warn_on_shadow);
         }
     }
+
+    symbols->back().use_level = is_public;
 
     return true;
 }

@@ -37,7 +37,7 @@ public:
     /**
      * Some values can be called
      */
-    virtual const Value* call(
+    virtual Value* call(
         ProgramData& runtime_env,
         const std::vector<Expr*>& positional_args,
         const std::vector<std::pair<size_t, Expr*>>& named_args,
@@ -46,10 +46,10 @@ public:
     /**
      * Some values have accessible fields
      */
-    virtual const Value* access(
+    virtual Value*& access(
         ProgramData& runtime_env,
         std::string_view field_name,
-        const ParseNodePtr accessor_pn) const;
+        const ParseNodePtr accessor_pn);
 };
 
 /**
@@ -98,15 +98,25 @@ public:
     /**
      * Return the value resulting from this expression.
      */
-    virtual const Value* evaluate(ProgramData& runtime_env) = 0;
+    virtual Value* evaluate(ProgramData& runtime_env) = 0;
 
     /**
      * Return a writeable location for this expression.
      */
-    virtual const Value*& getLValue(ProgramData& runtime_env) {
-        static const Value* not_supported = nullptr;
-        return not_supported;
-    }
+    virtual Value*& getLValue(ProgramData& runtime_env, ParseNodePtr pn);
+};
+
+
+struct MemberInfo {
+    MemberIndex index;
+    Ast::Expr* initialiser;
+    Ast::Expr* type_constraint;
+
+    MemberInfo(
+            MemberIndex index,
+            Ast::Expr* initialiser = nullptr,
+            Ast::Expr* type_constraint = nullptr) noexcept
+        : index(index), initialiser(initialiser), type_constraint(type_constraint) {}
 };
 
 }

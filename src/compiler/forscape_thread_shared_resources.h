@@ -63,6 +63,7 @@ public:
     std::vector<ParseNode> lifted_source_nodes;
 
     static std::string_view getSource(ParseNodePtr pn) noexcept;
+    static std::string_view getSource(const Symbol& sym) noexcept;
 
     // In general, the source file is not needed because the CAS thread can send a message referring to ParseNode,
     // which the GUI thread can use to lookup the source file string.
@@ -74,8 +75,7 @@ public:
     // Lift source text to reference-counted memory
     void liftSourceAndLinkPn(ParseNode pn);
     void liftSourcePhraseAndLinkPn(ParseNode pn);
-    void liftSource(ParseNode pn);
-    void liftSourcePhrase(ParseNode pn);
+    size_t liftSource(const Typeset::Selection& sel);
 
     Ast::Stmt* ast_root;
 };

@@ -3,7 +3,7 @@
 
 namespace Forscape {
 
-UpvalueIndex Heap::createUpvalue(const Ast::Value* value  DEBUG_PARAM(const Symbol* debug_symbol)){
+UpvalueIndex Heap::createUpvalue(Ast::Value* value  DEBUG_PARAM(const Symbol* debug_symbol)){
     UpvalueIndex upvalue_index;
     if(available_upvalue_indices.empty()){
         upvalue_index = upvalues.size();
@@ -20,7 +20,7 @@ UpvalueIndex Heap::createUpvalue(const Ast::Value* value  DEBUG_PARAM(const Symb
     return upvalue_index;
 }
 
-const Ast::Value* Heap::getUpvalue(UpvalueIndex index  DEBUG_PARAM(const Symbol* debug_symbol)){
+Ast::Value* Heap::getUpvalue(UpvalueIndex index  DEBUG_PARAM(const Symbol* debug_symbol)){
     assert(index < upvalues.size());
     const UpvalueInfo& info = upvalues[index];
     assert(debug_symbol == info.debug_symbol);
@@ -28,7 +28,7 @@ const Ast::Value* Heap::getUpvalue(UpvalueIndex index  DEBUG_PARAM(const Symbol*
     return info.value;
 }
 
-const Ast::Value*& Heap::getLUpvalue(UpvalueIndex index  DEBUG_PARAM(const Symbol* debug_symbol)){
+Ast::Value*& Heap::getLUpvalue(UpvalueIndex index  DEBUG_PARAM(const Symbol* debug_symbol)){
     assert(index < upvalues.size());
     UpvalueInfo& info = upvalues[index];
     assert(debug_symbol == info.debug_symbol);
@@ -36,7 +36,7 @@ const Ast::Value*& Heap::getLUpvalue(UpvalueIndex index  DEBUG_PARAM(const Symbo
     return info.value;
 }
 
-void Heap::setUpvalue(UpvalueIndex index, const Ast::Value* value  DEBUG_PARAM(const Symbol* debug_symbol)){
+void Heap::setUpvalue(UpvalueIndex index, Ast::Value* value  DEBUG_PARAM(const Symbol* debug_symbol)){
     assert(index < upvalues.size());
     UpvalueInfo& info = upvalues[index];
     assert(debug_symbol == info.debug_symbol);

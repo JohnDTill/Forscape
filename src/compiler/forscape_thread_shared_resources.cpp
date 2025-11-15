@@ -17,6 +17,9 @@ void ModuleSharedResources::updateParseTreeAndSymbolTableToUsePtrs() noexcept {
 
     for(StringViewWrapper& map : lifted_source_str_view)
         map.finalise(lifted_source.data());
+
+    for(Symbol& sym : symbol_table.symbols)
+        sym.lifted_source_index = reinterpret_cast<size_t>(&lifted_source_str_view[sym.lifted_source_index]);
 }
 
 const std::vector<Symbol>& ModuleSharedResources::symbols() noexcept {
@@ -28,28 +31,42 @@ std::string_view ModuleSharedResources::getSource(ParseNodePtr pn) noexcept {
     return std::string_view(str, sze);
 }
 
+std::string_view ModuleSharedResources::getSource(const Symbol& sym) noexcept {
+    const auto [str, sze] = *reinterpret_cast<std::pair<const char*, size_t>*>(sym.lifted_source_index);
+    return std::string_view(str, sze);
+}
+
 void ModuleSharedResources::liftSourceAndLinkPn(ParseNode pn) {
     parse_tree.setFlag(pn, lifted_source_str_view.size());
     lifted_source_nodes.push_back(pn);
-    liftSource(pn);
-}
 
-void ModuleSharedResources::liftSourcePhraseAndLinkPn(ParseNode pn) {
-    parse_tree.setFlag(pn, lifted_source_str_view.size());
-    lifted_source_nodes.push_back(pn);
-    liftSourcePhrase(pn);
-}
-
-void ModuleSharedResources::liftSource(ParseNode pn) {
     std::string_view src = parse_tree.strView(pn);
     lifted_source_str_view.push_back(StringViewWrapper(lifted_source.size(), src.size()));
     lifted_source += src;
 }
 
-void ModuleSharedResources::liftSourcePhrase(ParseNode pn) {
+void ModuleSharedResources::liftSourcePhraseAndLinkPn(ParseNode pn) {
+    parse_tree.setFlag(pn, lifted_source_str_view.size());
+    lifted_source_nodes.push_back(pn);
+
     const std::string src = parse_tree.str(pn);
     lifted_source_str_view.push_back(StringViewWrapper(lifted_source.size(), src.size()));
     lifted_source += src;
+}
+
+size_t ModuleSharedResources::liftSource(const Typeset::Selection& sel) {
+    const size_t index = lifted_source_str_view.size();
+    if(sel.isTextSelection()){
+        std::string_view src = sel.strView();
+        lifted_source_str_view.push_back(StringViewWrapper(lifted_source.size(), src.size()));
+        lifted_source += src;
+    }else{
+        const std::string src = sel.str();
+        lifted_source_str_view.push_back(StringViewWrapper(lifted_source.size(), src.size()));
+        lifted_source += src;
+    }
+
+    return index;
 }
 
 }

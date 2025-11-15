@@ -13,11 +13,23 @@ ReadField::ReadField(
         const Typeset::Selection& selection) noexcept
     : lhs(lhs), accessor(accessor), field_name(field_name), selection(selection) {}
 
-const Value* ReadField::evaluate(ProgramData& runtime_env) {
+Value* ReadField::evaluate(ProgramData& runtime_env) {
     const Symbol* preresolved_symbol = reinterpret_cast<Symbol*>(Code::ParseTree::getFlag(accessor));
-    if(preresolved_symbol != nullptr) return runtime_env.workspace.getValue(*preresolved_symbol);
+    // DO THIS: pick one condition!
+    if(preresolved_symbol != nullptr
+       && preresolved_symbol != reinterpret_cast<Symbol*>(NONE))
+        return runtime_env.workspace.getValue(*preresolved_symbol);
 
-    const Value* lhs_val = lhs->evaluate(runtime_env);
+    Value* lhs_val = lhs->evaluate(runtime_env);
+
+    return lhs_val->access(runtime_env, field_name, accessor);
+}
+
+Value*& ReadField::getLValue(ProgramData& runtime_env, ParseNodePtr) {
+    const Symbol* preresolved_symbol = reinterpret_cast<Symbol*>(Code::ParseTree::getFlag(accessor));
+    if(preresolved_symbol != nullptr) return runtime_env.workspace.getLValue(*preresolved_symbol);
+
+    Value* lhs_val = lhs->evaluate(runtime_env);
 
     return lhs_val->access(runtime_env, field_name, accessor);
 }

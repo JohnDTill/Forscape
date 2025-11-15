@@ -9,11 +9,12 @@ namespace Ast {
 
 class Assign : public Stmt {
 private:
+    ParseNodePtr lhs_pn;
     Expr* lvalue;
     Expr* rvalue;
 
 public:
-    Assign(Expr* lvalue, Expr* rvalue);
+    Assign(ParseNodePtr lhs_pn, Expr* lvalue, Expr* rvalue);
     virtual void execute(ProgramData& runtime_env) override;
 };
 
