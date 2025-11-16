@@ -167,6 +167,7 @@ Workspace::SymbolRuntimeInfo& Workspace::getSymbolRuntimeInfo(const Symbol& symb
     SymbolRuntimeInfo& info = symbol_runtime_info[unique_index];
 
     // EVENTUALLY: delete this
+    #ifndef NDEBUG
     if(symbol.getOriginalSymbol() != info.debug_symbol){
         std::cout
             << "Slot was written with "
@@ -184,6 +185,7 @@ Workspace::SymbolRuntimeInfo& Workspace::getSymbolRuntimeInfo(const Symbol& symb
                   << "\nSymbol ID: " << module->symbol_table.getIndex(&symbol)
                   << "\nUnique index: " << unique_index << std::endl;
     }
+    #endif
     assert(symbol.getOriginalSymbol() == info.debug_symbol);
 
     return info;

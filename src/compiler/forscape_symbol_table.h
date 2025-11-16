@@ -18,6 +18,7 @@
 namespace Forscape {
 
 struct ModuleSharedResources;
+static constexpr uint8_t CLASS_CLOSURE_DEPTH = std::numeric_limits<uint8_t>::max();
 
 namespace Code {
 

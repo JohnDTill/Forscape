@@ -34,7 +34,21 @@ const ModuleSharedResources* ProgramData::getModuleResources(size_t module_id) n
 void ProgramData::pushCallFrame(ParseNodePtr origin, ParseNodePtr destination){
     stack_trace.push_back(CallFrame(
         &Code::ParseTree::getSelection(origin),
-        &Code::ParseTree::getSelection(destination)));
+                              &Code::ParseTree::getSelection(destination)));
+}
+
+void ProgramData::pushObject(Ast::Object& obj) {
+    objects.push_back(&obj);
+}
+
+void ProgramData::popObject() noexcept {
+    objects.pop_back();
+}
+
+Ast::Object& ProgramData::activeObject() const noexcept {
+    assert(!objects.empty());
+
+    return *objects.back();
 }
 
 void ProgramData::popCallFrame(DEBUG_ONLY(ParseNodePtr origin)  DEBUG_ARG(ParseNodePtr destination)) noexcept {

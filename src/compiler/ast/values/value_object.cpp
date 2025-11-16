@@ -24,12 +24,20 @@ Value*& Object::access(
         ProgramData& runtime_env,
         std::string_view field_name,
         const ParseNodePtr accessor_pn) {
-    std::cout << "Access of " << field_name << std::endl;
-
     const MemberIndex index = class_declaration.getMemberIndex(field_name);
     if(index == NONE) runtime_env.terminateWithRuntimeError(
         Error(Code::ParseTree::getSelection(accessor_pn), Code::ErrorCode::MODULE_FIELD_NOT_FOUND));
 
+    return members[index];
+}
+
+Value* Object::memberFromIndex(MemberIndex index) noexcept {
+    assert(index < members.size());
+    return members[index];
+}
+
+Value*& Object::memberLvalueFromIndex(MemberIndex index) noexcept {
+    assert(index < members.size());
     return members[index];
 }
 

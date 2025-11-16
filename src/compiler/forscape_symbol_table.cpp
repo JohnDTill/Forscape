@@ -238,7 +238,11 @@ void SymbolTable::resolveReference(ParseNode pn, size_t sym_id, size_t closure_d
     parse_tree.setSymId(pn, sym_id);
     sym.is_used = true;
 
-    sym.is_closure_nested |= sym.declaration_closure_depth && (closure_depth != sym.declaration_closure_depth);
+    sym.is_closure_nested |= (
+        sym.declaration_closure_depth
+        && (closure_depth != sym.declaration_closure_depth)
+        && (sym.declaration_closure_depth != CLASS_CLOSURE_DEPTH)
+    );
 
     symbol_usages.push_back(SymbolLocalUsage(sym.last_local_usage, sym_id, parse_tree.getSelection(pn), pn));
     sym.last_local_usage = symbol_usages.size()-1;

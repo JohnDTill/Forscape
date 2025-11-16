@@ -15,6 +15,8 @@ typedef size_t UpvalueIndex;
 
 namespace Ast {
 
+class Object;
+
 class Algorithm : public Value {
 public:
     std::vector<std::pair<const Symbol*, UpvalueIndex>> closure;
@@ -28,6 +30,8 @@ public:
     std::vector<Ast::Expr*> default_args;
     Stmt* body;
     const ParseNodePtr pn;
+
+    Object* owning_object = nullptr;
 
     Algorithm(
         const std::vector<std::pair<const Symbol*, UpvalueIndex>>& closure,

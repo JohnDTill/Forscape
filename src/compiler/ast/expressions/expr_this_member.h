@@ -1,0 +1,26 @@
+#ifndef FORSCAPE_EXPR_THIS_MEMBER_H
+#define FORSCAPE_EXPR_THIS_MEMBER_H
+
+#include <ast_template.h>
+
+namespace Forscape {
+
+class Symbol;
+
+namespace Ast {
+
+class ReadThisMember : public Expr {
+private:
+    size_t offset;
+
+public:
+    ReadThisMember(size_t offset) noexcept;
+    virtual Value* evaluate(ProgramData& runtime_env) override;
+    virtual Value*& getLValue(ProgramData& runtime_env, ParseNodePtr pn) override;
+};
+
+}
+
+}
+
+#endif  // #define FORSCAPE_EXPR_THIS_MEMBER_H

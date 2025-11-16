@@ -8,6 +8,10 @@
 
 namespace Forscape {
 
+namespace Ast {
+class Object;
+}
+
 struct CallFrame {
     const Typeset::Selection* origin  DEBUG_INIT_NULLPTR;
     const Typeset::Selection* destination  DEBUG_INIT_NULLPTR;
@@ -28,6 +32,8 @@ private:
     /// for error reporting in the main thread
     std::vector<CallFrame> stack_trace;
 
+    std::vector<Ast::Object*> objects;
+
 public:
     moodycamel::ReaderWriterQueue<Message> msg_queue;
     Workspace workspace;
@@ -43,6 +49,9 @@ public:
     const ModuleSharedResources* getModuleResources(size_t module_id) noexcept;
     void pushCallFrame(ParseNodePtr origin, ParseNodePtr destination);
     void popCallFrame(DEBUG_ONLY(ParseNodePtr origin)  DEBUG_ARG(ParseNodePtr destination)) noexcept;
+    void pushObject(Ast::Object& obj);
+    void popObject() noexcept;
+    Ast::Object& activeObject() const noexcept;
     void terminateWithRuntimeError(const Error& error);
     const std::vector<CallFrame>& getStackTrace() const noexcept;
 };

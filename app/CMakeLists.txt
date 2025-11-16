@@ -273,6 +273,8 @@ set(EXPR_FILES
     ${EXPR_DIR}/expr_read_field.h
     ${EXPR_DIR}/expr_read_var.cpp
     ${EXPR_DIR}/expr_read_var.h
+    ${EXPR_DIR}/expr_this_member.cpp
+    ${EXPR_DIR}/expr_this_member.h
 )
 
 set(STMT_FILES

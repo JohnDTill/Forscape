@@ -1230,6 +1230,7 @@ ParseNode Parser::rightUnary(ParseNode n) alloc_except {
                     n = parse_tree->addNode<2>(OP_SCOPE_ACCESS, {n, blank});
                 }else{
                     ParseNode field = primary();
+                    code_model.liftSource(field);  // DO THIS: make robust to phrases
                     parse_tree->setOp(field, OP_ACCESSED_VAR);
                     parse_tree->setFlag(field, 0);
                     n = parse_tree->addNode<2>(OP_SCOPE_ACCESS, {n, field});

@@ -1,5 +1,7 @@
 #include "value_class.h"
 
+#include "type_algorithm.h"
+#include "value_algorithm.h"
 #include "value_object.h"
 
 namespace Forscape {
@@ -30,19 +32,18 @@ Value* Class::call(
     for(const auto& entry : member_map) initialisers[entry.second.index] = entry.second.initialiser;
 
     object->members.resize(member_map.size());
-    for(size_t i = 0; i < object->members.size(); i++)
-        object->members[i] = initialisers[i]->evaluate(runtime_env);
+    for(size_t i = 0; i < object->members.size(); i++){
+        Expr* initialiser = initialisers[i];
+        if(!initialiser) continue;
+        Value* init_val = initialiser->evaluate(runtime_env);
+        object->members[i] = init_val;
+        if(init_val->type() == ALGORITHM_TYPE) debug_cast<Algorithm*>(init_val)->owning_object = object;
+    }
 
     return object;
 }
 
 MemberIndex Class::getMemberIndex(const std::string_view field_name) const noexcept {
-    std::cout << "Attempting member access of " << field_name << std::endl;
-    std::cout << member_map.size() << std::endl;
-    for(const auto& entry : member_map){
-        std::cout << "    " << entry.first << std::endl;
-    }
-
     const auto lookup = member_map.find(field_name);
     if(lookup == member_map.cend()) return NONE;
     else return lookup->second.index;

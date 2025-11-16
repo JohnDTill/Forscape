@@ -983,6 +983,8 @@ void SymbolLexicalResolver::resolveClass(ParseNode pn) alloc_except {
     #endif
 
     increaseClosureDepth(SCOPE_NAME(closure_name)  parse_tree->getLeft(members), pn);
+    const uint8_t old_closure_depth = closure_depth;
+    closure_depth = CLASS_CLOSURE_DEPTH;
 
     // Declare captures in class scope
     for(size_t i = 0; i < val_cap_size; i++){
@@ -1027,7 +1029,6 @@ void SymbolLexicalResolver::resolveClass(ParseNode pn) alloc_except {
                 is_public = false;
                 break;
             case OP_IN:
-                // DO THIS
                 assert(parse_tree->getOp(parse_tree->lhs(member)) == OP_IDENTIFIER);
                 resolveExpr(parse_tree->rhs(member));
                 defineLocalScope(parse_tree->lhs(member));
@@ -1053,8 +1054,9 @@ void SymbolLexicalResolver::resolveClass(ParseNode pn) alloc_except {
                 break;
         }
     }
+    closure_depth = old_closure_depth;
 
-    // Resolve references in functions and assignments
+    // Resolve references in methods
     for(size_t i = 0; i < num_members; i++){
         ParseNode member = parse_tree->arg(members, i);
         switch (parse_tree->getOp(member)) {
