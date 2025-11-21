@@ -20,7 +20,7 @@
 namespace Forscape {
 
 struct LocalStaticData {
-    size_t class_member_symbol_start = NONE;
+    size_t class_member_symbol_start = 0;
 };
 
 // Why do we need to make another AST on top of the CAS?
@@ -178,7 +178,6 @@ static Ast::ClassExpr* convertParseNodeToClass(ParseNodePtr pn, ModuleSharedReso
         scope_index = next_index;
     }
     const size_t members_begin = scopes[scope_index].first_sym_index + num_captures;
-    data.class_member_symbol_start = members_begin;
 
     FORSCAPE_UNORDERED_MAP<std::string_view, Ast::MemberInfo> class_member_map;
 
@@ -195,6 +194,8 @@ static Ast::ClassExpr* convertParseNodeToClass(ParseNodePtr pn, ModuleSharedReso
     }
 
     // Get member initialisers
+    const size_t old_class_member_symbol_start = data.class_member_symbol_start;
+    data.class_member_symbol_start = members_begin;
     ParseNodePtr members = Code::ParseTree::arg(pn, 3);
     const size_t num_member_nodes = Code::ParseTree::numArgs(members);
     for(size_t i = 0; i < num_member_nodes; i++){
@@ -273,6 +274,7 @@ static Ast::ClassExpr* convertParseNodeToClass(ParseNodePtr pn, ModuleSharedReso
                 break;
         }
     }
+    data.class_member_symbol_start = old_class_member_symbol_start;
 
     Ast::ClassExpr* class_expr = new Ast::ClassExpr(parent_exprs, parent_selections, class_member_map);
 
@@ -311,10 +313,14 @@ static Ast::Stmt* convertParseNodeToStmt(ParseNodePtr pn, ModuleSharedResources*
 
         case Code::OP_RETURN: return new Ast::Return(convertParseNodeToExpr(Code::ParseTree::arg(pn, 0), rsc, data));
 
-        case Code::OP_CLASS: return new Ast::Assign(
-            Code::ParseTree::arg(pn, 4),
-            convertParseNodeToExpr(Code::ParseTree::arg(pn, 4), rsc, data),
-            convertParseNodeToClass(pn, rsc, data));
+        case Code::OP_CLASS:{
+            Ast::Expr* name = convertParseNodeToExpr(Code::ParseTree::arg(pn, 4), rsc, data);
+
+            return new Ast::Assign(
+                Code::ParseTree::arg(pn, 4),
+                name,
+                convertParseNodeToClass(pn, rsc, data));
+        }
 
         default:
             makeError(pn, Code::ErrorCode::UNRECOGNIZED_STMT, rsc);
@@ -337,10 +343,12 @@ static Ast::Expr* convertParseNodeToExpr(ParseNodePtr pn, ModuleSharedResources*
             if(sym.declaration_closure_depth == CLASS_CLOSURE_DEPTH){
                 const size_t local_index = index - data.class_member_symbol_start;
                 return new Ast::ReadThisMember(local_index);
-            }else if(index < data.class_member_symbol_start){
-                // DO THIS: reference is to outside of class; try resolving to class first
             }
-            return new Ast::ReadVar(&sym);
+
+            Ast::Expr* expr = new Ast::ReadVar(&sym);
+            if(index < data.class_member_symbol_start)
+                expr = new Ast::ReadThisMemberFromField(rsc->getSource(sym), sym.sel(), expr);
+            return expr;
         }
 
         case Code::OP_LAMBDA: return convertAlgorithmOrLambdaToExpr(pn, rsc, data);

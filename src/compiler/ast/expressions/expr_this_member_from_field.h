@@ -15,9 +15,11 @@ class ReadThisMemberFromField : public Expr {
 private:
     std::string_view field;
     Typeset::Selection sel;
+    Expr* fallback;
 
 public:
-    ReadThisMemberFromField(std::string_view field, const Typeset::Selection& sel) noexcept;
+    ReadThisMemberFromField(
+        std::string_view field, const Typeset::Selection& sel, Expr* fallback = nullptr) noexcept;
     virtual Value* evaluate(ProgramData& runtime_env) override;
     virtual Value*& getLValue(ProgramData& runtime_env, ParseNodePtr pn) override;
 };
