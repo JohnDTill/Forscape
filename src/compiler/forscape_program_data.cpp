@@ -45,10 +45,15 @@ void ProgramData::popObject() noexcept {
     objects.pop_back();
 }
 
-Ast::Object& ProgramData::activeObject() const noexcept {
+Ast::Object& ProgramData::activeObjectReference() const noexcept {
     assert(!objects.empty());
 
     return *objects.back();
+}
+
+Ast::Object* ProgramData::activeObjectPtr() const noexcept {
+    if(objects.empty()) return nullptr;
+    else return objects.back();
 }
 
 void ProgramData::popCallFrame(DEBUG_ONLY(ParseNodePtr origin)  DEBUG_ARG(ParseNodePtr destination)) noexcept {

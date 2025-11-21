@@ -101,6 +101,7 @@ private:
     bool resolvePotentialIdSub(ParseNode pn) alloc_except;
     template <bool allow_imp_mult = false> void resolveReference(ParseNode pn) alloc_except;
     void resolveReference(ParseNode pn, size_t sym_id) alloc_except;
+    void handleUndeclaredSymbol(ParseNode pn) alloc_except;
     void resolveIdMult(ParseNode pn, Typeset::Marker left, Typeset::Marker right) alloc_except;
     void resolveScriptMult(ParseNode pn, Typeset::Marker left, Typeset::Marker right) alloc_except;
     void resolveConditional1(

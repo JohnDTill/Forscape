@@ -96,3 +96,5 @@ EXPECTED_TOKEN,,
 LEADING_DECIMAL,,Numbers with leading decimal are\nerror prone due to visual subtlety.
 POSITIONAL_ARG_AFTER_NAMED_ARGS,,Positional arguments cannot come after named arguments
 AMBIGIOUS_DEFAULT_ARG,,Equality argument is ambiguous. Wrap equality arguments with parentheses.
+INHERITANCE_CYCLE,,Circular inheritance
+INHERITANCE_SHADOWING,,Field defined in multiple parents

@@ -106,16 +106,18 @@ public:
     virtual Value*& getLValue(ProgramData& runtime_env, ParseNodePtr pn);
 };
 
+class Class;
 
 struct MemberInfo {
     MemberIndex index;
-    Ast::Expr* initialiser;
-    Ast::Expr* type_constraint;
+    Expr* initialiser;
+    Expr* type_constraint;
+    Class* defining_class  DEBUG_INIT_NULLPTR;
 
     MemberInfo(
             MemberIndex index,
-            Ast::Expr* initialiser = nullptr,
-            Ast::Expr* type_constraint = nullptr) noexcept
+            Expr* initialiser = nullptr,
+            Expr* type_constraint = nullptr) noexcept
         : index(index), initialiser(initialiser), type_constraint(type_constraint) {}
 };
 

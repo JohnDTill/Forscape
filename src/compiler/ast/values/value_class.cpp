@@ -1,5 +1,6 @@
 #include "value_class.h"
 
+#include "forscape_program_data.h"
 #include "type_algorithm.h"
 #include "value_algorithm.h"
 #include "value_object.h"
@@ -9,7 +10,42 @@ namespace Forscape {
 namespace Ast {
 
 Class::Class(const FORSCAPE_UNORDERED_MAP<std::string_view, MemberInfo>& member_map)
-    : member_map(member_map) {}
+    : member_map(member_map) {
+    for(auto& entry : this->member_map) entry.second.defining_class = this;
+}
+
+void Class::resolveInheritance(
+        ProgramData& runtime_env,
+        const std::vector<Class*>& parent_values,
+        const std::vector<Typeset::Selection>& parent_selections) {
+    for(size_t i = 0; i < parent_values.size(); i++){
+        const Class* parent = parent_values[i];
+        for(const auto& entry : parent->member_map){
+            // DO THIS: this isn't adequate to detect inheritance cycles
+            // inheritance cycles are generally okay, except that virtual methods don't have
+            // a lowest implementation. But that should be fine. Maybe default warn for this.
+            // if(entry.second.defining_class == this)
+            //     runtime_env.terminateWithRuntimeError(Error(parent_selections[i], Code::INHERITANCE_CYCLE));
+
+            const auto [it, success] = member_map.insert(entry);
+            if(success){
+                it->second.index = member_map.size() - 1;
+                continue;
+            }
+
+            const MemberInfo& info = it->second;
+            const bool member_already_defined_here = (info.defining_class == this);
+            const bool member_is_from_inheritance_diamond =
+                (info.defining_class == entry.second.defining_class);
+            if(!member_already_defined_here && !member_is_from_inheritance_diamond){
+                // DO THIS: should be configureable as warning
+                runtime_env.terminateWithRuntimeError(Error(parent_selections[i], Code::INHERITANCE_SHADOWING));
+            }
+
+            // DO THIS: how to refer to classes explicitly?
+        }
+    }
+}
 
 Type* Class::type() const noexcept {
     return nullptr;  // DO THIS

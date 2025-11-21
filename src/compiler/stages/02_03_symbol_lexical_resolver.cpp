@@ -421,7 +421,7 @@ void SymbolLexicalResolver::resolveAssignmentSubscript(ParseNode pn, ParseNode l
             (*symbols)[symbol_index].is_reassigned = true;
             resolveReference(id, symbol_index);
         }else{
-            error(c, BAD_READ);
+            handleUndeclaredSymbol(id);
         }
     }
 
@@ -470,7 +470,8 @@ void SymbolLexicalResolver::resolveAssignmentSubscript(ParseNode pn, ParseNode l
         potential_loop_vars.clear();
     }else if(!potential_loop_vars.empty()){
         for(ParseNode pn : potential_loop_vars)
-            error(pn, BAD_READ_OR_SUBSCRIPT);
+            // error(pn, BAD_READ_OR_SUBSCRIPT);
+            handleUndeclaredSymbol(pn);
         potential_loop_vars.clear();
     }else{
         resolveExpr(rhs);
@@ -520,10 +521,7 @@ void SymbolLexicalResolver::resolveReference(ParseNode pn) alloc_except {
             if(left.text == right.text) resolveIdMult(pn, left, right);
             else resolveScriptMult(pn, left, right);
         }else{
-            if(in_class) parse_tree->setOp(pn, OP_MAYBE_MEMBER);
-            else code_model.error(c, SettingId::WARN_IMPLICIT_SYM_DECL);
-
-            defineLocalScope(pn);
+            handleUndeclaredSymbol(pn);
         }
     }else{
         assert(parse_tree->getOp(pn) == OP_IDENTIFIER || parse_tree->getOp(pn) == OP_SUBSCRIPT_ACCESS);
@@ -536,6 +534,16 @@ void SymbolLexicalResolver::resolveReference(ParseNode pn) alloc_except {
 void SymbolLexicalResolver::resolveReference(ParseNode pn, size_t sym_id) alloc_except {
     if(sym_id >= cutoff) error(pn, BAD_DEFAULT_ARG);
     symbol_table->resolveReference(pn, sym_id, closure_depth);
+}
+
+void Forscape::SymbolLexicalResolver::handleUndeclaredSymbol(ParseNode pn) alloc_except {
+    if(in_class){
+        code_model.liftSource(pn);
+        parse_tree->setOp(pn, OP_MAYBE_MEMBER);
+    }else{
+        code_model.error(parse_tree->getSelection(pn), SettingId::WARN_IMPLICIT_SYM_DECL);
+        defineLocalScope(pn);
+    }
 }
 
 static std::vector<FORSCAPE_UNORDERED_MAP<Typeset::Selection, SymbolIndex>::iterator> implicit_mult_hits;
@@ -554,15 +562,13 @@ void SymbolLexicalResolver::resolveIdMult(ParseNode pn, Typeset::Marker left, Ty
         auto lookup = lexical_map->find(sel);
         if(lookup == lexical_map->end()){
             if(!sel.isTextSelection()){
-                code_model.error(parse_tree->getSelection(pn), SettingId::WARN_IMPLICIT_SYM_DECL);
-                defineLocalScope(pn);
+                handleUndeclaredSymbol(pn);
                 return;
             }
 
             auto predef_lookup = predef.find(sel.strView());
             if(predef_lookup == predef.end()){
-                code_model.error(parse_tree->getSelection(pn), SettingId::WARN_IMPLICIT_SYM_DECL);
-                defineLocalScope(pn);
+                handleUndeclaredSymbol(pn);
                 return;
             }else{
                 lookup = lexical_map->end();
@@ -635,8 +641,7 @@ void SymbolLexicalResolver::resolveScriptMult(ParseNode pn, Typeset::Marker left
     Typeset::Marker new_right = end;
     end.decrementGrapheme();
     if(left == end || predef.find(Typeset::Selection(end, new_right).strView()) != predef.end()){
-        code_model.error(parse_tree->getSelection(pn), SettingId::WARN_IMPLICIT_SYM_DECL);
-        defineLocalScope(pn);
+        handleUndeclaredSymbol(pn);
         return;
     }
 
@@ -648,8 +653,7 @@ void SymbolLexicalResolver::resolveScriptMult(ParseNode pn, Typeset::Marker left
         if(lookup == lexical_map->end()){
             auto predef_lookup = predef.find(sel.strView());
             if(predef_lookup == predef.end()){
-                code_model.error(parse_tree->getSelection(pn), SettingId::WARN_IMPLICIT_SYM_DECL);
-                defineLocalScope(pn);
+                handleUndeclaredSymbol(pn);
                 return;
             }else{
                 lookup = lexical_map->end();

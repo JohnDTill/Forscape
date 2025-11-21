@@ -31,6 +31,13 @@ Value*& Object::access(
     return members[index];
 }
 
+Value*& Object::accessOptional(std::string_view field_name) noexcept {
+    const MemberIndex index = class_declaration.getMemberIndex(field_name);
+    static Value* NOT_FOUND = nullptr;
+
+    return (index == NONE) ? NOT_FOUND : members[index];
+}
+
 Value* Object::memberFromIndex(MemberIndex index) noexcept {
     assert(index < members.size());
     return members[index];

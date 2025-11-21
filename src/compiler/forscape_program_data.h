@@ -51,7 +51,8 @@ public:
     void popCallFrame(DEBUG_ONLY(ParseNodePtr origin)  DEBUG_ARG(ParseNodePtr destination)) noexcept;
     void pushObject(Ast::Object& obj);
     void popObject() noexcept;
-    Ast::Object& activeObject() const noexcept;
+    Ast::Object& activeObjectReference() const noexcept;
+    Ast::Object* activeObjectPtr() const noexcept;
     void terminateWithRuntimeError(const Error& error);
     const std::vector<CallFrame>& getStackTrace() const noexcept;
 };

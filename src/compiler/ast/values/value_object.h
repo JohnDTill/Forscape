@@ -25,6 +25,8 @@ public:
         std::string_view field_name,
         const ParseNodePtr accessor_pn) override;
 
+    Value*& accessOptional(std::string_view field_name) noexcept;
+
     Value* memberFromIndex(MemberIndex index) noexcept;
 
     Value*& memberLvalueFromIndex(MemberIndex index) noexcept;

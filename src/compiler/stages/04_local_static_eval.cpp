@@ -7,6 +7,7 @@
 #include <expr_read_field.h>
 #include <expr_read_var.h>
 #include <expr_this_member.h>
+#include <expr_this_member_from_field.h>
 #include <stmt_assign.h>
 #include <stmt_block.h>
 #include <stmt_import.h>
@@ -184,7 +185,14 @@ static Ast::ClassExpr* convertParseNodeToClass(ParseNodePtr pn, ModuleSharedReso
     // Add expressions to lookup parents later
     ParseNodePtr parents = Code::ParseTree::arg(pn, 2);
     std::vector<Ast::Expr*> parent_exprs;
-    if(parents) parseChildExpressions(parents, rsc, data);
+    std::vector<Typeset::Selection> parent_selections;
+    if(parents){
+        parent_exprs = parseChildExpressions(parents, rsc, data);
+        for(size_t i = 0; i < Code::ParseTree::numArgs(parents); i++){
+            ParseNodePtr parent = Code::ParseTree::arg(parents, i);
+            parent_selections.push_back(Code::ParseTree::getSelection(parent));
+        }
+    }
 
     // Get member initialisers
     ParseNodePtr members = Code::ParseTree::arg(pn, 3);
@@ -266,7 +274,7 @@ static Ast::ClassExpr* convertParseNodeToClass(ParseNodePtr pn, ModuleSharedReso
         }
     }
 
-    Ast::ClassExpr* class_expr = new Ast::ClassExpr(class_member_map);
+    Ast::ClassExpr* class_expr = new Ast::ClassExpr(parent_exprs, parent_selections, class_member_map);
 
     return class_expr;
 }
@@ -319,21 +327,8 @@ static Ast::Expr* convertParseNodeToExpr(ParseNodePtr pn, ModuleSharedResources*
     switch (op) {
         case Code::OP_DECIMAL_LITERAL: return new Ast::Literal(new Ast::Float(Code::ParseTree::strView(pn)));
 
-        case Code::OP_MAYBE_MEMBER:{
-            const SymbolIndex index = Code::ParseTree::getFlag(pn);
-            assert(index != NONE);
-            const Symbol& sym = rsc->symbol_table.symbols[index];
-
-            // This symbol was implicitly declared; look for a class member
-            const bool is_member = true;
-            if(is_member){
-
-            }else{
-                // code_model.error(c, SettingId::WARN_IMPLICIT_SYM_DECL);
-            }
-
-            assert(false);
-        }
+        case Code::OP_MAYBE_MEMBER: return new Ast::ReadThisMemberFromField(
+            rsc->getSource(pn), Code::ParseTree::getSelection(pn));
 
         case Code::OP_IDENTIFIER: {
             const SymbolIndex index = Code::ParseTree::getFlag(pn);

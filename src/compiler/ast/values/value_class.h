@@ -11,10 +11,14 @@ namespace Ast {
 
 class Class : public Value {
 private:
-    const FORSCAPE_UNORDERED_MAP<std::string_view, MemberInfo> member_map;
+    FORSCAPE_UNORDERED_MAP<std::string_view, MemberInfo> member_map;
 
 public:
     Class(const FORSCAPE_UNORDERED_MAP<std::string_view, MemberInfo>& member_map);
+    void resolveInheritance(
+        ProgramData& runtime_env,
+        const std::vector<Class*>& parent_values,
+        const std::vector<Typeset::Selection>& parent_selections);
     virtual Type* type() const noexcept override;
     virtual void toString(std::string& out) const noexcept override;
 
