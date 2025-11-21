@@ -107,6 +107,7 @@ public:
     ParseNodePtr getRootPtr() const noexcept;
     ParseNodePtr getPtr(ParseNode pn) noexcept;
     static Op getOp(ParseNodePtr pn) noexcept;
+    static void setOp(ParseNodePtr pn, Op op) noexcept;
     static const Typeset::Marker& getLeft(ParseNodePtr pn) noexcept;
     static const Typeset::Marker& getRight(ParseNodePtr pn) noexcept;
     static const Typeset::Selection& getSelection(ParseNodePtr pn) noexcept;

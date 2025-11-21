@@ -262,6 +262,11 @@ Op ParseTree::getOp(ParseNodePtr pn) noexcept {
     return pn[OP_OFFSET];
 }
 
+void ParseTree::setOp(ParseNodePtr pn, Op op) noexcept {
+    assert(parseNodeExists(pn));
+    pn[OP_OFFSET] = op;
+}
+
 const Typeset::Marker& ParseTree::getLeft(ParseNodePtr pn) noexcept {
     assert(parseNodeExists(pn));
     return *reinterpret_cast<Typeset::Marker*>(&pn[LEFT_MARKER_OFFSET]);

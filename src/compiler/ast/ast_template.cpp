@@ -26,7 +26,11 @@ Value*& Value::access(
 Value*& Expr::getLValue(ProgramData& runtime_env, ParseNodePtr pn) {
     const Typeset::Selection& sel = Code::ParseTree::getSelection(pn);
     runtime_env.terminateWithRuntimeError(
-        Error(Code::ParseTree::getSelection(pn), Code::ErrorCode::NON_LVALUE));
+                Error(Code::ParseTree::getSelection(pn), Code::ErrorCode::NON_LVALUE));
+}
+
+bool MemberInfo::isPublic() const noexcept {
+    return symbol->use_level == 1;
 }
 
 }

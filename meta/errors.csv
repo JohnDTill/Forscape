@@ -98,3 +98,4 @@ POSITIONAL_ARG_AFTER_NAMED_ARGS,,Positional arguments cannot come after named ar
 AMBIGIOUS_DEFAULT_ARG,,Equality argument is ambiguous. Wrap equality arguments with parentheses.
 INHERITANCE_CYCLE,,Circular inheritance
 INHERITANCE_SHADOWING,,Field defined in multiple parents
+ACCESS_PRIVATE_MEMBER,,Cannot access private class member

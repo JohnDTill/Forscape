@@ -79,10 +79,10 @@ Value* Class::call(
     return object;
 }
 
-MemberIndex Class::getMemberIndex(const std::string_view field_name) const noexcept {
+const MemberInfo* Class::getMemberInfo(const std::string_view field_name) const noexcept {
     const auto lookup = member_map.find(field_name);
-    if(lookup == member_map.cend()) return NONE;
-    else return lookup->second.index;
+    if(lookup == member_map.cend()) return nullptr;
+    else return &lookup->second;
 }
 
 size_t Class::numMembers() const noexcept {

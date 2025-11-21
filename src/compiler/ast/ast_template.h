@@ -11,6 +11,7 @@
 namespace Forscape {
 
 struct ProgramData;
+class Symbol;
 
 namespace Ast {
 
@@ -110,15 +111,22 @@ class Class;
 
 struct MemberInfo {
     MemberIndex index;
+    const Symbol* symbol  DEBUG_INIT_NULLPTR;
     Expr* initialiser;
     Expr* type_constraint;
     Class* defining_class  DEBUG_INIT_NULLPTR;
 
     MemberInfo(
             MemberIndex index,
+            const Symbol& symbol,
             Expr* initialiser = nullptr,
             Expr* type_constraint = nullptr) noexcept
-        : index(index), initialiser(initialiser), type_constraint(type_constraint) {}
+        : index(index),
+          symbol(&symbol),
+          initialiser(initialiser),
+          type_constraint(type_constraint) {}
+
+    bool isPublic() const noexcept;
 };
 
 }

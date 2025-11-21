@@ -211,7 +211,7 @@ static Ast::ClassExpr* convertParseNodeToClass(ParseNodePtr pn, ModuleSharedReso
                 const Symbol& symbol = rsc->symbol_table.symbols[Code::ParseTree::getFlag(name)];
                 const size_t local_index = rsc->symbol_table.getIndex(&symbol) - members_begin;
                 Ast::Expr* initialiser = convertAlgorithmOrLambdaToExpr(member, rsc, data);
-                const Ast::MemberInfo info(local_index, initialiser);
+                const Ast::MemberInfo info(local_index, symbol, initialiser);
                 class_member_map.insert({rsc->getSource(symbol), info});
             }
             break;
@@ -222,7 +222,7 @@ static Ast::ClassExpr* convertParseNodeToClass(ParseNodePtr pn, ModuleSharedReso
                 const Symbol& symbol = rsc->symbol_table.symbols[Code::ParseTree::getFlag(name)];
                 const size_t local_index = rsc->symbol_table.getIndex(&symbol) - members_begin;
                 Ast::Expr* initialiser = convertParseNodeToClass(member, rsc, data);
-                const Ast::MemberInfo info(local_index, initialiser);
+                const Ast::MemberInfo info(local_index, symbol, initialiser);
                 class_member_map.insert({rsc->getSource(symbol), info});
             }
             break;
@@ -242,7 +242,7 @@ static Ast::ClassExpr* convertParseNodeToClass(ParseNodePtr pn, ModuleSharedReso
                 const size_t local_index = rsc->symbol_table.getIndex(&symbol) - members_begin;
                 ParseNodePtr init_node = Code::ParseTree::arg(member, 1);
                 Ast::Expr* initialiser = convertParseNodeToExpr(init_node, rsc, data);
-                const Ast::MemberInfo info(local_index, initialiser, type_constraint);
+                const Ast::MemberInfo info(local_index, symbol, initialiser, type_constraint);
                 class_member_map.insert({rsc->getSource(symbol), info});
             }
             break;
@@ -255,7 +255,7 @@ static Ast::ClassExpr* convertParseNodeToClass(ParseNodePtr pn, ModuleSharedReso
                 if(Code::ParseTree::getOp(lhs) != Code::OP_IDENTIFIER) break;
                 const Symbol& symbol = rsc->symbol_table.symbols[Code::ParseTree::getFlag(lhs)];
                 const size_t local_index = rsc->symbol_table.getIndex(&symbol) - members_begin;
-                const Ast::MemberInfo info(local_index, nullptr, type_constraint);
+                const Ast::MemberInfo info(local_index, symbol, nullptr, type_constraint);
                 class_member_map.insert({rsc->getSource(symbol), info});
             }
             break;
@@ -264,7 +264,7 @@ static Ast::ClassExpr* convertParseNodeToClass(ParseNodePtr pn, ModuleSharedReso
                 if(Code::ParseTree::getOp(pn) != Code::OP_IDENTIFIER) break;
                 const Symbol& symbol = rsc->symbol_table.symbols[Code::ParseTree::getFlag(pn)];
                 const size_t local_index = rsc->symbol_table.getIndex(&symbol) - members_begin;
-                const Ast::MemberInfo info(local_index);
+                const Ast::MemberInfo info(local_index, symbol);
                 class_member_map.insert({rsc->getSource(symbol), info});
             }
             break;

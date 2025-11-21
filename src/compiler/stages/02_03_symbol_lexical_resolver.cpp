@@ -122,6 +122,8 @@ void SymbolLexicalResolver::resolveExternalFromAliases() noexcept {
 void SymbolLexicalResolver::resolveExternalAccessors() noexcept {
     for(Code::SymbolExternalUsage& usage : symbol_table->scope_lookups){
         ParseNode access = usage.access_pn;
+        ParseNodePtr rhs = ParseTree::arg(parse_tree->getPtr(access), 1);
+        parse_tree->setOp(rhs, OP_DECIMAL_LITERAL);  // DO THIS: for lack of a better substitute
         parse_tree->setFlag(access, NONE);  // Initialise cached scope var to none
         usage.module = nullptr;
 
@@ -162,6 +164,7 @@ void SymbolLexicalResolver::resolveExternalAccessors() noexcept {
 
             // Cache the variable in case there is another lookup
             parse_tree->setFlag(access, it->second);
+            parse_tree->setOp(rhs, OP_ACCESSED_VAR);
         }
 
         usage.linkToParseNode(*parse_tree);
@@ -1010,6 +1013,7 @@ void SymbolLexicalResolver::resolveClass(ParseNode pn) alloc_except {
                 break;
             case OP_PRIVATE:
                 is_public = false;
+                break;
             case OP_ALGORITHM:
             case OP_CLASS:
                 defineLocalScope(parse_tree->algOrClassName(member));

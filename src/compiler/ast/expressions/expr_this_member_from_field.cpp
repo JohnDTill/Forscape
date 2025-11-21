@@ -12,7 +12,7 @@ ReadThisMemberFromField::ReadThisMemberFromField(
     : field(field), sel(sel), fallback(fallback) {}
 
 Value* ReadThisMemberFromField::evaluate(ProgramData& runtime_env) {
-    Value* value = runtime_env.activeObjectReference().accessOptional(field);
+    Value* value = runtime_env.activeObjectReference().accessOptional(runtime_env, field);
 
     if(value == nullptr){
         if(fallback) return fallback->evaluate(runtime_env);
@@ -23,7 +23,7 @@ Value* ReadThisMemberFromField::evaluate(ProgramData& runtime_env) {
 }
 
 Value*& ReadThisMemberFromField::getLValue(ProgramData& runtime_env, ParseNodePtr pn) {
-    Value*& value = runtime_env.activeObjectReference().accessOptional(field);
+    Value*& value = runtime_env.activeObjectReference().accessOptional(runtime_env, field);
 
     if(value == nullptr){
         if(fallback) return fallback->getLValue(runtime_env, pn);

@@ -28,7 +28,7 @@ public:
         const std::vector<std::pair<size_t, Expr*>>& named_args,
         const ParseNodePtr call_site_pn) const override;
 
-    MemberIndex getMemberIndex(const std::string_view field_name) const noexcept;
+    const MemberInfo*  getMemberInfo(const std::string_view field_name) const noexcept;
     size_t numMembers() const noexcept;
 };
 

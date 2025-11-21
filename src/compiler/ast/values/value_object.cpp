@@ -24,18 +24,23 @@ Value*& Object::access(
         ProgramData& runtime_env,
         std::string_view field_name,
         const ParseNodePtr accessor_pn) {
-    const MemberIndex index = class_declaration.getMemberIndex(field_name);
-    if(index == NONE) runtime_env.terminateWithRuntimeError(
+    const MemberInfo* info = class_declaration.getMemberInfo(field_name);
+    if(info == nullptr) runtime_env.terminateWithRuntimeError(
         Error(Code::ParseTree::getSelection(accessor_pn), Code::ErrorCode::MODULE_FIELD_NOT_FOUND));
 
-    return members[index];
+    if(!info->isPublic() && runtime_env.activeObjectPtr() != this)
+        runtime_env.terminateWithRuntimeError(
+                Error(Code::ParseTree::getSelection(accessor_pn), Code::ErrorCode::ACCESS_PRIVATE_MEMBER));
+
+    return members[info->index];
 }
 
-Value*& Object::accessOptional(std::string_view field_name) noexcept {
-    const MemberIndex index = class_declaration.getMemberIndex(field_name);
+Value*& Object::accessOptional(const ProgramData& runtime_env, std::string_view field_name) noexcept {
+    const MemberInfo* info = class_declaration.getMemberInfo(field_name);
     static Value* NOT_FOUND = nullptr;
 
-    return (index == NONE) ? NOT_FOUND : members[index];
+    return (info == nullptr || (!info->isPublic() && runtime_env.activeObjectPtr() != this))
+            ? NOT_FOUND : members[info->index];
 }
 
 Value* Object::memberFromIndex(MemberIndex index) noexcept {
