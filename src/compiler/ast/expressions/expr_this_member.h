@@ -11,10 +11,10 @@ namespace Ast {
 
 class ReadThisMember : public Expr {
 private:
-    size_t offset;
+    std::string_view identifier;
 
 public:
-    ReadThisMember(size_t offset) noexcept;
+    ReadThisMember(std::string_view identifier) noexcept;
     virtual Value* evaluate(ProgramData& runtime_env) override;
     virtual Value*& getLValue(ProgramData& runtime_env, ParseNodePtr pn) override;
 };

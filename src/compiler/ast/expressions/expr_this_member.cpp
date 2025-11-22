@@ -7,19 +7,15 @@ namespace Forscape {
 
 namespace Ast {
 
-ReadThisMember::ReadThisMember(size_t offset) noexcept
-    : offset(offset) {}
+ReadThisMember::ReadThisMember(std::string_view identifier) noexcept
+    : identifier(identifier) {}
 
 Value* ReadThisMember::evaluate(ProgramData& runtime_env) {
-    Object& object = runtime_env.activeObjectReference();
-
-    return object.memberFromIndex(offset);
+    return runtime_env.activeObjectReference().accessOptional(runtime_env, identifier);
 }
 
-Value*& ReadThisMember::getLValue(ProgramData& runtime_env, ParseNodePtr pn) {
-    Object& object = runtime_env.activeObjectReference();
-
-    return object.memberLvalueFromIndex(offset);
+Value*& ReadThisMember::getLValue(ProgramData& runtime_env, ParseNodePtr) {
+    return runtime_env.activeObjectReference().accessOptional(runtime_env, identifier);
 }
 
 }

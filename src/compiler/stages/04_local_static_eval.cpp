@@ -165,24 +165,15 @@ static Ast::ClassExpr* convertParseNodeToClass(ParseNodePtr pn, ModuleSharedReso
     // 1) Bind keywords to members
     // 2) Provide an implicit "this" in each method
 
-    // ParseNodePtr captures = Code::ParseTree::arg(pn, 0);
-    // const size_t num_captures = captures == nullptr ? 0 : Code::ParseTree::numArgs(captures);
-    const size_t num_captures = 0;  // DO THIS: get this working
-
     // Get member variables
-    size_t scope_index = Code::ParseTree::getFlag(pn);
+    const size_t scope_index = Code::ParseTree::getFlag(pn);
     const auto& scopes = rsc->symbol_table.scope_segments;
-    for(;;){
-        const size_t next_index = scopes[scope_index].prev_lexical_segment_index;
-        if(next_index == NONE) break;
-        scope_index = next_index;
-    }
-    const size_t members_begin = scopes[scope_index].first_sym_index + num_captures;
+    const size_t members_begin = scopes[scope_index].first_sym_index;
 
     FORSCAPE_UNORDERED_MAP<std::string_view, Ast::MemberInfo> class_member_map;
 
     // Add expressions to lookup parents later
-    ParseNodePtr parents = Code::ParseTree::arg(pn, 2);
+    ParseNodePtr parents = Code::ParseTree::arg(pn, 0);
     std::vector<Ast::Expr*> parent_exprs;
     std::vector<Typeset::Selection> parent_selections;
     if(parents){
@@ -196,7 +187,7 @@ static Ast::ClassExpr* convertParseNodeToClass(ParseNodePtr pn, ModuleSharedReso
     // Get member initialisers
     const size_t old_class_member_symbol_start = data.class_member_symbol_start;
     data.class_member_symbol_start = members_begin;
-    ParseNodePtr members = Code::ParseTree::arg(pn, 3);
+    ParseNodePtr members = Code::ParseTree::arg(pn, 1);
     const size_t num_member_nodes = Code::ParseTree::numArgs(members);
     for(size_t i = 0; i < num_member_nodes; i++){
         ParseNodePtr member = Code::ParseTree::arg(members, i);
@@ -217,7 +208,7 @@ static Ast::ClassExpr* convertParseNodeToClass(ParseNodePtr pn, ModuleSharedReso
             break;
 
             case Code::OP_CLASS: {
-                ParseNodePtr name = Code::ParseTree::arg(member, 4);
+                ParseNodePtr name = Code::ParseTree::arg(member, 2);
                 if(Code::ParseTree::getOp(name) != Code::OP_IDENTIFIER) break;
                 const Symbol& symbol = rsc->symbol_table.symbols[Code::ParseTree::getFlag(name)];
                 const size_t local_index = rsc->symbol_table.getIndex(&symbol) - members_begin;
@@ -314,10 +305,11 @@ static Ast::Stmt* convertParseNodeToStmt(ParseNodePtr pn, ModuleSharedResources*
         case Code::OP_RETURN: return new Ast::Return(convertParseNodeToExpr(Code::ParseTree::arg(pn, 0), rsc, data));
 
         case Code::OP_CLASS:{
-            Ast::Expr* name = convertParseNodeToExpr(Code::ParseTree::arg(pn, 4), rsc, data);
+            ParseNodePtr name_ptr = Code::ParseTree::arg(pn, 2);
+            Ast::Expr* name = convertParseNodeToExpr(name_ptr, rsc, data);
 
             return new Ast::Assign(
-                Code::ParseTree::arg(pn, 4),
+                name_ptr,
                 name,
                 convertParseNodeToClass(pn, rsc, data));
         }
@@ -340,10 +332,8 @@ static Ast::Expr* convertParseNodeToExpr(ParseNodePtr pn, ModuleSharedResources*
             const SymbolIndex index = Code::ParseTree::getFlag(pn);
             assert(index != NONE);
             const Symbol& sym = rsc->symbol_table.symbols[index];
-            if(sym.declaration_closure_depth == CLASS_CLOSURE_DEPTH){
-                const size_t local_index = index - data.class_member_symbol_start;
-                return new Ast::ReadThisMember(local_index);
-            }
+            if(sym.declaration_closure_depth == CLASS_CLOSURE_DEPTH)
+                return new Ast::ReadThisMember(rsc->getSource(sym));
 
             Ast::Expr* expr = new Ast::ReadVar(&sym);
             if(index < data.class_member_symbol_start)

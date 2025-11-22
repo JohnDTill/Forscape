@@ -787,8 +787,8 @@ void SymbolLexicalResolver::resolveBlock(ParseNode pn) alloc_except {
     for(size_t i = 0; i < parse_tree->getNumArgs(pn); i++){
         ParseNode child = parse_tree->arg(pn, i);
         const Op op = parse_tree->getOp(child);
-        if(op == OP_ALGORITHM || op == OP_CLASS)
-            defineLocalScope(parse_tree->algOrClassName(child));
+        if(op == OP_ALGORITHM)
+            defineLocalScope(parse_tree->algName(child));
     }
 
     for(size_t i = 0; i < parse_tree->getNumArgs(pn); i++)
@@ -801,7 +801,7 @@ void SymbolLexicalResolver::resolveBlock(ParseNode pn) alloc_except {
 
         //Non-capturing algorithms are moved to the top
         const Op op = parse_tree->getOp(child);
-        if((op == OP_ALGORITHM || op == OP_CLASS)
+        if(op == OP_ALGORITHM
            && parse_tree->valCapList(child) == NONE
            && parse_tree->getNumArgs(parse_tree->refCapList(child)) == 0){
             algs.push_back(child);
@@ -846,7 +846,7 @@ void SymbolLexicalResolver::resolveAlgorithm(ParseNode pn) alloc_except {
         closure_name = "-lambda-";
         #endif
     }else{
-        ParseNode name = parse_tree->algOrClassName(pn);
+        ParseNode name = parse_tree->algName(pn);
         const Typeset::Selection sel = parse_tree->getSelection(name);
         auto lookup = lexical_map->find(sel);
         assert(lookup != lexical_map->end());
@@ -952,13 +952,8 @@ void Forscape::SymbolLexicalResolver::resolveCall(ParseNode pn) alloc_except {
 }
 
 void SymbolLexicalResolver::resolveClass(ParseNode pn) alloc_except {
-    // Resolve value captures
-    ParseNode val_cap = parse_tree->valCapList(pn);
-    size_t val_cap_size = parse_tree->valListSize(val_cap);
-    for(size_t i = 0; i < val_cap_size; i++){
-        ParseNode capture = parse_tree->arg(val_cap, i);
-        resolveReference(capture);
-    }
+    ParseNode name = parse_tree->className(pn);
+    defineLocalScope(name);
 
     // Resolve inheritance references
     ParseNode parents = parse_tree->parentList(pn);
@@ -969,14 +964,13 @@ void SymbolLexicalResolver::resolveClass(ParseNode pn) alloc_except {
         }
     }
 
-    // Increase closure depth
+    // Increase lexical depth
     ParseNode members = parse_tree->memberList(pn);
 
     #ifndef NDEBUG
     std::string closure_name;
     #endif
 
-    ParseNode name = parse_tree->algOrClassName(pn);
     const Typeset::Selection sel = parse_tree->getSelection(name);
     auto lookup = lexical_map->find(sel);
     assert(lookup != lexical_map->end());
@@ -989,18 +983,10 @@ void SymbolLexicalResolver::resolveClass(ParseNode pn) alloc_except {
     closure_name = sel.str();
     #endif
 
-    increaseClosureDepth(SCOPE_NAME(closure_name)  parse_tree->getLeft(members), pn);
+    parse_tree->setFlag(pn, symbol_table->scope_segments.size());
+    increaseLexicalDepth(SCOPE_NAME(closure_name)  parse_tree->getLeft(members));
     const uint8_t old_closure_depth = closure_depth;
     closure_depth = CLASS_CLOSURE_DEPTH;
-
-    // Declare captures in class scope
-    for(size_t i = 0; i < val_cap_size; i++){
-        ParseNode capture = parse_tree->arg(val_cap, i);
-        defineLocalScope(capture, false, false);
-        symbols->back().is_captured_by_value = true;
-        symbols->back().is_closure_nested = true;
-        symbols->back().comment = NONE; //EVENTUALLY: maybe take the comment of the referenced var
-    }
 
     // Declare member functions
     is_public = true;
@@ -1016,7 +1002,7 @@ void SymbolLexicalResolver::resolveClass(ParseNode pn) alloc_except {
                 break;
             case OP_ALGORITHM:
             case OP_CLASS:
-                defineLocalScope(parse_tree->algOrClassName(member));
+                defineLocalScope(parse_tree->algName(member));
                 break;
             default: break;
         }
@@ -1077,7 +1063,7 @@ void SymbolLexicalResolver::resolveClass(ParseNode pn) alloc_except {
     is_public = true;
 
     // Decrease closure depth
-    decreaseClosureDepth(parse_tree->getRight(members));
+    decreaseLexicalDepth(parse_tree->getRight(members));
 
     // Resolve references in classes (which do not have visibility of this class' members)
     for(size_t i = 0; i < num_members; i++){

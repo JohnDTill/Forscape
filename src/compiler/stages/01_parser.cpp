@@ -723,9 +723,6 @@ ParseNode Parser::classStatement() alloc_except {
     ParseNode name = isolatedIdentifier();
     ParseNode parents = NONE;
 
-    ParseNode val_caps = match(LEFTBRACE) ? captureList() : NONE;
-    ParseNode ref_caps = NONE;
-
     if(match(COLON)){
         parse_tree->prepareNary();
 
@@ -795,7 +792,7 @@ ParseNode Parser::classStatement() alloc_except {
     return parse_tree->addNode<5>(
         OP_CLASS,
         Typeset::Selection(left, rMarkPrev()),
-        {val_caps, ref_caps, parents, member_list, name});
+        {parents, member_list, name});
 }
 
 ParseNode Parser::mathStatement() alloc_except {

@@ -99,3 +99,4 @@ AMBIGIOUS_DEFAULT_ARG,,Equality argument is ambiguous. Wrap equality arguments w
 INHERITANCE_CYCLE,,Circular inheritance
 INHERITANCE_SHADOWING,,Field defined in multiple parents
 ACCESS_PRIVATE_MEMBER,,Cannot access private class member
+CLASS_IN_ALGORITHM,,Classes nested in algorithms are forbidden
