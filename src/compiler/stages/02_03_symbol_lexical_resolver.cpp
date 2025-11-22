@@ -952,6 +952,8 @@ void Forscape::SymbolLexicalResolver::resolveCall(ParseNode pn) alloc_except {
 }
 
 void SymbolLexicalResolver::resolveClass(ParseNode pn) alloc_except {
+    if(closure_depth != 0) error(pn, CLASS_IN_ALGORITHM);
+
     ParseNode name = parse_tree->className(pn);
     defineLocalScope(name);
 
