@@ -728,8 +728,8 @@ ParseNode Parser::classStatement() alloc_except {
 
         do {
             bool is_private = false;
-            if(match(PRIVATE)) is_private = true;
-            else match(PUBLIC);
+            if(match(TokenType::PRIVATE)) is_private = true;
+            else match(TokenType::PUBLIC);
 
             ParseNode parent = isolatedIdentifier();
             parse_tree->setFlag(parent, is_private);
@@ -764,11 +764,11 @@ ParseNode Parser::classStatement() alloc_except {
             case ENUM:
                 parse_tree->addNaryChild(enumStatement());
                 break;
-            case PRIVATE:
+            case TokenType::PRIVATE:
                 parse_tree->addNaryChild(terminalAndAdvance(OP_PRIVATE));
                 match(COLON);
                 break;
-            case PUBLIC:
+            case TokenType::PUBLIC:
                 parse_tree->addNaryChild(terminalAndAdvance(OP_PUBLIC));
                 match(COLON);
                 break;

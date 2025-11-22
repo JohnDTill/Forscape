@@ -955,7 +955,9 @@ void SymbolLexicalResolver::resolveClass(ParseNode pn) alloc_except {
     if(closure_depth != 0) error(pn, CLASS_IN_ALGORITHM);
 
     ParseNode name = parse_tree->className(pn);
-    defineLocalScope(name);
+    const SymbolIndex class_index = symbols->size();
+    const bool success = defineLocalScope(name);
+    if(!success) return;  // EVENTUALLY: need to guard against invalid ops, but can we do more?
 
     // Resolve inheritance references
     ParseNode parents = parse_tree->parentList(pn);
@@ -980,31 +982,33 @@ void SymbolLexicalResolver::resolveClass(ParseNode pn) alloc_except {
     Symbol& sym = (*symbols)[index];
     assert(sym.declaration_lexical_depth == lexical_depth);
     sym.type = ValueType_Class;
+    sym.flag = symbol_table->class_frames.size();
+    parse_tree->setFlag(pn, symbol_table->scope_segments.size());
 
     #ifndef NDEBUG
     closure_name = sel.str();
     #endif
 
-    parse_tree->setFlag(pn, symbol_table->scope_segments.size());
     increaseLexicalDepth(SCOPE_NAME(closure_name)  parse_tree->getLeft(members));
     const uint8_t old_closure_depth = closure_depth;
     closure_depth = CLASS_CLOSURE_DEPTH;
 
     // Declare member functions
-    is_public = true;
+    static constexpr MemberVisibility DEFAULT_VISIBILITY = PUBLIC;
+    MemberVisibility visibility = DEFAULT_VISIBILITY;
     const size_t num_members = parse_tree->getNumArgs(members);
     for(size_t i = 0; i < num_members; i++){
         ParseNode member = parse_tree->arg(members, i);
         switch(parse_tree->getOp(member)){
             case OP_PUBLIC:
-                is_public = true;
+                visibility = PUBLIC;
                 break;
             case OP_PRIVATE:
-                is_public = false;
+                visibility = PRIVATE;
                 break;
             case OP_ALGORITHM:
             case OP_CLASS:
-                defineLocalScope(parse_tree->algName(member));
+                defineClassMember(class_index, parse_tree->algName(member), visibility);
                 break;
             default: break;
         }
@@ -1012,22 +1016,22 @@ void SymbolLexicalResolver::resolveClass(ParseNode pn) alloc_except {
 
     // Declare and assign other members
     in_class = true;
-    is_public = true;
+    visibility = DEFAULT_VISIBILITY;
 
     for(size_t i = 0; i < num_members; i++){
         ParseNode member = parse_tree->arg(members, i);
         const Op op = parse_tree->getOp(member);
         switch (op) {
             case OP_PUBLIC:
-                is_public = true;
+                visibility = PUBLIC;
                 break;
             case OP_PRIVATE:
-                is_public = false;
+                visibility = PRIVATE;
                 break;
             case OP_IN:
                 assert(parse_tree->getOp(parse_tree->lhs(member)) == OP_IDENTIFIER);
                 resolveExpr(parse_tree->rhs(member));
-                defineLocalScope(parse_tree->lhs(member));
+                defineClassMember(class_index, parse_tree->lhs(member), visibility);
                 break;
             case OP_ASSIGN:
             case OP_EQUAL:{
@@ -1037,11 +1041,11 @@ void SymbolLexicalResolver::resolveClass(ParseNode pn) alloc_except {
                     resolveExpr(parse_tree->rhs(member));
                     member = parse_tree->lhs(member);
                 }
-                defineLocalScope(member, op == OP_EQUAL);
+                defineClassMember(class_index, member, visibility, op == OP_EQUAL);
                 break;
             }
             case OP_IDENTIFIER:
-                defineLocalScope(member, false);
+                defineClassMember(class_index, member, visibility, false);
                 break;
             case OP_ENUM:
                 // DO THIS
@@ -1061,8 +1065,8 @@ void SymbolLexicalResolver::resolveClass(ParseNode pn) alloc_except {
         }
     }
 
+    symbol_table->class_frames.push_back(symbol_table->class_members.size());
     in_class = false;
-    is_public = true;
 
     // Decrease closure depth
     decreaseLexicalDepth(parse_tree->getRight(members));
@@ -1295,9 +1299,17 @@ bool SymbolLexicalResolver::defineLocalScope(ParseNode pn, bool immutable, bool 
         }
     }
 
-    symbols->back().use_level = is_public;
-
     return true;
+}
+
+void SymbolLexicalResolver::defineClassMember(
+        SymbolIndex class_index,
+        ParseNode pn,
+        Code::MemberVisibility visibility,
+        bool immutable) noexcept {
+    if(!defineLocalScope(pn, immutable)) return;
+    symbols->back().use_level = visibility;
+    symbol_table->registerClassMember(class_index, pn, visibility);
 }
 
 bool SymbolLexicalResolver::declared(ParseNode pn) const noexcept {

@@ -49,7 +49,6 @@ private:
     std::vector<ParseNode> potential_loop_vars;
 
     bool in_class = false;
-    bool is_public = true;
 
     // To be resolved in global stage after local lexical resolution
     struct FromImport {
@@ -137,6 +136,11 @@ private:
     void resolveFromImport(ParseNode pn) alloc_except;
     void resolveScopeAccess(ParseNode pn) alloc_except;
     bool defineLocalScope(ParseNode pn, bool immutable = true, bool warn_on_shadow = true) alloc_except;
+    void defineClassMember(
+        SymbolIndex class_index,
+        ParseNode pn,
+        Code::MemberVisibility visibility,
+        bool immutable = true) alloc_except;
     bool declared(ParseNode pn) const noexcept;
     size_t symIndex(ParseNode pn) const noexcept;
     void error(ParseNode pn, Code::ErrorCode code) alloc_except;

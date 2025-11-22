@@ -27,6 +27,11 @@ SymbolTable::~SymbolTable() noexcept {
 }
 #endif
 
+void SymbolTable::registerClassMember(SymbolIndex class_index, ParseNode field, MemberVisibility visibility) {
+    class_member_map.insert({{class_index, parse_tree.getSelection(field).str()}, class_members.size()});
+    class_members.push_back(MemberInfo(symbols.size()-1, visibility));
+}
+
 void SymbolTable::populateVariablesInScope(std::vector<std::string>& names, const Typeset::Marker& loc) const {
     //Add matching words in scope
     for(size_t i = containingScope(loc); i != NONE; i = scope_segments[i].parent_lexical_segment_index){
@@ -170,6 +175,11 @@ void SymbolTable::reset() noexcept {
     aliased_from_imports.clear();
     scope_lookups.clear();
     module_references.clear();
+
+    class_members.clear();
+    class_member_map.clear();
+    class_frames.clear();
+    class_frames.push_back(0);
 }
 
 void SymbolTable::init(const Typeset::Marker& doc_start) {

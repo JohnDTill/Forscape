@@ -109,6 +109,22 @@ struct SymbolExternalUsage {
     }
 };
 
+enum MemberVisibility {
+    PRIVATE,
+    PUBLIC,
+};
+
+struct MemberInfo {
+    const SymbolIndex sym_index  DEBUG_INIT_NONE;
+    MemberVisibility visibility;
+
+    MemberInfo() noexcept = default;
+    MemberInfo(SymbolIndex sym_index, MemberVisibility visibility) noexcept
+        : sym_index(sym_index), visibility(visibility) {}
+};
+
+typedef size_t MemberInfoIndex;
+
 class SymbolTable{
 public:
     // Used in local resolution phase
@@ -118,6 +134,12 @@ public:
     std::vector<SymbolLocalUsage> symbol_usages;
     ParseTree& parse_tree;
     ModuleSharedResources& rsc;
+
+    std::vector<MemberInfo> class_members;
+    // EVENTUALLY: string is nested alloc, could use same way to access and hash lifted source
+    // (probably memoise all identifiers)
+    FORSCAPE_UNORDERED_MAP<std::pair<SymbolIndex, std::string>, MemberInfoIndex> class_member_map;
+    std::vector<MemberInfoIndex> class_frames;
 
     // Used in global resolution phase
     std::vector<SymbolExternalUsage> aliased_from_imports;
@@ -143,6 +165,7 @@ public:
         file_entry.last_local_usage = reinterpret_cast<size_t>(nullptr);
     }
 
+    void registerClassMember(SymbolIndex class_index, ParseNode field, MemberVisibility visibility);
     void addSymbol(size_t pn, size_t lexical_depth, size_t closure_depth, size_t shadowed, bool is_const) alloc_except;
     size_t containingScope(const Typeset::Marker& m) const noexcept;
     const Typeset::Selection& getSel(size_t sym_index) const noexcept;

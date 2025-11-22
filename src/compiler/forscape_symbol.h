@@ -49,6 +49,7 @@ public:
     uint8_t use_level; //EVENTUALLY: could consolidate with is_used?
     size_t parse_node = NONE;
     size_t type = NONE;
+    size_t flag = NONE;
     size_t module_id  DEBUG_INIT_NONE;
     size_t lifted_source_index  DEBUG_INIT_NONE;
     ParseNode comment = NONE;
