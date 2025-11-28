@@ -29,7 +29,7 @@ SymbolTable::~SymbolTable() noexcept {
 
 void SymbolTable::registerClassMember(SymbolIndex class_index, ParseNode field, MemberVisibility visibility) {
     class_member_map.insert({{class_index, parse_tree.getSelection(field).str()}, class_members.size()});
-    class_members.push_back(MemberInfo(symbols.size()-1, visibility));
+    class_members.push_back(MemberInfo(symbols.size()-1, class_index, visibility));
 }
 
 void SymbolTable::populateVariablesInScope(std::vector<std::string>& names, const Typeset::Marker& loc) const {
@@ -243,7 +243,9 @@ void SymbolTable::finalize() noexcept {
 }
 
 void SymbolTable::resolveReference(ParseNode pn, size_t sym_id, size_t closure_depth) alloc_except {
-    assert(parse_tree.getOp(pn) == OP_IDENTIFIER);
+    assert(sym_id != NONE);
+
+    assert(parse_tree.getOp(pn) == OP_IDENTIFIER || parse_tree.getOp(pn) == OP_MAYBE_MEMBER);
     Symbol& sym = symbols[sym_id];
     parse_tree.setSymId(pn, sym_id);
     sym.is_used = true;

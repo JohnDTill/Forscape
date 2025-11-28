@@ -37,6 +37,7 @@ extern inline constexpr double STALE = std::numeric_limits<double>::quiet_NaN();
 
 #ifndef NDEBUG
 #define DEBUG_INIT_NONE =NONE
+#define DEBUG_INIT_ZERO =NONE
 #define DEBUG_INIT_NULLPTR =nullptr
 #define DEBUG_INIT_UNITIALISED(type) =std::numeric_limits<type>::max()-1
 #define DEBUG_INIT_STALE =STALE
@@ -46,6 +47,7 @@ extern inline constexpr double STALE = std::numeric_limits<double>::quiet_NaN();
 #define DEBUG_ONLY(x) x  /* Include this code in debug mode */
 #else
 #define DEBUG_INIT_NONE
+#define DEBUG_INIT_ZERO
 #define DEBUG_INIT_NULLPTR
 #define DEBUG_INIT_UNITIALISED(type)
 #define DEBUG_INIT_STALE

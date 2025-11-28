@@ -4,3 +4,6 @@ SHADOWING,Shadowing,Variable name matches one from an outer scope,WarningLevel,N
 TRANSPOSE_T,Transpose ‘T’,Transpose with letter 'T' instead of symbol '⊤',WarningLevel,WARN
 IMPLICIT_SYM_DECL,Implicit Symbol Declaration,Undeclared identifiers are treated as symbolic values,WarningLevel,ERROR
 LEADING_DECIMAL,Leading decimal place,Number has leading decimal place,WarningLevel,WARN
+AMBIGUOUS_INHERITANCE,Ambiguous inheritance,A member is defined by multiple parents,WarningLevel,WARN
+DIAMOND_INHERITANCE,Diamond inheritance,Two parents have a common ancestor,WarningLevel,ERROR
+INHERITANCE_SHADOWING,Inheritance Shadowing,A member definition overrides a parent member,WarningLevel,WARN

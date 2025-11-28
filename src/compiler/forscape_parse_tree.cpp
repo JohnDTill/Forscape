@@ -120,7 +120,7 @@ ParseNode ParseTree::refCapList(ParseNode pn) const noexcept {
 
 void ParseTree::setSymId(ParseNode pn, size_t sym_id) noexcept {
     assert(isNode(pn));
-    assert(getOp(pn) == OP_IDENTIFIER);
+    assert(getOp(pn) == OP_IDENTIFIER || getOp(pn) == OP_MAYBE_MEMBER);
     setFlag(pn, sym_id);
 }
 

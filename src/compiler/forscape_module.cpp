@@ -758,6 +758,9 @@ void Module::error(const Typeset::Selection& sel, SettingId setting_id) {
         case SettingId::WARN_SHADOWING: error_code = Code::SHADOWING_VAR; break;
         case SettingId::WARN_IMPLICIT_SYM_DECL: error_code = Code::BAD_READ; break;
         case SettingId::WARN_LEADING_DECIMAL: error_code = Code::LEADING_DECIMAL; break;
+        case SettingId::WARN_AMBIGUOUS_INHERITANCE: error_code = Code::INHERIT_FROM_MULTIPLE_SRC; break;
+        case SettingId::WARN_DIAMOND_INHERITANCE: error_code = Code::INHERITANCE_CYCLE; break;
+        case SettingId::WARN_INHERITANCE_SHADOWING: error_code = Code::INHERITANCE_SHADOWING; break;
         default: assert(false);
     }
 
@@ -787,7 +790,8 @@ const Symbol* Module::getSymbol(size_t index) const noexcept {
     if(pn == NONE) return nullptr;
 
     switch(parseTree().getOp(pn)){
-        case Code::OP_IDENTIFIER:{
+        case Code::OP_IDENTIFIER:
+        case Code::OP_MAYBE_MEMBER:{
             const size_t symbol_index = parseTree().getFlag(pn);
             if(symbol_index == NONE) return nullptr;
             const Symbol& symbol = symbols()[symbol_index];

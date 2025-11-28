@@ -31,13 +31,14 @@ static void insertFileLink(
 }
 
 static void insertLineLink(
-        const Model& out, const Project& project, Editor& editor, Model& model, const Typeset::Selection& sel){
+        Controller& c, const Model& out, const Project& project, Editor& editor, Model& model, const Typeset::Selection& sel){
     out.lastLine()->appendConstruct(new MarkerLink(
         *sel.left.getLine(), editor, *project.getModule(&model)));
 
     Text* t = out.lastText();
     t->tagBack(SEM_ERROR);
-    t->setString(' ' + sel.str());
+    c.moveToEndOfDocument();
+    c.insertSerial(' ' + sel.str());
 }
 
 void Console::reportRuntimeError(
@@ -61,7 +62,7 @@ void Console::reportRuntimeError(
 
     for(const CallFrame& call_frame : stack_trace){
         const Typeset::Selection& origin = *call_frame.origin;
-        insertLineLink(*model, project, editor, *active_model, origin);
+        insertLineLink(controller, *model, project, editor, *active_model, origin);
         controller.moveToEndOfDocument();
         controller.insertSerial("\n");
 
@@ -75,7 +76,7 @@ void Console::reportRuntimeError(
         }
     }
 
-    insertLineLink(*model, project, editor, *active_model, error.sel);
+    insertLineLink(controller, *model, project, editor, *active_model, error.sel);
     controller.moveToEndOfDocument();
     controller.insertSerial("\n");
     t = model->lastText();

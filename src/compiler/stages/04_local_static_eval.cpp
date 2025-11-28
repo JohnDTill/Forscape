@@ -325,8 +325,11 @@ static Ast::Expr* convertParseNodeToExpr(ParseNodePtr pn, ModuleSharedResources*
     switch (op) {
         case Code::OP_DECIMAL_LITERAL: return new Ast::Literal(new Ast::Float(Code::ParseTree::strView(pn)));
 
-        case Code::OP_MAYBE_MEMBER: return new Ast::ReadThisMemberFromField(
-            rsc->getSource(pn), Code::ParseTree::getSelection(pn));
+        case Code::OP_MAYBE_MEMBER:{
+            const size_t sym_id = Code::ParseTree::getFlag(pn);
+            return new Ast::ReadThisMemberFromField(
+                rsc->getSource(rsc->symbols()[sym_id]), Code::ParseTree::getSelection(pn));
+        }
 
         case Code::OP_IDENTIFIER: {
             const SymbolIndex index = Code::ParseTree::getFlag(pn);

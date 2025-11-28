@@ -536,13 +536,22 @@ void SymbolLexicalResolver::resolveReference(ParseNode pn) alloc_except {
 
 void SymbolLexicalResolver::resolveReference(ParseNode pn, size_t sym_id) alloc_except {
     if(sym_id >= cutoff) error(pn, BAD_DEFAULT_ARG);
-    symbol_table->resolveReference(pn, sym_id, closure_depth);
+
+    if(class_index != NONE && sym_id < class_index){
+        parse_tree->setFlag(pn, sym_id);
+        successful_lookup_maybe_member_refs.push_back(pn);
+    }else{
+        symbol_table->resolveReference(pn, sym_id, closure_depth);
+    }
 }
 
 void Forscape::SymbolLexicalResolver::handleUndeclaredSymbol(ParseNode pn) alloc_except {
     if(in_class){
-        code_model.liftSource(pn);
-        parse_tree->setOp(pn, OP_MAYBE_MEMBER);
+        if(in_class_with_parents){
+            failed_lookup_maybe_member_refs.push_back(pn);
+        }else{
+            code_model.error(parse_tree->getSelection(pn), ErrorCode::BAD_READ);
+        }
     }else{
         code_model.error(parse_tree->getSelection(pn), SettingId::WARN_IMPLICIT_SYM_DECL);
         defineLocalScope(pn);
@@ -955,7 +964,7 @@ void SymbolLexicalResolver::resolveClass(ParseNode pn) alloc_except {
     if(closure_depth != 0) error(pn, CLASS_IN_ALGORITHM);
 
     ParseNode name = parse_tree->className(pn);
-    const SymbolIndex class_index = symbols->size();
+    const SymbolIndex local_class_index = symbols->size();
     const bool success = defineLocalScope(name);
     if(!success) return;  // EVENTUALLY: need to guard against invalid ops, but can we do more?
 
@@ -982,7 +991,7 @@ void SymbolLexicalResolver::resolveClass(ParseNode pn) alloc_except {
     Symbol& sym = (*symbols)[index];
     assert(sym.declaration_lexical_depth == lexical_depth);
     sym.type = ValueType_Class;
-    sym.flag = symbol_table->class_frames.size();
+    sym.flag = symbol_table->class_frames.size() - 1;
     parse_tree->setFlag(pn, symbol_table->scope_segments.size());
 
     #ifndef NDEBUG
@@ -992,6 +1001,7 @@ void SymbolLexicalResolver::resolveClass(ParseNode pn) alloc_except {
     increaseLexicalDepth(SCOPE_NAME(closure_name)  parse_tree->getLeft(members));
     const uint8_t old_closure_depth = closure_depth;
     closure_depth = CLASS_CLOSURE_DEPTH;
+    class_index = local_class_index;
 
     // Declare member functions
     static constexpr MemberVisibility DEFAULT_VISIBILITY = PUBLIC;
@@ -1008,7 +1018,7 @@ void SymbolLexicalResolver::resolveClass(ParseNode pn) alloc_except {
                 break;
             case OP_ALGORITHM:
             case OP_CLASS:
-                defineClassMember(class_index, parse_tree->algName(member), visibility);
+                defineClassMember(local_class_index, parse_tree->algName(member), visibility);
                 break;
             default: break;
         }
@@ -1016,7 +1026,10 @@ void SymbolLexicalResolver::resolveClass(ParseNode pn) alloc_except {
 
     // Declare and assign other members
     in_class = true;
+    in_class_with_parents = (parents != NONE);
     visibility = DEFAULT_VISIBILITY;
+    const size_t failed_member_lookups_before = failed_lookup_maybe_member_refs.size();
+    const size_t successful_member_lookups_before = successful_lookup_maybe_member_refs.size();
 
     for(size_t i = 0; i < num_members; i++){
         ParseNode member = parse_tree->arg(members, i);
@@ -1031,7 +1044,7 @@ void SymbolLexicalResolver::resolveClass(ParseNode pn) alloc_except {
             case OP_IN:
                 assert(parse_tree->getOp(parse_tree->lhs(member)) == OP_IDENTIFIER);
                 resolveExpr(parse_tree->rhs(member));
-                defineClassMember(class_index, parse_tree->lhs(member), visibility);
+                defineClassMember(local_class_index, parse_tree->lhs(member), visibility);
                 break;
             case OP_ASSIGN:
             case OP_EQUAL:{
@@ -1041,11 +1054,11 @@ void SymbolLexicalResolver::resolveClass(ParseNode pn) alloc_except {
                     resolveExpr(parse_tree->rhs(member));
                     member = parse_tree->lhs(member);
                 }
-                defineClassMember(class_index, member, visibility, op == OP_EQUAL);
+                defineClassMember(local_class_index, member, visibility, op == OP_EQUAL);
                 break;
             }
             case OP_IDENTIFIER:
-                defineClassMember(class_index, member, visibility, false);
+                defineClassMember(local_class_index, member, visibility, false);
                 break;
             case OP_ENUM:
                 // DO THIS
@@ -1065,8 +1078,33 @@ void SymbolLexicalResolver::resolveClass(ParseNode pn) alloc_except {
         }
     }
 
-    symbol_table->class_frames.push_back(symbol_table->class_members.size());
     in_class = false;
+    in_class_with_parents = false;
+    class_index = NONE;
+
+    // Determine if parents are local to this module
+    bool definition_depends_on_external_module = false;
+    if(parents != NONE){
+        for(size_t i = 0; i < parse_tree->getNumArgs(parents); i++){
+            ParseNode parent = parse_tree->arg(parents, i);
+            const SymbolIndex resolved_index = parse_tree->getSymId(parent);
+            if(resolved_index == NONE) continue;
+
+            const Symbol& sym = symbol_table->symbols[resolved_index];
+            if(sym.type != ValueType_Class){
+                // A parent is inherited from another module
+                definition_depends_on_external_module = true;
+                break;
+            }
+        }
+    }
+
+    // DO THIS: consistent rules for multiple inheritance without too much tracking seems hard
+    //   * Use earliest parent definition
+    //   * Warn if accessed without explicit specifier
+    //   * Support explicit specifiers
+
+    symbol_table->class_frames.push_back(symbol_table->class_members.size());
 
     // Decrease closure depth
     decreaseLexicalDepth(parse_tree->getRight(members));
@@ -1078,6 +1116,77 @@ void SymbolLexicalResolver::resolveClass(ParseNode pn) alloc_except {
             case OP_CLASS: resolveClass(member); break;
             default: break;
         }
+    }
+
+    if(definition_depends_on_external_module){
+        // Defer resolution since the structure of parent classes is unknown
+        classes_with_external_parents.push_back(pn);
+    }else if(parents != NONE){
+        // Resolve references to parent members since we can do it eagerly
+        for(size_t i = 0; i < parse_tree->getNumArgs(parents); i++){
+            ParseNode parent = parse_tree->arg(parents, i);
+            const SymbolIndex resolved_index = parse_tree->getSymId(parent);
+            if(resolved_index == NONE) continue;
+
+            const Symbol& parent_sym = (*symbols)[resolved_index];
+            const size_t scope = parent_sym.flag;
+            const size_t parent_mem_start = symbol_table->class_frames[scope];
+            const size_t parent_mem_end = symbol_table->class_frames[scope+1];
+
+            for(size_t j = parent_mem_start; j < parent_mem_end; j++){
+                const MemberInfo& info = symbol_table->class_members[j];
+                const size_t mem_sym_index = info.sym_index;
+                const Symbol& mem_sym = symbol_table->symbols[mem_sym_index];
+                // DO THIS: std::string propogation is bad
+                const auto [it, success] = symbol_table->class_member_map.insert(
+                    {{local_class_index, mem_sym.sel(*parse_tree).str()}, j});
+                if(!success){
+                    const size_t existing_member_index = it->second;
+                    const MemberInfo& existing_info = symbol_table->class_members[existing_member_index];
+                    if(existing_info.owning_class == local_class_index){
+                        // The local definition overrides a parent definition
+                        code_model.error(parse_tree->getSelection(pn), SettingId::WARN_INHERITANCE_SHADOWING);
+                    }else if(existing_info.owning_class == info.owning_class){
+                        // The parent was reached by two inheritance paths, "diamond inheritance"
+                        code_model.error(parse_tree->getSelection(pn), SettingId::WARN_DIAMOND_INHERITANCE);
+                    }else{
+                        // Multiple parents have independent implementations with the same method name
+                        code_model.error(parse_tree->getSelection(pn), SettingId::WARN_AMBIGUOUS_INHERITANCE);
+                    }
+                }
+            }
+        }
+
+        // Resolve "maybe member" references since class is fully defined
+        for(ParseNode pn : failed_lookup_maybe_member_refs){
+            const auto lookup = symbol_table->class_member_map.find({local_class_index, parse_tree->str(pn)});
+            if(lookup != symbol_table->class_member_map.cend()){
+                const size_t member_index = lookup->second;
+                const MemberInfo& info = symbol_table->class_members[member_index];
+                symbol_table->resolveReference(pn, info.sym_index, CLASS_CLOSURE_DEPTH);
+            }else{
+                parse_tree->setOp(pn, OP_ERROR);
+                code_model.error(parse_tree->getSelection(pn), ErrorCode::BAD_READ);
+            }
+        }
+        failed_lookup_maybe_member_refs.erase(
+            failed_lookup_maybe_member_refs.begin() + failed_member_lookups_before,
+            failed_lookup_maybe_member_refs.end());
+
+        for(ParseNode pn : successful_lookup_maybe_member_refs){
+            const auto lookup = symbol_table->class_member_map.find({local_class_index, parse_tree->str(pn)});
+            if(lookup != symbol_table->class_member_map.cend()){
+                const size_t member_index = lookup->second;
+                const MemberInfo& info = symbol_table->class_members[member_index];
+                parse_tree->setOp(pn, OP_MAYBE_MEMBER);
+                symbol_table->resolveReference(pn, info.sym_index, CLASS_CLOSURE_DEPTH);
+            }else{
+                symbol_table->resolveReference(pn, parse_tree->getFlag(pn), closure_depth);
+            }
+        }
+        successful_lookup_maybe_member_refs.erase(
+            successful_lookup_maybe_member_refs.begin() + successful_member_lookups_before,
+            successful_lookup_maybe_member_refs.end());
     }
 }
 

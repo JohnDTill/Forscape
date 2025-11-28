@@ -116,16 +116,17 @@ enum MemberVisibility {
 
 struct MemberInfo {
     const SymbolIndex sym_index  DEBUG_INIT_NONE;
+    const SymbolIndex owning_class  DEBUG_INIT_NONE;
     MemberVisibility visibility;
 
     MemberInfo() noexcept = default;
-    MemberInfo(SymbolIndex sym_index, MemberVisibility visibility) noexcept
-        : sym_index(sym_index), visibility(visibility) {}
+    MemberInfo(SymbolIndex sym_index, SymbolIndex owning_class, MemberVisibility visibility) noexcept
+        : sym_index(sym_index), owning_class(owning_class), visibility(visibility) {}
 };
 
 typedef size_t MemberInfoIndex;
 
-class SymbolTable{
+class SymbolTable {
 public:
     // Used in local resolution phase
     std::vector<Symbol> symbols;
@@ -163,6 +164,7 @@ public:
     SymbolTable(ModuleSharedResources& rsc, ParseTree& parse_tree) noexcept
         : parse_tree(parse_tree), rsc(rsc) {
         file_entry.last_local_usage = reinterpret_cast<size_t>(nullptr);
+        class_frames.push_back(0);
     }
 
     void registerClassMember(SymbolIndex class_index, ParseNode field, MemberVisibility visibility);

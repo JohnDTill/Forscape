@@ -49,6 +49,8 @@ private:
     std::vector<ParseNode> potential_loop_vars;
 
     bool in_class = false;
+    bool in_class_with_parents = false;
+    SymbolIndex class_index = NONE;
 
     // To be resolved in global stage after local lexical resolution
     struct FromImport {
@@ -60,8 +62,11 @@ private:
         FromImport(Module* module, size_t symbol_index, ParseNode id) noexcept
             : module(module), symbol_index(symbol_index), id(id) {}
     };
-
     std::vector<FromImport> from_imports;
+
+    std::vector<ParseNode> classes_with_external_parents;
+    std::vector<ParseNode> failed_lookup_maybe_member_refs;
+    std::vector<ParseNode> successful_lookup_maybe_member_refs;
 
     void resolveExternalFromImports() noexcept;
     void resolveExternalFromAliases() noexcept;
