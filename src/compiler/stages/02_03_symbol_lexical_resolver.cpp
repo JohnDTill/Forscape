@@ -31,6 +31,10 @@ void SymbolLexicalResolver::resolveLocal(Code::ParseTree& pt, Code::SymbolTable&
     active_scope_id = 0;
     code_model.settings.reset();
 
+    classes_with_external_parents.clear();
+    failed_lookup_maybe_member_refs.clear();
+    successful_lookup_maybe_member_refs.clear();
+
     // Note: symbol resolution runs DESPITE parse errors, because the editor needs it
     if(!parse_tree->empty()) resolveBlock(parse_tree->root);
 }
@@ -535,10 +539,9 @@ void SymbolLexicalResolver::resolveReference(ParseNode pn) alloc_except {
 }
 
 void SymbolLexicalResolver::resolveReference(ParseNode pn, size_t sym_id) alloc_except {
-    if(sym_id >= cutoff) error(pn, BAD_DEFAULT_ARG);
-
     if(class_index != NONE && sym_id < class_index){
         parse_tree->setFlag(pn, sym_id);
+        assert(parse_tree->getOp(pn) == OP_IDENTIFIER);
         successful_lookup_maybe_member_refs.push_back(pn);
     }else{
         symbol_table->resolveReference(pn, sym_id, closure_depth);
@@ -1099,11 +1102,6 @@ void SymbolLexicalResolver::resolveClass(ParseNode pn) alloc_except {
         }
     }
 
-    // DO THIS: consistent rules for multiple inheritance without too much tracking seems hard
-    //   * Use earliest parent definition
-    //   * Warn if accessed without explicit specifier
-    //   * Support explicit specifiers
-
     symbol_table->class_frames.push_back(symbol_table->class_members.size());
 
     // Decrease closure depth
@@ -1446,8 +1444,7 @@ void SymbolLexicalResolver::increaseLexicalDepth(
     lexical_depth++;
     addScope(SCOPE_NAME(name)  begin);
 
-    // DO THIS
-    //settings().enterScope();
+    code_model.settings.enterScope();
 }
 
 void SymbolLexicalResolver::decreaseLexicalDepth(const Typeset::Marker& end) alloc_except {
@@ -1469,8 +1466,7 @@ void SymbolLexicalResolver::decreaseLexicalDepth(const Typeset::Marker& end) all
 
     lexical_depth--;
 
-    // DO THIS
-    //settings().leaveScope();
+    code_model.settings.leaveScope();
 }
 
 void SymbolLexicalResolver::increaseClosureDepth(

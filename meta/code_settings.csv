@@ -7,3 +7,4 @@ LEADING_DECIMAL,Leading decimal place,Number has leading decimal place,WarningLe
 AMBIGUOUS_INHERITANCE,Ambiguous inheritance,A member is defined by multiple parents,WarningLevel,WARN
 DIAMOND_INHERITANCE,Diamond inheritance,Two parents have a common ancestor,WarningLevel,ERROR
 INHERITANCE_SHADOWING,Inheritance Shadowing,A member definition overrides a parent member,WarningLevel,WARN
+FP_CONVERSION,Floating point conversions,Choose when calculations are represented by floats or exact numbers,BehaviorChoice,CONVERT_ON_OVERFLOW

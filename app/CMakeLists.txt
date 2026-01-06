@@ -1,12 +1,3 @@
-# DO THIS:
-#   Rework project files / the project files browser
-#   Clean up model / view
-#   Make singleton typeset tooltip easily accessible as the standard tooltip
-#   Rethink identifiers to not use selections
-#   Revise error handling
-#   Implement a modular code model
-#   Implement a new backend :)
-
 cmake_minimum_required(VERSION 3.5)
 
 project(Forscape VERSION 0.0.3 LANGUAGES CXX)
