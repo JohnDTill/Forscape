@@ -3,7 +3,7 @@
 #include "forscape_code_model.h"
 #include "forscape_common.h"
 #include "forscape_project.h"
-#include "mainwindow.h"
+#include "../mainwindow.h"
 #include "project_browser_file.h"
 #include "project_browser_item.h"
 #include "qt_compatability.h"

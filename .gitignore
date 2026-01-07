@@ -8,6 +8,9 @@ src/generated/*
 **/com.automath.forscape/meta/LICENSE
 **/in/hello_world_import_abs_path.π
 
+#vcpkg
+vcpkg_installed/*
+
 #Qt
 *.pro.user*
 build*

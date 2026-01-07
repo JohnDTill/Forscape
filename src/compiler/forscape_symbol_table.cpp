@@ -245,8 +245,6 @@ void SymbolTable::finalize() noexcept {
 void SymbolTable::resolveReference(ParseNode pn, size_t sym_id, size_t closure_depth) alloc_except {
     assert(sym_id != NONE);
 
-    if(!(parse_tree.getOp(pn) == OP_IDENTIFIER || parse_tree.getOp(pn) == OP_MAYBE_MEMBER))
-        std::cout << "Tried resolving references for op " << parse_tree.getOp(pn) << " for var " << parse_tree.str(pn) << std::endl;
     assert(parse_tree.getOp(pn) == OP_IDENTIFIER || parse_tree.getOp(pn) == OP_MAYBE_MEMBER);
     Symbol& sym = symbols[sym_id];
     parse_tree.setSymId(pn, sym_id);

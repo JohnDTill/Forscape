@@ -161,6 +161,7 @@ void Tooltip::mousePressEvent(QMouseEvent* event) {
         event->pointingDevice());
 
     QApplication::sendEvent(clicked, event);
+    delete event;
 }
 
 void Tooltip::checkForExit() {

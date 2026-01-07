@@ -1,0 +1,19 @@
+{
+  "$schema": "https://raw.githubusercontent.com/microsoft/vcpkg-tool/main/docs/vcpkg.schema.json",
+  "name": "kicas-number-dependencies",
+  "version-string": "0.1.0",
+  "dependencies": [
+    "parallel-hashmap",
+    "rapidfuzz",
+    "readerwriterqueue",
+    "eigen3",
+    "pkgconf",
+    {
+      "name": "gmp",
+      "features": ["fat"],
+      "platform": "!windows | mingw"
+    },
+    "flint",
+    "catch2"
+  ]
+}

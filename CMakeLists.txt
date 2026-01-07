@@ -3,26 +3,27 @@ cmake_minimum_required(VERSION 3.5)
 project(Forscape VERSION 0.0.3 LANGUAGES CXX)
 set(EXE_NAME "Forscape")
 
-set(CMAKE_MODULE_PATH ${CMAKE_BINARY_DIR}/conan-dependencies ${CMAKE_MODULE_PATH})
-include(${CMAKE_BINARY_DIR}/conan-dependencies/conanbuildinfo.cmake)
-conan_basic_setup(NO_OUTPUT_DIRS KEEP_RPATHS)
-include_directories(${CONAN_INCLUDE_DIRS})
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-find_package(Eigen3 REQUIRED)
-find_package(libflint REQUIRED)
-find_package(gmp REQUIRED)
-find_package(phmap REQUIRED)
-find_package(rapidfuzz REQUIRED)
-find_package(readerwriterqueue REQUIRED)
+set(FLINT_ROOT "${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}")
+include_directories("${FLINT_ROOT}/include")
+link_directories("${FLINT_ROOT}/lib")
+
+find_path(PARALLEL_HASHMAP_INCLUDE_DIRS "parallel_hashmap/btree.h")
+include_directories(${PARALLEL_HASHMAP_INCLUDE_DIRS})
+find_package(Eigen3 CONFIG REQUIRED)
+find_package(readerwriterqueue CONFIG REQUIRED)
+find_package(rapidfuzz CONFIG REQUIRED)
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(gmp REQUIRED IMPORTED_TARGET gmp mpfr)
+find_package(Threads REQUIRED)
 
 set(CMAKE_INCLUDE_CURRENT_DIR ON)
 
 set(CMAKE_AUTOUIC ON)
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
-
-set(CMAKE_CXX_STANDARD 17)
-set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 #add_compile_definitions(FORSCAPE_TYPESET_LAYOUT_DEBUG)
 #add_compile_definitions(TYPESET_MEMORY_DEBUG)
@@ -31,12 +32,24 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 add_compile_definitions(alloc_except=noexcept)
 add_compile_definitions(EIGEN_NO_AUTOMATIC_RESIZING)
 
-set(APP_ICON_RESOURCE_WINDOWS "${CMAKE_CURRENT_SOURCE_DIR}/forscape.rc")
-
-set(BASE ..)
+set(BASE ${CMAKE_CURRENT_SOURCE_DIR})
+set(APP ${BASE}/app)
 set(META ${BASE}/meta)
 set(SRC ${BASE}/src)
 include_directories(${SRC})
+
+set(OpenGL_GL_PREFERENCE "GLVND")
+find_package(QT NAMES Qt5 Qt6 COMPONENTS Widgets REQUIRED)
+find_package(Qt${QT_VERSION_MAJOR} COMPONENTS Widgets REQUIRED)
+find_package(Qt${QT_VERSION_MAJOR}Svg REQUIRED)
+if(${QT_VERSION_MAJOR} GREATER_EQUAL 6)
+    find_package(QT NAMES Qt6 COMPONENTS SvgWidgets REQUIRED)
+    find_package(Qt${QT_VERSION_MAJOR} COMPONENTS SvgWidgets REQUIRED)
+    qt6_add_resources(EMBEDDED_RESOURCES ${APP}/resources.qrc)
+else()
+    add_compile_definitions(QT5)
+    qt5_add_resources(EMBEDDED_RESOURCES ${APP}/resources.qrc)
+endif()
 
 set(GEN ${SRC}/generated)
 include_directories(${GEN})
@@ -81,23 +94,10 @@ include_directories(${MESSAGES_DIR})
 set(UTILS ${SRC}/utility)
 include_directories(${UTILS})
 
-set(BROWSER project_file_interaction)
-set(TREEREPORT tree_report)
+set(BROWSER ${APP}/project_file_interaction)
+set(TREEREPORT ${APP}/tree_report)
 include_directories(${BROWSER})
 include_directories(${TREEREPORT})
-
-find_package(QT NAMES Qt5 Qt6 COMPONENTS Widgets REQUIRED)
-find_package(Qt${QT_VERSION_MAJOR} COMPONENTS Widgets REQUIRED)
-find_package(Qt${QT_VERSION_MAJOR}Svg REQUIRED)
-
-if(${QT_VERSION_MAJOR} GREATER_EQUAL 6)
-    find_package(QT NAMES Qt6 COMPONENTS SvgWidgets REQUIRED)
-    find_package(Qt${QT_VERSION_MAJOR} COMPONENTS SvgWidgets REQUIRED)
-    qt6_add_resources(EMBEDDED_RESOURCES resources.qrc)
-else()
-    add_compile_definitions(QT5)
-    qt5_add_resources(EMBEDDED_RESOURCES resources.qrc)
-endif()
 
 set(GEN_FILES
     ${GEN}/code_ast_fields.cpp
@@ -398,27 +398,29 @@ set(TREE_REPORT_FILES
 set(APP_FILES
     ${BROWSER_FILES}
     ${TREE_REPORT_FILES}
-    keywordsubstitutioneditor.cpp
-    keywordsubstitutioneditor.h
-    mainwindow.cpp
-    mainwindow.h
-    mainwindow.ui
-    mathtoolbar.h
-    mathtoolbar.cpp
-    preferences.cpp
-    preferences.h
-    preferences.ui
-    searchdialog.cpp
-    searchdialog.h
-    searchdialog.ui
-    splitter.cpp
-    splitter.h
-    symbolsubstitutioneditor.cpp
-    symbolsubstitutioneditor.h
+    ${APP}/keywordsubstitutioneditor.cpp
+    ${APP}/keywordsubstitutioneditor.h
+    ${APP}/mainwindow.cpp
+    ${APP}/mainwindow.h
+    ${APP}/mainwindow.ui
+    ${APP}/mathtoolbar.h
+    ${APP}/mathtoolbar.cpp
+    ${APP}/preferences.cpp
+    ${APP}/preferences.h
+    ${APP}/preferences.ui
+    ${APP}/searchdialog.cpp
+    ${APP}/searchdialog.h
+    ${APP}/searchdialog.ui
+    ${APP}/splitter.cpp
+    ${APP}/splitter.h
+    ${APP}/symbolsubstitutioneditor.cpp
+    ${APP}/symbolsubstitutioneditor.h
 )
 
+set(APP_ICON_RESOURCE_WINDOWS "${APP}/forscape.rc")
+
 set(PROJECT_SOURCES
-    main.cpp
+    ${APP}/main.cpp
     ${EMBEDDED_RESOURCES}
     ${APP_FILES}
     ${COMPILER_FILES}
@@ -453,6 +455,8 @@ target_link_libraries(Forscape PRIVATE
     Qt${QT_VERSION_MAJOR}::Widgets
     Qt${QT_VERSION_MAJOR}::Svg
     Threads::Threads
+    PkgConfig::gmp
+    flint
 )
 
 if(${QT_VERSION_MAJOR} GREATER_EQUAL 6)
@@ -518,3 +522,38 @@ if (${MAKE_DEB})
     install(TARGETS Forscape RUNTIME)
     include(Packing.cmake)
 endif ()
+
+
+# Testing setup
+# TODO: add tests
+find_package(Catch2 CONFIG REQUIRED)
+
+# ADD_DEFINITIONS(-DTEST_GMP_LEAKS)
+# OPTION(DO_NOT_TEST_GMP_LEAKS OFF)
+# IF(${DO_NOT_TEST_GMP_LEAKS})
+#     REMOVE_DEFINITIONS(-DTEST_GMP_LEAKS)
+# ENDIF(${DO_NOT_TEST_GMP_LEAKS})
+
+# OPTION(CONFIRM_32BIT OFF)
+# IF(${CONFIRM_32BIT})
+#     ADD_DEFINITIONS(-DCONFIRM_32BIT_COMPILATION)
+# ENDIF(${CONFIRM_32BIT})
+
+# enable_testing()
+# add_executable(Tests
+#     test/test_big_num_wrapper.cpp
+#     test/test_native_float.cpp
+#     test/test_native_integer.cpp
+#     test/test_native_rational.cpp)
+# target_include_directories(Tests PUBLIC src)
+# target_link_libraries(Tests PRIVATE ki_cas_numeric_lib Catch2::Catch2WithMain)
+# add_test(NAME Tests COMMAND Tests)
+
+# Benchmark setup
+# add_executable(Benchmarks
+#     benchmark/benchmark_big_num_wrapper.cpp
+#     benchmark/benchmark_native_integer.cpp
+#     benchmark/benchmark_native_rational.cpp)
+# set_property(TARGET Benchmarks PROPERTY INTERPROCEDURAL_OPTIMIZATION OFF)
+# target_include_directories(Benchmarks PUBLIC src)
+# target_link_libraries(Benchmarks PRIVATE ki_cas_numeric_lib Catch2::Catch2WithMain)

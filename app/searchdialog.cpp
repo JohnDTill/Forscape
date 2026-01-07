@@ -1,7 +1,7 @@
 #include "searchdialog.h"
 #include "ui_searchdialog.h"
 
-#include <mainwindow.h>
+#include "mainwindow.h"
 #include <forscape_serial.h>
 #include <forscape_unicode.h>
 #include <typeset_editor.h>
