@@ -19,6 +19,14 @@ find_package(PkgConfig REQUIRED)
 pkg_check_modules(gmp REQUIRED IMPORTED_TARGET gmp mpfr)
 find_package(Threads REQUIRED)
 
+include(FetchContent)
+FetchContent_Declare(
+    KiCAS2
+    GIT_REPOSITORY ${CMAKE_CURRENT_SOURCE_DIR}/../KiCAS2/.git
+    GIT_TAG main
+)
+FetchContent_MakeAvailable(KiCAS2)
+
 set(CMAKE_INCLUDE_CURRENT_DIR ON)
 
 set(CMAKE_AUTOUIC ON)
@@ -351,11 +359,6 @@ set(COMPILER_FILES
     ${COMPILER_DIR}/typeset_code_model_cache.h
 )
 
-set(KI_CAS_FILES
-    ${KICAS2}/ki_cas_2.cpp
-    ${KICAS2}/ki_cas_2.h
-)
-
 SET(MESSAGE_FILES
     ${MESSAGES_DIR}/forscape_message.h
 )
@@ -451,12 +454,13 @@ endif()
 
 FIND_PACKAGE ( Threads REQUIRED )
 target_link_libraries(Forscape PRIVATE
-    ${CONAN_LIBS}
     Qt${QT_VERSION_MAJOR}::Widgets
     Qt${QT_VERSION_MAJOR}::Svg
     Threads::Threads
     PkgConfig::gmp
     flint
+    KiCAS2::KiCAS2
+    KiCAS2::Numeric
 )
 
 if(${QT_VERSION_MAJOR} GREATER_EQUAL 6)
@@ -509,14 +513,14 @@ endif()
 set_target_properties(Forscape PROPERTIES OUTPUT_NAME ${EXE_NAME})
 
 add_custom_target(
-    codegen ALL
+    Forscape_codegen ALL
     COMMAND python3 all.py
     WORKING_DIRECTORY ${META}
     BYPRODUCTS ${GEN_FILES}
     COMMENT "Performing codegen"
 )
 
-add_dependencies(Forscape codegen)
+add_dependencies(Forscape Forscape_codegen)
 
 if (${MAKE_DEB})
     install(TARGETS Forscape RUNTIME)
