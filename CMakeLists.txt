@@ -23,8 +23,7 @@ include(FetchContent)
 FetchContent_Declare(
     KiCAS2
     GIT_REPOSITORY ${CMAKE_CURRENT_SOURCE_DIR}/../KiCAS2/.git
-    GIT_TAG main
-)
+    GIT_TAG main)
 FetchContent_MakeAvailable(KiCAS2)
 
 set(CMAKE_INCLUDE_CURRENT_DIR ON)
@@ -439,17 +438,14 @@ if(${QT_VERSION_MAJOR} GREATER_EQUAL 6)
         MANUAL_FINALIZATION
         ${PROJECT_SOURCES}
     )
+
+    target_link_libraries(Forscape PRIVATE Qt${QT_VERSION_MAJOR}::SvgWidgets)
+    qt_finalize_executable(Forscape)
 else()
-    if(ANDROID)
-        add_library(Forscape SHARED
-            ${PROJECT_SOURCES}
-        )
-    else()
-        add_executable(Forscape
-            ${PROJECT_SOURCES}
-            ${APP_ICON_RESOURCE_WINDOWS}
-        )
-    endif()
+    add_executable(Forscape
+        ${PROJECT_SOURCES}
+        ${APP_ICON_RESOURCE_WINDOWS}
+    )
 endif()
 
 FIND_PACKAGE ( Threads REQUIRED )
@@ -463,12 +459,6 @@ target_link_libraries(Forscape PRIVATE
     KiCAS2::Numeric
 )
 
-if(${QT_VERSION_MAJOR} GREATER_EQUAL 6)
-    target_link_libraries(Forscape PRIVATE
-        Qt${QT_VERSION_MAJOR}::SvgWidgets
-    )
-endif()
-
 set_target_properties(Forscape PROPERTIES
     MACOSX_BUNDLE_GUI_IDENTIFIER my.example.com
     MACOSX_BUNDLE_BUNDLE_VERSION ${PROJECT_VERSION}
@@ -477,10 +467,6 @@ set_target_properties(Forscape PROPERTIES
 
 if(CMAKE_BUILD_TYPE STREQUAL "Release")
   set_property(TARGET Forscape PROPERTY WIN32_EXECUTABLE true)
-endif()
-
-if(QT_VERSION_MAJOR EQUAL 6)
-    qt_finalize_executable(Forscape)
 endif()
 
 add_compile_definitions($<$<CONFIG:Release>:EIGEN_NO_DEBUG>)
