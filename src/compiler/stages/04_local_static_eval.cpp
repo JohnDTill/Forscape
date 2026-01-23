@@ -17,6 +17,8 @@
 #include <value_algorithm.h>
 #include <value_float.h>
 
+#include "forscape_settings_diff.h"
+
 namespace Forscape {
 
 struct LocalStaticData {
@@ -104,6 +106,8 @@ static Ast::Lambda* convertAlgorithmOrLambdaToExpr(ParseNodePtr pn, ModuleShared
         else ref_caps.push_back(sym);
     }
 
+    rsc->settings.enterScope();
+
     // Get parameters
     const size_t parameter_source_offset = Code::ParseTree::getFlag(param_list_pn);
     std::vector<Ast::Expr*> type_constraints;
@@ -143,6 +147,8 @@ static Ast::Lambda* convertAlgorithmOrLambdaToExpr(ParseNodePtr pn, ModuleShared
     }
 
     Ast::Stmt* body = convertParseNodeToStmt(body_pn, rsc, data);
+
+    rsc->settings.leaveScope();
 
     std::vector<const Symbol*> scope_vars;
     rsc->symbol_table.getScopeSymbols(pn, scope_vars);
@@ -287,7 +293,7 @@ static Ast::Stmt* convertParseNodeToStmt(ParseNodePtr pn, ModuleSharedResources*
                 convertParseNodeToExpr(Code::ParseTree::arg(pn, 4), rsc, data),
                 convertAlgorithmOrLambdaToExpr(pn, rsc, data));
 
-        case Code::OP_BLOCK: return new Ast::Block(parseChildStatements(pn, rsc, data)); break;
+        case Code::OP_BLOCK: return new Ast::Block(parseChildStatements(pn, rsc, data));
 
         // DO THIS: this is terrible
         case Code::OP_EXPR_STMT: return new Ast::Return(convertParseNodeToExpr(Code::ParseTree::arg(pn, 0), rsc, data));
@@ -312,6 +318,17 @@ static Ast::Stmt* convertParseNodeToStmt(ParseNodePtr pn, ModuleSharedResources*
                 name_ptr,
                 name,
                 convertParseNodeToClass(pn, rsc, data));
+        }
+
+        case Code::OP_SETTINGS_UPDATE:
+            rsc->settings.applyDiff(rsc->getSettingsDiff(pn));
+            return new Ast::NoOp();
+
+        case Code::OP_LEXICAL_SCOPE:{
+            rsc->settings.enterScope();
+            Ast::Stmt* stmt = new Ast::Block(parseChildStatements(pn, rsc, data));
+            rsc->settings.leaveScope();
+            return stmt;
         }
 
         default:

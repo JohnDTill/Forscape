@@ -3,7 +3,6 @@
 
 #include "forscape_common.h"
 #include "forscape_error.h"
-#include "forscape_lexically_scoped_settings.h"
 #include "forscape_thread_shared_resources.h"
 #include "forscape_token.h"
 #include "00_scanner.h"
@@ -32,9 +31,6 @@ private:
 
     // Scanner
     std::vector<Token> tokens;
-
-    // DO THIS: do lexically-scoped settings make sense?
-    Code::Settings settings;
 
     // Errors
     std::vector<Error> errors;
@@ -132,8 +128,11 @@ private:
     // Report an error
     void error(const Typeset::Selection& sel, Code::ErrorCode code);
     void error(const Typeset::Marker& marker, Code::ErrorCode code);
-    void error(const Typeset::Selection& sel, SettingId setting_id);
-    void error(const Error& error, SettingId setting_id);
+
+    // Report a compiler warning
+    void dispatchCompilerWarning(const Selection& sel, SettingId id, Code::ErrorCode code);
+    void dispatchCompilerWarning(const Error& error, SettingId id);
+
     void shadowError(const Typeset::Selection& outer, const Typeset::Selection& inner);
 
     // Register a comma separated numbera number literal

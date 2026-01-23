@@ -8,12 +8,17 @@
 */
 
 #include "forscape_parse_tree.h"
+#include "forscape_settings.h"
 #include "forscape_symbol_table.h"
 #include "forscape_threadsafe_module_errors.h"
 
 #include "ast_template.h"
 
 namespace Forscape {
+
+namespace Typeset {
+class SettingsConstruct;
+}
 
 struct ModuleSharedResources;
 
@@ -78,6 +83,15 @@ public:
     size_t liftSource(const Typeset::Selection& sel);
 
     Ast::Stmt* ast_root;
+
+    ScopedSettings settings;
+
+    void writeSettings(const Typeset::SettingsConstruct& construct, ParseNode pn);
+    Typeset::SettingsConstruct* getSettingsConstruct(ParseNode pn) const noexcept;
+    SettingsDiffView getSettingsDiff(ParseNodePtr pn) const noexcept;
+
+private:
+    std::vector<size_t> settings_buffer;
 };
 
 typedef std::shared_ptr<ModuleSharedResources> RefCountedModuleSharedResources;

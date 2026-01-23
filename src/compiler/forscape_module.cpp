@@ -7,6 +7,7 @@
 #include "typeset_construct.h"
 #include "typeset_editor.h"
 #include "typeset_model.h"
+#include "typeset_settings.h"
 #include "typeset_text.h"
 #include "typeset_tooltip.h"
 
@@ -81,6 +82,19 @@ void Module::resolveTooltip(QPoint pt, size_t index, Typeset::Editor* w) {
         const QRect bounds(xL, yT, xR-xL, yB-yT);
 
         switch(token.type){
+            case TokenTypes::TOKEN_SETTINGS:{
+                const double x = w->xModel(pt.x());
+                const double y = w->yModel(pt.y());
+                const QString tooltip = reinterpret_cast<Typeset::SettingsConstruct*>(token.flag)->getTooltip(x, y);
+                if(tooltip.isEmpty()) return;
+                Typeset::Tooltip::showText(
+                    pt,
+                    tooltip.toStdString(),
+                    w,
+                    QRect(pt.x()-2, pt.y()-2, 5, 5));
+                return;
+            }
+
             case TokenTypes::FILEPATH:{
                 Module& module = *reinterpret_cast<Module*>(token.flag);
                 const std::string title = module.path().empty() ? "Not saved" : module.path();
@@ -750,34 +764,18 @@ void Module::error(const Typeset::Marker& marker, Code::ErrorCode code) {
     error(Typeset::Selection(marker, marker), code);
 }
 
-void Module::error(const Typeset::Selection& sel, SettingId setting_id) {
-    // DO THIS: make the mapping part of the enum
-    Code::ErrorCode error_code;
-    switch(setting_id){
-        case SettingId::WARN_TRANSPOSE_T: error_code = Code::TRANSPOSE_T; break;
-        case SettingId::WARN_SHADOWING: error_code = Code::SHADOWING_VAR; break;
-        case SettingId::WARN_IMPLICIT_SYM_DECL: error_code = Code::BAD_READ; break;
-        case SettingId::WARN_LEADING_DECIMAL: error_code = Code::LEADING_DECIMAL; break;
-        case SettingId::WARN_AMBIGUOUS_INHERITANCE: error_code = Code::INHERIT_FROM_MULTIPLE_SRC; break;
-        case SettingId::WARN_DIAMOND_INHERITANCE: error_code = Code::INHERITANCE_CYCLE; break;
-        case SettingId::WARN_INHERITANCE_SHADOWING: error_code = Code::INHERITANCE_SHADOWING; break;
-        default: assert(false);
-    }
-
-    error(Error(sel, error_code), setting_id);
+void Module::dispatchCompilerWarning(const Selection& sel, SettingId id, Code::ErrorCode code) {
+    return dispatchCompilerWarning(Error(sel, code), id);
 }
 
-void Module::error(const Error& error, SettingId setting_id) {
-    switch(settings.warningLevel(setting_id)){
-        case ERROR: errors.push_back(error); break;
-        case WARN: warnings.push_back(error); break;
-        default: break;
-    }
+void Module::dispatchCompilerWarning(const Error& error, SettingId id) {
+    if(shared_resources->settings.isBehaviourErr(id)) errors.push_back(error);
+    else if(shared_resources->settings.isBehaviourWarn(id)) warnings.push_back(error);
 }
 
 void Module::shadowError(const Typeset::Selection& outer, const Typeset::Selection& inner) {
-    error(Error(inner, Code::SHADOWING_VAR), WARN_SHADOWING);
-    error(Error(outer, Code::SHADOWED_VAR), WARN_SHADOWING);
+    dispatchCompilerWarning(Error(inner, Code::SHADOWING_VAR), SettingId::ScopeShadowing);
+    dispatchCompilerWarning(Error(outer, Code::SHADOWED_VAR), SettingId::ScopeShadowing);
 }
 
 void Module::registerCommaSeparatedNumber(const Typeset::Selection& sel) {

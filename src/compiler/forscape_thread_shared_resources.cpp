@@ -1,5 +1,7 @@
 #include "forscape_thread_shared_resources.h"
 
+#include "typeset_settings.h"
+
 namespace Forscape {
 
 ModuleSharedResources::ModuleSharedResources() noexcept
@@ -67,6 +69,20 @@ size_t ModuleSharedResources::liftSource(const Typeset::Selection& sel) {
     }
 
     return index;
+}
+
+void ModuleSharedResources::writeSettings(const Typeset::SettingsConstruct& construct, ParseNode pn) {
+    parse_tree.setFlag(pn, settings_buffer.size());
+    settings_buffer.push_back(reinterpret_cast<size_t>(&construct));
+    construct.updates.writeToBuffer(settings_buffer);
+}
+
+Typeset::SettingsConstruct* ModuleSharedResources::getSettingsConstruct(ParseNode pn) const noexcept {
+    return reinterpret_cast<Typeset::SettingsConstruct*>(settings_buffer[parse_tree.getFlag(pn)]);
+}
+
+SettingsDiffView ModuleSharedResources::getSettingsDiff(ParseNodePtr pn) const noexcept {
+    return SettingsDiffView::fromBuffer(&settings_buffer[Code::ParseTree::getFlag(pn)+1]);
 }
 
 }

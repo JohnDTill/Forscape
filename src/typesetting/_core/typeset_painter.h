@@ -62,6 +62,7 @@ public:
     void setScriptLevel(uint8_t depth);
     void setOffset(double x, double y);
     void drawText(double x, double y, std::string_view text);
+    void drawQText(double x, double y, const QString& text);
     void drawHighlightBox(double x, double y, double w, double h);
     void drawHighlightLine(double x, double y, double w, double h);
     void drawHighlightText(double x, double y, double w, double h, std::string_view text);

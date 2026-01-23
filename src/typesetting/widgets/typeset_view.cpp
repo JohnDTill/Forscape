@@ -248,10 +248,11 @@ void View::dispatchHover(double x, double y){
 }
 
 void View::resolveClick(double x, double y) noexcept {
+    const size_t undo_stack_size = model->undo_stack.size();
     Line* l = model->nearestLine(y);
     controller.clickTo(l, x, y);
     updateXSetpoint();
-    fullUpdate(false);
+    fullUpdate(model->undo_stack.size() != undo_stack_size);
 }
 
 void View::resolveShiftClick(double x, double y) noexcept {
@@ -949,6 +950,7 @@ void View::handleKey(int key, int modifiers, const std::string& str){
 
     switch (key | modifiers) {
         case Qt::Key_Z|Ctrl: if(allow_write) model->undo(controller); updateXSetpoint(); break;
+        case Qt::Key_Z|Ctrl|Shift: [[fallthrough]];
         case Qt::Key_Y|Ctrl: if(allow_write) model->redo(controller); updateXSetpoint(); break;
         case Qt::Key_Right: controller.moveToNextChar(); updateXSetpoint(); break;
         case Qt::Key_Left: controller.moveToPrevChar(); updateXSetpoint(); break;

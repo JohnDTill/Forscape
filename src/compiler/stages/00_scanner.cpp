@@ -152,6 +152,11 @@ void Scanner::scanKeywordOrIdentifier() noexcept {
 void Scanner::unrecognizedSymbol() noexcept {
     controller.consolidateToAnchor();
     controller.selectNextChar();
+
+    #ifndef NDEBUG
+    std::cout << "Scanned unrecognised symbol '" << controller.selectedText() << "'" << std::endl;
+    #endif
+
     error(Code::UNRECOGNIZED_SYMBOL);
 }
 

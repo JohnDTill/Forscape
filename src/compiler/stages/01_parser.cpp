@@ -5,6 +5,7 @@
 #include "forscape_code_model.h"
 #include <forscape_common.h>
 #include <forscape_unicode.h>
+#include "typeset_settings.h"
 
 #ifndef NDEBUG
 #include <iostream>
@@ -162,7 +163,7 @@ ParseNode Parser::error(Code::ErrorCode error_code, const Typeset::Selection& se
 
     if(propogate) code_model.error(sel, error_code);
 
-    error_pending = makeTerminalNode(ERROR);
+    error_pending = makeTerminalNode(OP_ERROR);
 
     return error_pending;
 }
@@ -388,9 +389,9 @@ ParseNode Parser::enumStatement() alloc_except {
 }
 
 ParseNode Parser::settingsStatement() alloc_except {
-    Typeset::Construct* c = construct();
+    const Typeset::SettingsConstruct* c = debug_cast<const Typeset::SettingsConstruct*>(construct());
     ParseNode pn = terminalAndAdvance(OP_SETTINGS_UPDATE);
-    parse_tree->setFlag(pn, reinterpret_cast<size_t>(c));
+    code_model.shared_resources->writeSettings(*c, pn);
 
     return pn;
 }
@@ -827,6 +828,10 @@ ParseNode Parser::mathStatement() alloc_except {
             return n;
 
         default:
+            #ifndef NDEBUG
+            std::cout << "Parsed unrecognised expression " << currentType() << ", " << current.sel.str() << std::endl;
+            #endif
+
             return error(UNRECOGNIZED_EXPR);
     }
 }

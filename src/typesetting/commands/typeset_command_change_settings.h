@@ -2,18 +2,18 @@
 #define TYPESET_COMMAND_CHANGE_SETTINGS_H
 
 #include <typeset_command.h>
-#include <forscape_lexically_scoped_settings.h>
+#include <forscape_settings_diff.h>
 
 namespace Forscape {
 
 namespace Typeset {
 
-class Construct;
+class SettingsConstruct;
 
 class CommandChangeSettings : public Command {
 public:
-    CommandChangeSettings(Construct* settings, std::vector<Code::Settings::Update>& live_updates) alloc_except;
-    std::vector<Code::Settings::Update> stale_updates;
+    CommandChangeSettings(SettingsConstruct* settings, const SettingsDiff& to_activate) alloc_except;
+    SettingsDiff stale_updates;
 
 protected:
     virtual void undo(Controller& c) override final;
@@ -22,8 +22,7 @@ protected:
 private:
     void swap(Controller& c) noexcept;
 
-    Construct* settings;
-    std::vector<Code::Settings::Update>& live_updates;
+    SettingsConstruct* settings;
 };
 
 }

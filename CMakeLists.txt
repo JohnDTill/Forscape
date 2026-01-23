@@ -26,6 +26,14 @@ FetchContent_Declare(
     GIT_TAG main)
 FetchContent_MakeAvailable(KiCAS2)
 
+FetchContent_Declare(
+    ForscapeSettings
+    # GIT_REPOSITORY https://github.com/JohnDTill/Forscape-settings.git
+    GIT_REPOSITORY ${CMAKE_CURRENT_SOURCE_DIR}/../Forscape-settings/.git
+    GIT_TAG main
+)
+FetchContent_MakeAvailable(ForscapeSettings)
+
 set(CMAKE_INCLUDE_CURRENT_DIR ON)
 
 set(CMAKE_AUTOUIC ON)
@@ -111,8 +119,6 @@ set(GEN_FILES
     ${GEN}/code_ast_fields.h
     ${GEN}/code_error_types.h
     ${GEN}/code_parsenode_ops.h
-    ${GEN}/code_settings_constants.cpp
-    ${GEN}/code_settings_constants.h
     ${GEN}/code_tokentype.h
     ${GEN}/construct_codes.h
     ${GEN}/semantic_tags.h
@@ -180,9 +186,6 @@ set(CONSTRUCT_FILES
     ${CONSTRUCT}/typeset_nrt.h
     ${CONSTRUCT}/typeset_settings.cpp
     ${CONSTRUCT}/typeset_settings.h
-    ${CONSTRUCT}/typeset_settings_dialog.cpp
-    ${CONSTRUCT}/typeset_settings_dialog.h
-    ${CONSTRUCT}/typeset_settings_dialog.ui
     ${CONSTRUCT}/typeset_sqrt.h
     ${CONSTRUCT}/typeset_subscript.h
     ${CONSTRUCT}/typeset_sup.h
@@ -336,8 +339,6 @@ set(COMPILER_FILES
     ${COMPILER_DIR}/forscape_code_model.h
     ${COMPILER_DIR}/forscape_error.cpp
     ${COMPILER_DIR}/forscape_error.h
-    ${COMPILER_DIR}/forscape_lexically_scoped_settings.cpp
-    ${COMPILER_DIR}/forscape_lexically_scoped_settings.h
     ${COMPILER_DIR}/forscape_module.cpp
     ${COMPILER_DIR}/forscape_module.h
     ${COMPILER_DIR}/forscape_parse_tree.cpp
@@ -457,6 +458,7 @@ target_link_libraries(Forscape PRIVATE
     flint
     KiCAS2::KiCAS2
     KiCAS2::Numeric
+    Forscape::QtSettings
 )
 
 set_target_properties(Forscape PROPERTIES

@@ -2,6 +2,7 @@
 
 #include "forscape_code_model.h"
 #include "typeset_construct.h"
+#include "typeset_settings.h"
 
 namespace Forscape {
 
@@ -29,7 +30,7 @@ void SymbolLexicalResolver::resolveLocal(Code::ParseTree& pt, Code::SymbolTable&
     lexical_depth = GLOBAL_DEPTH;
     closure_depth = 0;
     active_scope_id = 0;
-    code_model.settings.reset();
+    code_model.shared_resources->settings.reset();
 
     classes_with_external_parents.clear();
     failed_lookup_maybe_member_refs.clear();
@@ -340,7 +341,8 @@ void SymbolLexicalResolver::resolveExpr(ParseNode pn) alloc_except {
         case OP_DECIMAL_LITERAL:
             // Numbers with a leading decimal are not preferred, e.g. ".5" instead of "0.5"
             if(parse_tree->getSelection(pn).left.charRight() == '.')
-                code_model.error(code_model.tokens.back().sel, WARN_LEADING_DECIMAL);
+                code_model.dispatchCompilerWarning(
+                    parse_tree->getSelection(pn), SettingId::LeadingDecimalPlace, ErrorCode::LEADING_DECIMAL);
             break;
 
         default: resolveDefault(pn);
@@ -515,7 +517,8 @@ void SymbolLexicalResolver::resolveReference(ParseNode pn) alloc_except {
             c.format(SEM_PREDEF);
             switch(read_type){
                 case OP_TRANSPOSE:
-                    code_model.error(parse_tree->getSelection(pn), SettingId::WARN_TRANSPOSE_T);
+                    code_model.dispatchCompilerWarning(
+                        parse_tree->getSelection(pn), SettingId::TransposeT, ErrorCode::TRANSPOSE_T);
                     break;
             }
 
@@ -556,8 +559,12 @@ void Forscape::SymbolLexicalResolver::handleUndeclaredSymbol(ParseNode pn) alloc
             code_model.error(parse_tree->getSelection(pn), ErrorCode::BAD_READ);
         }
     }else{
-        code_model.error(parse_tree->getSelection(pn), SettingId::WARN_IMPLICIT_SYM_DECL);
-        defineLocalScope(pn);
+        if(code_model.shared_resources->settings.getImplicitSymbolDeclarationOption() == ImplicitSymbolDeclarationOption::ALLOW){
+            defineLocalScope(pn);
+        }else{
+            assert(code_model.shared_resources->settings.getImplicitSymbolDeclarationOption() == ImplicitSymbolDeclarationOption::ERROR);
+            code_model.error(parse_tree->getSelection(pn), ErrorCode::BAD_READ);
+        }
     }
 }
 
@@ -760,11 +767,11 @@ void SymbolLexicalResolver::resolveRangedFor(ParseNode pn) alloc_except {
 }
 
 void SymbolLexicalResolver::resolveSettingsUpdate(ParseNode pn) alloc_except {
-    Settings& s = code_model.settings;
-    const auto settings_construct = parse_tree->getFlag(pn);
+    ScopedSettings& s = code_model.shared_resources->settings;
+    const auto settings_construct = code_model.shared_resources->getSettingsConstruct(pn);
 
-    s.updateInherited(settings_construct);
-    s.enact(settings_construct);
+    s.applyDiff(settings_construct->updates);
+    code_model.shared_resources->settings.link(settings_construct->updates);
 }
 
 void SymbolLexicalResolver::resolveSwitch(ParseNode pn) alloc_except {
@@ -1143,13 +1150,16 @@ void SymbolLexicalResolver::resolveClass(ParseNode pn) alloc_except {
                     const MemberInfo& existing_info = symbol_table->class_members[existing_member_index];
                     if(existing_info.owning_class == local_class_index){
                         // The local definition overrides a parent definition
-                        code_model.error(parse_tree->getSelection(pn), SettingId::WARN_INHERITANCE_SHADOWING);
+                        code_model.dispatchCompilerWarning(
+                            parse_tree->getSelection(pn), SettingId::InheritanceShadowing, ErrorCode::INHERITANCE_SHADOWING);
                     }else if(existing_info.owning_class == info.owning_class){
                         // The parent was reached by two inheritance paths, "diamond inheritance"
-                        code_model.error(parse_tree->getSelection(pn), SettingId::WARN_DIAMOND_INHERITANCE);
+                        code_model.dispatchCompilerWarning(
+                            parse_tree->getSelection(pn), SettingId::DiamondInheritance, ErrorCode::INHERITANCE_CYCLE);
                     }else{
                         // Multiple parents have independent implementations with the same method name
-                        code_model.error(parse_tree->getSelection(pn), SettingId::WARN_AMBIGUOUS_INHERITANCE);
+                        code_model.dispatchCompilerWarning(
+                            parse_tree->getSelection(pn), SettingId::AmbiguousInheritance, ErrorCode::INHERIT_FROM_MULTIPLE_SRC);
                     }
                 }
             }
@@ -1444,7 +1454,7 @@ void SymbolLexicalResolver::increaseLexicalDepth(
     lexical_depth++;
     addScope(SCOPE_NAME(name)  begin);
 
-    code_model.settings.enterScope();
+    code_model.shared_resources->settings.enterScope();
 }
 
 void SymbolLexicalResolver::decreaseLexicalDepth(const Typeset::Marker& end) alloc_except {
@@ -1466,7 +1476,7 @@ void SymbolLexicalResolver::decreaseLexicalDepth(const Typeset::Marker& end) all
 
     lexical_depth--;
 
-    code_model.settings.leaveScope();
+    code_model.shared_resources->settings.leaveScope();
 }
 
 void SymbolLexicalResolver::increaseClosureDepth(
@@ -1479,6 +1489,7 @@ void SymbolLexicalResolver::increaseClosureDepth(
     closure_depth++;
     lexical_depth++;
     addScope(SCOPE_NAME(name)  begin, pn);
+    code_model.shared_resources->settings.enterScope();
 }
 
 void SymbolLexicalResolver::decreaseClosureDepth(const Typeset::Marker& end) alloc_except {

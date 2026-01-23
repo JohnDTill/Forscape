@@ -183,29 +183,14 @@ std::vector<Line*> Model::linesFromSerial(const std::string& src){
                         index += codepointSize(src[index]);
                         switch(encodingHash(keyword)){
                             case encodingHash(SETTINGS_STR): {
-                                Settings* settings = new Settings;
-                                bool subsequent = false;
-                                for(;;){
-                                    assert(index < src.size());
-                                    const char ch = src[index++];
-                                    if(ch == CLOSE_0) break;
-                                    else if(subsequent) assert(ch == ',');
-                                    else index--;
-
-                                    // Parse setting
-                                    start = index;
-                                    for(char ch = src[index]; ch != '='; ch = src[index]) index++;
-                                    const std::string_view setting_str(src.data()+start, index-start);
-                                    const SettingId id = settingFromStr(setting_str);
-                                    start = ++index;
-                                    for(char ch = src[index]; ch != ',' && ch != CLOSE_0; ch = src[index]) index++;
-                                    const std::string_view value_str(src.data()+start, index-start);
-                                    const SettingValue value = warningFromStr(value_str);
-                                    if(id == SETTING_NONE) { /* EVENTUALLY: feedback */ assert(false); }
-                                    else if(value == WARNING_NONE) { /* EVENTUALLY: feedback */ assert(false); }
-                                    else settings->updates.push_back( Code::Settings::Update(id, value) );
-                                    subsequent = true;
-                                }
+                                SettingsConstruct* settings = new SettingsConstruct;
+                                start = index;
+                                while(src[index++] != CLOSE_0);
+                                static_cast<SettingsDiff&>(settings->updates) =
+                                    SettingsDiff::fromString(src.substr(start, index-start-1));
+                                    // EVENTUALLY: this supports reporting errors for skipped invalid settings,
+                                    // but Forscape would need substantial plumbing
+                                    // SettingsDiff::fromString(src.substr(start, index-start-1), err_out);
                                 assert(isUnicodeChar<CLOSE_STRVIEW>(&src[index-1]));
                                 index += (codepointSize(CLOSE_0) - 1);
                                 text->getParent()->appendConstruct(settings);

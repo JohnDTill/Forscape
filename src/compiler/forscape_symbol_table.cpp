@@ -1,6 +1,6 @@
 #include "forscape_symbol_table.h"
 
-#include "forscape_lexically_scoped_settings.h"
+#include "forscape_settings.h"
 #include "forscape_module.h"
 #include "forscape_parse_tree.h"
 #include <algorithm>

@@ -143,6 +143,14 @@ void Painter::drawText(double x, double y, std::string_view text){
     painter.drawText(QPointF(x, y), q_str);
 }
 
+void Painter::drawQText(double x, double y, const QString& text) {
+    if(x >= xR || y >= yB || (y += CAPHEIGHT[depth]) <= yT) return;
+
+    x += x_offset;
+
+    painter.drawText(QPointF(x, y), text);
+}
+
 void Painter::drawHighlightBox(double x, double y, double w, double h) {
     if(x >= xR || y >= yB || (y + h) <= yT || x + w < xL) return;
 
