@@ -329,10 +329,7 @@ Ast::Stmt* AstBuilder::buildClass(ParseNodePtr pn) {
     ParseNodePtr name_ptr = Code::ParseTree::arg(pn, 2);
     Ast::Expr* name = convertParseNodeToExpr(name_ptr);
 
-    return new Ast::Assign(
-        name_ptr,
-        name,
-        convertParseNodeToClass(pn));
+    return new Ast::Assign(name_ptr, name, convertParseNodeToClass(pn));
 }
 
 Ast::Stmt* AstBuilder::buildLexicalScope(ParseNodePtr pn) {
@@ -437,7 +434,7 @@ Ast::Expr* AstBuilder::buildScopeAccess(ParseNodePtr pn) {
 
     Ast::Expr* lhs = convertParseNodeToExpr(Code::ParseTree::arg(pn, 0));
     // const std::string_view keyword = rsc->getSource(Code::ParseTree::arg(pn, 1));
-    // DO THIS: this violates lifetimes.
+    // DO THIS: this violates lifetimes by directly accessing the source text.
     const std::string_view keyword = Code::ParseTree::getSelection(Code::ParseTree::arg(pn, 1)).strView();
     const Typeset::Selection& sel = Code::ParseTree::getSelection(pn);
 
