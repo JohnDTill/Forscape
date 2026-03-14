@@ -47,7 +47,7 @@ Value* Algorithm::call(
 
     runtime_env.pushCallFrame(call_site_pn, pn);
     if(owning_object) runtime_env.pushObject(*owning_object);
-    body->execute(runtime_env);
+    body->interpreterExecute(runtime_env);
     runtime_env.workspace.restoreScopeValues(scope_vars);
     runtime_env.popCallFrame(DEBUG_ONLY(call_site_pn)  DEBUG_ARG(pn));
     if(owning_object) runtime_env.popObject();
@@ -114,7 +114,7 @@ void Algorithm::resolveCallArgs(
 
     // Evaluate arguments and set parameters
     for(size_t i = 0; i < num_parameters; i++){
-        Value* val = parameter_expressions[i]->interpret(runtime_env);
+        Value* val = parameter_expressions[i]->interpretValue(runtime_env);
         runtime_env.workspace.setValue(*scope_vars[i + num_val_cap], val);
     }
 }

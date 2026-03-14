@@ -10,7 +10,11 @@ namespace Ast {
 ReadThisMember::ReadThisMember(std::string_view identifier) noexcept
     : identifier(identifier) {}
 
-Value* ReadThisMember::interpret(ProgramData& runtime_env) {
+Expr* ReadThisMember::compile(CompilerEnv& env) {
+    return this;  // TODO
+}
+
+Value* ReadThisMember::interpretValue(ProgramData& runtime_env) {
     return runtime_env.activeObjectReference().accessOptional(runtime_env, identifier);
 }
 

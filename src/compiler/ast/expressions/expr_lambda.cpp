@@ -30,7 +30,11 @@ Lambda::Lambda(
       body(body),
       pn(pn) {}
 
-Value* Lambda::interpret(ProgramData& runtime_env) {
+Expr* Lambda::compile(CompilerEnv& env) {
+    return this;  // TODO
+}
+
+Value* Lambda::interpretValue(ProgramData& runtime_env) {
     // Create heap variables for value capture
     std::vector<std::pair<const Symbol*, UpvalueIndex>> closure;
     for(size_t i = 0; i < val_caps.size(); i++){

@@ -11,11 +11,15 @@ ReadThisMemberFromField::ReadThisMemberFromField(
         std::string_view field, const Typeset::Selection& sel, Expr* fallback) noexcept
     : field(field), sel(sel), fallback(fallback) {}
 
-Value* ReadThisMemberFromField::interpret(ProgramData& runtime_env) {
+Expr* ReadThisMemberFromField::compile(CompilerEnv& env) {
+    return this;  // TODO
+}
+
+Value* ReadThisMemberFromField::interpretValue(ProgramData& runtime_env) {
     Value* value = runtime_env.activeObjectReference().accessOptional(runtime_env, field);
 
     if(value == nullptr){
-        if(fallback) return fallback->interpret(runtime_env);
+        if(fallback) return fallback->interpretValue(runtime_env);
         else runtime_env.terminateWithRuntimeError(Error(sel, Code::BAD_READ));
     }
 

@@ -15,7 +15,8 @@ private:
 
 public:
     Assign(ParseNodePtr lhs_pn, Expr* lvalue, Expr* rvalue);
-    virtual void execute(ProgramData& runtime_env) override;
+    Stmt* compile(CompilerEnv& env) override;
+    virtual void interpreterExecute(ProgramData& runtime_env) override;
 };
 
 }

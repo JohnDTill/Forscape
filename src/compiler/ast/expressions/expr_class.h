@@ -19,7 +19,8 @@ public:
         const std::vector<Ast::Expr*>& parent_exprs,
         const std::vector<Typeset::Selection>& parent_selections,
         const FORSCAPE_UNORDERED_MAP<std::string_view, MemberInfo>& member_map);
-    virtual Value* interpret(ProgramData& runtime_env) override;
+    virtual Expr* compile(CompilerEnv& env) override;
+    virtual Value* interpretValue(ProgramData& runtime_env) override;
 };
 
 }

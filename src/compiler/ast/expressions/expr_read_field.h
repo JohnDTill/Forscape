@@ -22,7 +22,8 @@ public:
         ParseNodePtr accessor,
         const std::string_view& field_name,
         const Typeset::Selection& selection) noexcept;
-    virtual Value* interpret(ProgramData& runtime_env) override;
+    virtual Expr* compile(CompilerEnv& env) override;
+    virtual Value* interpretValue(ProgramData& runtime_env) override;
     virtual Value*& interpretLValue(ProgramData& runtime_env, ParseNodePtr pn) override;
 };
 

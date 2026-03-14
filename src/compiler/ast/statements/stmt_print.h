@@ -13,7 +13,8 @@ private:
 
 public:
     Print(const std::vector<Expr*>& children);
-    virtual void execute(ProgramData& runtime_env) override;
+    Stmt* compile(CompilerEnv& env) override;
+    virtual void interpreterExecute(ProgramData& runtime_env) override;
 };
 
 }

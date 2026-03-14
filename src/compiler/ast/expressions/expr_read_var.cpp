@@ -11,7 +11,13 @@ namespace Ast {
 ReadVar::ReadVar(const Symbol* symbol) noexcept
     : symbol(symbol) {}
 
-Value* ReadVar::interpret(ProgramData& runtime_env) {
+Expr* ReadVar::compile(CompilerEnv& env) {
+    // if(symbol->is_const)  // TODO: constant propogation
+
+    return this;
+}
+
+Value* ReadVar::interpretValue(ProgramData& runtime_env) {
     return runtime_env.workspace.getValue(*symbol);
 }
 

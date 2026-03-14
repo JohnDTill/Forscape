@@ -10,7 +10,11 @@ namespace Ast {
 Import::Import(size_t module_id, ParseNodePtr pn)
     : module_id(module_id), pn(pn) {}
 
-void Import::execute(ProgramData& runtime_env) {
+Stmt* Import::compile(CompilerEnv& env) {
+    return this;  // TODO: how does module initialisation work?
+}
+
+void Import::interpreterExecute(ProgramData& runtime_env) {
     // Since ModuleSharedResources are a read-only resource potentially used by multiple
     // thread simultaneously, this resorts to a hash lookup to determine if the module
     // is initialised in this context.
@@ -24,7 +28,7 @@ void Import::execute(ProgramData& runtime_env) {
     if(rsc->first_error != nullptr){
         runtime_env.terminateWithRuntimeError(*rsc->first_error);
     }else{
-        rsc->ast_root->execute(runtime_env);
+        rsc->ast_root->interpreterExecute(runtime_env);
     }
 
     runtime_env.popCallFrame(DEBUG_ONLY(pn)  DEBUG_ARG(dest_root_pn));

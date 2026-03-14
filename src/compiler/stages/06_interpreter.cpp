@@ -9,7 +9,7 @@ namespace Interpreter {
 
 void run(std::shared_ptr<ProgramData> program_data) {    
     try {
-        program_data->ast_root->execute(*program_data.get());
+        program_data->ast_root->interpreterExecute(*program_data.get());
         program_data->msg_queue.enqueue(Message(MT_ProgramFinished));
     }catch(const RuntimeError&){
         // DO NOTHING

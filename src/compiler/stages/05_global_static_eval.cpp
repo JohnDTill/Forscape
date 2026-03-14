@@ -43,6 +43,9 @@ void GlobalStaticEvaluator::compile(
 
     //for(;;) if(STOP_BECAUSE_PROGRAM_EDITED_EXTERNALLY) return;  // DO THIS: this is the early exit signal
 
+    // TODO: this isn't really the right compiler environment passed in
+    program_data->ast_root = program_data->ast_root->compile(*program_data.get());
+
     program_data->msg_queue.enqueue(Message(MT_CompilationCompleted));
 }
 

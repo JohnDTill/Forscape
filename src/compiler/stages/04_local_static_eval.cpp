@@ -468,7 +468,8 @@ void LocalStaticEvaluator::compile(RefCountedModuleSharedResources resources) {
     AstBuilder builder(*resources.get());
     builder.buildAstFromParseTree();
 
-    // DO THIS - any computation after building the AST
+    // DO THIS - this depends on sorting out the compiler environment
+    // resources->ast_root = resources->ast_root->compile();
 
     resources->is_final = true;  // Indicate local compilation has completed
 }

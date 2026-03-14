@@ -20,7 +20,8 @@ private:
 public:
     ReadThisMemberFromField(
         std::string_view field, const Typeset::Selection& sel, Expr* fallback = nullptr) noexcept;
-    virtual Value* interpret(ProgramData& runtime_env) override;
+    virtual Expr* compile(CompilerEnv& env) override;
+    virtual Value* interpretValue(ProgramData& runtime_env) override;
     virtual Value*& interpretLValue(ProgramData& runtime_env, ParseNodePtr pn) override;
 };
 

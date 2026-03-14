@@ -9,8 +9,11 @@ namespace Ast {
 
 class NoOp : public Stmt {
 public:
-    virtual void execute(ProgramData& runtime_env) override;
+    Stmt* compile(CompilerEnv& env) override;
+    virtual void interpreterExecute(ProgramData& runtime_env) override;
 };
+
+extern NoOp* NO_OP;
 
 }
 

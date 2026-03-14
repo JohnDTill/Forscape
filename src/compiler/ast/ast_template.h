@@ -11,6 +11,7 @@
 namespace Forscape {
 
 struct ProgramData;
+typedef ProgramData CompilerEnv;  // TODO: these are not the same!
 class Symbol;
 
 namespace Ast {
@@ -59,9 +60,14 @@ public:
 class Stmt {
 public:
     /**
+     * Perform static simplifications.
+     */
+    virtual Stmt* compile(CompilerEnv& env) = 0;
+
+    /**
      * Produce a side effect in the runtime environment.
      */
-    virtual void execute(ProgramData& runtime_env) = 0;
+    virtual void interpreterExecute(ProgramData& runtime_env) = 0;
 };
 
 /**
@@ -71,9 +77,14 @@ public:
 class Expr {
 public:
     /**
+     * Perform static simplifications.
+     */
+    virtual Expr* compile(CompilerEnv& env) = 0;
+
+    /**
      * Return the value resulting from this expression.
      */
-    virtual Value* interpret(ProgramData& runtime_env) = 0;
+    virtual Value* interpretValue(ProgramData& runtime_env) = 0;
 
     /**
      * Return a writeable location for this expression.
@@ -106,8 +117,11 @@ public:
      */
     virtual const Type* parentType() const noexcept = 0;
 
+    /// Types do not reduce
+    virtual Expr* compile(CompilerEnv& env) override { return this; }
+
     /// Types cannot show up in the interpreter
-    virtual Value* interpret(ProgramData& runtime_env) override { assert(false); return nullptr; }
+    virtual Value* interpretValue(ProgramData& runtime_env) override { assert(false); return nullptr; }
 
     /// Types cannot show up in the interpreter
     virtual Value*& interpretLValue(ProgramData& runtime_env, ParseNodePtr pn) override { assert(false); }

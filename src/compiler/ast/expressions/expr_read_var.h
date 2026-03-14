@@ -15,7 +15,8 @@ private:
 
 public:
     ReadVar(const Symbol* symbol) noexcept;
-    virtual Value* interpret(ProgramData& runtime_env) override;
+    virtual Expr* compile(CompilerEnv& env) override;
+    virtual Value* interpretValue(ProgramData& runtime_env) override;
     virtual Value*& interpretLValue(ProgramData& runtime_env, ParseNodePtr pn) override;
 };
 

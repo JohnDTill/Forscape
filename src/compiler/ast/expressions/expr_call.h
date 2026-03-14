@@ -19,7 +19,8 @@ public:
         const std::vector<Expr*>& positional_args,
         const std::vector<std::pair<std::string_view,Expr*>>& named_args,
         const ParseNodePtr pn);
-    virtual Value* interpret(ProgramData& runtime_env) override;
+    virtual Expr* compile(CompilerEnv& env) override;
+    virtual Value* interpretValue(ProgramData& runtime_env) override;
 };
 
 }

@@ -4,8 +4,16 @@ namespace Forscape {
 
 namespace Ast {
 
-void NoOp::execute(ProgramData& runtime_env) {
+NoOp* NO_OP = new NoOp();
+
+Stmt* NoOp::compile(CompilerEnv& env) {
+    return this;
+}
+
+void NoOp::interpreterExecute(ProgramData& runtime_env) {
     // DO NOTHING
+
+    assert(false);  // The compiler has not done a good job if it emits a program with no-ops
 }
 
 }
