@@ -7,6 +7,7 @@ namespace Forscape {
 
 namespace Ast {
 
+/// This is the type reached at the end of the `parentType()` chain.
 class AnyType : public Type {
 public:
     virtual const Type* parentType() const noexcept override;

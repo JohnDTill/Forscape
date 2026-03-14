@@ -54,32 +54,6 @@ public:
 };
 
 /**
- * Types define a category of Values, and are checked to ensure that operations have valid types,
- * and to dispatch the specific operation used. Types are hierarchical, with most type relationships
- * defined by a tree, except for user-defined class types which may inherit from multiple parents
- * and thus belong to a DAG.
- *
- * TODO: does multiple inheritance generally make sense? E.g. you have CAS values represented by a tree,
- * which could have a common CAS parent, but also share a parent with their respective number types e.g.
- * "real". What concept of "properties" are you reaching for? Actually, I think those are two completely
- * separate hierarchies, and you reach for one or the other depending on the operation.
- *
- * TODO: some types have additional information, even crossing into the expression tree!
- * e.g. matrices with dimensions
- *
- * It is arbitrary whether native types are lumped together with user defined types in the same
- * hierarchy, but Forscape does lump them together. The top-most Type is the `Any` type, which is
- * essentially untyped.
- */
-class Type {
-public:
-    /**
-     * All Types must have a different parent Type, except for `Any` which returns nullptr.
-     */
-    virtual const Type* parentType() const noexcept = 0;
-};
-
-/**
  * The statement node produces a side effect.
  */
 class Stmt {
@@ -105,6 +79,38 @@ public:
      * Return a writeable location for this expression.
      */
     virtual Value*& getLValue(ProgramData& runtime_env, ParseNodePtr pn);
+};
+
+/**
+ * Types define a category of Values, and are checked to ensure that operations have valid types,
+ * and to dispatch the specific operation used. Types are hierarchical, with most type relationships
+ * defined by a tree, except for user-defined class types which may inherit from multiple parents
+ * and thus belong to a DAG.
+ *
+ * TODO: does multiple inheritance generally make sense? E.g. you have CAS values represented by a tree,
+ * which could have a common CAS parent, but also share a parent with their respective number types e.g.
+ * "real". What concept of "properties" are you reaching for? Actually, I think those are two completely
+ * separate hierarchies, and you reach for one or the other depending on the operation.
+ *
+ * TODO: some types have additional information, even crossing into the expression tree!
+ * e.g. matrices with dimensions
+ *
+ * It is arbitrary whether native types are lumped together with user defined types in the same
+ * hierarchy, but Forscape does lump them together. The top-most Type is the `Any` type, which is
+ * essentially untyped.
+ */
+class Type : public Expr {
+public:
+    /**
+     * All Types must have a different parent Type, except for `Any` which returns nullptr.
+     */
+    virtual const Type* parentType() const noexcept = 0;
+
+    /// Types cannot show up in the interpreter
+    virtual Value* evaluate(ProgramData& runtime_env) override { assert(false); return nullptr; }
+
+    /// Types cannot show up in the interpreter
+    virtual Value*& getLValue(ProgramData& runtime_env, ParseNodePtr pn) override { assert(false); }
 };
 
 class Class;

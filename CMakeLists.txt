@@ -302,6 +302,8 @@ set(TYPE_FILES
     ${TYPE_DIR}/type_any.h
     ${TYPE_DIR}/type_float.cpp
     ${TYPE_DIR}/type_float.h
+    ${TYPE_DIR}/type_type.cpp
+    ${TYPE_DIR}/type_type.h
 )
 
 set(VALUE_FILES
