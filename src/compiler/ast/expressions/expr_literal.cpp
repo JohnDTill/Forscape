@@ -4,7 +4,7 @@ namespace Forscape {
 
 namespace Ast {
 
-Value* Literal::evaluate(ProgramData& runtime_env) {
+Value* Literal::interpret(ProgramData& runtime_env) {
     return value;
 }
 

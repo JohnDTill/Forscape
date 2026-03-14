@@ -11,11 +11,11 @@ namespace Ast {
 ReadVar::ReadVar(const Symbol* symbol) noexcept
     : symbol(symbol) {}
 
-Value* ReadVar::evaluate(ProgramData& runtime_env) {
+Value* ReadVar::interpret(ProgramData& runtime_env) {
     return runtime_env.workspace.getValue(*symbol);
 }
 
-Value*& ReadVar::getLValue(ProgramData& runtime_env, ParseNodePtr) {
+Value*& ReadVar::interpretLValue(ProgramData& runtime_env, ParseNodePtr) {
     // DO THIS: how much do you need l-values?
     return runtime_env.workspace.getLValue(*symbol);
 }

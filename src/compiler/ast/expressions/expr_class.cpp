@@ -13,10 +13,10 @@ ClassExpr::ClassExpr(
         const FORSCAPE_UNORDERED_MAP<std::string_view, MemberInfo>& member_map)
     : parent_exprs(parent_exprs), parent_selections(parent_selections), member_map(member_map) {}
 
-Value* ClassExpr::evaluate(ProgramData& runtime_env){
+Value* ClassExpr::interpret(ProgramData& runtime_env){
     std::vector<Class*> parent_values;
     for(Expr* parent_expr : parent_exprs){
-        Value* parent_value = parent_expr->evaluate(runtime_env);
+        Value* parent_value = parent_expr->interpret(runtime_env);
         // DO THIS: type checking of parents
         //if(parent_value->type() != TYPE_CLASS){
         //    runtime_env.terminateWithRuntimeError(...)

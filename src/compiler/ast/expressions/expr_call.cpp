@@ -13,7 +13,7 @@ Call::Call(
         const ParseNodePtr pn)
     : l_value(l_value), positional_args(positional_args), named_args(named_args), pn(pn) {}
 
-Value* Call::evaluate(ProgramData& runtime_env) {
+Value* Call::interpret(ProgramData& runtime_env) {
     // DO THIS: do this once per program!
     // How do you map from Module + AST node to a unique program entry?
     std::vector<std::pair<KeywordId, Expr*>> named_arg_ids;
@@ -23,7 +23,7 @@ Value* Call::evaluate(ProgramData& runtime_env) {
         named_arg_ids.push_back({keyword_id, expr});
     }
 
-    const Value* called_value = l_value->evaluate(runtime_env);
+    const Value* called_value = l_value->interpret(runtime_env);
     return called_value->call(runtime_env, positional_args, named_arg_ids, pn);
 }
 

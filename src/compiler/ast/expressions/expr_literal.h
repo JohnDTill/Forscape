@@ -11,7 +11,7 @@ class Literal : public Expr {
 public:
     Value* value;
     Literal(Value* value) noexcept : value(value) {}
-    virtual Value* evaluate(ProgramData& runtime_env) override;
+    virtual Value* interpret(ProgramData& runtime_env) override;
 };
 
 }

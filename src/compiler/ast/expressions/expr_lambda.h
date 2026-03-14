@@ -34,7 +34,7 @@ public:
         Stmt* body,
         ParseNodePtr pn);
 
-    virtual Value* evaluate(ProgramData& runtime_env) override;
+    virtual Value* interpret(ProgramData& runtime_env) override;
 };
 
 }

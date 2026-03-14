@@ -71,7 +71,7 @@ Value* Class::call(
     for(size_t i = 0; i < object->members.size(); i++){
         Expr* initialiser = initialisers[i];
         if(!initialiser) continue;
-        Value* init_val = initialiser->evaluate(runtime_env);
+        Value* init_val = initialiser->interpret(runtime_env);
         object->members[i] = init_val;
         if(init_val->type() == ALGORITHM_TYPE) debug_cast<Algorithm*>(init_val)->owning_object = object;
     }

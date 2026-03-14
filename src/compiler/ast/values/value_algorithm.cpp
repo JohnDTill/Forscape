@@ -114,7 +114,7 @@ void Algorithm::resolveCallArgs(
 
     // Evaluate arguments and set parameters
     for(size_t i = 0; i < num_parameters; i++){
-        Value* val = parameter_expressions[i]->evaluate(runtime_env);
+        Value* val = parameter_expressions[i]->interpret(runtime_env);
         runtime_env.workspace.setValue(*scope_vars[i + num_val_cap], val);
     }
 }

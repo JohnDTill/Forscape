@@ -15,7 +15,7 @@ void Print::execute(ProgramData& runtime_env) {
     // DO THIS: this should have an efficient design... which doesn't leak!
     std::string* str = new std::string;
     for(Expr* child : children)
-        child->evaluate(runtime_env)->toString(*str);
+        child->interpret(runtime_env)->toString(*str);
     msg.payload.str = *str;
     runtime_env.msg_queue.enqueue(msg);
 }

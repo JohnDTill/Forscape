@@ -73,12 +73,12 @@ public:
     /**
      * Return the value resulting from this expression.
      */
-    virtual Value* evaluate(ProgramData& runtime_env) = 0;
+    virtual Value* interpret(ProgramData& runtime_env) = 0;
 
     /**
      * Return a writeable location for this expression.
      */
-    virtual Value*& getLValue(ProgramData& runtime_env, ParseNodePtr pn);
+    virtual Value*& interpretLValue(ProgramData& runtime_env, ParseNodePtr pn);
 };
 
 /**
@@ -107,10 +107,10 @@ public:
     virtual const Type* parentType() const noexcept = 0;
 
     /// Types cannot show up in the interpreter
-    virtual Value* evaluate(ProgramData& runtime_env) override { assert(false); return nullptr; }
+    virtual Value* interpret(ProgramData& runtime_env) override { assert(false); return nullptr; }
 
     /// Types cannot show up in the interpreter
-    virtual Value*& getLValue(ProgramData& runtime_env, ParseNodePtr pn) override { assert(false); }
+    virtual Value*& interpretLValue(ProgramData& runtime_env, ParseNodePtr pn) override { assert(false); }
 };
 
 class Class;

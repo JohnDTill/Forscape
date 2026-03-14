@@ -23,7 +23,7 @@ Value*& Value::access(
         Error(Code::ParseTree::getSelection(accessor_pn), Code::ErrorCode::NOT_A_SCOPE));
 }
 
-Value*& Expr::getLValue(ProgramData& runtime_env, ParseNodePtr pn) {
+Value*& Expr::interpretLValue(ProgramData& runtime_env, ParseNodePtr pn) {
     const Typeset::Selection& sel = Code::ParseTree::getSelection(pn);
     runtime_env.terminateWithRuntimeError(
                 Error(Code::ParseTree::getSelection(pn), Code::ErrorCode::NON_LVALUE));
