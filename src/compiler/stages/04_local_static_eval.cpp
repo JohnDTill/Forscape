@@ -15,6 +15,7 @@
 #include <stmt_print.h>
 #include <stmt_return.h>
 #include <value_algorithm.h>
+#include <value_big_int.h>
 #include <value_big_rat.h>
 #include <value_float.h>
 #include <value_native_pos_rat.h>
@@ -48,6 +49,7 @@ private:
     Ast::Expr* buildCall(ParseNodePtr pn);
     Ast::Expr* buildDecimalLiteral(ParseNodePtr pn);
     Ast::Expr* buildIdentifier(ParseNodePtr pn);
+    Ast::Expr* buildIntegerLiteral(ParseNodePtr pn);
     Ast::Expr* buildPotentialClassMember(ParseNodePtr pn);
     Ast::Expr* buildScientificLiteral(ParseNodePtr pn);
     Ast::Expr* buildScopeAccess(ParseNodePtr pn);
@@ -435,6 +437,17 @@ Ast::Expr* AstBuilder::buildScientificLiteral(ParseNodePtr pn) {
     return new Ast::Literal(val);
 }
 
+Ast::Expr* AstBuilder::buildIntegerLiteral(ParseNodePtr pn) {
+    assert(Code::ParseTree::getOp(pn) == Code::OP_INTEGER_LITERAL);
+
+    const std::string_view src = rsc.getSource(pn);
+
+    // TODO: should this always be a big-union like Python? Or something optional?
+    Ast::Value* val = Ast::BigInt::fromString(src);
+
+    return new Ast::Literal(val);
+}
+
 Ast::Expr* AstBuilder::buildIdentifier(ParseNodePtr pn) {
     assert(Code::ParseTree::getOp(pn) == Code::OP_IDENTIFIER);
 
@@ -475,10 +488,11 @@ Ast::Expr* AstBuilder::convertParseNodeToExpr(ParseNodePtr pn) {
     switch (op) {
         case Code::OP_CALL: return buildCall(pn);
         case Code::OP_DECIMAL_LITERAL: return buildDecimalLiteral(pn);
-        case Code::OP_SCIENTIFIC_LITERAL: return buildScientificLiteral(pn);
         case Code::OP_IDENTIFIER: return buildIdentifier(pn);
+        case Code::OP_INTEGER_LITERAL: return buildIntegerLiteral(pn);
         case Code::OP_LAMBDA: return convertAlgorithmOrLambdaToExpr(pn);
         case Code::OP_MAYBE_MEMBER: return buildPotentialClassMember(pn);
+        case Code::OP_SCIENTIFIC_LITERAL: return buildScientificLiteral(pn);
         case Code::OP_SCOPE_ACCESS: return buildScopeAccess(pn);
 
         default:

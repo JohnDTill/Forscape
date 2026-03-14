@@ -303,6 +303,8 @@ set(TYPE_FILES
     ${TYPE_DIR}/type_algorithm.h
     ${TYPE_DIR}/type_any.cpp
     ${TYPE_DIR}/type_any.h
+    ${TYPE_DIR}/type_big_int.cpp
+    ${TYPE_DIR}/type_big_int.h
     ${TYPE_DIR}/type_big_rat.cpp
     ${TYPE_DIR}/type_big_rat.h
     ${TYPE_DIR}/type_float.cpp
