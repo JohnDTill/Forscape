@@ -13,7 +13,8 @@ Stmt* NoOp::compile(CompilerEnv& env) {
 void NoOp::interpreterExecute(ProgramData& runtime_env) {
     // DO NOTHING
 
-    assert(false);  // The compiler has not done a good job if it emits a program with no-ops
+    // DO THIS
+    // assert(false);  // The compiler has not done a good job if it emits a program with no-ops
 }
 
 }

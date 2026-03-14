@@ -15,7 +15,9 @@
 #include <stmt_print.h>
 #include <stmt_return.h>
 #include <value_algorithm.h>
+#include <value_big_rat.h>
 #include <value_float.h>
+#include <value_native_pos_rat.h>
 
 #include "forscape_settings_diff.h"
 
@@ -401,9 +403,20 @@ Ast::Expr* AstBuilder::buildCall(ParseNodePtr pn) {
 Ast::Expr* AstBuilder::buildDecimalLiteral(ParseNodePtr pn) {
     assert(Code::ParseTree::getOp(pn) == Code::OP_DECIMAL_LITERAL);
 
-    // TODO: this should use settings
+    const std::string_view src = rsc.getSource(pn);
+    std::cout << "Parsed " << src << std::endl;
+    // const std::string_view src = Code::ParseTree::strView(pn);
 
-    return new Ast::Literal(new Ast::Float(Code::ParseTree::strView(pn)));
+    Ast::Value* val;
+
+    switch(rsc.settings.getRationalConversionOption()){
+        case RationalConversionOption::CONVERT_TO_FLOAT: val = new Ast::Float(src); break;
+        case RationalConversionOption::ARBITRARY_PRECISION: val = new Ast::BigRat(src); break;
+        case RationalConversionOption::CONVERT_ON_OVERFLOW: val = Ast::NativePosRat::fromStr(src); break;
+        default: assert(false); return nullptr;
+    }
+
+    return new Ast::Literal(val);
 }
 
 Ast::Expr* AstBuilder::buildIdentifier(ParseNodePtr pn) {

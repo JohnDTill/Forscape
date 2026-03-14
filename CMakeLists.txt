@@ -103,6 +103,9 @@ include_directories(${TYPE_DIR})
 set(VALUE_DIR ${AST_DIR}/values)
 include_directories(${VALUE_DIR})
 
+set(NUMBERS_DIR ${VALUE_DIR}/numbers)
+include_directories(${NUMBERS_DIR})
+
 set(MESSAGES_DIR ${SRC}/messages)
 include_directories(${MESSAGES_DIR})
 
@@ -300,19 +303,43 @@ set(TYPE_FILES
     ${TYPE_DIR}/type_algorithm.h
     ${TYPE_DIR}/type_any.cpp
     ${TYPE_DIR}/type_any.h
+    ${TYPE_DIR}/type_big_rat.cpp
+    ${TYPE_DIR}/type_big_rat.h
     ${TYPE_DIR}/type_float.cpp
     ${TYPE_DIR}/type_float.h
+    ${TYPE_DIR}/type_native_pos_rat.cpp
+    ${TYPE_DIR}/type_native_pos_rat.h
     ${TYPE_DIR}/type_type.cpp
     ${TYPE_DIR}/type_type.h
 )
 
+set(NUMBER_FILES
+    ${NUMBERS_DIR}/value_big_int.cpp
+    ${NUMBERS_DIR}/value_big_int.h
+    ${NUMBERS_DIR}/value_big_rat.cpp
+    ${NUMBERS_DIR}/value_big_rat.h
+    ${NUMBERS_DIR}/value_complex.cpp
+    ${NUMBERS_DIR}/value_complex.h
+    ${NUMBERS_DIR}/value_complex_float.cpp
+    ${NUMBERS_DIR}/value_complex_float.h
+    ${NUMBERS_DIR}/value_float.cpp
+    ${NUMBERS_DIR}/value_float.h
+    ${NUMBERS_DIR}/value_native_neg_int.cpp
+    ${NUMBERS_DIR}/value_native_neg_int.h
+    ${NUMBERS_DIR}/value_native_neg_rat.cpp
+    ${NUMBERS_DIR}/value_native_neg_rat.h
+    ${NUMBERS_DIR}/value_native_pos_int.cpp
+    ${NUMBERS_DIR}/value_native_pos_int.h
+    ${NUMBERS_DIR}/value_native_pos_rat.cpp
+    ${NUMBERS_DIR}/value_native_pos_rat.h
+)
+
 set(VALUE_FILES
+    ${NUMBER_FILES}
     ${VALUE_DIR}/value_algorithm.cpp
     ${VALUE_DIR}/value_algorithm.h
     ${VALUE_DIR}/value_class.cpp
     ${VALUE_DIR}/value_class.h
-    ${VALUE_DIR}/value_float.cpp
-    ${VALUE_DIR}/value_float.h
     ${VALUE_DIR}/value_object.cpp
     ${VALUE_DIR}/value_object.h
     ${VALUE_DIR}/value_string.cpp

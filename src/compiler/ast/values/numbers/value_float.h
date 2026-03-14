@@ -3,8 +3,6 @@
 
 #include <ast_template.h>
 
-#include <iostream>
-
 namespace Forscape {
 
 namespace Ast {
@@ -12,8 +10,8 @@ namespace Ast {
 class Float : public Value {
 public:
     const double val;
-    Float(double val) noexcept : val(val) {}
-    Float(std::string_view val) : val(std::stod(val.data())) {}
+    // Float(double val) noexcept : val(val) {}
+    Float(std::string_view str) noexcept;
 
     virtual Type* type() const noexcept override;
 

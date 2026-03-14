@@ -29,6 +29,7 @@ void Print::interpreterExecute(ProgramData& runtime_env) {
     std::string* str = new std::string;
     for(Expr* child : children)
         child->interpretValue(runtime_env)->toString(*str);
+    *str += '\n';  // DO THIS: remove
     msg.payload.str = *str;
     runtime_env.msg_queue.enqueue(msg);
 }
