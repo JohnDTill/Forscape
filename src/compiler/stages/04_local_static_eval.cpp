@@ -49,6 +49,7 @@ private:
     Ast::Expr* buildDecimalLiteral(ParseNodePtr pn);
     Ast::Expr* buildIdentifier(ParseNodePtr pn);
     Ast::Expr* buildPotentialClassMember(ParseNodePtr pn);
+    Ast::Expr* buildScientificLiteral(ParseNodePtr pn);
     Ast::Expr* buildScopeAccess(ParseNodePtr pn);
 
     void makeError(ParseNodePtr pn, Code::ErrorCode code);
@@ -404,16 +405,31 @@ Ast::Expr* AstBuilder::buildDecimalLiteral(ParseNodePtr pn) {
     assert(Code::ParseTree::getOp(pn) == Code::OP_DECIMAL_LITERAL);
 
     const std::string_view src = rsc.getSource(pn);
-    std::cout << "Parsed " << src << std::endl;
-    // const std::string_view src = Code::ParseTree::strView(pn);
 
     Ast::Value* val;
 
     switch(rsc.settings.getRationalConversionOption()){
         case RationalConversionOption::CONVERT_TO_FLOAT: val = new Ast::Float(src); break;
-        case RationalConversionOption::ARBITRARY_PRECISION: val = new Ast::BigRat(src); break;
-        case RationalConversionOption::CONVERT_ON_OVERFLOW: val = Ast::NativePosRat::fromStr(src); break;
+        case RationalConversionOption::ARBITRARY_PRECISION: val = Ast::BigRat::fromDecimal(src); break;
+        case RationalConversionOption::CONVERT_ON_OVERFLOW: val = Ast::NativePosRat::fromDecimal(src); break;
         default: assert(false); return nullptr;
+    }
+
+    return new Ast::Literal(val);
+}
+
+Ast::Expr* AstBuilder::buildScientificLiteral(ParseNodePtr pn) {
+    assert(Code::ParseTree::getOp(pn) == Code::OP_SCIENTIFIC_LITERAL);
+
+    const std::string_view src = rsc.getSource(pn);
+
+    Ast::Value* val;
+
+    switch(rsc.settings.getRationalConversionOption()){
+    case RationalConversionOption::CONVERT_TO_FLOAT: val = new Ast::Float(src); break;
+    case RationalConversionOption::ARBITRARY_PRECISION: val = Ast::BigRat::fromScientific(src); break;
+    case RationalConversionOption::CONVERT_ON_OVERFLOW: val = Ast::NativePosRat::fromScientific(src); break;
+    default: assert(false); return nullptr;
     }
 
     return new Ast::Literal(val);
@@ -459,6 +475,7 @@ Ast::Expr* AstBuilder::convertParseNodeToExpr(ParseNodePtr pn) {
     switch (op) {
         case Code::OP_CALL: return buildCall(pn);
         case Code::OP_DECIMAL_LITERAL: return buildDecimalLiteral(pn);
+        case Code::OP_SCIENTIFIC_LITERAL: return buildScientificLiteral(pn);
         case Code::OP_IDENTIFIER: return buildIdentifier(pn);
         case Code::OP_LAMBDA: return convertAlgorithmOrLambdaToExpr(pn);
         case Code::OP_MAYBE_MEMBER: return buildPotentialClassMember(pn);

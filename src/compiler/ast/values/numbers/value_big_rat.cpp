@@ -6,7 +6,13 @@ namespace Forscape {
 
 namespace Ast {
 
-BigRat::BigRat(std::string_view str) : val(KiCAS2::fmpq_from_decimal_str(str)) {}
+BigRat* BigRat::fromDecimal(std::string_view str) {
+    return new BigRat(KiCAS2::fmpq_from_decimal_str(str));
+}
+
+BigRat* BigRat::fromScientific(std::string_view str) {
+    return new BigRat(KiCAS2::fmpq_from_scientific_str(str));
+}
 
 Type* BigRat::type() const noexcept {
     return BIG_RAT_TYPE;

@@ -11,7 +11,9 @@ namespace Ast {
 class BigRat : public Value {
 public:
     const fmpq val;
-    BigRat(std::string_view str);
+    BigRat(const fmpq val) noexcept : val(val) {}
+    static BigRat* fromDecimal(std::string_view str);
+    static BigRat* fromScientific(std::string_view str);
 
     virtual Type* type() const noexcept override;
 

@@ -7,9 +7,15 @@ namespace Forscape {
 
 namespace Ast {
 
-Value* NativePosRat::fromStr(std::string_view str) {
+Value* NativePosRat::fromDecimal(std::string_view str) {
     KiCAS2::NativeRational val;
     if(ckd_strdecimal2rat(&val, str) == false) return new NativePosRat(val);
+    else return new Float(str);
+}
+
+Value* NativePosRat::fromScientific(std::string_view str) {
+    KiCAS2::NativeRational val;
+    if(ckd_strscientific2rat(&val, str) == false) return new NativePosRat(val);
     else return new Float(str);
 }
 

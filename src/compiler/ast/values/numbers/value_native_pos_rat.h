@@ -12,7 +12,8 @@ class NativePosRat : public Value {
 public:
     const KiCAS2::NativeRational val;
     NativePosRat(KiCAS2::NativeRational val) noexcept : val(val) {}
-    static Value* fromStr(std::string_view str);
+    static Value* fromDecimal(std::string_view str);
+    static Value* fromScientific(std::string_view str);
 
     virtual Type* type() const noexcept override;
 
