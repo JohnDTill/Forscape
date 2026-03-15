@@ -561,6 +561,8 @@ void Forscape::SymbolLexicalResolver::handleUndeclaredSymbol(ParseNode pn) alloc
     }else{
         if(code_model.shared_resources->settings.getImplicitSymbolDeclarationOption() == ImplicitSymbolDeclarationOption::ALLOW){
             defineLocalScope(pn);
+            parse_tree->setOp(pn, OP_SYMBOLIC_VAR);
+            code_model.liftSource(pn);
         }else{
             assert(code_model.shared_resources->settings.getImplicitSymbolDeclarationOption() == ImplicitSymbolDeclarationOption::ERROR);
             code_model.error(parse_tree->getSelection(pn), ErrorCode::BAD_READ);

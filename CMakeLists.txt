@@ -309,6 +309,8 @@ set(TYPE_FILES
     ${TYPE_DIR}/type_big_int.h
     ${TYPE_DIR}/type_big_rat.cpp
     ${TYPE_DIR}/type_big_rat.h
+    ${TYPE_DIR}/type_cas_expr.cpp
+    ${TYPE_DIR}/type_cas_expr.h
     ${TYPE_DIR}/type_float.cpp
     ${TYPE_DIR}/type_float.h
     ${TYPE_DIR}/type_native_pos_rat.cpp
@@ -342,6 +344,8 @@ set(VALUE_FILES
     ${NUMBER_FILES}
     ${VALUE_DIR}/value_algorithm.cpp
     ${VALUE_DIR}/value_algorithm.h
+    ${VALUE_DIR}/value_cas_expr.cpp
+    ${VALUE_DIR}/value_cas_expr.h
     ${VALUE_DIR}/value_class.cpp
     ${VALUE_DIR}/value_class.h
     ${VALUE_DIR}/value_object.cpp
@@ -460,7 +464,6 @@ set(PROJECT_SOURCES
     ${EMBEDDED_RESOURCES}
     ${APP_FILES}
     ${COMPILER_FILES}
-    # ${KI_CAS_FILES}  # DO THIS: Make it happen!
     ${GEN_FILES}
     ${TYPESET_FILES}
     ${UTILITY_FILES}

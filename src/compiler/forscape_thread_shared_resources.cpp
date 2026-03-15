@@ -7,6 +7,10 @@ namespace Forscape {
 ModuleSharedResources::ModuleSharedResources() noexcept
     : symbol_table(*this, parse_tree) {}
 
+ModuleSharedResources::~ModuleSharedResources() noexcept {
+    if(cas_context) KiCAS2::freeContext(cas_context);
+}
+
 void ModuleSharedResources::updateParseTreeAndSymbolTableToUsePtrs() noexcept {
     parse_tree.finalise();
     symbol_table.finalize();
@@ -83,6 +87,12 @@ Typeset::SettingsConstruct* ModuleSharedResources::getSettingsConstruct(ParseNod
 
 SettingsDiffView ModuleSharedResources::getSettingsDiff(ParseNodePtr pn) const noexcept {
     return SettingsDiffView::fromBuffer(&settings_buffer[Code::ParseTree::getFlag(pn)+1]);
+}
+
+KiCAS2::Context* ModuleSharedResources::getCasContext() {
+    if(cas_context == nullptr) cas_context = KiCAS2::createContext();
+
+    return cas_context;
 }
 
 }

@@ -11,6 +11,7 @@
 #include "forscape_settings.h"
 #include "forscape_symbol_table.h"
 #include "forscape_threadsafe_module_errors.h"
+#include <ki_cas_2.h>
 
 #include "ast_template.h"
 
@@ -47,6 +48,7 @@ private:
 struct ModuleSharedResources {
 public:
     ModuleSharedResources() noexcept;
+    ~ModuleSharedResources() noexcept;
     void updateParseTreeAndSymbolTableToUsePtrs() noexcept;
     const std::vector<Symbol>& symbols() noexcept;
 
@@ -90,8 +92,11 @@ public:
     Typeset::SettingsConstruct* getSettingsConstruct(ParseNode pn) const noexcept;
     SettingsDiffView getSettingsDiff(ParseNodePtr pn) const noexcept;
 
+    KiCAS2::Context* getCasContext();
+
 private:
     std::vector<size_t> settings_buffer;
+    KiCAS2::Context* cas_context = nullptr;
 };
 
 typedef std::shared_ptr<ModuleSharedResources> RefCountedModuleSharedResources;

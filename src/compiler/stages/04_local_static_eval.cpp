@@ -18,6 +18,7 @@
 #include <value_algorithm.h>
 #include <value_big_int.h>
 #include <value_big_rat.h>
+#include <value_cas_expr.h>
 #include <value_float.h>
 #include <value_native_pos_rat.h>
 
@@ -503,6 +504,8 @@ Ast::Expr* AstBuilder::convertParseNodeToExpr(ParseNodePtr pn) {
         case Code::OP_MAYBE_MEMBER: return buildPotentialClassMember(pn);
         case Code::OP_SCIENTIFIC_LITERAL: return buildScientificLiteral(pn);
         case Code::OP_SCOPE_ACCESS: return buildScopeAccess(pn);
+        case Code::OP_SYMBOLIC_VAR:
+            return new Ast::Literal(Ast::KiCASExpr::fromSymbol(rsc.getCasContext(), rsc.getSource(pn)));
 
         default:
             makeError(pn, Code::ErrorCode::UNRECOGNIZED_EXPR);
