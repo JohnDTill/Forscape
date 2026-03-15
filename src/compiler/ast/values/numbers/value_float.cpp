@@ -7,9 +7,7 @@ namespace Forscape {
 
 namespace Ast {
 
-Float::Float(std::string_view str) noexcept : val(KiCAS2::strdecimal2floatingpoint(str)) {
-    std::cout << "Constructed " << str << " => " << val << std::endl;
-}
+Float::Float(std::string_view str) noexcept : val(KiCAS2::strdecimal2floatingpoint(str)) {}
 
 Type* Float::type() const noexcept {
     return FLOAT_TYPE;

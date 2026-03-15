@@ -163,7 +163,7 @@ ParseNode Parser::error(Code::ErrorCode error_code, const Typeset::Selection& se
 
     if(propogate) code_model.error(sel, error_code);
 
-    error_pending = makeTerminalNode(OP_ERROR);
+    error_pending = parse_tree->addError(sel);
 
     return error_pending;
 }

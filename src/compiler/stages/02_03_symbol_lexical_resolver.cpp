@@ -926,6 +926,7 @@ void SymbolLexicalResolver::resolveAlgorithm(ParseNode pn) alloc_except {
     for(size_t i = 0; i < parse_tree->getNumArgs(params); i++){
         ParseNode param = parse_tree->arg(params, i);
         if(parse_tree->getOp(param) == OP_EQUAL) param = parse_tree->lhs(param);
+        if(parse_tree->getOp(param) == OP_IN) param = parse_tree->lhs(param);
         if(parse_tree->getOp(param) == OP_ERROR) continue;
         size_t sym_id = parse_tree->getSymId(param);
         if(sym_id != NONE){
