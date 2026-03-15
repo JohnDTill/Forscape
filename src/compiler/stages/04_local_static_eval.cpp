@@ -56,6 +56,7 @@ private:
     Ast::Expr* buildPotentialClassMember(ParseNodePtr pn);
     Ast::Expr* buildScientificLiteral(ParseNodePtr pn);
     Ast::Expr* buildScopeAccess(ParseNodePtr pn);
+    Ast::Expr* buildSymbolicDeclaration(ParseNodePtr pn);
 
     void makeError(ParseNodePtr pn, Code::ErrorCode code);
 };
@@ -492,6 +493,15 @@ Ast::Expr* AstBuilder::buildScopeAccess(ParseNodePtr pn) {
     return new Ast::ReadField(lhs, pn, keyword, sel);
 }
 
+Ast::Expr* AstBuilder::buildSymbolicDeclaration(ParseNodePtr pn) {
+    assert(Code::ParseTree::getOp(pn) == Code::OP_SYMBOLIC_VAR);
+
+    const size_t sym_id = Code::ParseTree::getFlag(pn);
+    const std::string_view src = rsc.getSource(rsc.symbols()[sym_id]);
+
+    return new Ast::Literal(Ast::KiCASExpr::fromSymbol(rsc.getCasContext(), src));
+}
+
 Ast::Expr* AstBuilder::convertParseNodeToExpr(ParseNodePtr pn) {
     const Code::Op op = Code::ParseTree::getOp(pn);
     switch (op) {
@@ -504,8 +514,7 @@ Ast::Expr* AstBuilder::convertParseNodeToExpr(ParseNodePtr pn) {
         case Code::OP_MAYBE_MEMBER: return buildPotentialClassMember(pn);
         case Code::OP_SCIENTIFIC_LITERAL: return buildScientificLiteral(pn);
         case Code::OP_SCOPE_ACCESS: return buildScopeAccess(pn);
-        case Code::OP_SYMBOLIC_VAR:
-            return new Ast::Literal(Ast::KiCASExpr::fromSymbol(rsc.getCasContext(), rsc.getSource(pn)));
+        case Code::OP_SYMBOLIC_VAR: return buildSymbolicDeclaration(pn);
 
         default:
             makeError(pn, Code::ErrorCode::UNRECOGNIZED_EXPR);

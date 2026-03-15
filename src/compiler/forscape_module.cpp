@@ -224,6 +224,7 @@ void Module::resolveTooltipSymbol(QPoint pt, size_t index, Typeset::Editor* w, c
 
     switch (parseTree().getOp(pn)) {
         case Code::OP_IDENTIFIER:
+        case Code::OP_SYMBOLIC_VAR:
             resolveTooltipSymbol(pt, getSymbol(index), w, bounds);
             return;
 
@@ -789,6 +790,7 @@ const Symbol* Module::getSymbol(size_t index) const noexcept {
 
     switch(parseTree().getOp(pn)){
         case Code::OP_IDENTIFIER:
+        case Code::OP_SYMBOLIC_VAR:
         case Code::OP_MAYBE_MEMBER:{
             const size_t symbol_index = parseTree().getFlag(pn);
             if(symbol_index == NONE) return nullptr;
