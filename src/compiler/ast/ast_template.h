@@ -52,6 +52,10 @@ public:
         ProgramData& runtime_env,
         std::string_view field_name,
         const ParseNodePtr accessor_pn);
+
+    virtual bool isAddable() const noexcept { return false; }
+
+    virtual double toFloat() const noexcept { assert(false); return 0; }
 };
 
 /**
@@ -90,6 +94,11 @@ public:
      * Return a writeable location for this expression.
      */
     virtual Value*& interpretLValue(ProgramData& runtime_env, ParseNodePtr pn);
+
+    /**
+     * Return constant value, or nullptr if non-constant.
+     */
+    virtual Value* constantValue() const { return nullptr; }
 };
 
 /**

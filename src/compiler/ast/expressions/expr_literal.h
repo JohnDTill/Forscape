@@ -13,6 +13,7 @@ public:
     Literal(Value* value) noexcept : value(value) {}
     virtual Expr* compile(CompilerEnv& env) override;
     virtual Value* interpretValue(ProgramData& runtime_env) override;
+    virtual Value* constantValue() const override { return value; }
 };
 
 }

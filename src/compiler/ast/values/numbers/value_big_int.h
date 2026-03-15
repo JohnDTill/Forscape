@@ -17,6 +17,8 @@ public:
     virtual Type* type() const noexcept override;
 
     virtual void toString(std::string& out) const noexcept override;
+
+    virtual double toFloat() const noexcept override;
 };
 
 }

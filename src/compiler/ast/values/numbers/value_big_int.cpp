@@ -18,6 +18,10 @@ void BigInt::toString(std::string& out) const noexcept {
     KiCAS2::write_big_int(out, &val);
 }
 
+double BigInt::toFloat() const noexcept {
+    return fmpz_get_d(&val);
+}
+
 }
 
 }

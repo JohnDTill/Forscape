@@ -27,6 +27,10 @@ void NativePosRat::toString(std::string& out) const noexcept {
     KiCAS2::write_native_rational(out, val);
 }
 
+double NativePosRat::toFloat() const noexcept {
+    return val;
+}
+
 }
 
 }

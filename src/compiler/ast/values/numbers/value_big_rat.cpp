@@ -22,6 +22,10 @@ void BigRat::toString(std::string& out) const noexcept {
     KiCAS2::write_big_rational(out, &val);
 }
 
+double BigRat::toFloat() const noexcept {
+    return fmpq_get_d(&val);
+}
+
 }
 
 }

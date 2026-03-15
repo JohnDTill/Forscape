@@ -265,6 +265,8 @@ set(CODE_STAGES_FILES
 )
 
 set(EXPR_FILES
+    ${EXPR_DIR}/expr_add.cpp
+    ${EXPR_DIR}/expr_add.h
     ${EXPR_DIR}/expr_call.cpp
     ${EXPR_DIR}/expr_call.h
     ${EXPR_DIR}/expr_class.cpp

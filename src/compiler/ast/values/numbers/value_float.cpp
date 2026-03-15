@@ -19,6 +19,10 @@ void Float::toString(std::string& out) const noexcept {
     KiCAS2::write_float(out, val);
 }
 
+double Float::toFloat() const noexcept {
+    return val;
+}
+
 }
 
 }

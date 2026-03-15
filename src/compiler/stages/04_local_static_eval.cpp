@@ -1,5 +1,6 @@
 #include "04_local_static_eval.h"
 
+#include <expr_add.h>
 #include <expr_call.h>
 #include <expr_class.h>
 #include <expr_lambda.h>
@@ -46,6 +47,7 @@ private:
 
     Ast::Lambda* convertAlgorithmOrLambdaToExpr(ParseNodePtr pn);
     Ast::ClassExpr* convertParseNodeToClass(ParseNodePtr pn);
+    Ast::Expr* buildAddition(ParseNodePtr pn);
     Ast::Expr* buildCall(ParseNodePtr pn);
     Ast::Expr* buildDecimalLiteral(ParseNodePtr pn);
     Ast::Expr* buildIdentifier(ParseNodePtr pn);
@@ -378,6 +380,12 @@ Ast::Stmt* AstBuilder::convertParseNodeToStmt(ParseNodePtr pn) {
     }
 }
 
+Ast::Expr* AstBuilder::buildAddition(ParseNodePtr pn) {
+    assert(Code::ParseTree::getOp(pn) == Code::OP_ADDITION);
+
+    return new Ast::Add(parseChildExpressions(pn));
+}
+
 Ast::Expr* AstBuilder::buildCall(ParseNodePtr pn) {
     assert(Code::ParseTree::getOp(pn) == Code::OP_CALL);
 
@@ -486,6 +494,7 @@ Ast::Expr* AstBuilder::buildScopeAccess(ParseNodePtr pn) {
 Ast::Expr* AstBuilder::convertParseNodeToExpr(ParseNodePtr pn) {
     const Code::Op op = Code::ParseTree::getOp(pn);
     switch (op) {
+        case Code::OP_ADDITION: return buildAddition(pn);
         case Code::OP_CALL: return buildCall(pn);
         case Code::OP_DECIMAL_LITERAL: return buildDecimalLiteral(pn);
         case Code::OP_IDENTIFIER: return buildIdentifier(pn);
