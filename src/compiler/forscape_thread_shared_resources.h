@@ -13,8 +13,6 @@
 #include "forscape_threadsafe_module_errors.h"
 #include <ki_cas_2.h>
 
-#include "ast_template.h"
-
 namespace Forscape {
 
 namespace Typeset {
@@ -83,8 +81,6 @@ public:
     void liftSourceAndLinkPn(ParseNode pn);
     void liftSourcePhraseAndLinkPn(ParseNode pn);
     size_t liftSource(const Typeset::Selection& sel);
-
-    Ast::Stmt* ast_root;
 
     ScopedSettings settings;
 

@@ -1472,7 +1472,7 @@ ParseNode Parser::parenGrouping() alloc_except {
 
             Typeset::Selection sel(left, rMarkPrev());
             ParseNode list = parse_tree->finishNary(OP_INTERVAL_OPEN_CLOSE, sel);
-            return parse_tree->getNumArgs(list) == 2 ? list : error(UNRECOGNIZED_SYMBOL, selectionPrev());
+            return parse_tree->getNumArgs(list) == 2 ? list : error(EXPECTED_TWO_ELEMENTS_IN_INTERVAL, selectionPrev());
         }
     } while(!peek(RIGHTPAREN) && noErrors());
     Typeset::Selection sel(left, rMark());
@@ -1778,7 +1778,7 @@ ParseNode Parser::integer() alloc_except {
                 return twoDims(OP_ZERO_MATRIX);
             else if(sel.strView() == "1")
                 return twoDims(OP_ONES_MATRIX);
-            else return error(UNRECOGNIZED_SYMBOL);
+            else return error(INTEGER_SUBSCRIPT);
         }
         default:
             code_model.liftSource(n);
@@ -1840,7 +1840,7 @@ ParseNode Parser::identifierFollowOn(ParseNode id) alloc_except {
 }
 
 ParseNode Parser::isolatedIdentifier() alloc_except {
-    if(!peek(IDENTIFIER)) return error(UNRECOGNIZED_SYMBOL);
+    if(!peek(IDENTIFIER)) return error(EXPECTED_IDENTIFIER);
     ParseNode id = terminalAndAdvance(OP_IDENTIFIER);
     tokens[index-1].pn = id;
     switch (currentType()) {
@@ -2375,9 +2375,9 @@ ParseNode Parser::big(Op type) alloc_except {
     advance();
     ParseNode end = expression();
     CONSUME(ARGCLOSE);
-    if(!noErrors() || !peek(IDENTIFIER)) return error(UNRECOGNIZED_SYMBOL, err_sel);
+    if(!noErrors() || !peek(IDENTIFIER)) return error(EXPECTED_IDENTIFIER, err_sel);
     ParseNode id = terminalAndAdvance(OP_IDENTIFIER);
-    if(!match(EQUALS) && !match(LEFTARROW)) return error(UNRECOGNIZED_SYMBOL, err_sel);
+    if(!match(EQUALS) && !match(LEFTARROW)) return error(EXPECTED_ASSIGNMENT, err_sel);
     ParseNode start = expression();
     ParseNode assign = parse_tree->addNode<2>(OP_ASSIGN, {id, start});
     CONSUME(ARGCLOSE);

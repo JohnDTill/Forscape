@@ -1,9 +1,8 @@
 #ifndef FORSCAPE_PROGRAM_DATA_H
 #define FORSCAPE_PROGRAM_DATA_H
 
-#include "ast_template.h"
 #include "forscape_common.h"
-#include <forscape_runtime_workspace.h>
+#include "forscape_thread_shared_resources.h"
 #include <readerwriterqueue/readerwriterqueue.h>
 
 namespace Forscape {
@@ -36,9 +35,6 @@ private:
 
 public:
     moodycamel::ReaderWriterQueue<Message> msg_queue;
-    Workspace workspace;
-    Ast::Stmt* ast_root = nullptr;
-    Ast::Value* ret_val;
 
     ProgramData(
         const std::vector<RefCountedModuleSharedResources>& modules,

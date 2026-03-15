@@ -3,6 +3,7 @@ NO_ERROR_FOUND,,
 USER_STOP,,Script terminated by user
 UNRECOGNIZED_SYMBOL,y,Scanner error – unrecognized symbol
 EXPECTED_PRIMARY,,Expected value
+EXPECTED_IDENTIFIER,,Expected identifier
 UNTERMINATED_STRING,,Unterminated string
 ASSIGN_EXPRESSION,,Cannot assign to expression
 TRAILING_CONSTANT,,Constant must lead implicit mult
@@ -101,3 +102,6 @@ INHERITANCE_SHADOWING,,Field defined in multiple parents
 ACCESS_PRIVATE_MEMBER,,Cannot access private class member
 CLASS_IN_ALGORITHM,,Classes nested in algorithms are forbidden
 INHERIT_FROM_MULTIPLE_SRC,,Class member inherited from multiple sources
+EXPECTED_TWO_ELEMENTS_IN_INTERVAL,,Expected interval to have two elements
+INTEGER_SUBSCRIPT,,"Integers cannot have subscripts except for dimensions of 0 and 1 matrices, e.g. 0₃ₓ₃"
+EXPECTED_ASSIGNMENT,,Expected initialisation of variable

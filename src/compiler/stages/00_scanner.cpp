@@ -26,6 +26,7 @@ void Scanner::scan() noexcept {
     assert(controller.atStart());
     while(!controller.atEnd()) scanToken();
 
+    controller.moveToEndOfDocument();
     const Typeset::Selection sel = controller.selection();
     code_model.tokens.push_back(Token(sel, ENDOFFILE));
     code_model.tokens.push_back(Token(sel, ENDOFFILE));

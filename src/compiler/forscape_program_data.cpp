@@ -10,7 +10,7 @@ ProgramData::ProgramData(
         const std::vector<RefCountedModuleSharedResources>& modules,
         const std::vector<const ModuleSharedResources*>& rsc_map,
         size_t max_module_id)
-        : module_resources(rsc_map), workspace(modules, module_resources, max_module_id) {
+        : module_resources(rsc_map) {
     is_module_initialised.resize(max_module_id + 1, false);
 }
 

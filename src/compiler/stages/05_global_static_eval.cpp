@@ -5,7 +5,6 @@
 
 #include <forscape_message.h>
 #include <forscape_project.h>
-#include <stmt_import.h>
 
 namespace Forscape {
 
@@ -38,13 +37,9 @@ void GlobalStaticEvaluator::compile(
         // resource->abstract_syntax_tree.prepareToZipInstances();
         // Eventually: this can be parallel
 
-    // ast_root = compile(entry_point_resources, entry_point_resources->ast_root));
-    program_data->ast_root = entry_point_resources->ast_root;
+    // TODO: global static stage
 
     //for(;;) if(STOP_BECAUSE_PROGRAM_EDITED_EXTERNALLY) return;  // DO THIS: this is the early exit signal
-
-    // TODO: this isn't really the right compiler environment passed in
-    program_data->ast_root = program_data->ast_root->compile(*program_data.get());
 
     program_data->msg_queue.enqueue(Message(MT_CompilationCompleted));
 }
