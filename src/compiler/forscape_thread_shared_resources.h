@@ -7,6 +7,7 @@
     This allows the GUI and CAS thread(s) to run asynchronously.
 */
 
+#include "forscape_ast.h"
 #include "forscape_parse_tree.h"
 #include "forscape_settings.h"
 #include "forscape_symbol_table.h"
@@ -88,6 +89,7 @@ public:
     Typeset::SettingsConstruct* getSettingsConstruct(ParseNode pn) const noexcept;
     SettingsDiffView getSettingsDiff(ParseNodePtr pn) const noexcept;
 
+    AbstractSyntaxTree ast;
     KiCAS2::Context* getCasContext();
 
 private:

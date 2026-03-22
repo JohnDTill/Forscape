@@ -2,5 +2,5 @@ property,type,word
 op,Op,y
 flag,size_t,y
 selection,Typeset::Selection,n
-value,Value*,y
+ast_node,size_t,y
 num_args,size_t,y

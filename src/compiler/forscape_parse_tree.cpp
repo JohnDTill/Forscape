@@ -302,9 +302,9 @@ void ParseTree::setFlag(ParseNodePtr pn, size_t val) noexcept {
     pn[FLAG_OFFSET] = val;
 }
 
-void ParseTree::setValue(ParseNode* pn, const size_t* val) noexcept {
+void ParseTree::setAstNode(ParseNode* pn, size_t index) noexcept {
     assert(parseNodeExists(pn));
-    pn[VALUE_OFFSET] = reinterpret_cast<size_t>(val);
+    pn[AST_NODE_OFFSET] = index;
 }
 
 size_t ParseTree::numArgs(ParseNodePtr pn) noexcept {
@@ -372,7 +372,7 @@ ParseNode ParseTree::addError(const Typeset::Selection& sel) alloc_except {
     setOp(pn, OP_ERROR);
     setSelection(pn, sel);
     setFlag(pn, pn);
-    setValue(pn, 0);
+    setAstNode(pn, NONE);
     setNumArgs(pn, 0);
     setArg<0>(pn, pn);
     setArg<1>(pn, pn);
@@ -394,7 +394,7 @@ template<typename T> ParseNode ParseTree::addNode(Op type, const Selection& sel,
     setOp(pn, type);
     setFlag(pn, NONE);
     setSelection(pn, sel);
-    setValue(pn, 0);
+    setAstNode(pn, NONE);
     setNumArgs(pn, children.size());
 
     data.insert(data.end(), children.begin(), children.end());
@@ -463,7 +463,7 @@ ParseNode ParseTree::finishNary(Op type, const Selection& sel) alloc_except {
     setOp(pn, type);
     setFlag(pn, NONE);
     setSelection(pn, sel);
-    setValue(pn, 0);
+    setAstNode(pn, NONE);
     setNumArgs(pn, N);
     data.insert(data.end(), nary_construction_stack.end()-N, nary_construction_stack.end());
 

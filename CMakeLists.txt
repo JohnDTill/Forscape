@@ -267,8 +267,14 @@ set(CODE_STAGES_FILES
 set(COMPILER_FILES
     ${AST_FILES}
     ${CODE_STAGES_FILES}
+    ${COMPILER_DIR}/forscape_ast.cpp
+    ${COMPILER_DIR}/forscape_ast.h
+    ${COMPILER_DIR}/forscape_ast_printer.cpp
+    ${COMPILER_DIR}/forscape_ast_printer.h
     ${COMPILER_DIR}/forscape_code_model.cpp
     ${COMPILER_DIR}/forscape_code_model.h
+    ${COMPILER_DIR}/forscape_compiler.cpp
+    ${COMPILER_DIR}/forscape_compiler.h
     ${COMPILER_DIR}/forscape_error.cpp
     ${COMPILER_DIR}/forscape_error.h
     ${COMPILER_DIR}/forscape_module.cpp
