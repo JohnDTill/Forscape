@@ -16,9 +16,14 @@ enum AstOp : size_t {
     AST_PRINT,
 };
 
+enum TypeKind : size_t {
+    TK_UNKNOWN,
+};
+
 struct AstNodeMemory {
     AstOp op;
     ParseNodePtr pn;
+    TypeIndex type_index = TK_UNKNOWN;
     size_t nargs;
     AstNodeIndex* args;
 
@@ -43,6 +48,7 @@ public:
     void setNumArgs(AstNodeIndex index, size_t nargs) noexcept;
     AstNodeIndex getArg(AstNodeIndex node_index, size_t child_index) const noexcept;
     void setArg(AstNodeIndex node_index, size_t child_index, AstNodeIndex child) noexcept;
+    TypeIndex getDataType(AstNodeIndex node_index) const noexcept;
 
     size_t nativePosInt(AstNodeIndex index) const noexcept;
 

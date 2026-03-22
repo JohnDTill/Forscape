@@ -72,6 +72,8 @@ AstNodeIndex AstBuilder::buildNaryExprs(AstOp op, ParseNodePtr pn) {
     AstNodeIndex index = ast.addNode(AstNodeMemory(op, nargs, &children[buffer_offset]));
     children.resize(buffer_offset);
 
+    Code::ParseTree::setAstNode(pn, index);
+
     return index;
 }
 
