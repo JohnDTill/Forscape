@@ -130,7 +130,9 @@ void Module::resolveTooltip(QPoint pt, size_t index, Typeset::Editor* w) {
                 AstNodeIndex ast_node = shared_resources->parse_tree.getAstNode(pn);
                 if(ast_node != NONE){
                     const TypeIndex type_index = shared_resources->ast.getDataType(ast_node);
-                    Typeset::Tooltip::showText(pt, "Type: " + std::to_string(type_index), w, bounds);
+                    std::string out = "Type: ";
+                    typeToString(type_index, out);
+                    Typeset::Tooltip::showText(pt, out, w, bounds);
                 }else{
                     Typeset::Tooltip::showText(pt, "N-ary Op", w, bounds);
                 }

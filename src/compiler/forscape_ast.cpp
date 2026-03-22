@@ -75,7 +75,7 @@ void AbstractSyntaxTree::setArg(AstNodeIndex node_index, size_t child_index, Ast
 }
 
 TypeIndex AbstractSyntaxTree::getDataType(AstNodeIndex node_index) const noexcept {
-    return node(node_index).type_index;
+    return node(node_index).inferred_type;
 }
 
 size_t AbstractSyntaxTree::nativePosInt(AstNodeIndex index) const noexcept {

@@ -18,12 +18,22 @@ enum AstOp : size_t {
 
 enum TypeKind : size_t {
     TK_UNKNOWN,
+    TK_INT,
 };
+
+inline void typeToString(TypeIndex type, std::string& out) {
+    // TODO: this isn't right
+    switch (type) {
+        case TK_UNKNOWN: out += "unknown"; break;
+        case TK_INT: out += "ℤ"; break;
+        default: out += "Unhandled type"; break;
+    }
+}
 
 struct AstNodeMemory {
     AstOp op;
     ParseNodePtr pn;
-    TypeIndex type_index = TK_UNKNOWN;
+    TypeIndex inferred_type = TK_UNKNOWN;
     size_t nargs;
     AstNodeIndex* args;
 

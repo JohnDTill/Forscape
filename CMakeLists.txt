@@ -294,6 +294,8 @@ set(COMPILER_FILES
     ${COMPILER_DIR}/forscape_threadsafe_module_errors.h
     ${COMPILER_DIR}/forscape_thread_shared_resources.cpp
     ${COMPILER_DIR}/forscape_thread_shared_resources.h
+    ${COMPILER_DIR}/forscape_type_system.cpp
+    ${COMPILER_DIR}/forscape_type_system.h
     ${COMPILER_DIR}/typeset_code_model_cache.h
 )
 
