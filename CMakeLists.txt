@@ -91,6 +91,9 @@ include_directories(${STAGES})
 set(AST_DIR ${COMPILER_DIR}/ast)
 include_directories(${AST_DIR})
 
+set(TYPESYSTEM_DIR ${COMPILER_DIR}/typesystem)
+include_directories(${TYPESYSTEM_DIR})
+
 set(EXPR_DIR ${AST_DIR}/expressions)
 include_directories(${EXPR_DIR})
 
@@ -264,9 +267,14 @@ set(CODE_STAGES_FILES
     ${STAGES}/06_interpreter.h
 )
 
+set(TYPESYSTEM_FILES
+    ${TYPESYSTEM_DIR}/forscape_typekind.h
+)
+
 set(COMPILER_FILES
     ${AST_FILES}
     ${CODE_STAGES_FILES}
+    ${TYPESYSTEM_FILES}
     ${COMPILER_DIR}/forscape_ast.cpp
     ${COMPILER_DIR}/forscape_ast.h
     ${COMPILER_DIR}/forscape_ast_printer.cpp
@@ -457,30 +465,33 @@ endif ()
 
 # Testing setup
 # TODO: add tests
+if(PROJECT_IS_TOP_LEVEL)
 find_package(Catch2 CONFIG REQUIRED)
 
-# ADD_DEFINITIONS(-DTEST_GMP_LEAKS)
-# OPTION(DO_NOT_TEST_GMP_LEAKS OFF)
-# IF(${DO_NOT_TEST_GMP_LEAKS})
-#     REMOVE_DEFINITIONS(-DTEST_GMP_LEAKS)
-# ENDIF(${DO_NOT_TEST_GMP_LEAKS})
+ADD_DEFINITIONS(-DTEST_GMP_LEAKS)
+OPTION(DO_NOT_TEST_GMP_LEAKS OFF)
+IF(${DO_NOT_TEST_GMP_LEAKS})
+    REMOVE_DEFINITIONS(-DTEST_GMP_LEAKS)
+ENDIF(${DO_NOT_TEST_GMP_LEAKS})
 
-# OPTION(CONFIRM_32BIT OFF)
-# IF(${CONFIRM_32BIT})
-#     ADD_DEFINITIONS(-DCONFIRM_32BIT_COMPILATION)
-# ENDIF(${CONFIRM_32BIT})
+OPTION(CONFIRM_32BIT OFF)
+IF(${CONFIRM_32BIT})
+    ADD_DEFINITIONS(-DCONFIRM_32BIT_COMPILATION)
+ENDIF(${CONFIRM_32BIT})
 
-# enable_testing()
-# add_executable(Tests
-#     test/test_big_num_wrapper.cpp
-#     test/test_native_float.cpp
-#     test/test_native_integer.cpp
-#     test/test_native_rational.cpp)
-# target_include_directories(Tests PUBLIC src)
-# target_link_libraries(Tests PRIVATE ki_cas_numeric_lib Catch2::Catch2WithMain)
-# add_test(NAME Tests COMMAND Tests)
+enable_testing()
+add_executable(UnitTests
+    test/unit/test_typekind.cpp)
+target_include_directories(UnitTests PUBLIC src)
+target_link_libraries(UnitTests PRIVATE
+    ki_cas_numeric_lib
+    Qt${QT_VERSION_MAJOR}::Widgets
+    Catch2::Catch2WithMain)
+add_test(NAME UnitTests COMMAND UnitTests)
+endif(PROJECT_IS_TOP_LEVEL)
 
 # Benchmark setup
+if(PROJECT_IS_TOP_LEVEL)
 # add_executable(Benchmarks
 #     benchmark/benchmark_big_num_wrapper.cpp
 #     benchmark/benchmark_native_integer.cpp
@@ -488,3 +499,4 @@ find_package(Catch2 CONFIG REQUIRED)
 # set_property(TARGET Benchmarks PROPERTY INTERPROCEDURAL_OPTIMIZATION OFF)
 # target_include_directories(Benchmarks PUBLIC src)
 # target_link_libraries(Benchmarks PRIVATE ki_cas_numeric_lib Catch2::Catch2WithMain)
+endif(PROJECT_IS_TOP_LEVEL)
