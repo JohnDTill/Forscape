@@ -3,6 +3,7 @@
 
 #include <cstdint>
 #include <stddef.h>
+#include <string>
 
 #include <qalgorithms.h>  // Using Qt here since switching to C++20 for <bit> is hard
 
@@ -54,7 +55,7 @@ enum TypeKindIndex : uint8_t {
     TKI_Class,
     TKI_Object,
 
-    TKI_TypeError = 32,
+    TKI_TypeError = sizeof(TypeKindInt)*8,
 };
 
 /// Mask where high bits indicate supertypes, e.g. types which can be cast to.
@@ -128,6 +129,17 @@ constexpr TypeKindMask lca(TypeKindMask a, TypeKindMask b) noexcept {
     return static_cast<TypeKindMask>(a&b);
 }
 
+constexpr size_t TK_SUPPORTS_ADD_OPERATOR =
+    TKM_Scalar |
+    TKM_Matrix |
+    TKM_Numeric |
+    TKM_String |
+    0;
+
+constexpr bool isAddable(TypeKindMask tkm) noexcept {
+    return TK_SUPPORTS_ADD_OPERATOR & tkm;
+}
+
 //////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /// ScalarKind
 
@@ -189,6 +201,22 @@ constexpr ScalarKindCastMask castMask(ScalarKindParentTypeMask cast_mask) noexce
     return static_cast<ScalarKindCastMask>(cast_mask ^ FLOAT_MASK);
 }
 
+inline void writeScalarKind(ScalarKindCastMask cast_mask, std::string& out) noexcept {
+    switch (cast_mask) {
+        case SKCM_Int: out += "ℤ"; break;
+        case SKCM_Rational: out += "ℚ"; break;
+        case SKCM_Real: out += "ℝ"; break;
+        case SKCM_Float: out += "𝔽"; break;
+
+        case SKCM_ComplexInt: out += "ℂ<ℤ>"; break;
+        case SKCM_ComplexRational: out += "ℂ<ℚ>"; break;
+        case SKCM_Complex: out += "ℂ"; break;
+        case SKCM_ComplexFloat: out += "ℂ<𝔽>"; break;
+
+        default: assert(false);
+    }
 }
+
+}  // namespace Forscape
 
 #endif  // #ifndef FORSCAPE_TYPEKIND_H

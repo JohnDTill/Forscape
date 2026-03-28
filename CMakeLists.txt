@@ -269,6 +269,8 @@ set(CODE_STAGES_FILES
 
 set(TYPESYSTEM_FILES
     ${TYPESYSTEM_DIR}/forscape_typekind.h
+    ${TYPESYSTEM_DIR}/forscape_typesystem.cpp
+    ${TYPESYSTEM_DIR}/forscape_typesystem.h
 )
 
 set(COMPILER_FILES
@@ -302,8 +304,6 @@ set(COMPILER_FILES
     ${COMPILER_DIR}/forscape_threadsafe_module_errors.h
     ${COMPILER_DIR}/forscape_thread_shared_resources.cpp
     ${COMPILER_DIR}/forscape_thread_shared_resources.h
-    ${COMPILER_DIR}/forscape_type_system.cpp
-    ${COMPILER_DIR}/forscape_type_system.h
     ${COMPILER_DIR}/typeset_code_model_cache.h
 )
 
@@ -481,7 +481,9 @@ ENDIF(${CONFIRM_32BIT})
 
 enable_testing()
 add_executable(UnitTests
-    test/unit/test_typekind.cpp)
+    test/unit/test_typekind.cpp
+    test/unit/test_typesystem.cpp
+    ${TYPESYSTEM_DIR}/forscape_typesystem.cpp)
 target_include_directories(UnitTests PUBLIC src)
 target_link_libraries(UnitTests PRIVATE
     ki_cas_numeric_lib

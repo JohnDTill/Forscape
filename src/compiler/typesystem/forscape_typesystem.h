@@ -1,0 +1,88 @@
+#ifndef FORSCAPE_TYPESYSTEM_H
+#define FORSCAPE_TYPESYSTEM_H
+
+#include "forscape_typekind.h"
+#include <cstdint>
+#include <stddef.h>
+#include <string>
+#include <vector>
+
+#ifndef NDEBUG
+#include <unordered_set>
+#endif
+
+namespace Forscape {
+
+typedef uint32_t TypeIndex;
+
+class TypeSystem {
+public:
+    /// Returns true if the type is addable, including unknown types
+    bool supportsAddOperator(TypeIndex type_index) const noexcept;
+
+    /// Returns the result type of add, or the lowest possible type if arguments include Unknown type
+    TypeIndex addResultType(TypeIndex a, TypeIndex b) const noexcept;
+    static TypeIndex addResultType(ScalarKindCastMask a, ScalarKindCastMask b) noexcept;
+
+    void writeType(TypeIndex type_index, std::string& out) const;
+
+    static constexpr TypeIndex ERROR = 0;
+    static constexpr TypeIndex SCALARS_START = 1;
+    static constexpr TypeIndex SCALAR_SIZE = 2;
+    static constexpr TypeIndex INT = SCALARS_START;
+    static constexpr TypeIndex RATIONAL = INT + SCALAR_SIZE;
+    static constexpr TypeIndex REAL = RATIONAL + SCALAR_SIZE;
+    static constexpr TypeIndex FLOAT = REAL + SCALAR_SIZE;
+    static constexpr TypeIndex COMPLEX_INT = FLOAT + SCALAR_SIZE;
+    static constexpr TypeIndex COMPLEX_RATIONAL = COMPLEX_INT + SCALAR_SIZE;
+    static constexpr TypeIndex COMPLEX = COMPLEX_RATIONAL + SCALAR_SIZE;
+    static constexpr TypeIndex COMPLEX_FLOAT = COMPLEX + SCALAR_SIZE;
+    static constexpr TypeIndex STRING = COMPLEX_FLOAT + SCALAR_SIZE;
+    static constexpr TypeIndex BOOLEAN = STRING + 1;
+
+private:
+    std::vector<uint32_t> data = {
+        TKM_TypeError,
+
+        TKM_Scalar, SKCM_Int,
+        TKM_Scalar, SKCM_Rational,
+        TKM_Scalar, SKCM_Real,
+        TKM_Scalar, SKCM_Float,
+        TKM_Scalar, SKCM_ComplexInt,
+        TKM_Scalar, SKCM_ComplexRational,
+        TKM_Scalar, SKCM_Complex,
+        TKM_Scalar, SKCM_ComplexFloat,
+
+        TKM_String,
+        TKM_Bool,
+    };
+
+    #ifndef NDEBUG
+    std::unordered_set<TypeIndex> type_indices = {
+        ERROR,
+        INT,
+        RATIONAL,
+        REAL,
+        FLOAT,
+        COMPLEX_INT,
+        COMPLEX_RATIONAL,
+        COMPLEX,
+        COMPLEX_FLOAT,
+        STRING,
+        BOOLEAN,
+    };
+
+    bool isValidIndex(TypeIndex type_index) const noexcept {
+        return type_indices.find(type_index) != type_indices.cend();
+    }
+    #endif
+
+    TypeKindMask getTypeKindMask(TypeIndex type_index) const noexcept;
+    TypeKindIndex getTypeKindIndex(TypeIndex type_index) const noexcept;
+
+    ScalarKindCastMask getScalarKindMask(TypeIndex type_index) const noexcept;
+};
+
+}  // namespace Forscape
+
+#endif  // #ifndef FORSCAPE_TYPESYSTEM_H

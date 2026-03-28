@@ -56,28 +56,29 @@ TEST_CASE( "lca_none" ) {
 struct ScalarKindEntry {
     ScalarKindCastMask cast_mask;
     ScalarKindParentTypeMask parent_mask;
+    std::string str;
 
     ScalarKindEntry() noexcept = default;
-    ScalarKindEntry(ScalarKindCastMask cast_mask, ScalarKindParentTypeMask parent_mask) noexcept
-        : cast_mask(cast_mask), parent_mask(parent_mask) {}
+    ScalarKindEntry(ScalarKindCastMask cast_mask, ScalarKindParentTypeMask parent_mask, std::string str) noexcept
+        : cast_mask(cast_mask), parent_mask(parent_mask), str(str) {}
 };
 
 static const std::vector<ScalarKindEntry> sks = {
-    ScalarKindEntry(SKCM_Float, SKPTM_Float),
-    ScalarKindEntry(SKCM_Real, SKPTM_Real),
-    ScalarKindEntry(SKCM_Rational, SKPTM_Rational),
-    ScalarKindEntry(SKCM_Int, SKPTM_Int),
-    ScalarKindEntry(SKCM_ComplexFloat, SKPTM_ComplexFloat),
-    ScalarKindEntry(SKCM_Complex, SKPTM_Complex),
-    ScalarKindEntry(SKCM_ComplexRational, SKPTM_ComplexRational),
-    ScalarKindEntry(SKCM_ComplexInt, SKPTM_ComplexInt),
+    ScalarKindEntry(SKCM_Float, SKPTM_Float, "𝔽"),
+    ScalarKindEntry(SKCM_Real, SKPTM_Real, "ℝ"),
+    ScalarKindEntry(SKCM_Rational, SKPTM_Rational, "ℚ"),
+    ScalarKindEntry(SKCM_Int, SKPTM_Int, "ℤ"),
+    ScalarKindEntry(SKCM_ComplexFloat, SKPTM_ComplexFloat, "ℂ<𝔽>"),
+    ScalarKindEntry(SKCM_Complex, SKPTM_Complex, "ℂ"),
+    ScalarKindEntry(SKCM_ComplexRational, SKPTM_ComplexRational, "ℂ<ℚ>"),
+    ScalarKindEntry(SKCM_ComplexInt, SKPTM_ComplexInt, "ℂ<ℤ>"),
 };
 
-TEST_CASE("sks_populated") { for(auto sk:sks) REQUIRE(sk.cast_mask + sk.parent_mask != 0); }
-TEST_CASE("parentTypeMask") { for(auto sk:sks) REQUIRE(parentTypeMask(sk.cast_mask) == sk.parent_mask); }
-TEST_CASE("castMask") { for(auto sk:sks) REQUIRE(castMask(sk.parent_mask) == sk.cast_mask); }
-TEST_CASE("SKCM_lca_self") { for(auto sk:sks) REQUIRE(lca(sk.cast_mask, sk.cast_mask) == sk.cast_mask); }
-TEST_CASE("SKPTM_lca_self") { for(auto sk:sks) REQUIRE(lca(sk.parent_mask, sk.parent_mask) == sk.parent_mask); }
+TEST_CASE("sks_populated") { for(auto& sk:sks) REQUIRE((sk.cast_mask | sk.parent_mask) != 0); }
+TEST_CASE("parentTypeMask") { for(auto& sk:sks) REQUIRE(parentTypeMask(sk.cast_mask) == sk.parent_mask); }
+TEST_CASE("castMask") { for(auto& sk:sks) REQUIRE(castMask(sk.parent_mask) == sk.cast_mask); }
+TEST_CASE("SKCM_lca_self") { for(auto& sk:sks) REQUIRE(lca(sk.cast_mask, sk.cast_mask) == sk.cast_mask); }
+TEST_CASE("SKPTM_lca_self") { for(auto& sk:sks) REQUIRE(lca(sk.parent_mask, sk.parent_mask) == sk.parent_mask); }
 
 TEST_CASE("SKCM_lca") {
     static const std::vector<
@@ -237,4 +238,12 @@ TEST_CASE("SKPTM_lca") {
 
     for(const auto test_case : test_cases)
         REQUIRE(lca(test_case.first.first, test_case.first.second) == test_case.second);
+}
+
+TEST_CASE("writeScalarKind") {
+    for(auto& sk : sks){
+        std::string str;
+        writeScalarKind(sk.cast_mask, str);
+        REQUIRE(str == sk.str);
+    }
 }
