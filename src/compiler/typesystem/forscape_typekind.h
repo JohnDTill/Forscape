@@ -8,46 +8,36 @@
 
 namespace Forscape {
 
-typedef uint32_t TypeKindInt;
-
 constexpr size_t _LOCAL_COUNTER_BASE = __COUNTER__ + 1;
 #define LOCAL_COUNTER static_cast<uint8_t>(__COUNTER__ - _LOCAL_COUNTER_BASE);
-
 constexpr uint8_t UNKNOWN_BIT_INDEX = LOCAL_COUNTER;
-constexpr TypeKindInt UNKNOWN_BIT_MASK = (TypeKindInt(1) << UNKNOWN_BIT_INDEX);
-
 constexpr uint8_t SCALAR_BIT_INDEX = LOCAL_COUNTER;
-constexpr TypeKindInt SCALAR_BIT_MASK = (TypeKindInt(1) << SCALAR_BIT_INDEX);
-
 constexpr uint8_t MATRIX_BIT_INDEX = LOCAL_COUNTER;
-constexpr TypeKindInt MATRIX_BIT_MASK = (TypeKindInt(1) << MATRIX_BIT_INDEX);
-
 constexpr uint8_t NUMERIC_BIT_INDEX = LOCAL_COUNTER;
-constexpr TypeKindInt NUMERIC_BIT_MASK = (TypeKindInt(1) << NUMERIC_BIT_INDEX);
-
 constexpr uint8_t BOOL_BIT_INDEX = LOCAL_COUNTER;
-constexpr TypeKindInt BOOL_BIT_MASK = (TypeKindInt(1) << BOOL_BIT_INDEX);
-
 constexpr uint8_t SET_BIT_INDEX = LOCAL_COUNTER;
-constexpr TypeKindInt SET_BIT_MASK = (TypeKindInt(1) << SET_BIT_INDEX);
-
 constexpr uint8_t LIST_BIT_INDEX = LOCAL_COUNTER;
-constexpr TypeKindInt LIST_BIT_MASK = (TypeKindInt(1) << LIST_BIT_INDEX);
-
 constexpr uint8_t STRING_BIT_INDEX = LOCAL_COUNTER;
-constexpr TypeKindInt STRING_BIT_MASK = (TypeKindInt(1) << STRING_BIT_INDEX);
-
 constexpr uint8_t FUNCTION_BIT_INDEX = LOCAL_COUNTER;
-constexpr TypeKindInt FUNCTION_BIT_MASK = (TypeKindInt(1) << FUNCTION_BIT_INDEX);
-
 constexpr uint8_t CLASS_BIT_INDEX = LOCAL_COUNTER;
-constexpr TypeKindInt CLASS_BIT_MASK = (TypeKindInt(1) << CLASS_BIT_INDEX);
-
 constexpr uint8_t OBJECT_BIT_INDEX = LOCAL_COUNTER;
-constexpr TypeKindInt OBJECT_BIT_MASK = (TypeKindInt(1) << OBJECT_BIT_INDEX);
 
 constexpr size_t NUM_TYPEKINDS = LOCAL_COUNTER;
 static_assert(NUM_TYPEKINDS <= 32);  // Must work on 32-bit architecture
+
+typedef uint32_t TypeKindInt;
+
+constexpr TypeKindInt UNKNOWN_BIT_MASK = (TypeKindInt(1) << UNKNOWN_BIT_INDEX);
+constexpr TypeKindInt SCALAR_BIT_MASK = (TypeKindInt(1) << SCALAR_BIT_INDEX);
+constexpr TypeKindInt MATRIX_BIT_MASK = (TypeKindInt(1) << MATRIX_BIT_INDEX);
+constexpr TypeKindInt NUMERIC_BIT_MASK = (TypeKindInt(1) << NUMERIC_BIT_INDEX);
+constexpr TypeKindInt BOOL_BIT_MASK = (TypeKindInt(1) << BOOL_BIT_INDEX);
+constexpr TypeKindInt SET_BIT_MASK = (TypeKindInt(1) << SET_BIT_INDEX);
+constexpr TypeKindInt LIST_BIT_MASK = (TypeKindInt(1) << LIST_BIT_INDEX);
+constexpr TypeKindInt STRING_BIT_MASK = (TypeKindInt(1) << STRING_BIT_INDEX);
+constexpr TypeKindInt FUNCTION_BIT_MASK = (TypeKindInt(1) << FUNCTION_BIT_INDEX);
+constexpr TypeKindInt CLASS_BIT_MASK = (TypeKindInt(1) << CLASS_BIT_INDEX);
+constexpr TypeKindInt OBJECT_BIT_MASK = (TypeKindInt(1) << OBJECT_BIT_INDEX);
 
 /// TypeKind as a consecutively ordered integer starting from 0
 enum TypeKindIndex : uint8_t {
@@ -136,6 +126,67 @@ constexpr TypeKindMask mask(TypeKindIndex index) noexcept {
 /// Least common ancestor - return type which is intersection of argument parent types, inclusive of this type.
 constexpr TypeKindMask lca(TypeKindMask a, TypeKindMask b) noexcept {
     return static_cast<TypeKindMask>(a&b);
+}
+
+//////////////////////////////////////////////////////////////////////////////////////////////////////////////
+/// ScalarKind
+
+constexpr size_t _SK_COUNTER_BASE = __COUNTER__ + 1;
+#undef LOCAL_COUNTER
+#define LOCAL_COUNTER static_cast<uint8_t>(__COUNTER__ - _SK_COUNTER_BASE);
+constexpr uint8_t NOT_COMPLEX_BIT_INDEX = LOCAL_COUNTER;
+constexpr uint8_t EXACT_BIT_INDEX = LOCAL_COUNTER;
+constexpr uint8_t RATIONAL_BIT_INDEX = LOCAL_COUNTER;
+constexpr uint8_t INT_BIT_INDEX = LOCAL_COUNTER;
+
+typedef uint8_t ScalarKindInt;
+
+constexpr ScalarKindInt NOT_COMPLEX_BIT_MASK = (ScalarKindInt(1) << NOT_COMPLEX_BIT_INDEX);
+constexpr ScalarKindInt EXACT_BIT_MASK = (ScalarKindInt(1) << EXACT_BIT_INDEX);
+constexpr ScalarKindInt RATIONAL_BIT_MASK = (ScalarKindInt(1) << RATIONAL_BIT_INDEX);
+constexpr ScalarKindInt INT_BIT_MASK = (ScalarKindInt(1) << INT_BIT_INDEX);
+
+enum ScalarKindCastMask : ScalarKindInt {
+    SKCM_Float = NOT_COMPLEX_BIT_MASK,
+    SKCM_Real = (NOT_COMPLEX_BIT_MASK|EXACT_BIT_MASK),
+    SKCM_Rational = (SKCM_Real|RATIONAL_BIT_MASK),
+    SKCM_Int = (SKCM_Rational|INT_BIT_MASK),
+    SKCM_ComplexFloat = (SKCM_Float&~NOT_COMPLEX_BIT_MASK),
+    SKCM_Complex = (SKCM_Real&~NOT_COMPLEX_BIT_MASK),
+    SKCM_ComplexRational = (SKCM_Rational&~NOT_COMPLEX_BIT_MASK),
+    SKCM_ComplexInt = (SKCM_Int&~NOT_COMPLEX_BIT_MASK),
+};
+
+/// Least common ancestor - return type which is intersection of argument parent types, inclusive of this type.
+constexpr ScalarKindCastMask lca(ScalarKindCastMask a, ScalarKindCastMask b) noexcept {
+    return static_cast<ScalarKindCastMask>(a&b);
+}
+
+constexpr ScalarKindInt REAL_MASK = NOT_COMPLEX_BIT_MASK;
+constexpr ScalarKindInt FLOAT_MASK = EXACT_BIT_MASK;
+
+enum ScalarKindParentTypeMask : ScalarKindInt {
+    SKPTM_Float = (SKCM_Float ^ FLOAT_MASK),
+    SKPTM_Real = (SKCM_Real ^ FLOAT_MASK),
+    SKPTM_Rational = (SKCM_Rational ^ FLOAT_MASK),
+    SKPTM_Int = (SKCM_Int ^ FLOAT_MASK),
+    SKPTM_ComplexFloat = (SKCM_ComplexFloat ^ FLOAT_MASK),
+    SKPTM_Complex = (SKCM_Complex ^ FLOAT_MASK),
+    SKPTM_ComplexRational = (SKCM_ComplexRational ^ FLOAT_MASK),
+    SKPTM_ComplexInt = (SKCM_ComplexInt ^ FLOAT_MASK),
+};
+
+/// Least common ancestor - return type which is intersection of argument parent types, inclusive of this type.
+constexpr ScalarKindParentTypeMask lca(ScalarKindParentTypeMask a, ScalarKindParentTypeMask b) noexcept {
+    return static_cast<ScalarKindParentTypeMask>(a&b);
+}
+
+constexpr ScalarKindParentTypeMask parentTypeMask(ScalarKindCastMask cast_mask) noexcept {
+    return static_cast<ScalarKindParentTypeMask>(cast_mask ^ EXACT_BIT_MASK);
+}
+
+constexpr ScalarKindCastMask castMask(ScalarKindParentTypeMask cast_mask) noexcept {
+    return static_cast<ScalarKindCastMask>(cast_mask ^ FLOAT_MASK);
 }
 
 }
