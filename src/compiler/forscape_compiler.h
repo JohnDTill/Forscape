@@ -17,7 +17,9 @@ public:
     void compile();
 
 private:
+    void queueNode(AstNodeIndex node_index);
 
+    std::vector<AstNodeIndex> worklist;
 };
 
 }  // namespace Forscape

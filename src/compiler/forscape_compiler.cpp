@@ -11,4 +11,11 @@ void Compiler::compile() {
     // TODO
 }
 
+void Compiler::queueNode(AstNodeIndex node_index) {
+    auto& node = ast.nodeMut(node_index);
+    if(node.flag) return;
+    node.flag = 1;
+    worklist.push_back(node_index);
+}
+
 }  // namespace Forscape

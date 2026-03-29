@@ -12,6 +12,7 @@
 #include "forscape_settings.h"
 #include "forscape_symbol_table.h"
 #include "forscape_threadsafe_module_errors.h"
+#include "forscape_typesystem.h"
 #include <ki_cas_2.h>
 
 namespace Forscape {
@@ -90,6 +91,7 @@ public:
     SettingsDiffView getSettingsDiff(ParseNodePtr pn) const noexcept;
 
     AbstractSyntaxTree ast;
+    TypeSystem ts;
     KiCAS2::Context* getCasContext();
 
 private:

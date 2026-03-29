@@ -3,6 +3,7 @@
 
 #include "forscape_common.h"
 
+#include "forscape_typesystem.h"
 #include "ki_cas_big_num_wrapper.h"
 
 namespace Forscape {
@@ -16,25 +17,13 @@ enum AstOp : size_t {
     AST_PRINT,
 };
 
-enum TypeKind : size_t {
-    TK_UNKNOWN,
-    TK_INT,
-};
-
-inline void typeToString(TypeIndex type, std::string& out) {
-    // TODO: this isn't right
-    switch (type) {
-        case TK_UNKNOWN: out += "unknown"; break;
-        case TK_INT: out += "ℤ"; break;
-        default: out += "Unhandled type"; break;
-    }
-}
-
 struct AstNodeMemory {
     AstOp op;
+    size_t flag = 0;
     ParseNodePtr pn;
-    TypeIndex inferred_type = TK_UNKNOWN;
+    TypeIndex inferred_type = TypeSystem::UNKNOWN;
     size_t nargs;
+    AstNodeIndex parent = NONE;  // TODO: does each node have one parent? Well it is called an AST, not an ASDAG...
     AstNodeIndex* args;
 
     AstNodeMemory(AstOp op, ParseNodePtr pn) noexcept;

@@ -29,6 +29,9 @@ AbstractSyntaxTree::~AbstractSyntaxTree() noexcept {
 AstNodeIndex AbstractSyntaxTree::addNode(const AstNodeMemory& mem){
     const AstNodeIndex index = data.size();
 
+    for(size_t i = 0; i < mem.nargs; i++)
+        nodeMut(mem.args[i]).parent = index;
+
     const size_t node_size = STATIC_SIZE + mem.nargs * sizeof(AstNodeIndex);
     data.resize(data.size() + node_size);
     std::memcpy(&data[index], &mem, node_size);
