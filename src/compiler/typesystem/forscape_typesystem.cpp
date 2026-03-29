@@ -22,6 +22,11 @@ TypeIndex TypeSystem::addResultType(TypeIndex a, TypeIndex b) const noexcept {
         case TKI_TypeError: return ERROR;
         case TKI_Object: return ERROR;  // TODO: handle operator overloading here
         case TKI_Unknown: return UNKNOWN;
+
+        // TODO: these need the element type to be the scalar result type, and there is dimension checking
+        case TKI_Matrix:
+        case TKI_Numeric:
+
         default: assert(false);  // Unhandled/unreachable
     }
 }
