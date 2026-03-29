@@ -39,6 +39,7 @@ public:
     static constexpr TypeIndex COMPLEX_FLOAT = COMPLEX + SCALAR_SIZE;
     static constexpr TypeIndex STRING = COMPLEX_FLOAT + SCALAR_SIZE;
     static constexpr TypeIndex BOOLEAN = STRING + 1;
+    static constexpr TypeIndex UNKNOWN = BOOLEAN + 1;
 
 private:
     std::vector<uint32_t> data = {
@@ -55,6 +56,7 @@ private:
 
         TKM_String,
         TKM_Bool,
+        TKM_Unknown,
     };
 
     #ifndef NDEBUG
@@ -70,6 +72,7 @@ private:
         COMPLEX_FLOAT,
         STRING,
         BOOLEAN,
+        UNKNOWN,
     };
 
     bool isValidIndex(TypeIndex type_index) const noexcept {

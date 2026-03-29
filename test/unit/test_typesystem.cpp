@@ -15,6 +15,7 @@ struct TypeEntry {
 };
 
 static const std::vector<TypeEntry> types {
+    TypeEntry(TypeSystem::UNKNOWN, true, "Unknown"),
     TypeEntry(TypeSystem::ERROR, false, "Type Error"),
     TypeEntry(TypeSystem::INT, true, "ℤ"),
     TypeEntry(TypeSystem::RATIONAL, true, "ℚ"),
@@ -40,6 +41,10 @@ TEST_CASE("addResultType") {
     REQUIRE(ts.addResultType(TypeSystem::INT, TypeSystem::FLOAT) == TypeSystem::FLOAT);
     REQUIRE(ts.addResultType(TypeSystem::STRING, TypeSystem::STRING) == TypeSystem::STRING);
     REQUIRE(ts.addResultType(TypeSystem::INT, TypeSystem::STRING) == TypeSystem::ERROR);
+    REQUIRE(ts.addResultType(TypeSystem::INT, TypeSystem::UNKNOWN) == TypeSystem::UNKNOWN);
+
+    // TODO: objects aren't global, this needs to be created
+    // REQUIRE(ts.addResultType(TypeSystem::INT, TypeSystem::OBJECT) == TypeSystem::OBJECT);
 }
 
 TEST_CASE("writeType") {

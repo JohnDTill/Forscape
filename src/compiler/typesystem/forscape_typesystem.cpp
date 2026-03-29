@@ -19,7 +19,9 @@ TypeIndex TypeSystem::addResultType(TypeIndex a, TypeIndex b) const noexcept {
     switch(index(result_kind)){
         case TKI_String: return STRING;
         case TKI_Scalar: return addResultType(getScalarKindMask(a), getScalarKindMask(b));
-        case TKI_TypeError: return ERROR;  // TODO: handle operator overloading here
+        case TKI_TypeError: return ERROR;
+        case TKI_Object: return ERROR;  // TODO: handle operator overloading here
+        case TKI_Unknown: return UNKNOWN;
         default: assert(false);  // Unhandled/unreachable
     }
 }
