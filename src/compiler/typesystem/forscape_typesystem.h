@@ -26,9 +26,19 @@ public:
     TypeIndex list(TypeIndex child_index);
     TypeIndex listElementType(TypeIndex list_index) const noexcept;
     void writeType(TypeIndex type_index, std::string& out) const;
+    #ifndef NDEBUG
+    std::string toString(TypeIndex type_index) const;
+    #endif
     bool noError() const noexcept;
     const std::string& errorMessage() const noexcept;
     void resetError() noexcept;
+
+    TypeIndex function(TypeIndex return_type, size_t nparams);
+    void setFunctionRetType(TypeIndex fn_index, TypeIndex ret_type) noexcept;
+    TypeIndex getFunctionRetType(TypeIndex fn_index) const noexcept;
+    size_t functionNumParams(TypeIndex fn_index) const noexcept;
+    void setFunctionParam(TypeIndex fn_index, size_t param_index, TypeIndex param_type) noexcept;
+    TypeIndex getFunctionParam(TypeIndex fn_index, size_t param_index) const noexcept;
 
     static constexpr TypeIndex ERROR = 0;
     static constexpr TypeIndex SCALARS_START = 1;
@@ -89,8 +99,8 @@ private:
     TypeKindMask getTypeKindMask(TypeIndex type_index) const noexcept;
     TypeKindIndex getTypeKindIndex(TypeIndex type_index) const noexcept;
     ScalarKindCastMask getScalarKindMask(TypeIndex type_index) const noexcept;
-
     TypeIndex unary(TypeKindMask type_kind_mask, TypeIndex child_type_index);
+    void writeFunction(TypeIndex fn_index, std::string& out) const;
 };
 
 }  // namespace Forscape

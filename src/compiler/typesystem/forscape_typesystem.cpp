@@ -38,7 +38,15 @@ TypeIndex TypeSystem::commonParent(TypeIndex a, TypeIndex b) noexcept {
         case TKI_Matrix:
         case TKI_Numeric:
 
-        case TKI_Function: assert(false);  // Is there cause to unify these?
+        case TKI_Function:
+            assert(false);
+            // TODO: how does this work with default arguments and keywords?
+            // It seems like something fundamentally different. Instead of finding the common parent type,
+            // you want to show that one function is a subtype of the other.
+            // You could generalise f(x) and g(x, y=2) to the same type.
+            // Does the type include number of default arguments and intersection of parameter names?
+            // I think you do need to track the list of functions though
+
         case TKI_Class: assert(false);  // Is there cause to unify these?
 
         default: assert(false);  // Unhandled/unreachable
@@ -76,7 +84,6 @@ void TypeSystem::writeType(TypeIndex type_index, std::string& out) const {
     switch(getTypeKindIndex(type_index)){
         case TKI_Bool: out += "Boolean"; break;
         case TKI_Class: out += "Class"; break;  // EVENTUALLY: write specific class - necessarily coupled with AST
-        case TKI_Function: out += "Function"; break;  // EVENTUALLY: write specific function
         case TKI_List: out += "List<"; writeType(listElementType(type_index), out); out += '>'; break;
         case TKI_Matrix: out += "Matrix"; break;  // EVENTUALLY: write element type and superscript dimensions
         case TKI_Object: out += "Object"; break;  // EVENTUALLY: write specific class - necessarily coupled with AST
@@ -84,9 +91,19 @@ void TypeSystem::writeType(TypeIndex type_index, std::string& out) const {
         case TKI_String: out += "String"; break;
         case TKI_TypeError: out += "Type Error"; break;
         case TKI_Unknown: out += "Unknown"; break;
+        case TKI_Function: writeFunction(type_index, out); break;
+
         default: assert(false);
     }
 }
+
+#ifndef NDEBUG
+std::string TypeSystem::toString(TypeIndex type_index) const {
+    std::string out;
+    writeType(type_index, out);
+    return out;
+}
+#endif
 
 bool TypeSystem::noError() const noexcept {
     return error_msg.empty();
@@ -98,6 +115,49 @@ const std::string& TypeSystem::errorMessage() const noexcept {
 
 void TypeSystem::resetError() noexcept {
     error_msg.clear();
+}
+
+TypeIndex TypeSystem::function(TypeIndex return_type, size_t nparams) {
+    const TypeIndex type_index = data.size();
+    data.push_back(TKM_Function);
+    data.push_back(nparams);
+    data.push_back(return_type);
+    for(size_t i = nparams; i-->0;) data.push_back(UNKNOWN);
+
+    #ifndef NDEBUG
+    type_indices.insert(type_index);
+    #endif
+
+    return type_index;
+}
+
+void TypeSystem::setFunctionRetType(TypeIndex fn_index, TypeIndex ret_type) noexcept {
+    assert(getTypeKindMask(fn_index) == TKM_Function);
+    data[fn_index+2] = ret_type;
+}
+
+TypeIndex TypeSystem::getFunctionRetType(TypeIndex fn_index) const noexcept {
+    assert(getTypeKindMask(fn_index) == TKM_Function);
+    return data[fn_index+2];
+}
+
+size_t TypeSystem::functionNumParams(TypeIndex fn_index) const noexcept {
+    assert(getTypeKindMask(fn_index) == TKM_Function);
+    return data[fn_index+1];
+}
+
+void TypeSystem::setFunctionParam(TypeIndex fn_index, size_t param_index, TypeIndex param_type) noexcept {
+    assert(getTypeKindMask(fn_index) == TKM_Function);
+    assert(param_index < functionNumParams(fn_index));
+
+    data[fn_index+3+param_index] = param_type;
+}
+
+TypeIndex TypeSystem::getFunctionParam(TypeIndex fn_index, size_t param_index) const noexcept {
+    assert(getTypeKindMask(fn_index) == TKM_Function);
+    assert(param_index < functionNumParams(fn_index));
+
+    return data[fn_index+3+param_index];
 }
 
 TypeKindMask TypeSystem::getTypeKindMask(TypeIndex type_index) const noexcept {
@@ -125,6 +185,21 @@ TypeIndex TypeSystem::unary(TypeKindMask type_kind_mask, TypeIndex child_type_in
     #endif
 
     return type_index;
+}
+
+void TypeSystem::writeFunction(TypeIndex fn_index, std::string& out) const {
+    const size_t nparams = functionNumParams(fn_index);
+    if(nparams){
+        writeType(getFunctionParam(fn_index, 0), out);
+        for(size_t i = 1; i < nparams; i++){
+            out += "×";
+            writeType(getFunctionParam(fn_index, i), out);
+        }
+    }else{
+        out += "Void";
+    }
+    out += " ↦ ";
+    writeType(getFunctionRetType(fn_index), out);
 }
 
 }  // namespace Forscape

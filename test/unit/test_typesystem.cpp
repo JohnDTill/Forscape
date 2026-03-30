@@ -60,57 +60,34 @@ TEST_CASE("Lists") {
     TypeSystem ts;
 
     TypeIndex list_of_floats = ts.list(TypeSystem::FLOAT);
-    {
-        std::string str;
-        ts.writeType(list_of_floats, str);
-        REQUIRE(str == "List<𝔽>");
-    }
+    REQUIRE(ts.toString(list_of_floats) == "List<𝔽>");
 
     TypeIndex list_of_compex_ints = ts.list(TypeSystem::COMPLEX_INT);
-    {
-        std::string str;
-        ts.writeType(list_of_compex_ints, str);
-        REQUIRE(str == "List<ℂ<ℤ>>");
-    }
+    REQUIRE(ts.toString(list_of_compex_ints) == "List<ℂ<ℤ>>");
 
     TypeIndex list_of_complex_floats = ts.commonParent(list_of_floats, list_of_compex_ints);
-    REQUIRE(ts.noError());
-    {
-        std::string str;
-        ts.writeType(list_of_complex_floats, str);
-        REQUIRE(str == "List<ℂ<𝔽>>");
-    }
+    REQUIRE(ts.toString(list_of_complex_floats) == "List<ℂ<𝔽>>");
 
     TypeIndex list_of_list_of_floats = ts.list(list_of_floats);
-    REQUIRE(ts.noError());
-    {
-        std::string str;
-        ts.writeType(list_of_list_of_floats, str);
-        REQUIRE(str == "List<List<𝔽>>");
-    }
+    REQUIRE(ts.toString(list_of_list_of_floats) == "List<List<𝔽>>");
 
     TypeIndex list_of_list_of_compex_ints = ts.list(list_of_compex_ints);
-    REQUIRE(ts.noError());
-    {
-        std::string str;
-        ts.writeType(list_of_list_of_compex_ints, str);
-        REQUIRE(str == "List<List<ℂ<ℤ>>>");
-    }
+    REQUIRE(ts.toString(list_of_list_of_compex_ints) == "List<List<ℂ<ℤ>>>");
 
     TypeIndex list_of_list_of_complex_floats = ts.commonParent(list_of_list_of_floats, list_of_list_of_compex_ints);
-    REQUIRE(ts.noError());
-    {
-        std::string str;
-        ts.writeType(list_of_list_of_complex_floats, str);
-        REQUIRE(str == "List<List<ℂ<𝔽>>>");
-    }
+    REQUIRE(ts.toString(list_of_list_of_complex_floats) == "List<List<ℂ<𝔽>>>");
 
     TypeIndex list_of_errors = ts.commonParent(list_of_list_of_complex_floats, list_of_complex_floats);
     REQUIRE_FALSE(ts.noError());
     REQUIRE(ts.errorMessage() == "cannot unify types \"List<ℂ<𝔽>>\" and \"ℂ<𝔽>\"");
-    {
-        std::string str;
-        ts.writeType(list_of_errors, str);
-        REQUIRE(str == "List<Type Error>");
-    }
+    REQUIRE(ts.toString(list_of_errors) == "List<Type Error>");
+}
+
+TEST_CASE("Functions") {
+    TypeSystem ts;
+
+    TypeIndex fn_real_x_int_to_int = ts.function(TypeSystem::INT, 2);
+    ts.setFunctionParam(fn_real_x_int_to_int, 0, TypeSystem::REAL);
+    ts.setFunctionParam(fn_real_x_int_to_int, 1, TypeSystem::INT);
+    REQUIRE(ts.toString(fn_real_x_int_to_int) == "ℝ×ℤ ↦ ℤ");
 }
