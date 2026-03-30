@@ -36,12 +36,12 @@ TEST_CASE("supportsAddOperator") {
 
 TEST_CASE("addResultType") {
     TypeSystem ts;
-    REQUIRE(ts.addResultType(TypeSystem::INT, TypeSystem::RATIONAL) == TypeSystem::RATIONAL);
-    REQUIRE(ts.addResultType(TypeSystem::COMPLEX_INT, TypeSystem::RATIONAL) == TypeSystem::COMPLEX_RATIONAL);
-    REQUIRE(ts.addResultType(TypeSystem::INT, TypeSystem::FLOAT) == TypeSystem::FLOAT);
-    REQUIRE(ts.addResultType(TypeSystem::STRING, TypeSystem::STRING) == TypeSystem::STRING);
-    REQUIRE(ts.addResultType(TypeSystem::INT, TypeSystem::STRING) == TypeSystem::ERROR);
-    REQUIRE(ts.addResultType(TypeSystem::INT, TypeSystem::UNKNOWN) == TypeSystem::UNKNOWN);
+    REQUIRE(ts.commonParent(TypeSystem::INT, TypeSystem::RATIONAL) == TypeSystem::RATIONAL);
+    REQUIRE(ts.commonParent(TypeSystem::COMPLEX_INT, TypeSystem::RATIONAL) == TypeSystem::COMPLEX_RATIONAL);
+    REQUIRE(ts.commonParent(TypeSystem::INT, TypeSystem::FLOAT) == TypeSystem::FLOAT);
+    REQUIRE(ts.commonParent(TypeSystem::STRING, TypeSystem::STRING) == TypeSystem::STRING);
+    REQUIRE(ts.commonParent(TypeSystem::INT, TypeSystem::STRING) == TypeSystem::ERROR);
+    REQUIRE(ts.commonParent(TypeSystem::INT, TypeSystem::UNKNOWN) == TypeSystem::UNKNOWN);
 
     // TODO: objects aren't global, this needs to be created
     // REQUIRE(ts.addResultType(TypeSystem::INT, TypeSystem::OBJECT) == TypeSystem::OBJECT);
@@ -53,5 +53,64 @@ TEST_CASE("writeType") {
         std::string str;
         ts.writeType(type.index, str);
         REQUIRE(str == type.str);
+    }
+}
+
+TEST_CASE("Lists") {
+    TypeSystem ts;
+
+    TypeIndex list_of_floats = ts.list(TypeSystem::FLOAT);
+    {
+        std::string str;
+        ts.writeType(list_of_floats, str);
+        REQUIRE(str == "List<𝔽>");
+    }
+
+    TypeIndex list_of_compex_ints = ts.list(TypeSystem::COMPLEX_INT);
+    {
+        std::string str;
+        ts.writeType(list_of_compex_ints, str);
+        REQUIRE(str == "List<ℂ<ℤ>>");
+    }
+
+    TypeIndex list_of_complex_floats = ts.commonParent(list_of_floats, list_of_compex_ints);
+    REQUIRE(ts.noError());
+    {
+        std::string str;
+        ts.writeType(list_of_complex_floats, str);
+        REQUIRE(str == "List<ℂ<𝔽>>");
+    }
+
+    TypeIndex list_of_list_of_floats = ts.list(list_of_floats);
+    REQUIRE(ts.noError());
+    {
+        std::string str;
+        ts.writeType(list_of_list_of_floats, str);
+        REQUIRE(str == "List<List<𝔽>>");
+    }
+
+    TypeIndex list_of_list_of_compex_ints = ts.list(list_of_compex_ints);
+    REQUIRE(ts.noError());
+    {
+        std::string str;
+        ts.writeType(list_of_list_of_compex_ints, str);
+        REQUIRE(str == "List<List<ℂ<ℤ>>>");
+    }
+
+    TypeIndex list_of_list_of_complex_floats = ts.commonParent(list_of_list_of_floats, list_of_list_of_compex_ints);
+    REQUIRE(ts.noError());
+    {
+        std::string str;
+        ts.writeType(list_of_list_of_complex_floats, str);
+        REQUIRE(str == "List<List<ℂ<𝔽>>>");
+    }
+
+    TypeIndex list_of_errors = ts.commonParent(list_of_list_of_complex_floats, list_of_complex_floats);
+    REQUIRE_FALSE(ts.noError());
+    REQUIRE(ts.errorMessage() == "cannot unify types \"List<ℂ<𝔽>>\" and \"ℂ<𝔽>\"");
+    {
+        std::string str;
+        ts.writeType(list_of_errors, str);
+        REQUIRE(str == "List<Type Error>");
     }
 }

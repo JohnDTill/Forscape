@@ -21,10 +21,14 @@ public:
     bool supportsAddOperator(TypeIndex type_index) const noexcept;
 
     /// Returns the result type of add, or the lowest possible type if arguments include Unknown type
-    TypeIndex addResultType(TypeIndex a, TypeIndex b) const noexcept;
-    static TypeIndex addResultType(ScalarKindCastMask a, ScalarKindCastMask b) noexcept;
-
+    TypeIndex commonParent(TypeIndex a, TypeIndex b) noexcept;
+    static TypeIndex commonParent(ScalarKindCastMask a, ScalarKindCastMask b) noexcept;
+    TypeIndex list(TypeIndex child_index);
+    TypeIndex listElementType(TypeIndex list_index) const noexcept;
     void writeType(TypeIndex type_index, std::string& out) const;
+    bool noError() const noexcept;
+    const std::string& errorMessage() const noexcept;
+    void resetError() noexcept;
 
     static constexpr TypeIndex ERROR = 0;
     static constexpr TypeIndex SCALARS_START = 1;
@@ -80,10 +84,13 @@ private:
     }
     #endif
 
+    std::string error_msg;
+
     TypeKindMask getTypeKindMask(TypeIndex type_index) const noexcept;
     TypeKindIndex getTypeKindIndex(TypeIndex type_index) const noexcept;
-
     ScalarKindCastMask getScalarKindMask(TypeIndex type_index) const noexcept;
+
+    TypeIndex unary(TypeKindMask type_kind_mask, TypeIndex child_type_index);
 };
 
 }  // namespace Forscape

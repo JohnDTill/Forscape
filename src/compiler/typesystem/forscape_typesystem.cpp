@@ -10,28 +10,42 @@ bool TypeSystem::supportsAddOperator(TypeIndex type_index) const noexcept {
     return isAddable(tkm);
 }
 
-TypeIndex TypeSystem::addResultType(TypeIndex a, TypeIndex b) const noexcept {
-    assert(supportsAddOperator(a));
-    assert(supportsAddOperator(b));
-
+TypeIndex TypeSystem::commonParent(TypeIndex a, TypeIndex b) noexcept {
     const TypeKindMask result_kind = lca(getTypeKindMask(a), getTypeKindMask(b));
 
     switch(index(result_kind)){
         case TKI_String: return STRING;
-        case TKI_Scalar: return addResultType(getScalarKindMask(a), getScalarKindMask(b));
-        case TKI_TypeError: return ERROR;
-        case TKI_Object: return ERROR;  // TODO: handle operator overloading here
+        case TKI_Scalar: return commonParent(getScalarKindMask(a), getScalarKindMask(b));
+        case TKI_Object: return ERROR;  // TODO: handle operator overloading here, or polymorphism
         case TKI_Unknown: return UNKNOWN;
+
+        case TKI_List:
+        case TKI_Set:
+            // Don't worry about memoising types- we expect type expressions to be narrow and shallow.
+            return list(commonParent(listElementType(a), listElementType(b)));
+
+        case TKI_TypeError:
+            if(noError()){
+                error_msg = "cannot unify types \"";
+                writeType(a, error_msg);
+                error_msg += "\" and \"";
+                writeType(b, error_msg);
+                error_msg += '"';
+            }
+            return ERROR;
 
         // TODO: these need the element type to be the scalar result type, and there is dimension checking
         case TKI_Matrix:
         case TKI_Numeric:
 
+        case TKI_Function: assert(false);  // Is there cause to unify these?
+        case TKI_Class: assert(false);  // Is there cause to unify these?
+
         default: assert(false);  // Unhandled/unreachable
     }
 }
 
-TypeIndex TypeSystem::addResultType(ScalarKindCastMask a, ScalarKindCastMask b) noexcept {
+TypeIndex TypeSystem::commonParent(ScalarKindCastMask a, ScalarKindCastMask b) noexcept {
     // EVENTUALLY: could include scalarkind as significant bits of typekind
 
     const ScalarKindCastMask result_kind = lca(a, b);
@@ -49,12 +63,21 @@ TypeIndex TypeSystem::addResultType(ScalarKindCastMask a, ScalarKindCastMask b) 
     }
 }
 
+TypeIndex TypeSystem::list(TypeIndex child_index) {
+    return unary(TKM_List, child_index);
+}
+
+TypeIndex TypeSystem::listElementType(TypeIndex list_index) const noexcept {
+    assert(getTypeKindMask(list_index) == TKM_List);
+    return data[list_index+1];
+}
+
 void TypeSystem::writeType(TypeIndex type_index, std::string& out) const {
     switch(getTypeKindIndex(type_index)){
         case TKI_Bool: out += "Boolean"; break;
         case TKI_Class: out += "Class"; break;  // EVENTUALLY: write specific class - necessarily coupled with AST
         case TKI_Function: out += "Function"; break;  // EVENTUALLY: write specific function
-        case TKI_List: out += "List"; break;  // EVENTUALLY: write element type
+        case TKI_List: out += "List<"; writeType(listElementType(type_index), out); out += '>'; break;
         case TKI_Matrix: out += "Matrix"; break;  // EVENTUALLY: write element type and superscript dimensions
         case TKI_Object: out += "Object"; break;  // EVENTUALLY: write specific class - necessarily coupled with AST
         case TKI_Scalar: writeScalarKind(getScalarKindMask(type_index), out); break;
@@ -63,6 +86,18 @@ void TypeSystem::writeType(TypeIndex type_index, std::string& out) const {
         case TKI_Unknown: out += "Unknown"; break;
         default: assert(false);
     }
+}
+
+bool TypeSystem::noError() const noexcept {
+    return error_msg.empty();
+}
+
+const std::string& TypeSystem::errorMessage() const noexcept {
+    return error_msg;
+}
+
+void TypeSystem::resetError() noexcept {
+    error_msg.clear();
 }
 
 TypeKindMask TypeSystem::getTypeKindMask(TypeIndex type_index) const noexcept {
@@ -78,6 +113,18 @@ TypeKindIndex TypeSystem::getTypeKindIndex(TypeIndex type_index) const noexcept 
 ScalarKindCastMask TypeSystem::getScalarKindMask(TypeIndex type_index) const noexcept {
     assert(getTypeKindMask(type_index) == TKM_Scalar);
     return static_cast<ScalarKindCastMask>(data[type_index+1]);
+}
+
+TypeIndex TypeSystem::unary(TypeKindMask type_kind_mask, TypeIndex child_type_index) {
+    const TypeIndex type_index = data.size();
+    data.push_back(type_kind_mask);
+    data.push_back(child_type_index);
+
+    #ifndef NDEBUG
+    type_indices.insert(type_index);
+    #endif
+
+    return type_index;
 }
 
 }  // namespace Forscape
