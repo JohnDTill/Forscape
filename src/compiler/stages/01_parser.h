@@ -73,6 +73,8 @@ private:
     ParseNode whileStatement() alloc_except;
     ParseNode forStatement() alloc_except;
     ParseNode rangedFor(Typeset::Marker stmt_left, size_t open_index, ParseNode initialiser) alloc_except;
+    ParseNode letStatement() alloc_except;
+    ParseNode symbolStatement() alloc_except;
     ParseNode enumStatement() alloc_except;
     ParseNode settingsStatement() alloc_except;
     ParseNode switchStatement() alloc_except;
@@ -155,6 +157,8 @@ private:
     ParseNode arg() alloc_except;
     ParseNode big(Code::Op type) alloc_except;
     ParseNode oneArgConstruct(Code::Op type) alloc_except;
+
+    ParseNode type();
 };
 
 }

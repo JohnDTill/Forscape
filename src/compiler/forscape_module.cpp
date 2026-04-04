@@ -20,8 +20,8 @@ Module::Module(Typeset::Model& source_file_document, Project& project) noexcept
       project(project),
       scanner(*this),
       parser(*this),
-      symbol_lexical_resolver(*this) {
-    shared_resources = std::make_shared<ModuleSharedResources>();
+      symbol_lexical_resolver(*this),
+      shared_resources(std::make_shared<ModuleSharedResources>()) {
     shared_resources->module = this;
 }
 
@@ -127,15 +127,16 @@ void Module::resolveTooltip(QPoint pt, size_t index, Typeset::Editor* w) {
                 for(size_t i = token.flag; i != index; i = tokens[i].flag)
                     w->hovered_words.push_back(tokens[i].sel);
 
-                AstNodeIndex ast_node = shared_resources->parse_tree.getAstNode(pn);
-                if(ast_node != NONE){
-                    const TypeIndex type_index = shared_resources->ast.getDataType(ast_node);
-                    std::string out = "Type: ";
-                    shared_resources->ts.writeType(type_index, out);
-                    Typeset::Tooltip::showText(pt, out, w, bounds);
-                }else{
+                // TODO: provide type info
+                // AstNodeIndex ast_node = shared_resources->parse_tree.getAstNode(pn);
+                // if(ast_node != NONE){
+                //     const TypeIndex type_index = shared_resources->ast.getDataType(ast_node);
+                //     std::string out = "Type: ";
+                //     shared_resources->ts.writeType(type_index, out);
+                //     Typeset::Tooltip::showText(pt, out, w, bounds);
+                // }else{
                     Typeset::Tooltip::showText(pt, "N-ary Op", w, bounds);
-                }
+                // }
 
                 // EVENTUALLY: get the value
                 w->update();
@@ -659,6 +660,9 @@ void Module::runCompilerLocalStages() {
     scanner.scan();
     parser.parse(shared_resources->parse_tree);
     symbol_lexical_resolver.resolveLocal(shared_resources->parse_tree, shared_resources->symbol_table);
+
+    // TODO: this should come later
+    shared_resources->compiler.compile();
 
     // Alter data structures to use pointers rather than indices
     shared_resources->updateParseTreeAndSymbolTableToUsePtrs();

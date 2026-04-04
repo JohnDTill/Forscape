@@ -7,7 +7,7 @@
     This allows the GUI and CAS thread(s) to run asynchronously.
 */
 
-#include "forscape_ast.h"
+#include "forscape_compiler.h"
 #include "forscape_parse_tree.h"
 #include "forscape_settings.h"
 #include "forscape_symbol_table.h"
@@ -52,6 +52,8 @@ public:
     void updateParseTreeAndSymbolTableToUsePtrs() noexcept;
     const std::vector<Symbol>& symbols() noexcept;
 
+    void addThreadsafeError(const Error& err);
+
     Code::ParseTree parse_tree;
     Code::SymbolTable symbol_table;
     // Need to maintain information for resolved global access, which changes for affected files
@@ -90,7 +92,7 @@ public:
     Typeset::SettingsConstruct* getSettingsConstruct(ParseNode pn) const noexcept;
     SettingsDiffView getSettingsDiff(ParseNodePtr pn) const noexcept;
 
-    AbstractSyntaxTree ast;
+    Compiler compiler;
     TypeSystem ts;
     KiCAS2::Context* getCasContext();
 

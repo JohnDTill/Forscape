@@ -211,7 +211,7 @@ void Editor::resolveHoverStub(double x, double y) {
                 const double y_top = yScreen(err.sel.yTop());
                 const double y_bot = yScreen(err.sel.yBot());
                 const QRect bounds(QPoint(x_left, y_top), QSize(x_right-x_left, y_bot - y_top));
-                Tooltip::showError(msg_pos, std::string(getMessage(err.code)), this, bounds);
+                Tooltip::showError(msg_pos, std::string(err.getMessage()), this, bounds);
                 return;
             }
         }
@@ -229,7 +229,7 @@ void Editor::resolveHoverStub(double x, double y) {
                 const double y_top = yScreen(err.sel.yTop());
                 const double y_bot = yScreen(err.sel.yBot());
                 const QRect bounds(QPoint(x_left, y_top), QSize(x_right-x_left, y_bot - y_top));
-                Tooltip::showError(msg_pos, std::string(getMessage(err.code)), this, bounds);
+                Tooltip::showError(msg_pos, std::string(err.getMessage()), this, bounds);
                 return;
             }
         }
@@ -244,7 +244,7 @@ void Editor::resolveHoverStub(double x, double y) {
                 const double y_top = yScreen(err.sel.yTop());
                 const double y_bot = yScreen(err.sel.yBot());
                 const QRect bounds(QPoint(x_left, y_top), QSize(x_right-x_left, y_bot - y_top));
-                Tooltip::showError(msg_pos, std::string(getMessage(err.code)), this, bounds, SEM_WARNING);
+                Tooltip::showError(msg_pos, std::string(err.getMessage()), this, bounds, SEM_WARNING);
                 return;
             }
         }

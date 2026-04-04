@@ -5,7 +5,7 @@
 namespace Forscape {
 
 ModuleSharedResources::ModuleSharedResources() noexcept
-    : symbol_table(*this, parse_tree) {}
+    : symbol_table(*this, parse_tree), compiler(*this) {}
 
 ModuleSharedResources::~ModuleSharedResources() noexcept {
     if(cas_context) KiCAS2::freeContext(cas_context);
@@ -30,6 +30,10 @@ void ModuleSharedResources::updateParseTreeAndSymbolTableToUsePtrs() noexcept {
 
 const std::vector<Symbol>& ModuleSharedResources::symbols() noexcept {
     return symbol_table.symbols;
+}
+
+void ModuleSharedResources::addThreadsafeError(const Error& err) {
+    error_list.addError(err);
 }
 
 std::string_view ModuleSharedResources::getSource(ParseNodePtr pn) noexcept {

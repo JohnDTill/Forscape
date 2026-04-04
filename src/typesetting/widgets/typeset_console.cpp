@@ -81,7 +81,7 @@ void Console::reportRuntimeError(
     controller.insertSerial("\n");
     t = model->lastText();
     t->tagBack(SEM_ERROR);
-    t->setString(Code::getMessage(error.code));
+    t->setString(error.getMessage());
     controller.moveToEndOfDocument();
 
     ensureCursorVisible();

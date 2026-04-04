@@ -98,14 +98,15 @@ private:
     void appendEntry(ParseNode pn, size_t& old_entry, bool immutable, bool warn_on_shadow = true) alloc_except;
     void resolveStmt(ParseNode pn) alloc_except;
     void resolveExpr(ParseNode pn) alloc_except;
-    void resolveEquality(ParseNode pn) alloc_except;
+    void resolveImmutableDeclaration(ParseNode pn) alloc_except;
+    void resolveMutableDeclaration(ParseNode pn) alloc_except;
     void resolveAssignment(ParseNode pn) alloc_except;
     void resolveAssignmentId(ParseNode pn) alloc_except;
     void resolveAssignmentSubscript(ParseNode pn, ParseNode lhs, ParseNode rhs) alloc_except;
     bool resolvePotentialIdSub(ParseNode pn) alloc_except;
     template <bool allow_imp_mult = false> void resolveReference(ParseNode pn) alloc_except;
     void resolveReference(ParseNode pn, size_t sym_id) alloc_except;
-    void handleUndeclaredSymbol(ParseNode pn) alloc_except;
+    void handleUndeclaredSymbol(ParseNode pn, bool allow_declaration = true) alloc_except;
     void resolveIdMult(ParseNode pn, Typeset::Marker left, Typeset::Marker right) alloc_except;
     void resolveScriptMult(ParseNode pn, Typeset::Marker left, Typeset::Marker right) alloc_except;
     void resolveConditional1(

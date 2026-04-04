@@ -293,12 +293,13 @@ void SymbolLexicalResolver::resolveStmt(ParseNode pn) alloc_except {
         case OP_ASSIGN: resolveAssignment(pn); break;
         case OP_BLOCK: resolveBlock(pn); break;
         case OP_CLASS: resolveClass(pn); break;
-        case OP_EQUAL: resolveEquality(pn); break;
+        case OP_EQUAL: resolveImmutableDeclaration(pn); break;
         case OP_FOR: resolveFor(pn); break;
         case OP_FROM_IMPORT: resolveFromImport(pn); break;
         case OP_IF: resolveConditional1(SCOPE_NAME("-if-")  pn); break;
         case OP_IF_ELSE: resolveConditional2(pn); break;
         case OP_IMPORT: resolveImport(pn); break;
+        case OP_LET: resolveMutableDeclaration(pn); break;
         case OP_LEXICAL_SCOPE: resolveLexicalScope(pn); break;
         case OP_RANGED_FOR: resolveRangedFor(pn); break;
         case OP_RETURN:
@@ -349,13 +350,20 @@ void SymbolLexicalResolver::resolveExpr(ParseNode pn) alloc_except {
     }
 }
 
-void SymbolLexicalResolver::resolveEquality(ParseNode pn) alloc_except {
+void SymbolLexicalResolver::resolveImmutableDeclaration(ParseNode pn) alloc_except {
     if(parse_tree->getNumArgs(pn) != 2){
         error(pn, ErrorCode::TYPE_ERROR);
     }else{
         resolveExpr(parse_tree->rhs(pn));
         defineLocalScope(parse_tree->lhs(pn));
     }
+}
+
+void SymbolLexicalResolver::resolveMutableDeclaration(ParseNode pn) noexcept {
+    assert(parse_tree->getNumArgs(pn) == 3);
+    resolveExpr(parse_tree->arg<2>(pn));
+    resolveExpr(parse_tree->arg<1>(pn));
+    defineLocalScope(parse_tree->arg<0>(pn), false);
 }
 
 void SymbolLexicalResolver::resolveAssignment(ParseNode pn) alloc_except {
@@ -399,11 +407,11 @@ void SymbolLexicalResolver::resolveAssignmentId(ParseNode pn) alloc_except {
         return;
     }
 
-    auto result = lexical_map->insert({c, symbols->size()});
-    if(result.second){
-        symbol_table->addSymbol(id, lexical_depth, closure_depth, NONE, false);
+    auto result = lexical_map->find(c);
+    if(result == lexical_map->end()){
+        handleUndeclaredSymbol(id, false);
     }else{
-        SymbolIndex index = result.first->second;
+        SymbolIndex index = result->second;
         Symbol& sym = (*symbols)[index];
         if(sym.is_const){
             error(c, REASSIGN_CONSTANT);
@@ -551,7 +559,7 @@ void SymbolLexicalResolver::resolveReference(ParseNode pn, size_t sym_id) alloc_
     }
 }
 
-void Forscape::SymbolLexicalResolver::handleUndeclaredSymbol(ParseNode pn) alloc_except {
+void Forscape::SymbolLexicalResolver::handleUndeclaredSymbol(ParseNode pn, bool allow_declaration) alloc_except {
     if(in_class){
         if(in_class_with_parents){
             failed_lookup_maybe_member_refs.push_back(pn);
@@ -559,11 +567,11 @@ void Forscape::SymbolLexicalResolver::handleUndeclaredSymbol(ParseNode pn) alloc
             code_model.error(parse_tree->getSelection(pn), ErrorCode::BAD_READ);
         }
     }else{
-        if(code_model.shared_resources->settings.getImplicitSymbolDeclarationOption() == ImplicitSymbolDeclarationOption::ALLOW){
+        if(allow_declaration && code_model.shared_resources->settings.getImplicitSymbolDeclarationOption() == ImplicitSymbolDeclarationOption::ALLOW){
             defineLocalScope(pn);
             parse_tree->setOp(pn, OP_SYMBOLIC_VAR);
         }else{
-            assert(code_model.shared_resources->settings.getImplicitSymbolDeclarationOption() == ImplicitSymbolDeclarationOption::ERROR);
+            assert(!allow_declaration || code_model.shared_resources->settings.getImplicitSymbolDeclarationOption() == ImplicitSymbolDeclarationOption::ERROR);
             code_model.error(parse_tree->getSelection(pn), ErrorCode::BAD_READ);
         }
     }

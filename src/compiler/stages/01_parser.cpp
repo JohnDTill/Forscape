@@ -237,10 +237,12 @@ ParseNode Parser::statement() alloc_except {
         case IF: return ifStatement();
         case IMPORT: return importStatement();
         case LEFTBRACKET: return lexicalScopeStatement();
+        case LET: return letStatement();
         case PLOT: return plotStatement();
         case PRINT: return printStatement();
         case RETURN: return returnStatement();
         case SWITCH: return switchStatement();
+        case SYM: return symbolStatement();
         case TOKEN_SETTINGS: return settingsStatement();
         case UNKNOWN: return unknownsStatement();
         case WHILE: return whileStatement();
@@ -348,6 +350,34 @@ ParseNode Parser::rangedFor(Typeset::Marker stmt_left, size_t open_index, ParseN
     Typeset::Selection c(stmt_left, stmt_right);
 
     return parse_tree->addNode<3>(OP_RANGED_FOR, c, {initialiser, collection, body});
+}
+
+ParseNode Parser::letStatement() noexcept {
+    Typeset::Marker start;
+    advance();
+    ParseNode id = isolatedIdentifier();
+    if(!match(MEMBER)) CONSUME(COLON);
+    ParseNode t = type();
+    CONSUME(LEFTARROW);
+
+    ParseNode pn = parse_tree->addNode<3>(OP_LET, {id, t, expression()});
+    if(match(COMMENT)) comment = parse_tree->addTerminal(OP_COMMENT, selectionPrev());
+    parse_tree->setFlag(id, comment);
+    return pn;
+}
+
+ParseNode Parser::symbolStatement() alloc_except {
+    Typeset::Marker start;
+    advance();
+    ParseNode id = isolatedIdentifier();
+    if(!match(MEMBER)) CONSUME(COLON);
+    ParseNode t = type();
+    CONSUME(LEFTARROW);
+
+    ParseNode pn = parse_tree->addNode<2>(OP_SYM, {id, t});
+    if(match(COMMENT)) comment = parse_tree->addTerminal(OP_COMMENT, selectionPrev());
+    parse_tree->setFlag(id, comment);
+    return pn;
 }
 
 ParseNode Parser::enumStatement() alloc_except {
@@ -2396,6 +2426,11 @@ ParseNode Parser::oneArgConstruct(Op type) alloc_except {
     ParseNode child = disjunction();
     CONSUME(ARGCLOSE);
     return parse_tree->addUnary(type, sel, child);
+}
+
+ParseNode Parser::type() {
+    // TODO: should this be more restrictive?
+    return primary();
 }
 
 }

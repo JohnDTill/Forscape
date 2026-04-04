@@ -27,7 +27,6 @@ typedef size_t ParseNode;
 typedef size_t* ParseNodePtr;
 typedef size_t AstNode;
 typedef size_t MemberIndex;
-typedef size_t AstNodeIndex;
 typedef uint32_t TypeIndex;
 typedef size_t ConstValIndex;
 class Module;

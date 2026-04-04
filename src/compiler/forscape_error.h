@@ -12,8 +12,11 @@ struct Error {
     Typeset::Selection sel;
     Code::ErrorCode code;
     size_t flag = NONE;
+    std::string* msg;  // TODO: this shouldn't leak memory
 
     Error(const Typeset::Selection& sel, Code::ErrorCode code) noexcept;
+    Error(const Typeset::Selection& sel, const std::string& msg) noexcept;
+    std::string_view getMessage() const noexcept;
 
     void populateContextMenu(QMenu& menu) const;
 };

@@ -22,7 +22,7 @@ union MessagePayload {
 // A class to generalise data passed from the computation thread to the GUI thread
 struct Message {
     MessageType type;
-    MessagePayload payload = { nullptr };
+    MessagePayload payload = { .nothing_to_allow_default_construction = nullptr };
 
     Message() noexcept = default;
     Message(const Message&) noexcept = default;

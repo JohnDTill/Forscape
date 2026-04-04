@@ -5,25 +5,23 @@
 
 namespace Forscape {
 
-class AbstractSyntaxTree;
 class TypeSystem;
 
 class Compiler {
 private:
     ModuleSharedResources& rsc;
-    AbstractSyntaxTree& ast;
+    Code::ParseTree& ast;
     TypeSystem& ts;
 
 public:
     Compiler(ModuleSharedResources& rsc) noexcept;
     void compile();
-    void queueNode(AstNodeIndex node_index);
 
 private:
-    std::vector<AstNodeIndex> worklist;
+    void error(const Typeset::Selection& selection, const std::string& msg);
 
-    void inferType(AstNodeIndex node_index);
-    void inferTypeAdd(AstNodeIndex node_index);
+    void compileStmt(ParseNode pn);
+
 };
 
 }  // namespace Forscape
