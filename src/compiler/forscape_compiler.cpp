@@ -20,9 +20,16 @@ void Compiler::error(const Typeset::Selection& selection, const std::string& msg
 
 void Compiler::compileStmt(ParseNode pn) {
     switch (ast.getOp(pn)) {
-        default: error(ast.getSelection(pn), "Type Error: stmt not implemented");
+        case Code::OP_BLOCK: compileBlockStmt(pn); break;
+        default: error(ast.getSelection(pn), "type checking not implemented for this stmt");
             // TODO: this should use lifted source for selection
     }
+}
+
+void Compiler::compileBlockStmt(ParseNode pn) {
+    assert(ast.getOp(pn) == Code::OP_BLOCK);
+    const size_t nargs = ast.getNumArgs(pn);
+    for(size_t i = 0; i < nargs; i++) compileStmt(ast.arg(pn, i));
 }
 
 }  // namespace Forscape

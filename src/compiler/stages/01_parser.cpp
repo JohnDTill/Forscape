@@ -1482,9 +1482,13 @@ ParseNode Parser::parenGrouping() alloc_except {
         tokens[open_index].flag = index-1;
         tokens[index-1].flag = open_index;
 
-        return peek(MAPSTO) ?
-                lambda(parse_tree->addUnary(OP_LIST, sel, nested)) :
-                parse_tree->addUnary(OP_GROUP_PAREN, sel, nested);
+        if(peek(MAPSTO)){
+            return lambda(parse_tree->addUnary(OP_LIST, sel, nested));
+        }else{
+            ParseNode pn = parse_tree->addUnary(OP_GROUP_PAREN, sel, nested);
+            tokens[open_index].pn = tokens[index-1].pn = pn;
+            return pn;
+        }
     }
 
     parse_tree->prepareNary();
@@ -1502,6 +1506,7 @@ ParseNode Parser::parenGrouping() alloc_except {
 
             Typeset::Selection sel(left, rMarkPrev());
             ParseNode list = parse_tree->finishNary(OP_INTERVAL_OPEN_CLOSE, sel);
+
             return parse_tree->getNumArgs(list) == 2 ? list : error(EXPECTED_TWO_ELEMENTS_IN_INTERVAL, selectionPrev());
         }
     } while(!peek(RIGHTPAREN) && noErrors());
@@ -1600,7 +1605,10 @@ ParseNode Parser::grouping(size_t type, TokenType close) alloc_except {
         tokens[open_index].flag = index-1;
         tokens[index-1].flag = open_index;
 
-        return parse_tree->addUnary(type, sel, nested);
+        ParseNode pn = parse_tree->addUnary(type, sel, nested);
+        tokens[open_index].pn = tokens[index-1].pn = pn;
+
+        return pn;
     }else{
         return error(EXPECT_GROUPING_CLOSE);
     }

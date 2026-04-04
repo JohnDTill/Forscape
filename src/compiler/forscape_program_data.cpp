@@ -69,7 +69,7 @@ void ProgramData::terminateWithRuntimeError(const Error& error) {
     // with plentiful links.
 
     Message msg(MT_Error);
-    msg.payload.error = error;
+    msg.payload.error = new Error(error);
     msg_queue.enqueue(msg);
 
     // Exceptions are generally frowned upon because the runtime cost of throwing is relatively high.

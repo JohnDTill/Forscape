@@ -143,7 +143,7 @@ void Project::reparse(const std::vector<Module*>& edited_modules) {
 void Project::run() {
     if(project_entry_point->shared_resources->first_error != nullptr){
         Message msg(MT_Error);
-        msg.payload.error = *project_entry_point->shared_resources->first_error;
+        msg.payload.error = new Error(*project_entry_point->shared_resources->first_error);
         program_data->msg_queue.enqueue(msg);
         return;
     }

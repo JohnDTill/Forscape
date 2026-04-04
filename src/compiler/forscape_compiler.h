@@ -21,6 +21,7 @@ private:
     void error(const Typeset::Selection& selection, const std::string& msg);
 
     void compileStmt(ParseNode pn);
+    void compileBlockStmt(ParseNode pn);
 
 };
 

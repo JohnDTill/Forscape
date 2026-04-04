@@ -127,19 +127,37 @@ void Module::resolveTooltip(QPoint pt, size_t index, Typeset::Editor* w) {
                 for(size_t i = token.flag; i != index; i = tokens[i].flag)
                     w->hovered_words.push_back(tokens[i].sel);
 
-                // TODO: provide type info
-                // AstNodeIndex ast_node = shared_resources->parse_tree.getAstNode(pn);
-                // if(ast_node != NONE){
-                //     const TypeIndex type_index = shared_resources->ast.getDataType(ast_node);
-                //     std::string out = "Type: ";
-                //     shared_resources->ts.writeType(type_index, out);
-                //     Typeset::Tooltip::showText(pt, out, w, bounds);
-                // }else{
-                    Typeset::Tooltip::showText(pt, "N-ary Op", w, bounds);
-                // }
+                TypeIndex type_index = shared_resources->parse_tree.getInferredType(pn);
+                std::string out = "Type: ";
+                shared_resources->ts.writeType(type_index, out);
+                Typeset::Tooltip::showText(pt, out, w, bounds);
 
                 // EVENTUALLY: get the value
                 w->update();
+
+                return;
+            }
+
+            case TokenTypes::LEFTPAREN:
+            case TokenTypes::RIGHTPAREN:{
+                ParseNode pn = token.pn;
+                if(pn == NONE) return;
+
+                if(parseTree().getOp(pn) == Code::OP_GROUP_PAREN){
+                    w->hovered_words.push_back(parseTree().getSelection(pn));
+                    // EVENTUALLY: do something better here to show the parse node
+                    w->hovered_words.push_back(token.sel);
+                    for(size_t i = token.flag; i != index; i = tokens[i].flag)
+                        w->hovered_words.push_back(tokens[i].sel);
+
+                    TypeIndex type_index = shared_resources->parse_tree.getInferredType(pn);
+                    std::string out = "Type: ";
+                    shared_resources->ts.writeType(type_index, out);
+                    Typeset::Tooltip::showText(pt, out, w, bounds);
+
+                    // EVENTUALLY: get the value
+                    w->update();
+                }
 
                 return;
             }

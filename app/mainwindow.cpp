@@ -757,7 +757,7 @@ void MainWindow::pollForWorkerThreadMessages() {
                 *editor,
                 project->entryPoint().source_file_document,
                 project->getStackTrace(),
-                msg.payload.error);
+                *msg.payload.error);
             onProgramFinish();
             const auto console_index = tab_widget->indexOf(console);
             if(tab_widget->currentIndex() == console_index) return;

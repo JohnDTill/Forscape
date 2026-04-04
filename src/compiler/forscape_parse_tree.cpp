@@ -5,6 +5,8 @@
 #include "typeset_line.h"
 #include "typeset_selection.h"
 
+#include "forscape_typesystem.h"
+
 #ifndef NDEBUG
 #include <code_parsenodegraphviz.h>
 #include <iostream>
@@ -367,7 +369,7 @@ ParseNode ParseTree::addError(const Typeset::Selection& sel) alloc_except {
     setOp(pn, OP_ERROR);
     setSelection(pn, sel);
     setFlag(pn, pn);
-    setInferredType(pn, NONE);
+    setInferredType(pn, TypeSystem::UNKNOWN);
     setNumArgs(pn, 0);
     setArg<0>(pn, pn);
     setArg<1>(pn, pn);
@@ -389,7 +391,7 @@ template<typename T> ParseNode ParseTree::addNode(Op type, const Selection& sel,
     setOp(pn, type);
     setFlag(pn, NONE);
     setSelection(pn, sel);
-    setInferredType(pn, NONE);
+    setInferredType(pn, TypeSystem::UNKNOWN);
     setNumArgs(pn, children.size());
 
     data.insert(data.end(), children.begin(), children.end());
@@ -458,7 +460,7 @@ ParseNode ParseTree::finishNary(Op type, const Selection& sel) alloc_except {
     setOp(pn, type);
     setFlag(pn, NONE);
     setSelection(pn, sel);
-    setInferredType(pn, NONE);
+    setInferredType(pn, TypeSystem::UNKNOWN);
     setNumArgs(pn, N);
     data.insert(data.end(), nary_construction_stack.end()-N, nary_construction_stack.end());
 

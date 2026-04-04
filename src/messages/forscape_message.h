@@ -16,7 +16,7 @@ enum MessageType {
 union MessagePayload {
     void* nothing_to_allow_default_construction;
     std::string_view str;
-    Error error;
+    Error* error;
 };
 
 // A class to generalise data passed from the computation thread to the GUI thread
@@ -30,6 +30,8 @@ struct Message {
     Message& operator=(const Message&) noexcept = default;
 
     Message(MessageType type) noexcept : type(type) {}
+    // ~Message() noexcept { if(type==MT_Error) delete payload.error; }
+    // TODO: memory handling is a pain here
 };
 
 }
