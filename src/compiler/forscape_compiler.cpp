@@ -4,6 +4,7 @@
 #include "forscape_typesystem.h"
 
 #include "forscape_module.h"
+#include "typeset_settings.h"
 
 namespace Forscape {
 
@@ -18,9 +19,51 @@ void Compiler::error(const Typeset::Selection& selection, const std::string& msg
     rsc.addThreadsafeError(Error(selection, msg));
 }
 
+void Compiler::increaseLexicalDepth() {
+    rsc.settings.enterScope();
+}
+
+void Compiler::decreaseLexicalDepth() {
+    rsc.settings.leaveScope();
+}
+
+TypeIndex Compiler::compileType(ParseNode pn) {
+    switch (ast.getOp(pn)){
+        case Code::OP_BOOLEANS: return TypeSystem::BOOLEAN;
+        case Code::OP_COMPLEX_NUMS: return TypeSystem::COMPLEX;
+        case Code::OP_FLOATS: return TypeSystem::FLOAT;
+        case Code::OP_INTEGERS: return TypeSystem::INT;
+        case Code::OP_RATIONALS: return TypeSystem::RATIONAL;
+        case Code::OP_REALS: return TypeSystem::REAL;
+
+        default:
+            error(ast.getSelection(pn), "unknown type");
+            return TypeSystem::UNKNOWN;
+    }
+}
+
+void Compiler::typeCheck(ParseNode pn, TypeIndex parent) {
+    compileExpr(pn);
+    TypeIndex node_type = ast.getInferredType(pn);
+    if(ts.isSubtype(node_type, parent)) return;
+    ts.resetError();
+    std::string err_msg = "type \"";
+    ts.writeType(node_type, err_msg);
+    err_msg += "\" is not a subtype of \"";
+    ts.writeType(parent, err_msg);
+    err_msg += '"';
+    error(ast.getSelection(pn), err_msg);
+}
+
 void Compiler::compileStmt(ParseNode pn) {
     switch (ast.getOp(pn)) {
         case Code::OP_BLOCK: compileBlockStmt(pn); break;
+        case Code::OP_EQUAL: compileConstDeclaration(pn); break;
+        case Code::OP_IF: compileIfStmt(pn); break;
+        case Code::OP_LET: compileLetDeclaration(pn); break;
+        case Code::OP_PRINT: compilePrintStmt(pn); break;
+        case Code::OP_REASSIGN: compileReassignment(pn); break;
+        case Code::OP_SETTINGS_UPDATE: compileSettingsStmt(pn); break;
         default: error(ast.getSelection(pn), "type checking not implemented for this stmt");
             // TODO: this should use lifted source for selection
     }
@@ -28,8 +71,171 @@ void Compiler::compileStmt(ParseNode pn) {
 
 void Compiler::compileBlockStmt(ParseNode pn) {
     assert(ast.getOp(pn) == Code::OP_BLOCK);
+    increaseLexicalDepth();
     const size_t nargs = ast.getNumArgs(pn);
     for(size_t i = 0; i < nargs; i++) compileStmt(ast.arg(pn, i));
+    decreaseLexicalDepth();
+}
+
+void Compiler::compileConstDeclaration(ParseNode pn) {
+    ParseNode rhs = ast.rhs(pn);
+    compileExpr(rhs);
+    ParseNode lhs = ast.lhs(pn);
+    size_t symbol_index = ast.getFlag(lhs);
+    Symbol& sym = rsc.symbol_table.symbols[symbol_index];
+    sym.type = ast.getInferredType(rhs);
+}
+
+void Compiler::compileIfStmt(ParseNode pn) {
+    assert(ast.getOp(pn) == Code::OP_IF);
+
+    ParseNode condition = ast.arg<0>(pn);
+    compileExpr(condition);
+    TypeIndex condition_type = ast.getInferredType(condition);
+    if(condition_type != TypeSystem::BOOLEAN && condition_type != TypeSystem::UNKNOWN){
+        std::string error_msg = "IF statement requires Boolean condition, not type \"";
+        ts.writeType(condition_type, error_msg);
+        error_msg += '"';
+        error(ast.getSelection(condition), error_msg);
+    }
+
+    ParseNode body = ast.arg<1>(pn);
+    compileStmt(body);
+}
+
+void Compiler::compilePrintStmt(ParseNode pn) {
+    assert(ast.getOp(pn) == Code::OP_PRINT);
+    const size_t nargs = ast.getNumArgs(pn);
+    for(size_t i = 0; i < nargs; i++) compileExpr(ast.arg(pn, i));
+}
+
+void Compiler::compileSettingsStmt(ParseNode pn) {
+    assert(ast.getOp(pn) == Code::OP_SETTINGS_UPDATE);
+
+    ScopedSettings& s = rsc.settings;
+    const auto settings_construct = rsc.getSettingsConstruct(pn);
+    s.applyDiff(settings_construct->updates);
+}
+
+void Compiler::compileExpr(ParseNode pn) {
+    switch (ast.getOp(pn)) {
+        case Code::OP_ADDITION: compileAddition(pn); break;
+        case Code::OP_DECIMAL_LITERAL: compileDecimal(pn); break;
+        case Code::OP_EULERS_NUMBER: compileIrrationalValue(pn); break;
+        case Code::OP_FALSE: ast.setInferredType(pn, TypeSystem::BOOLEAN); break;
+        case Code::OP_IDENTIFIER: compileIdentifier(pn); break;
+        case Code::OP_IMAGINARY: compileImaginary(pn); break;
+        case Code::OP_INTEGER_LITERAL: compileInt(pn); break;
+        case Code::OP_INTEGER_SCIENTIFIC_LITERAL: compileIntegerScientificLiteral(pn); break;
+        case Code::OP_PI: compileIrrationalValue(pn); break;
+        case Code::OP_RATIONAL_SCIENTIFIC_LITERAL: compileRationalScientificLiteral(pn); break;
+        case Code::OP_STRING: compileString(pn); break;
+        case Code::OP_TRUE: ast.setInferredType(pn, TypeSystem::BOOLEAN); break;
+        default: error(ast.getSelection(pn), "type checking not implemented for this expr");
+            // TODO: this should use lifted source for selection
+    }
+}
+
+void Compiler::compileAddition(ParseNode pn) {
+    assert(ast.getOp(pn) == Code::OP_ADDITION);
+
+    const size_t nargs = ast.getNumArgs(pn);
+    bool had_error = false;
+    for(size_t i = 0; i < nargs; i++){
+        ParseNode child_node = ast.arg(pn, i);
+        compileExpr(child_node);
+        if(ts.supportsAddOperator(ast.getInferredType(child_node))) continue;
+        had_error = true;
+        std::string err_msg = "Type \"";
+        ts.writeType(ast.getInferredType(child_node), err_msg);
+        err_msg += "\" does not support '+'";
+        error(ast.getSelection(child_node), err_msg);
+    }
+    if(had_error) return;
+
+    assert(nargs >= 2);
+    TypeIndex inferred_type = ast.getInferredType(ast.arg<0>(pn));
+    for(size_t i = 1; i < nargs; i++){
+        ParseNode child_node = ast.arg(pn, i);
+        TypeIndex child_type = ast.getInferredType(child_node);
+        TypeIndex result_type = ts.commonParent(inferred_type, child_type);
+        if(result_type == TypeSystem::ERROR){
+            error(ast.getSelection(child_node), ts.errorMessage());
+            return;
+        }
+        inferred_type = result_type;
+    }
+
+    ast.setInferredType(pn, inferred_type);
+}
+
+void Compiler::compileDecimal(ParseNode pn) {
+    assert(ast.getOp(pn) == Code::OP_DECIMAL_LITERAL);
+    const bool exact = (rsc.settings.getRationalConversionOption()
+                        == RationalConversionOption::ARBITRARY_PRECISION);
+    ast.setInferredType(pn, exact ? TypeSystem::RATIONAL : TypeSystem::FLOAT);
+}
+
+void Compiler::compileIdentifier(ParseNode pn) {
+    assert(ast.getOp(pn) == Code::OP_IDENTIFIER);
+
+    const size_t sym_index = ast.getFlag(pn);
+    if(sym_index == NONE) return;
+    TypeIndex type_index = rsc.symbols()[sym_index].type;
+    ast.setInferredType(pn, type_index);
+}
+
+void Compiler::compileImaginary(ParseNode pn) {
+    assert(ast.getOp(pn) == Code::OP_IMAGINARY);
+    ast.setInferredType(pn, TypeSystem::COMPLEX_INT);
+}
+
+void Compiler::compileInt(ParseNode pn) {
+    assert(ast.getOp(pn) == Code::OP_INTEGER_LITERAL);
+    ast.setInferredType(pn, TypeSystem::INT);
+}
+
+void Compiler::compileIntegerScientificLiteral(ParseNode pn) {
+    assert(ast.getOp(pn) == Code::OP_INTEGER_SCIENTIFIC_LITERAL);
+    ast.setInferredType(pn, TypeSystem::INT);
+}
+
+void Compiler::compileIrrationalValue(ParseNode pn) {
+    const bool exact = (rsc.settings.getIrrationalConversionOption()
+                        == IrrationalConversionOption::FULL_SYMBOLIC);
+    ast.setInferredType(pn, exact ? TypeSystem::REAL : TypeSystem::FLOAT);
+}
+
+void Compiler::compileLetDeclaration(ParseNode pn) {
+    ParseNode id = ast.arg<0>(pn);
+    ParseNode type_node = ast.arg<1>(pn);
+    ParseNode initialiser = ast.arg<2>(pn);
+
+    TypeIndex type_index = compileType(type_node);
+    typeCheck(initialiser, type_index);
+
+    rsc.symbol_table.symbols[ast.getFlag(id)].type = type_index;
+}
+
+void Compiler::compileRationalScientificLiteral(ParseNode pn) {
+    assert(ast.getOp(pn) == Code::OP_RATIONAL_SCIENTIFIC_LITERAL);
+    const bool exact = (rsc.settings.getRationalConversionOption()
+                        == RationalConversionOption::ARBITRARY_PRECISION);
+    ast.setInferredType(pn, exact ? TypeSystem::RATIONAL : TypeSystem::FLOAT);
+}
+
+void Compiler::compileReassignment(ParseNode pn) {
+    assert(ast.getOp(pn) == Code::OP_REASSIGN);
+
+    ParseNode id = ast.lhs(pn);
+    size_t sym_index = ast.getFlag(id);
+    TypeIndex expected = rsc.symbols()[sym_index].type;
+    typeCheck(ast.rhs(pn), expected);
+}
+
+void Compiler::compileString(ParseNode pn) {
+    assert(ast.getOp(pn) == Code::OP_STRING);
+    ast.setInferredType(pn, TypeSystem::STRING);
 }
 
 }  // namespace Forscape

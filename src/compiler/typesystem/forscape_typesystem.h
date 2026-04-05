@@ -23,6 +23,7 @@ public:
     /// Returns the result type of add, or the lowest possible type if arguments include Unknown type
     TypeIndex commonParent(TypeIndex a, TypeIndex b) noexcept;
     static TypeIndex commonParent(ScalarKindCastMask a, ScalarKindCastMask b) noexcept;
+    bool isSubtype(TypeIndex sub_candidate, TypeIndex sup_candidate) noexcept;
     TypeIndex list(TypeIndex child_index);
     TypeIndex listElementType(TypeIndex list_index) const noexcept;
     void writeType(TypeIndex type_index, std::string& out) const;

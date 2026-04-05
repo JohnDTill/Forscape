@@ -1146,7 +1146,8 @@ ParseNode Parser::implicitMult() alloc_except {
             return parse_tree->getNumArgs(pn) != 1 ? pn : parse_tree->child(pn);
         }
         case INTEGER:
-        case INTEGERSCIENTIFIC:
+        case INTEGERSCIENTIFICNODECIMAL:
+        case RATIONALSCIENTIFICNODECIMAL:
         case DECIMAL:
         case DECIMALSCIENTIFIC:
             return error(TRAILING_CONSTANT);
@@ -1172,7 +1173,8 @@ ParseNode Parser::collectImplicitMult(ParseNode n) alloc_except {
                 parse_tree->addNaryChild( call_or_mult(parse_tree->popNaryChild()) );
                 break;
             case INTEGER:
-            case INTEGERSCIENTIFIC:
+            case INTEGERSCIENTIFICNODECIMAL:
+            case RATIONALSCIENTIFICNODECIMAL:
             case DECIMAL:
             case DECIMALSCIENTIFIC:
                 return error(TRAILING_CONSTANT);
@@ -1278,9 +1280,9 @@ ParseNode Parser::rightUnary(ParseNode n) alloc_except {
 ParseNode Parser::primary() alloc_except {
     switch (currentType()) {
         case INTEGER: return integer();
-        case INTEGERSCIENTIFIC: return liftSource(terminalAndAdvance(OP_SCIENTIFIC_LITERAL));
+        case INTEGERSCIENTIFICNODECIMAL: return liftSource(terminalAndAdvance(OP_INTEGER_SCIENTIFIC_LITERAL));
         case DECIMAL: return liftSource(terminalAndAdvance(OP_DECIMAL_LITERAL));
-        case DECIMALSCIENTIFIC: return liftSource(terminalAndAdvance(OP_SCIENTIFIC_LITERAL));
+        case DECIMALSCIENTIFIC: return liftSource(terminalAndAdvance(OP_RATIONAL_SCIENTIFIC_LITERAL));
         case IDENTIFIER: return identifier();
         case STRING: return string();
         case CONSTRUCTSTRING: return constructString();
@@ -1292,6 +1294,7 @@ ParseNode Parser::primary() alloc_except {
         case DOUBLESTRUCK_B: return generalSet(OP_BOOLEANS);
         case DOUBLESTRUCK_P: return generalSet(OP_PRIMES);
         case DOUBLESTRUCK_H: advance(); return parse_tree->addTerminal(OP_QUATERNIONS, selectionPrev());
+        case DOUBLESTRUCK_F: advance(); return parse_tree->addTerminal(OP_FLOATS, selectionPrev());
         case SPECIALORTHOGONAL: return oneArgRequireParen(OP_SPECIAL_ORTHOGONAL);
 
         //Value literal

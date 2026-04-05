@@ -71,6 +71,13 @@ TypeIndex TypeSystem::commonParent(ScalarKindCastMask a, ScalarKindCastMask b) n
     }
 }
 
+bool TypeSystem::isSubtype(TypeIndex sub_candidate, TypeIndex sup_candidate) noexcept {
+    // TODO: this should be a const method, but the current implementation could spuriously create nodes
+
+    if(sub_candidate == UNKNOWN) return true;
+    else return commonParent(sub_candidate, sup_candidate) == sup_candidate;
+}
+
 TypeIndex TypeSystem::list(TypeIndex child_index) {
     return unary(TKM_List, child_index);
 }

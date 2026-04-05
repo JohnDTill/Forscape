@@ -20,9 +20,31 @@ public:
 private:
     void error(const Typeset::Selection& selection, const std::string& msg);
 
+    void increaseLexicalDepth();
+    void decreaseLexicalDepth();
+
+    TypeIndex compileType(ParseNode pn);
+    void typeCheck(ParseNode pn, TypeIndex parent);
+
     void compileStmt(ParseNode pn);
     void compileBlockStmt(ParseNode pn);
+    void compileConstDeclaration(ParseNode pn);
+    void compileIfStmt(ParseNode pn);
+    void compilePrintStmt(ParseNode pn);
+    void compileSettingsStmt(ParseNode pn);
 
+    void compileExpr(ParseNode pn);
+    void compileAddition(ParseNode pn);
+    void compileDecimal(ParseNode pn);
+    void compileIdentifier(ParseNode pn);
+    void compileImaginary(ParseNode pn);
+    void compileInt(ParseNode pn);
+    void compileIntegerScientificLiteral(ParseNode pn);
+    void compileIrrationalValue(ParseNode pn);
+    void compileLetDeclaration(ParseNode pn);
+    void compileRationalScientificLiteral(ParseNode pn);
+    void compileReassignment(ParseNode pn);
+    void compileString(ParseNode pn);
 };
 
 }  // namespace Forscape

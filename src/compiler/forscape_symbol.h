@@ -49,7 +49,7 @@ public:
     uint8_t declaration_closure_depth  DEBUG_INIT_UNITIALISED(uint8_t);
     uint8_t use_level; //EVENTUALLY: could consolidate with is_used?
     size_t parse_node = NONE;
-    TypeIndex type = TypeSystem::UNKNOWN;
+    size_t type = TypeSystem::UNKNOWN;
     size_t flag = NONE;
     size_t module_id  DEBUG_INIT_NONE;
     size_t lifted_source_index  DEBUG_INIT_NONE;

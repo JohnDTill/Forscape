@@ -31,7 +31,8 @@ private:
     void createToken(TokenTypes::TokenType type) alloc_except;
     void createIdentifier();
     void scanNumber() alloc_except;
-    void checkForScientificNotation(TokenTypes::TokenType type);
+    void checkForScientificNotationInDecimal();
+    void checkForScientificNotationInInteger();
     void period() alloc_except;
     void scanKeywordOrIdentifier() alloc_except;
     void unrecognizedSymbol() alloc_except;

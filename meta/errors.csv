@@ -105,3 +105,4 @@ INHERIT_FROM_MULTIPLE_SRC,,Class member inherited from multiple sources
 EXPECTED_TWO_ELEMENTS_IN_INTERVAL,,Expected interval to have two elements
 INTEGER_SUBSCRIPT,,"Integers cannot have subscripts except for dimensions of 0 and 1 matrices, e.g. 0₃ₓ₃"
 EXPECTED_ASSIGNMENT,,Expected initialisation of variable
+ADVANCED_ERROR,,

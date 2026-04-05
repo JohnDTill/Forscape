@@ -36,6 +36,7 @@ DoubleLess9≪9y9999
 Doublestruck_B9𝔹9y9999
 Doublestruck_C9ℂ9y9999
 Doublestruck_d9ⅆ9y9999
+Doublestruck_F9𝔽9y9999
 Doublestruck_H9ℍ9y9999
 Doublestruck_i9ⅈ9y9999
 Doublestruck_J9𝕁9y9999
@@ -71,7 +72,8 @@ Infty9∞9y9999
 Integer999999
 Decimal999999
 DecimalScientific999999
-IntegerScientific999999
+RationalScientificNoDecimal999999
+IntegerScientificNoDecimal999999
 Integral9∫9y99y99
 Laplace9ℒ9y9999
 LeftAngle9⟨9y99y99open

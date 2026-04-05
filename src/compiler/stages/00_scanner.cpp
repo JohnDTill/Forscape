@@ -88,23 +88,47 @@ void Scanner::scanNumber() noexcept {
     if(controller.notAtTextEnd() && controller.charRight() == '.'){
         controller.selectNextChar();
         controller.selectToNumberEnd();
-        type = DECIMAL;
+        checkForScientificNotationInDecimal();
+    }else{
+        checkForScientificNotationInInteger();
     }
-
-    checkForScientificNotation(type);
 }
 
-void Scanner::checkForScientificNotation(TokenTypes::TokenType type) {
+void Scanner::checkForScientificNotationInDecimal() {
+    TokenType type = DECIMAL;
+
     if(controller.notAtTextEnd() && controller.charRight() == 'e'){
         controller.selectNextChar();
         const size_t index = controller.active.index;
-        if(controller.notAtTextEnd() && controller.charRight() == '-') controller.selectNextChar();
+        const bool is_negative_exp = (controller.notAtTextEnd() && controller.charRight() == '-');
+        if(is_negative_exp) controller.selectNextChar();
+        controller.selectToNumberEnd();
+        const bool moved = (controller.active.index != index);
+        if(!moved){
+            controller.active.index = index - 1;
+        }else if(is_negative_exp){
+            type = DECIMALSCIENTIFIC;
+        }
+    }
+
+    controller.formatNumber();
+    createToken(type);
+}
+
+void Scanner::checkForScientificNotationInInteger() {
+    TokenType type = INTEGER;
+
+    if(controller.notAtTextEnd() && controller.charRight() == 'e'){
+        controller.selectNextChar();
+        const size_t index = controller.active.index;
+        const bool is_negative_exp = (controller.notAtTextEnd() && controller.charRight() == '-');
+        if(is_negative_exp) controller.selectNextChar();
         controller.selectToNumberEnd();
         const bool moved = (controller.active.index != index);
         if(!moved){
             controller.active.index = index - 1;
         }else{
-            type = (type == DECIMAL) ? DECIMALSCIENTIFIC : INTEGERSCIENTIFIC;
+            type = is_negative_exp ? RATIONALSCIENTIFICNODECIMAL : INTEGERSCIENTIFICNODECIMAL;
         }
     }
 
@@ -120,7 +144,7 @@ void Scanner::period() noexcept {
     if(!moved){
         createToken(PERIOD);
     }else{
-        checkForScientificNotation(DECIMAL);
+        checkForScientificNotationInDecimal();
     }
 }
 
