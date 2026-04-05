@@ -322,16 +322,41 @@ void Module::resolveTooltipSymbol(QPoint pt, const Symbol* sym, Typeset::Editor*
 
     std::string comment;
     std::string type;
-    switch(shared_resources->ts.getTypeKindIndex(sym->type)){
+    const auto& ts = shared_resources->ts;
+    auto& parse_tree = shared_resources->parse_tree;
+    switch(ts.getTypeKindIndex(sym->type)){
         case TKI_Object: {
-            const size_t class_index = shared_resources->ts.getObjectClassPtr(sym->type);
+            const size_t class_index = ts.getObjectClassPtr(sym->type);
             type = symbols()[class_index].str();
             break;
 
             // TODO: you struggle here where the type system isn't cleanly separated from Forscape.
         }
 
-        default: shared_resources->ts.writeType(sym->type, type);
+        case TKI_Function: {
+            ParseNodePtr fn = parse_tree.getPtr(ts.getFunctionPtr(sym->type));
+            ParseNodePtr params = Code::ParseTree::arg(fn, 2);
+            const size_t nargs = Code::ParseTree::numArgs(params);
+            type = '(';
+            for(size_t i = 0; i < nargs; i++){
+                if(i > 0) type += ", ";
+                ParseNodePtr param = Code::ParseTree::arg(params, i);
+                if(Code::ParseTree::getOp(param) == Code::OP_EQUAL)
+                    param = Code::ParseTree::arg(param, 0);
+                if(Code::ParseTree::getOp(param) == Code::OP_IN)
+                    param = Code::ParseTree::arg(param, 0);
+                type += Code::ParseTree::getSelection(param).str();
+                type += ": ";
+                ts.writeType(Code::ParseTree::getInferredType(param), type);
+            }
+            type += ") → ";
+            ts.writeType(ts.getFunctionRetType(sym->type), type);
+            break;
+
+            // TODO: the holes really show here - this isn't recursive for function parameter types
+        }
+
+        default: ts.writeType(sym->type, type);
     }
 
     const Typeset::Selection* sym_comment = sym->getComment();

@@ -57,6 +57,7 @@ void Compiler::typeCheck(ParseNode pn, TypeIndex parent) {
 
 void Compiler::compileStmt(ParseNode pn) {
     switch (ast.getOp(pn)) {
+        case Code::OP_ALGORITHM: compileAlgorithmStmt(pn); break;
         case Code::OP_BLOCK: compileBlockStmt(pn); break;
         case Code::OP_CLASS: compileClassDeclaration(pn); break;
         case Code::OP_EQUAL: compileConstDeclaration(pn); break;
@@ -64,10 +65,72 @@ void Compiler::compileStmt(ParseNode pn) {
         case Code::OP_LET: compileLetDeclaration(pn); break;
         case Code::OP_PRINT: compilePrintStmt(pn); break;
         case Code::OP_REASSIGN: compileReassignment(pn); break;
+        case Code::OP_RETURN: compileReturnStmt(pn); break;
+        case Code::OP_RETURN_EMPTY: compileReturnStmtEmpty(pn); break;
         case Code::OP_SETTINGS_UPDATE: compileSettingsStmt(pn); break;
         default: error(ast.getSelection(pn), "type checking not implemented for this stmt");
             // TODO: this should use lifted source for selection
     }
+}
+
+void Compiler::compileAlgorithmStmt(ParseNode pn) {
+    assert(ast.getOp(pn) == Code::OP_ALGORITHM);
+
+    TypeIndex fn_type = ts.createFunction(pn);
+
+    ParseNode id = ast.algName(pn);
+    if(ast.getOp(id) == Code::OP_IDENTIFIER){
+        const size_t symbol_index = ast.getFlag(id);
+        if(symbol_index != NONE) rsc.symbol_table.symbols[symbol_index].type = fn_type;
+    }
+
+    ParseNode val_cap = ast.valCapList(pn);
+    if(val_cap != NONE){
+        const size_t nargs = ast.getNumArgs(val_cap);
+        for(size_t i = 0; i < nargs; i++){
+            ParseNode arg = ast.arg(val_cap, i);
+            if(ast.getOp(arg) != Code::OP_IDENTIFIER) continue;
+            const size_t symbol_index = ast.getFlag(arg);
+            if(symbol_index == NONE) continue;
+            auto& captured_symbol = rsc.symbol_table.symbols[symbol_index];
+            const size_t shadowed_var_index = captured_symbol.shadowedVarIndex();
+            assert(shadowed_var_index != NONE);
+            const auto& shadowed_symbol = rsc.symbols()[shadowed_var_index];
+            captured_symbol.type = shadowed_symbol.type;
+        }
+    }
+
+    // Reference captures are already typed
+    // ParseNode ref_cap = ast.refCapList(pn);
+
+    ParseNode params = ast.paramList(pn);
+    const size_t nparams = ast.getNumArgs(params);
+    for(size_t i = 0; i < nparams; i++){
+        ParseNode param = ast.arg(params, i);
+        const Code::Op op = ast.getOp(param);
+
+        if(op == Code::OP_EQUAL){
+            ParseNode default_arg = ast.arg<1>(param);
+            compileExpr(default_arg);
+            ParseNode lhs = ast.arg<0>(param);
+            if(ast.getOp(lhs) == Code::OP_IN){
+                // The default arg is not used for typing, it is only type checked,
+                // because we do not know that the default arg will be used.
+                TypeIndex annotated_type = compileTypeSpecifier(lhs);
+                typeCheck(default_arg, annotated_type);
+            }
+        }else if(op == Code::OP_IN){
+            compileTypeSpecifier(param);
+        }
+    }
+
+    TypeIndex ret_type_backup = ret_type;
+    ret_type = std::numeric_limits<TypeIndex>::max();
+    ParseNode body = ast.body(pn);
+    compileStmt(body);
+    if(ret_type == std::numeric_limits<TypeIndex>::max()) ret_type = TypeSystem::VOID;  // No return => void
+    ts.setReturnType(fn_type, ret_type);
+    ret_type = ret_type_backup;
 }
 
 void Compiler::compileBlockStmt(ParseNode pn) {
@@ -124,6 +187,34 @@ void Compiler::compilePrintStmt(ParseNode pn) {
     assert(ast.getOp(pn) == Code::OP_PRINT);
     const size_t nargs = ast.getNumArgs(pn);
     for(size_t i = 0; i < nargs; i++) compileExpr(ast.arg(pn, i));
+}
+
+void Compiler::compileReturnStmt(ParseNode pn) {
+    assert(ast.getOp(pn) == Code::OP_RETURN);
+
+    ParseNode ret_expr = ast.child(pn);
+    compileExpr(ret_expr);
+    if(ret_type == std::numeric_limits<TypeIndex>::max()){
+        ret_type = ast.getInferredType(ret_expr);
+    }else{
+        ts.resetError();
+        ret_type = ts.commonParent(ret_type, ast.getInferredType(ret_expr));
+        if(ret_type != TypeSystem::ERROR) return;
+        error(ast.getSelection(pn), ts.errorMessage());
+    }
+}
+
+void Compiler::compileReturnStmtEmpty(ParseNode pn) {
+    assert(ast.getOp(pn) == Code::OP_RETURN_EMPTY);
+
+    if(ret_type == std::numeric_limits<TypeIndex>::max()){
+        ret_type = TypeSystem::VOID;
+    }else{
+        ts.resetError();
+        ret_type = ts.commonParent(ret_type, TypeSystem::VOID);
+        if(ret_type != TypeSystem::ERROR) return;
+        error(ast.getSelection(pn), ts.errorMessage());
+    }
 }
 
 void Compiler::compileSettingsStmt(ParseNode pn) {
@@ -258,6 +349,19 @@ void Compiler::compileString(ParseNode pn) {
     ast.setInferredType(pn, TypeSystem::STRING);
 }
 
+TypeIndex Compiler::compileTypeSpecifier(ParseNode pn) {
+    assert(ast.getOp(pn) == Code::OP_IN);
+    TypeIndex type = compileType(ast.rhs(pn));
+    ParseNode id = ast.lhs(pn);
+    if(ast.getOp(id) != Code::OP_IDENTIFIER) return type;
+    size_t symbol_index = ast.getFlag(id);
+    if(symbol_index == NONE) return type;
+    rsc.symbol_table.symbols[symbol_index].type = type;
+    ast.setInferredType(id, type);
+
+    return type;
+}
+
 void Compiler::compileCall(ParseNode pn) {
     assert(ast.getOp(pn) == Code::OP_CALL);
 
@@ -268,8 +372,7 @@ void Compiler::compileCall(ParseNode pn) {
     switch(ts.getTypeKindIndex(called_type)){
         case TKI_Unknown: break;
         case TKI_Class: compileClassConstructorCall(pn, called_type); break;
-
-        case TKI_Function:  // Function
+        case TKI_Function: compileFunctionCall(pn, called_type); break;
         case TKI_Scalar:  // Implicit mult
 
         default:
@@ -294,6 +397,14 @@ void Compiler::compileClassConstructorCall(ParseNode pn, TypeIndex class_index) 
     }
 
     ast.setInferredType(pn, ts.createObject(class_index));
+}
+
+void Compiler::compileFunctionCall(ParseNode pn, TypeIndex fn_index) {
+    assert(ast.getOp(pn) == Code::OP_CALL);
+    assert(ast.getInferredType(ast.arg<0>(pn)) == fn_index);
+    assert(ts.getTypeKindIndex(fn_index) == TKI_Function);
+
+    // TODO: instantiate the generic function
 }
 
 void Compiler::compileAccess(ParseNode pn) {

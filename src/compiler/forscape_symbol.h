@@ -50,6 +50,7 @@ public:
     uint8_t use_level; //EVENTUALLY: could consolidate with is_used?
     size_t parse_node = NONE;
     size_t type = TypeSystem::UNKNOWN;
+    size_t closure_flag = NONE;
     size_t flag = NONE;
     size_t module_id  DEBUG_INIT_NONE;
     size_t lifted_source_index  DEBUG_INIT_NONE;
@@ -83,6 +84,7 @@ public:
     const Typeset::Selection& firstSel(const Code::ParseTree& parse_tree) const noexcept;
     std::string str() const noexcept;
     Code::SymbolLocalUsage* lastUsage() const noexcept { return reinterpret_cast<Code::SymbolLocalUsage*>(last_local_usage); }
+    size_t shadowedVarIndex() const noexcept { return index_of_shadowed_var; }
     Symbol* shadowedVar() const noexcept { return reinterpret_cast<Symbol*>(index_of_shadowed_var); }
     void setShadowedVar(Symbol* sym) noexcept { index_of_shadowed_var = reinterpret_cast<size_t>(sym); }
 

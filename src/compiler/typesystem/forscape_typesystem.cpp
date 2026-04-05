@@ -87,7 +87,7 @@ TypeIndex TypeSystem::listElementType(TypeIndex list_index) const noexcept {
     return data[list_index+1];
 }
 
-TypeIndex TypeSystem::createClass(size_t class_ptr) noexcept {
+TypeIndex TypeSystem::createClass(size_t class_ptr) {
     assert(class_ptr <= std::numeric_limits<TypeIndex>::max());
 
     return unary(TKM_Class, class_ptr);
@@ -98,7 +98,7 @@ size_t TypeSystem::getClassPtr(TypeIndex class_index) const noexcept {
     return data[class_index+1];
 }
 
-TypeIndex TypeSystem::createObject(TypeIndex class_index) noexcept {
+TypeIndex TypeSystem::createObject(TypeIndex class_index) {
     assert(getTypeKindMask(class_index) == TKM_Class);
 
     return unary(TKM_Object, class_index);
@@ -114,6 +114,30 @@ TypeIndex TypeSystem::getObjectClassPtr(TypeIndex obj_index) const noexcept {
     return getClassPtr(getObjectClass(obj_index));
 }
 
+TypeIndex TypeSystem::createFunction(size_t fn_ptr) {
+    assert(fn_ptr <= std::numeric_limits<TypeIndex>::max());
+
+    TypeIndex index = unary(TKM_Function, fn_ptr);
+    data.push_back(std::numeric_limits<TypeIndex>::max());
+    return index;
+}
+
+size_t TypeSystem::getFunctionPtr(TypeIndex function_index) const noexcept {
+    assert(getTypeKindMask(function_index) == TKM_Function);
+
+    return data[function_index+1];
+}
+
+void TypeSystem::setReturnType(TypeIndex function_index, TypeIndex ret_type) noexcept {
+    assert(getTypeKindMask(function_index) == TKM_Function);
+    data[function_index+2] = ret_type;
+}
+
+TypeIndex TypeSystem::getReturnType(TypeIndex function_index) const noexcept {
+    assert(getTypeKindMask(function_index) == TKM_Function);
+    return data[function_index+2];
+}
+
 void TypeSystem::writeType(TypeIndex type_index, std::string& out) const {
     switch(getTypeKindIndex(type_index)){
         case TKI_Bool: out += "Boolean"; break;
@@ -126,6 +150,7 @@ void TypeSystem::writeType(TypeIndex type_index, std::string& out) const {
         case TKI_TypeError: out += "Type Error"; break;
         case TKI_Unknown: out += "Unknown"; break;
         case TKI_Function: writeFunction(type_index, out); break;
+        case TKI_Void: out += "void"; break;
 
         default: assert(false);
     }
@@ -222,6 +247,9 @@ TypeIndex TypeSystem::unary(TypeKindMask type_kind_mask, TypeIndex child_type_in
 }
 
 void TypeSystem::writeFunction(TypeIndex fn_index, std::string& out) const {
+    out += "Function";  // TODO: printing functions is not really working
+    return;
+
     const size_t nparams = functionNumParams(fn_index);
     if(nparams){
         writeType(getFunctionParam(fn_index, 0), out);

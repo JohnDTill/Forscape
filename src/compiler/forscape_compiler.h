@@ -27,11 +27,14 @@ private:
     void typeCheck(ParseNode pn, TypeIndex parent);
 
     void compileStmt(ParseNode pn);
+    void compileAlgorithmStmt(ParseNode pn);
     void compileBlockStmt(ParseNode pn);
     void compileClassDeclaration(ParseNode pn);
     void compileConstDeclaration(ParseNode pn);
     void compileIfStmt(ParseNode pn);
     void compilePrintStmt(ParseNode pn);
+    void compileReturnStmt(ParseNode pn);
+    void compileReturnStmtEmpty(ParseNode pn);
     void compileSettingsStmt(ParseNode pn);
 
     void compileExpr(ParseNode pn);
@@ -46,12 +49,16 @@ private:
     void compileRationalScientificLiteral(ParseNode pn);
     void compileReassignment(ParseNode pn);
     void compileString(ParseNode pn);
+    TypeIndex compileTypeSpecifier(ParseNode pn);
 
     void compileCall(ParseNode pn);
     void compileClassConstructorCall(ParseNode pn, TypeIndex class_index);
+    void compileFunctionCall(ParseNode pn, TypeIndex fn_index);
 
     void compileAccess(ParseNode pn);
     void compileObjectAccess(ParseNode pn, ParseNode field, TypeIndex obj_index);
+
+    TypeIndex ret_type;
 };
 
 }  // namespace Forscape

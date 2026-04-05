@@ -631,6 +631,7 @@ ParseNode Parser::algStatement() alloc_except {
 ParseNode Parser::returnStatement() alloc_except {
     Typeset::Marker m = lMark();
     advance();
+    if(match(NEWLINE) || match(COMMENT)) return parse_tree->addTerminal(OP_RETURN_EMPTY, selectionPrev());
     return parse_tree->addLeftUnary(OP_RETURN, m, disjunction());
 }
 

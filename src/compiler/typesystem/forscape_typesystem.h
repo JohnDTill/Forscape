@@ -28,11 +28,15 @@ public:
     bool isSubtype(TypeIndex sub_candidate, TypeIndex sup_candidate) noexcept;
     TypeIndex list(TypeIndex child_index);
     TypeIndex listElementType(TypeIndex list_index) const noexcept;
-    TypeIndex createClass(size_t class_ptr) noexcept;
+    TypeIndex createClass(size_t class_ptr);
     size_t getClassPtr(TypeIndex class_index) const noexcept;
-    TypeIndex createObject(TypeIndex class_index) noexcept;
+    TypeIndex createObject(TypeIndex class_index);
     TypeIndex getObjectClass(TypeIndex obj_index) const noexcept;
     TypeIndex getObjectClassPtr(TypeIndex obj_index) const noexcept;
+    TypeIndex createFunction(size_t fn_ptr);
+    size_t getFunctionPtr(TypeIndex function_index) const noexcept;
+    void setReturnType(TypeIndex function_index, TypeIndex ret_type) noexcept;
+    TypeIndex getReturnType(TypeIndex function_index) const noexcept;
     void writeType(TypeIndex type_index, std::string& out) const;
     #ifndef NDEBUG
     std::string toString(TypeIndex type_index) const;
@@ -62,6 +66,7 @@ public:
     static constexpr TypeIndex STRING = COMPLEX_FLOAT + SCALAR_SIZE;
     static constexpr TypeIndex BOOLEAN = STRING + 1;
     static constexpr TypeIndex UNKNOWN = BOOLEAN + 1;
+    static constexpr TypeIndex VOID = UNKNOWN + 1;
 
 private:
     std::vector<uint32_t> data = {
@@ -79,6 +84,8 @@ private:
         TKM_String,
         TKM_Bool,
         TKM_Unknown,
+        TKM_Void,
+        std::numeric_limits<uint32_t>::max(),
     };
 
     #ifndef NDEBUG
@@ -95,6 +102,7 @@ private:
         STRING,
         BOOLEAN,
         UNKNOWN,
+        VOID,
     };
 
     bool isValidIndex(TypeIndex type_index) const noexcept {

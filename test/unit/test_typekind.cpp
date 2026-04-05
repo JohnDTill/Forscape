@@ -33,6 +33,7 @@ static const std::array<TypeKindEntry, NUM_TYPEKINDS> tks {
     TypeKindEntry(TKI_Function, TKM_Function),
     TypeKindEntry(TKI_Class, TKM_Class),
     TypeKindEntry(TKI_Object, TKM_Object),
+    TypeKindEntry(TKI_Void, TKM_Void),
 };
 
 TEST_CASE("tks_populated") { for(auto tk:tks) REQUIRE(tk.mask + tk.index != 0); }

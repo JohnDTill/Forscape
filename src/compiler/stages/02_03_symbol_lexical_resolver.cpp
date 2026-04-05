@@ -883,7 +883,6 @@ void SymbolLexicalResolver::resolveAlgorithm(ParseNode pn) alloc_except {
         size_t index = lookup->second;
         Symbol& sym = (*symbols)[index];
         assert(sym.declaration_lexical_depth == lexical_depth);
-        sym.type = ValueType_Algorithm;
 
         #ifndef NDEBUG
         closure_name = sel.str();
@@ -1529,8 +1528,8 @@ void SymbolLexicalResolver::decreaseClosureDepth(const Typeset::Marker& end) all
             if(!is_closed) continue;
 
             //The variable is closed, so we will add it to our book keeping
-            if(sym.type != NONE) refs[sym.type] = NONE; //We have a more recent entry; mark the old one with a tombstone
-            sym.type = refs.size();
+            if(sym.closure_flag != NONE) refs[sym.closure_flag] = NONE; //We have a more recent entry; mark the old one with a tombstone
+            sym.closure_flag = refs.size();
             refs.push_back(usage.symbol_index);
         }
     }
@@ -1553,7 +1552,7 @@ void SymbolLexicalResolver::decreaseClosureDepth(const Typeset::Marker& end) all
 
         if(sym.declaration_closure_depth <= (closure_depth - sym.is_captured_by_value)){
             refs[cutoff] = sym_index;
-            sym.type = cutoff++;
+            sym.closure_flag = cutoff++;
         }
     }
     Typeset::Selection sel = parse_tree->getSelection(fn);
