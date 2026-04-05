@@ -125,6 +125,8 @@ void SymbolLexicalResolver::resolveExternalFromAliases() noexcept {
 }
 
 void SymbolLexicalResolver::resolveExternalAccessors() noexcept {
+    return;  // TODO: re-enable while working with type system member resolution
+
     for(Code::SymbolExternalUsage& usage : symbol_table->scope_lookups){
         ParseNode access = usage.access_pn;
         ParseNodePtr rhs = ParseTree::arg(parse_tree->getPtr(access), 1);

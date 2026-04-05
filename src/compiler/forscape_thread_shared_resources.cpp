@@ -15,6 +15,8 @@ void ModuleSharedResources::updateParseTreeAndSymbolTableToUsePtrs() noexcept {
     parse_tree.finalise();
     symbol_table.finalize();
 
+    return;  // TODO: work out member resolution and scope lookups
+
     for(ParseNode pn : lifted_source_nodes){
         const size_t src_str_view_index = parse_tree.getFlag(pn);
         assert(src_str_view_index < lifted_source_str_view.size());

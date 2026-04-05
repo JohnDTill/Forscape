@@ -28,6 +28,7 @@ private:
 
     void compileStmt(ParseNode pn);
     void compileBlockStmt(ParseNode pn);
+    void compileClassDeclaration(ParseNode pn);
     void compileConstDeclaration(ParseNode pn);
     void compileIfStmt(ParseNode pn);
     void compilePrintStmt(ParseNode pn);
@@ -45,6 +46,12 @@ private:
     void compileRationalScientificLiteral(ParseNode pn);
     void compileReassignment(ParseNode pn);
     void compileString(ParseNode pn);
+
+    void compileCall(ParseNode pn);
+    void compileClassConstructorCall(ParseNode pn, TypeIndex class_index);
+
+    void compileAccess(ParseNode pn);
+    void compileObjectAccess(ParseNode pn, ParseNode field, TypeIndex obj_index);
 };
 
 }  // namespace Forscape

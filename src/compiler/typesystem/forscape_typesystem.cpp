@@ -87,6 +87,33 @@ TypeIndex TypeSystem::listElementType(TypeIndex list_index) const noexcept {
     return data[list_index+1];
 }
 
+TypeIndex TypeSystem::createClass(size_t class_ptr) noexcept {
+    assert(class_ptr <= std::numeric_limits<TypeIndex>::max());
+
+    return unary(TKM_Class, class_ptr);
+}
+
+size_t TypeSystem::getClassPtr(TypeIndex class_index) const noexcept {
+    assert(class_index <= std::numeric_limits<TypeIndex>::max());
+    return data[class_index+1];
+}
+
+TypeIndex TypeSystem::createObject(TypeIndex class_index) noexcept {
+    assert(getTypeKindMask(class_index) == TKM_Class);
+
+    return unary(TKM_Object, class_index);
+}
+
+TypeIndex TypeSystem::getObjectClass(TypeIndex obj_index) const noexcept {
+    assert(getTypeKindMask(obj_index) == TKM_Object);
+
+    return data[obj_index+1];
+}
+
+TypeIndex TypeSystem::getObjectClassPtr(TypeIndex obj_index) const noexcept {
+    return getClassPtr(getObjectClass(obj_index));
+}
+
 void TypeSystem::writeType(TypeIndex type_index, std::string& out) const {
     switch(getTypeKindIndex(type_index)){
         case TKI_Bool: out += "Boolean"; break;

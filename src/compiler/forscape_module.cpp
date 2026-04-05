@@ -322,15 +322,20 @@ void Module::resolveTooltipSymbol(QPoint pt, const Symbol* sym, Typeset::Editor*
 
     std::string comment;
     std::string type;
-    switch (sym->type) {
-        case ValueType_Module:
-            comment = project.getModule(sym->module_id)->docstring;
-            type = "Module";
+    switch(shared_resources->ts.getTypeKindIndex(sym->type)){
+        case TKI_Object: {
+            const size_t class_index = shared_resources->ts.getObjectClassPtr(sym->type);
+            type = symbols()[class_index].str();
             break;
-        default:
-            const Typeset::Selection* sym_comment = sym->getComment();
-            if(sym_comment) comment = sym_comment->str();
+
+            // TODO: you struggle here where the type system isn't cleanly separated from Forscape.
+        }
+
+        default: shared_resources->ts.writeType(sym->type, type);
     }
+
+    const Typeset::Selection* sym_comment = sym->getComment();
+    if(sym_comment) comment = sym_comment->str();
 
     // DO THIS: what gets shown here?
     std::string text = sym->sel().str();

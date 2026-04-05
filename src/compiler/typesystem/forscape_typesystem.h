@@ -17,6 +17,8 @@ typedef uint32_t TypeIndex;
 
 class TypeSystem {
 public:
+    TypeKindIndex getTypeKindIndex(TypeIndex type_index) const noexcept;
+
     /// Returns true if the type is addable, including unknown types
     bool supportsAddOperator(TypeIndex type_index) const noexcept;
 
@@ -26,6 +28,11 @@ public:
     bool isSubtype(TypeIndex sub_candidate, TypeIndex sup_candidate) noexcept;
     TypeIndex list(TypeIndex child_index);
     TypeIndex listElementType(TypeIndex list_index) const noexcept;
+    TypeIndex createClass(size_t class_ptr) noexcept;
+    size_t getClassPtr(TypeIndex class_index) const noexcept;
+    TypeIndex createObject(TypeIndex class_index) noexcept;
+    TypeIndex getObjectClass(TypeIndex obj_index) const noexcept;
+    TypeIndex getObjectClassPtr(TypeIndex obj_index) const noexcept;
     void writeType(TypeIndex type_index, std::string& out) const;
     #ifndef NDEBUG
     std::string toString(TypeIndex type_index) const;
@@ -98,7 +105,6 @@ private:
     std::string error_msg;
 
     TypeKindMask getTypeKindMask(TypeIndex type_index) const noexcept;
-    TypeKindIndex getTypeKindIndex(TypeIndex type_index) const noexcept;
     ScalarKindCastMask getScalarKindMask(TypeIndex type_index) const noexcept;
     TypeIndex unary(TypeKindMask type_kind_mask, TypeIndex child_type_index);
     void writeFunction(TypeIndex fn_index, std::string& out) const;

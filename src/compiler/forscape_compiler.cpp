@@ -58,6 +58,7 @@ void Compiler::typeCheck(ParseNode pn, TypeIndex parent) {
 void Compiler::compileStmt(ParseNode pn) {
     switch (ast.getOp(pn)) {
         case Code::OP_BLOCK: compileBlockStmt(pn); break;
+        case Code::OP_CLASS: compileClassDeclaration(pn); break;
         case Code::OP_EQUAL: compileConstDeclaration(pn); break;
         case Code::OP_IF: compileIfStmt(pn); break;
         case Code::OP_LET: compileLetDeclaration(pn); break;
@@ -75,6 +76,22 @@ void Compiler::compileBlockStmt(ParseNode pn) {
     const size_t nargs = ast.getNumArgs(pn);
     for(size_t i = 0; i < nargs; i++) compileStmt(ast.arg(pn, i));
     decreaseLexicalDepth();
+}
+
+void Compiler::compileClassDeclaration(ParseNode pn) {
+    assert(ast.getOp(pn) == Code::OP_CLASS);
+
+    ParseNode name = ast.className(pn);
+    ParseNode parents = ast.parentList(pn);
+    ParseNode members = ast.memberList(pn);
+
+    const size_t num_members = ast.getNumArgs(members);
+    for(size_t i = 0; i < num_members; i++)
+        compileStmt(ast.arg(members, i));
+
+    const size_t class_index = ast.getFlag(name);
+    if(class_index != NONE)
+        rsc.symbol_table.symbols[class_index].type = ts.createClass(ast.getFlag(name));
 }
 
 void Compiler::compileConstDeclaration(ParseNode pn) {
@@ -119,7 +136,9 @@ void Compiler::compileSettingsStmt(ParseNode pn) {
 
 void Compiler::compileExpr(ParseNode pn) {
     switch (ast.getOp(pn)) {
+        case Code::OP_SCOPE_ACCESS: compileAccess(pn); break;
         case Code::OP_ADDITION: compileAddition(pn); break;
+        case Code::OP_CALL: compileCall(pn); break;
         case Code::OP_DECIMAL_LITERAL: compileDecimal(pn); break;
         case Code::OP_EULERS_NUMBER: compileIrrationalValue(pn); break;
         case Code::OP_FALSE: ast.setInferredType(pn, TypeSystem::BOOLEAN); break;
@@ -131,7 +150,8 @@ void Compiler::compileExpr(ParseNode pn) {
         case Code::OP_RATIONAL_SCIENTIFIC_LITERAL: compileRationalScientificLiteral(pn); break;
         case Code::OP_STRING: compileString(pn); break;
         case Code::OP_TRUE: ast.setInferredType(pn, TypeSystem::BOOLEAN); break;
-        default: error(ast.getSelection(pn), "type checking not implemented for this expr");
+        default: error(ast.getSelection(pn),
+                  "type checking not implemented for this expr " + std::to_string(ast.getOp(pn)));
             // TODO: this should use lifted source for selection
     }
 }
@@ -236,6 +256,105 @@ void Compiler::compileReassignment(ParseNode pn) {
 void Compiler::compileString(ParseNode pn) {
     assert(ast.getOp(pn) == Code::OP_STRING);
     ast.setInferredType(pn, TypeSystem::STRING);
+}
+
+void Compiler::compileCall(ParseNode pn) {
+    assert(ast.getOp(pn) == Code::OP_CALL);
+
+    ParseNode called = ast.arg<0>(pn);
+
+    compileExpr(called);
+    const TypeIndex called_type = ast.getInferredType(called);
+    switch(ts.getTypeKindIndex(called_type)){
+        case TKI_Unknown: break;
+        case TKI_Class: compileClassConstructorCall(pn, called_type); break;
+
+        case TKI_Function:  // Function
+        case TKI_Scalar:  // Implicit mult
+
+        default:
+            std::string err_msg = "call not implemented for type \"";
+            ts.writeType(called_type, err_msg);
+            err_msg += '"';
+            error(ast.getSelection(called), err_msg);
+            // TODO: this should use lifted source for selection
+    }
+}
+
+void Compiler::compileClassConstructorCall(ParseNode pn, TypeIndex class_index) {
+    assert(ast.getOp(pn) == Code::OP_CALL);
+    assert(ast.getInferredType(ast.arg<0>(pn)) == class_index);
+    assert(ts.getTypeKindIndex(class_index) == TKI_Class);
+
+    const size_t nargs = ast.getNumArgs(pn);
+    for(size_t i = 1; i < nargs; i++){
+        ParseNode arg = ast.arg(pn, i);
+        compileExpr(arg);
+        // DO THIS: check against constructors
+    }
+
+    ast.setInferredType(pn, ts.createObject(class_index));
+}
+
+void Compiler::compileAccess(ParseNode pn) {
+    assert(ast.getOp(pn) == Code::OP_SCOPE_ACCESS);
+
+    ParseNode rhs = ast.rhs(pn);
+    if(ast.getOp(rhs) != Code::OP_ACCESSED_VAR) return;
+
+    ParseNode lhs = ast.lhs(pn);
+    compileExpr(lhs);
+    TypeIndex lhs_type = ast.getInferredType(lhs);
+
+    switch(ts.getTypeKindIndex(lhs_type)){
+        case TKI_Object: compileObjectAccess(pn, rhs, lhs_type); break;
+        case TKI_Class:  // Static member lookup
+
+        default:
+            std::string err_msg = "field access not implemented for type \"";
+            ts.writeType(lhs_type, err_msg);
+            err_msg += '"';
+            error(ast.getSelection(lhs), err_msg);
+            // TODO: this should use lifted source for selection
+    }
+}
+
+void Compiler::compileObjectAccess(ParseNode pn, ParseNode field, TypeIndex obj_index) {
+    assert(ast.getOp(pn) == Code::OP_SCOPE_ACCESS);
+    assert(ast.rhs(pn) == field);
+    assert(ast.getInferredType(ast.lhs(pn)) == obj_index);
+    assert(ts.getTypeKindIndex(obj_index) == TKI_Object);
+
+    size_t class_ptr = ts.getObjectClassPtr(obj_index);
+    auto& tbl = rsc.symbol_table;
+    const auto& map = tbl.class_member_map;
+
+    const Typeset::Selection& sel = ast.getSelection(field);
+    const std::string str = sel.str();
+    const auto lookup = map.find({class_ptr, str});
+    if(lookup == map.cend()){
+        std::string err_msg = "Field \"";
+        err_msg += str;
+        err_msg += "\" does not exist on class \"";
+        err_msg += tbl.getSel(class_ptr).str();
+        err_msg += '"';
+        error(sel, err_msg);
+        return;
+    }
+
+    const Code::MemberInfoIndex member_info_index = lookup->second;
+    const auto& member_info = tbl.class_members[member_info_index];
+    if(member_info.visibility == Code::MemberVisibility::PRIVATE){
+        std::string err_msg = "Field \"";
+        err_msg += str;
+        err_msg += "\" is a private member of class \"";
+        err_msg += tbl.getSel(class_ptr).str();
+        err_msg += '"';
+        error(sel, err_msg);
+        return;
+    }
+
+    tbl.resolveMemberReference(field, member_info.sym_index);
 }
 
 }  // namespace Forscape

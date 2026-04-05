@@ -103,6 +103,7 @@ void CodeAction::setupVariable(QMenu& menu, const Forscape::Symbol& symbol, Fors
     menu.addAction(action_rename_var);
     menu.addAction(action_go_to_definition);
 
+    // TODO: update this. Type-dependent actions?
     if(symbol.type == Forscape::ValueType_Module){
         menu.addAction(action_go_to_file);
         const size_t module_id = symbol.module_id;
