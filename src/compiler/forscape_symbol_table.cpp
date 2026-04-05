@@ -164,6 +164,18 @@ void SymbolTable::getScopeSymbols(ParseNodePtr closure_pn, std::vector<const Sym
     std::reverse(scope_vars.begin(), scope_vars.end());
 }
 
+void SymbolTable::getClassMembers(size_t class_index, std::vector<std::string>& members) const {
+    const size_t frame_index = symbols[class_index].flag;
+    const size_t frame_start = class_frames[frame_index];
+    const size_t frame_end = class_frames[frame_index+1];
+
+    for(size_t i = frame_start; i < frame_end; i++){
+        const auto& info = class_members[i];
+        if(info.visibility == PRIVATE) continue;
+        members.push_back(getSel(info.sym_index).str());
+    }
+}
+
 void SymbolTable::reset() noexcept {
     #ifndef NDEBUG
     for(Symbol& sym : symbols) all_symbols.erase(&sym);

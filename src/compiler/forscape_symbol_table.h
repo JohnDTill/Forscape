@@ -177,6 +177,7 @@ public:
     bool isLocal(const SymbolExternalUsage* const usage) const noexcept;
     size_t getIndex(const Symbol* const sym) const noexcept;
     void getScopeSymbols(ParseNodePtr closure_pn, std::vector<const Symbol*>& scope_vars) const;
+    void getClassMembers(size_t class_index, std::vector<std::string>& members) const;
 
     void reset() noexcept;
     void init(const Typeset::Marker& doc_start);

@@ -115,6 +115,7 @@ public:
     static std::string_view strView(ParseNodePtr pn) noexcept;
     static size_t getFlag(ParseNodePtr pn) noexcept;
     static void setFlag(ParseNodePtr pn, size_t val) noexcept;
+    static size_t getInferredType(ParseNodePtr pn) noexcept;
     static size_t numArgs(ParseNodePtr pn) noexcept;
     static ParseNodePtr arg(ParseNodePtr pn, size_t index) noexcept;
     static ParseNodePtr* beginArgs(ParseNodePtr pn) noexcept;

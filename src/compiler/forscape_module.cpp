@@ -469,10 +469,33 @@ AutocompleteCategory Module::getAutocompletePool(
             }
 
             case TokenTypes::PERIOD:{
-                const size_t module_id = symbol_lexical_resolver.getModuleId(token.pn);
-                if(module_id != NONE)
+                const ParseNode pn = token.pn;
+                if(pn == NONE || parseTree().getOp(pn) != Code::OP_SCOPE_ACCESS) return AutocompleteDefault;
+
+                const size_t module_id = symbol_lexical_resolver.getModuleId(pn);
+                if(module_id != NONE){
                     project.getModule(module_id)->getGlobalVariables(candidate_pool);
-                return AutocompleteDefault;
+                    return AutocompleteDefault;
+                }
+
+                const ParseNodePtr lhs = Code::ParseTree::arg(parseTree().getPtr(pn), 0);
+                const TypeIndex type_index = Code::ParseTree::getInferredType(lhs);
+                const TypeKindIndex type_kind = shared_resources->ts.getTypeKindIndex(type_index);
+                switch (type_kind) {
+                    case TKI_Object:
+                        shared_resources->symbol_table.getClassMembers(
+                            shared_resources->ts.getObjectClassPtr(type_index),
+                            candidate_pool);
+                        return AutocompleteDefault;
+                    case TKI_Class:
+                        shared_resources->symbol_table.getClassMembers(
+                            shared_resources->ts.getClassPtr(type_index),
+                            candidate_pool);
+                        return AutocompleteDefault;
+                    default: return AutocompleteDefault;
+                }
+
+
             }
 
             default: break;

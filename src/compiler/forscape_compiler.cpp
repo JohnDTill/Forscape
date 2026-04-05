@@ -299,11 +299,11 @@ void Compiler::compileClassConstructorCall(ParseNode pn, TypeIndex class_index) 
 void Compiler::compileAccess(ParseNode pn) {
     assert(ast.getOp(pn) == Code::OP_SCOPE_ACCESS);
 
-    ParseNode rhs = ast.rhs(pn);
-    if(ast.getOp(rhs) != Code::OP_ACCESSED_VAR) return;
-
     ParseNode lhs = ast.lhs(pn);
     compileExpr(lhs);
+
+    ParseNode rhs = ast.rhs(pn);
+    if(ast.getOp(rhs) != Code::OP_ACCESSED_VAR) return;
     TypeIndex lhs_type = ast.getInferredType(lhs);
 
     switch(ts.getTypeKindIndex(lhs_type)){
@@ -355,6 +355,7 @@ void Compiler::compileObjectAccess(ParseNode pn, ParseNode field, TypeIndex obj_
     }
 
     tbl.resolveMemberReference(field, member_info.sym_index);
+    ast.setInferredType(pn, tbl.symbols[member_info.sym_index].type);
 }
 
 }  // namespace Forscape

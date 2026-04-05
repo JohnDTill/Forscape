@@ -1121,20 +1121,6 @@ void SymbolLexicalResolver::resolveClass(ParseNode pn) alloc_except {
         }
     }
 
-    symbol_table->class_frames.push_back(symbol_table->class_members.size());
-
-    // Decrease closure depth
-    decreaseLexicalDepth(parse_tree->getRight(members));
-
-    // Resolve references in classes (which do not have visibility of this class' members)
-    for(size_t i = 0; i < num_members; i++){
-        ParseNode member = parse_tree->arg(members, i);
-        switch (parse_tree->getOp(member)) {
-            case OP_CLASS: resolveClass(member); break;
-            default: break;
-        }
-    }
-
     if(definition_depends_on_external_module){
         // Defer resolution since the structure of parent classes is unknown
         classes_with_external_parents.push_back(pn);
@@ -1157,26 +1143,45 @@ void SymbolLexicalResolver::resolveClass(ParseNode pn) alloc_except {
                 // DO THIS: std::string propogation is bad
                 const auto [it, success] = symbol_table->class_member_map.insert(
                     {{local_class_index, mem_sym.sel(*parse_tree).str()}, j});
-                if(!success){
+                if(success){
+                    symbol_table->class_members.push_back(info);
+                }else{
                     const size_t existing_member_index = it->second;
                     const MemberInfo& existing_info = symbol_table->class_members[existing_member_index];
+                    const Typeset::Selection& existing_sel = symbol_table->getSel(existing_info.sym_index);
                     if(existing_info.owning_class == local_class_index){
                         // The local definition overrides a parent definition
                         code_model.dispatchCompilerWarning(
-                            parse_tree->getSelection(pn), SettingId::InheritanceShadowing, ErrorCode::INHERITANCE_SHADOWING);
+                            existing_sel, SettingId::InheritanceShadowing, ErrorCode::INHERITANCE_SHADOWING);
                     }else if(existing_info.owning_class == info.owning_class){
                         // The parent was reached by two inheritance paths, "diamond inheritance"
                         code_model.dispatchCompilerWarning(
-                            parse_tree->getSelection(pn), SettingId::DiamondInheritance, ErrorCode::INHERITANCE_CYCLE);
+                            existing_sel, SettingId::DiamondInheritance, ErrorCode::INHERITANCE_CYCLE);
                     }else{
                         // Multiple parents have independent implementations with the same method name
                         code_model.dispatchCompilerWarning(
-                            parse_tree->getSelection(pn), SettingId::AmbiguousInheritance, ErrorCode::INHERIT_FROM_MULTIPLE_SRC);
+                            existing_sel, SettingId::AmbiguousInheritance, ErrorCode::INHERIT_FROM_MULTIPLE_SRC);
                     }
                 }
             }
         }
+    }
 
+    symbol_table->class_frames.push_back(symbol_table->class_members.size());
+
+    // Decrease closure depth
+    decreaseLexicalDepth(parse_tree->getRight(members));
+
+    // Resolve references in classes (which do not have visibility of this class' members)
+    for(size_t i = 0; i < num_members; i++){
+        ParseNode member = parse_tree->arg(members, i);
+        switch (parse_tree->getOp(member)) {
+            case OP_CLASS: resolveClass(member); break;
+            default: break;
+        }
+    }
+
+    if(!definition_depends_on_external_module){
         // Resolve "maybe member" references since class is fully defined
         for(ParseNode pn : failed_lookup_maybe_member_refs){
             const auto lookup = symbol_table->class_member_map.find({local_class_index, parse_tree->str(pn)});

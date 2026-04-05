@@ -304,6 +304,11 @@ void ParseTree::setFlag(ParseNodePtr pn, size_t val) noexcept {
     pn[FLAG_OFFSET] = val;
 }
 
+size_t ParseTree::getInferredType(ParseNodePtr pn) noexcept {
+    assert(parseNodeExists(pn));
+    return pn[INFERRED_TYPE_OFFSET];
+}
+
 size_t ParseTree::numArgs(ParseNodePtr pn) noexcept {
     assert(parseNodeExists(pn));
     return pn[NUM_ARGS_OFFSET];
