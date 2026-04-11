@@ -28,6 +28,7 @@ private:
 
     void compileStmt(ParseNode pn);
     void compileAlgorithmStmt(ParseNode pn);
+    void compileAlgorithmStmtBody(ParseNode pn);
     void compileBlockStmt(ParseNode pn);
     void compileClassDeclaration(ParseNode pn);
     void compileConstDeclaration(ParseNode pn);
@@ -62,19 +63,19 @@ private:
 
     std::vector<TypeIndex> function_invocation_arg_types;
 
-    struct FunctionInvocation {
+    struct FuncInvocation {
         TypeIndex fn;  // The original generic function being invoked
-        size_t nargs;  // The number of positional arguments
         size_t arg_start;  // The index in `function_invocation_arg_types` where positional arguments start
         const Compiler* compiler  DEBUG_INIT_NULLPTR;  // Reference allowing map operations to read object
     };
 
-    struct InvocationEquality { bool operator()(size_t a, size_t b) const noexcept; };
-    struct InvocationHash { size_t operator()(size_t a) const noexcept; };
-    static bool areSignaturesEqual(size_t a, size_t b) noexcept;
-    static size_t hashSignature(size_t in) noexcept;
+    size_t getNumInputTypes(TypeIndex fn) const noexcept;
+    bool invocationEquality(const FuncInvocation& a, const FuncInvocation& b) const noexcept;
+    size_t invocationHash(const FuncInvocation& invocation) const noexcept;
+    struct InvocationEquality { bool operator()(const FuncInvocation& a, const FuncInvocation& b) const noexcept; };
+    struct InvocationHash { size_t operator()(const FuncInvocation& invocation) const noexcept; };
 
-    FORSCAPE_UNORDERED_MAP<size_t, size_t, InvocationHash, InvocationEquality> invoked_functions;
+    FORSCAPE_UNORDERED_MAP<FuncInvocation, ParseNode, InvocationHash, InvocationEquality> invoked_functions;
 };
 
 }  // namespace Forscape

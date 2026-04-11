@@ -47,6 +47,42 @@ void SymbolTable::populateVariablesInScope(std::vector<std::string>& names, cons
     }
 }
 
+void SymbolTable::backupTypes(ParseNode pn) {
+    assert(parse_tree.getOp(pn) == OP_ALGORITHM || parse_tree.getOp(pn) == OP_LAMBDA);
+    size_t last_scope_index = parse_tree.getFlag(pn);
+    const auto end = (last_scope_index+1 == scope_segments.size())
+        ? symbols.cend()
+        : symbols.cbegin() + scope_segments[last_scope_index+1].first_sym_index;
+
+    const size_t first_scope_index = lexicalScopeHeadIndexNonglobal(last_scope_index);
+    const auto begin = symbols.cbegin() + scope_segments[first_scope_index].first_sym_index;
+
+    backup_frames.push_back(pn);
+    for(auto it = begin; it < end; it++){
+        scope_backup.push_back(it->type);
+    }
+}
+
+void SymbolTable::restoreTypes(DEBUG_ONLY(ParseNode debug_pn)) {
+    assert(debug_pn == backup_frames.back());
+    ParseNode pn = backup_frames.back();
+    backup_frames.pop_back();
+
+    size_t last_scope_index = parse_tree.getFlag(pn);
+    const size_t end = (last_scope_index+1 == scope_segments.size())
+                         ? symbols.size()
+                         : scope_segments[last_scope_index+1].first_sym_index;
+
+    const size_t first_scope_index = lexicalScopeHeadIndexNonglobal(last_scope_index);
+    const size_t begin = scope_segments[first_scope_index].first_sym_index;
+    const size_t size = end - begin;
+    const size_t backup_begin = scope_backup.size() - size;
+    for(size_t i = 0; i < size; i++){
+        symbols[begin + i].type = scope_backup[backup_begin + i];
+    }
+    scope_backup.resize(scope_backup.size() - size);
+}
+
 SymbolLocalUsage::SymbolLocalUsage() noexcept
     : prev_usage_index(NONE), symbol_index(NONE) {}
 
@@ -174,6 +210,18 @@ void SymbolTable::getClassMembers(size_t class_index, std::vector<std::string>& 
         if(info.visibility == PRIVATE) continue;
         members.push_back(getSel(info.sym_index).str());
     }
+}
+
+size_t SymbolTable::lexicalScopeHeadIndex(size_t lexical_scope_index) const noexcept {
+    const ScopeSegment& segment = scope_segments[lexical_scope_index];
+    const bool is_global = (segment.parent_lexical_segment_index == NONE);
+    return is_global ? 0 : segment.parent_lexical_segment_index + 1;
+}
+
+size_t SymbolTable::lexicalScopeHeadIndexNonglobal(size_t lexical_scope_index) const noexcept {
+    const ScopeSegment& segment = scope_segments[lexical_scope_index];
+    assert(segment.parent_lexical_segment_index != NONE);
+    return segment.parent_lexical_segment_index + 1;
 }
 
 void SymbolTable::reset() noexcept {

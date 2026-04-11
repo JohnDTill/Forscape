@@ -487,6 +487,40 @@ void ParseTree::cancelNary() noexcept {
     nary_start.pop_back();
 }
 
+ParseNode ParseTree::cloneSubtree(ParseNode pn) {
+    if(pn == NONE) return NONE;
+
+    const Op op = getOp(pn);
+    switch (op) {
+        case OP_ALGORITHM:{
+            ParseNode clone =  addNode<5>(
+                OP_ALGORITHM,
+                Typeset::Selection(getSelection(pn)),
+                {
+                    cloneSubtree(valCapList(pn)),
+                    cloneSubtree(refCapList(pn)),
+                    cloneSubtree(paramList(pn)),
+                    cloneSubtree(body(pn)),
+                    cloneSubtree(algName(pn))
+                }
+            );
+
+            setFlag(clone, getFlag(pn));
+
+            return clone;
+        }
+
+        default:
+            prepareNary();
+            for(size_t i = 0; i < getNumArgs(pn); i++)
+                addNaryChild(cloneSubtree(arg(pn, i)));
+            ParseNode clone = finishNary(op, Typeset::Selection(getSelection(pn)));
+            setFlag(clone, getFlag(pn));
+
+            return clone;
+    }
+}
+
 #ifndef NDEBUG
 bool ParseTree::isNode(ParseNode pn) const noexcept {
     return created.find(pn) != created.end();

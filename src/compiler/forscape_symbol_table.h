@@ -178,6 +178,8 @@ public:
     size_t getIndex(const Symbol* const sym) const noexcept;
     void getScopeSymbols(ParseNodePtr closure_pn, std::vector<const Symbol*>& scope_vars) const;
     void getClassMembers(size_t class_index, std::vector<std::string>& members) const;
+    size_t lexicalScopeHeadIndex(size_t lexical_scope_index) const noexcept;
+    size_t lexicalScopeHeadIndexNonglobal(size_t lexical_scope_index) const noexcept;
 
     void reset() noexcept;
     void init(const Typeset::Marker& doc_start);
@@ -206,6 +208,11 @@ public:
     void resolveMemberReference(ParseNode pn, size_t sym_id);
     void resolveKeywordReference(ParseNode pn, size_t sym_id);
     void populateVariablesInScope(std::vector<std::string>& names, const Typeset::Marker& loc) const;
+
+    void backupTypes(ParseNode pn);
+    void restoreTypes(DEBUG_ONLY(ParseNode debug_pn));
+    std::vector<TypeIndex> scope_backup;
+    std::vector<ParseNode> backup_frames;
 };
 
 }

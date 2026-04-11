@@ -80,6 +80,8 @@ public:
     ParseNode finishNary(Op type) alloc_except;
     void cancelNary() noexcept;
 
+    ParseNode cloneSubtree(ParseNode pn);
+
     #ifndef NDEBUG
     bool isNode(ParseNode pn) const noexcept;
     bool isLastAllocatedNode(ParseNode pn) const noexcept;
