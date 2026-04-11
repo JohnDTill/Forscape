@@ -284,6 +284,18 @@ void SymbolTable::resolveMemberReference(ParseNode pn, size_t sym_id) {
     sym.last_local_usage = symbol_usages.size()-1;
 }
 
+void SymbolTable::resolveKeywordReference(ParseNode pn, size_t sym_id) {
+    assert(sym_id != NONE);
+    assert(parse_tree.getOp(pn) == OP_KEYWORD_ARG);
+
+    parse_tree.setOp(pn, OP_IDENTIFIER);
+    parse_tree.setFlag(pn, sym_id);
+
+    Symbol& sym = symbols[sym_id];
+    symbol_usages.push_back(SymbolLocalUsage(sym.last_local_usage, sym_id, parse_tree.getSelection(pn), pn));
+    sym.last_local_usage = symbol_usages.size()-1;
+}
+
 SymbolExternalUsage::SymbolExternalUsage(
         const Typeset::Selection& sel, ParseNode field, ParseNode access_pn) noexcept
     : sel(sel), field(field), access_pn(access_pn) {}

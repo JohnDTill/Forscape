@@ -968,7 +968,7 @@ void Forscape::SymbolLexicalResolver::resolveCall(ParseNode pn) alloc_except {
             }
 
             // DO THIS: keyword args must be linked in the whole-program stage in general
-            parse_tree->setOp(lhs, OP_IMAGINARY);
+            parse_tree->setOp(lhs, OP_KEYWORD_ARG);
 
             code_model.liftSource(lhs);
             resolveExpr(parse_tree->rhs(arg));

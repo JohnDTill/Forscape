@@ -4,6 +4,7 @@
 #include "forscape_typesystem.h"
 
 #include "forscape_module.h"
+#include "ki_cas_native_integer.h"
 #include "typeset_settings.h"
 
 namespace Forscape {
@@ -358,6 +359,7 @@ TypeIndex Compiler::compileTypeSpecifier(ParseNode pn) {
     if(symbol_index == NONE) return type;
     rsc.symbol_table.symbols[symbol_index].type = type;
     ast.setInferredType(id, type);
+    ast.setInferredType(pn, type);  // Set type specifier as well for convenience
 
     return type;
 }
@@ -403,6 +405,182 @@ void Compiler::compileFunctionCall(ParseNode pn, TypeIndex fn_index) {
     assert(ast.getOp(pn) == Code::OP_CALL);
     assert(ast.getInferredType(ast.arg<0>(pn)) == fn_index);
     assert(ts.getTypeKindIndex(fn_index) == TKI_Function);
+
+    bool had_error = false;
+
+    ParseNode fn = ts.getFunctionPtr(fn_index);
+    ParseNode fn_id = ast.algName(fn);
+    ParseNode ref_caps = ast.refCapList(fn);
+    ParseNode val_caps = ast.valCapList(fn);
+    ParseNode params = ast.paramList(fn);
+
+    const size_t nref = ast.getNumArgs(ref_caps);
+    const size_t nval = ast.valListSize(val_caps);
+    const size_t nparams = ast.getNumArgs(params);
+    const size_t ntypes = nref + nval + nparams;  // Total number of types used to invoke the function
+
+    const size_t nargs = ast.getNumArgs(pn) - 1;
+    const size_t nposargs = ast.getFlag(pn);  // Positional arguments
+    const size_t nkeyargs = nargs - nposargs;  // Keyword arguments
+
+    if(nargs > nparams){
+        std::string err_msg = "Algorithm \"";
+        err_msg += ast.getSelection(fn_id).str();
+        err_msg += "\" has ";
+        switch (nparams) {
+            case 0: err_msg += "no parameters"; break;
+            case 1: err_msg += "1 parameter"; break;
+            default: KiCAS2::write_native_int(err_msg, nparams); err_msg += " parameters"; break;
+        }
+        err_msg += ", but was called with ";
+        KiCAS2::write_native_int(err_msg, nargs);
+        err_msg += " argument";
+        if(nargs > 1) err_msg += 's';
+        error(ast.getSelection(pn), err_msg);
+        return;
+    }
+
+    FunctionInvocation invocation;
+    invocation.fn = fn_index;
+    invocation.arg_start = function_invocation_arg_types.size();
+    invocation.nargs = ntypes;
+
+    function_invocation_arg_types.insert(function_invocation_arg_types.end(), ntypes, TypeSystem::INVALID);
+
+    // Set default arguments
+    for(size_t i = 0; i < nparams; i++){
+        ParseNode param = ast.arg(params, i);
+        if(ast.getOp(param) != Code::OP_EQUAL) continue;
+        function_invocation_arg_types[i] = ast.getInferredType(ast.arg<1>(param));
+    }
+
+    // Set value captures
+    for(size_t i = 0; i < nval; i++){
+        ParseNode valcap = ast.arg(val_caps, i);
+        function_invocation_arg_types[nparams+i] = ast.getInferredType(valcap);
+    }
+
+    // Set reference captures
+    for(size_t i = 0; i < nref; i++){
+        ParseNode refcap = ast.arg(ref_caps, i);
+        function_invocation_arg_types[nparams+nval+i] = ast.getInferredType(refcap);
+    }
+
+    // Overwrite supplied positional args
+    for(size_t i = 0; i < nposargs; i++){
+        ParseNode arg = ast.arg(pn, i+1);
+        compileExpr(arg);
+        const TypeIndex arg_type = ast.getInferredType(arg);
+        function_invocation_arg_types[i] = arg_type;
+
+        // Type check argument against type specifier
+        ParseNode param = ast.arg(params, i);
+        if(ast.getOp(param) == Code::OP_EQUAL) param = ast.arg<0>(param);
+        if(ast.getOp(param) != Code::OP_IN) continue;
+
+        const TypeIndex specified_type = ast.getInferredType(param);
+        if(ts.isSubtype(arg_type, specified_type)) continue;
+
+        std::string err_msg = "Argument type \"";
+        ts.writeType(arg_type, err_msg);
+        err_msg += "\" is not compliant with parameter type specifier \"";
+        ts.writeType(specified_type, err_msg);
+        err_msg += '"';
+        error(ast.getSelection(arg), err_msg);
+        had_error = true;
+    }
+
+    // Overwrite supplied keyword args
+    for(size_t i = 0; i < nkeyargs; i++){
+        ParseNode arg = ast.arg(pn, i+nposargs+1);
+        assert(ast.getOp(arg) == Code::OP_EQUAL);
+
+        ParseNode name = ast.lhs(arg);
+        const Typeset::Selection& keyword = ast.getSelection(name);
+        ParseNode val = ast.rhs(arg);
+
+        compileExpr(val);
+        const TypeIndex arg_type = ast.getInferredType(val);
+
+        // For the best asymptotic cost, we would intern parameter names the first time a function
+        // is called with keyword arguments, and then lookup keyword arguments with a dictionary
+        // (fn, param_name) => param_index.
+        //
+        // Since we expect the number of parameters will be low, we use linear search instead.
+
+        for(size_t j = 0; j < nposargs; j++){
+            ParseNode id = ast.arg(params, j);
+            ParseNode type_specifier = NONE;
+            if(ast.getOp(id) == Code::OP_EQUAL) id = ast.arg<0>(id);
+            if(ast.getOp(id) == Code::OP_IN) id = ast.arg<0>(id);
+
+            if(ast.getSelection(id) != keyword) continue;
+            error(ast.getSelection(arg), '"' + keyword.str() + "\" is already set as a positional argument");
+            had_error = true;
+        }
+
+        for(size_t j = 0; j < i; j++){
+            ParseNode kwarg = ast.arg(pn, j+nposargs+1);
+            if(ast.getSelection(ast.lhs(kwarg)) != keyword) continue;
+            error(ast.getSelection(arg), '"' + keyword.str() + "\" is already set as a keyword argument");
+            had_error = true;
+        }
+
+        bool found = false;
+        for(size_t j = nposargs; (j < nparams) && !found; j++){
+            ParseNode id = ast.arg(params, j);
+            ParseNode type_specifier = NONE;
+            if(ast.getOp(id) == Code::OP_EQUAL) id = ast.arg<0>(id);
+            if(ast.getOp(id) == Code::OP_IN){
+                type_specifier = id;
+                id = ast.arg<0>(id);
+            }
+
+            if(ast.getSelection(id) != keyword) continue;
+            found = true;
+
+            const size_t sym_id = ast.getFlag(id);
+            if(sym_id != NONE) rsc.symbol_table.resolveKeywordReference(name, sym_id);
+
+            function_invocation_arg_types[j] = arg_type;
+
+            if(type_specifier == NONE) continue;
+            const TypeIndex specified_type = ast.getInferredType(type_specifier);
+            if(ts.isSubtype(arg_type, specified_type)) continue;
+
+            std::string err_msg = "Argument type \"";
+            ts.writeType(arg_type, err_msg);
+            err_msg += "\" is not compliant with parameter type specifier \"";
+            ts.writeType(specified_type, err_msg);
+            err_msg += '"';
+            error(ast.getSelection(val), err_msg);
+
+            had_error = true;
+        }
+
+        if(found) continue;
+
+        const std::string fn_name = ast.getSelection(fn_id).str();
+
+        error(
+            keyword,
+            "Supplied keyword \"" + keyword.str() + "\" is not a parameter of function \"" + fn_name + '"');
+        had_error = true;
+    }
+
+    if(had_error) return;
+
+    for(size_t i = 0; i < nparams; i++){
+        if(function_invocation_arg_types[invocation.arg_start + i] != TypeSystem::INVALID) continue;
+        ParseNode param = ast.arg(params, i);
+        const std::string param_name = ast.getSelection(param).str();
+        const std::string fn_name = ast.getSelection(fn_id).str();
+
+        error(
+            ast.getSelection(pn),
+            "Parameter \"" + param_name + "\" of function \"" + fn_name + "\" is not set by call");
+        return;
+    }
 
     // TODO: instantiate the generic function
 }

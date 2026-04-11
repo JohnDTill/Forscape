@@ -68,6 +68,8 @@ public:
     static constexpr TypeIndex UNKNOWN = BOOLEAN + 1;
     static constexpr TypeIndex VOID = UNKNOWN + 1;
 
+    static constexpr TypeIndex INVALID = std::numeric_limits<TypeIndex>::max();
+
 private:
     std::vector<uint32_t> data = {
         TKM_TypeError,
