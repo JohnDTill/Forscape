@@ -1502,6 +1502,7 @@ void SymbolLexicalResolver::increaseClosureDepth(
         const Typeset::Marker& begin, ParseNode pn) alloc_except {
     ref_frames.push_back(refs.size());
 
+    symbol_table->beginClosure(pn);
     closure_depth++;
     lexical_depth++;
     addScope(SCOPE_NAME(name)  begin, pn);
@@ -1558,6 +1559,7 @@ void SymbolLexicalResolver::decreaseClosureDepth(const Typeset::Marker& end) all
     Typeset::Selection sel = parse_tree->getSelection(fn);
     ParseNode list = parse_tree->finishNary(OP_LIST, sel);
     parse_tree->setRefList(fn, list);
+    symbol_table->finishClosure(fn, closure_depth+1);
 
     refs.resize(cutoff);
 }

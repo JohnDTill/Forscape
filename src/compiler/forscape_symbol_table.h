@@ -165,6 +165,7 @@ public:
         : parse_tree(parse_tree), rsc(rsc) {
         file_entry.last_local_usage = reinterpret_cast<size_t>(nullptr);
         class_frames.push_back(0);
+        closed_var_frames.push_back(0);
     }
 
     void registerClassMember(SymbolIndex class_index, ParseNode field, MemberVisibility visibility);
@@ -211,8 +212,23 @@ public:
 
     void backupTypes(ParseNode pn);
     void restoreTypes(DEBUG_ONLY(ParseNode debug_pn));
+
     std::vector<TypeIndex> scope_backup;
     std::vector<ParseNode> backup_frames;
+
+    std::vector<SymbolIndex> closed_vars;
+    std::vector<size_t> closed_var_frames;
+
+    void beginClosure(ParseNode fn);
+    void finishClosure(ParseNode fn, size_t closure_depth);
+
+    const size_t numRefCap(size_t closure_frame) const noexcept {
+        assert(closure_frame < closed_var_frames.size());
+        return closed_var_frames[closure_frame] - closed_var_frames[closure_frame-1]; }
+    const size_t refCapSymIndex(size_t closure_frame, size_t frame_index) const noexcept {
+        assert(frame_index < numRefCap(closure_frame));
+        return closed_vars[closed_var_frames[closure_frame-1] + frame_index];
+    }
 };
 
 }

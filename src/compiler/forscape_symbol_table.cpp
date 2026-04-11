@@ -55,12 +55,26 @@ void SymbolTable::backupTypes(ParseNode pn) {
         : symbols.cbegin() + scope_segments[last_scope_index+1].first_sym_index;
 
     const size_t first_scope_index = lexicalScopeHeadIndexNonglobal(last_scope_index);
+    std::cout << "The first scope index is " << first_scope_index << ", but the id index of " <<
+        parse_tree.getSelection(parse_tree.algName(pn)).str() << " is " <<
+        parse_tree.getFlag(parse_tree.algName(pn)) << std::endl;
     const auto begin = symbols.cbegin() + scope_segments[first_scope_index].first_sym_index;
 
     backup_frames.push_back(pn);
+
+    // Backup function type
+    if(parse_tree.getOp(pn) == OP_ALGORITHM)
+        scope_backup.push_back(symbols[parse_tree.getFlag(parse_tree.algName(pn))].type);
+
+    // Backup types in scope
     for(auto it = begin; it < end; it++){
         scope_backup.push_back(it->type);
     }
+
+    // Back ref cap types
+    const size_t ref_cap_frame = parse_tree.getFlag(parse_tree.refCapList(pn));
+    for(size_t i = closed_var_frames[ref_cap_frame-1]; i < closed_var_frames[ref_cap_frame]; i++)
+        scope_backup.push_back(symbols[closed_vars[i]].type);
 }
 
 void SymbolTable::restoreTypes(DEBUG_ONLY(ParseNode debug_pn)) {
@@ -68,6 +82,14 @@ void SymbolTable::restoreTypes(DEBUG_ONLY(ParseNode debug_pn)) {
     ParseNode pn = backup_frames.back();
     backup_frames.pop_back();
 
+    // Restore ref cap types
+    const size_t ref_cap_frame = parse_tree.getFlag(parse_tree.refCapList(pn));
+    for(size_t i = closed_var_frames[ref_cap_frame]; i-->closed_var_frames[ref_cap_frame-1];){
+        symbols[closed_vars[i]].type = scope_backup.back();
+        scope_backup.pop_back();
+    }
+
+    // Restore types in scope
     size_t last_scope_index = parse_tree.getFlag(pn);
     const size_t end = (last_scope_index+1 == scope_segments.size())
                          ? symbols.size()
@@ -81,6 +103,45 @@ void SymbolTable::restoreTypes(DEBUG_ONLY(ParseNode debug_pn)) {
         symbols[begin + i].type = scope_backup[backup_begin + i];
     }
     scope_backup.resize(scope_backup.size() - size);
+
+    // Restore function type
+    if(parse_tree.getOp(pn) == OP_ALGORITHM){
+        symbols[parse_tree.getFlag(parse_tree.algName(pn))].type = scope_backup.back();
+        scope_backup.pop_back();
+    }
+}
+
+void SymbolTable::beginClosure(ParseNode fn) {}
+
+void SymbolTable::finishClosure(ParseNode fn, size_t closure_depth) {
+    const size_t closing_segment_index = parse_tree.getFlag(fn);
+    const size_t open_segment_index = lexicalScopeHeadIndexNonglobal(closing_segment_index);
+    const size_t usage_begin = scope_segments[open_segment_index].usage_begin;
+    const size_t usage_end = symbol_usages.size();
+
+    std::cout << "RESOLVING " << usage_begin << " to " << usage_end << std::endl;
+
+    for(size_t i = usage_begin; i < usage_end; i++){
+        size_t sym_index = symbol_usages[i].symbol_index;
+        if(sym_index == NONE) continue;
+        auto& sym = symbols[sym_index];
+        std::cout << "Considering sym " << getSel(sym_index).str() << " nested " << sym.is_closure_nested
+                  << ", depth " << size_t(sym.declaration_closure_depth) << " against current depth " << closure_depth << std::endl;
+        if(sym.is_closure_nested && (sym.declaration_closure_depth < closure_depth)){
+            sym.is_closure_nested = false;
+            closed_vars.push_back(sym_index);
+        }
+    }
+
+    for(size_t i = closed_var_frames.back(); i < closed_vars.size(); i++)
+        symbols[closed_vars[i]].is_closure_nested = true;
+
+    // TODO: you need to account for the fact that unlike parameters, closed variables are unordered
+    // I think the fact that there is one closure definition is adequate.
+    // std::sort(closed_vars.cbegin() + closed_var_frames.back(), closed_vars.cend());
+
+    parse_tree.setFlag(parse_tree.refCapList(fn), closed_var_frames.size());
+    closed_var_frames.push_back(closed_vars.size());
 }
 
 SymbolLocalUsage::SymbolLocalUsage() noexcept

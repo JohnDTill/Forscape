@@ -114,11 +114,15 @@ TypeIndex TypeSystem::getObjectClassPtr(TypeIndex obj_index) const noexcept {
     return getClassPtr(getObjectClass(obj_index));
 }
 
-TypeIndex TypeSystem::createFunction(size_t fn_ptr) {
+TypeIndex TypeSystem::createFunction(size_t fn_ptr, size_t num_val_cap, size_t num_ref_cap) {
     assert(fn_ptr <= std::numeric_limits<TypeIndex>::max());
 
+    data.insert(data.end(), num_val_cap, UNKNOWN);
+    data.push_back(num_val_cap);
     TypeIndex index = unary(TKM_Function, fn_ptr);
-    data.push_back(std::numeric_limits<TypeIndex>::max());
+    data.push_back(INVALID);
+    data.push_back(num_ref_cap);
+    data.insert(data.end(), num_ref_cap, UNKNOWN);
     return index;
 }
 
@@ -136,6 +140,36 @@ void TypeSystem::setReturnType(TypeIndex function_index, TypeIndex ret_type) noe
 TypeIndex TypeSystem::getReturnType(TypeIndex function_index) const noexcept {
     assert(getTypeKindMask(function_index) == TKM_Function);
     return data[function_index+2];
+}
+
+TypeIndex TypeSystem::getNumValCap(TypeIndex function_index) const noexcept {
+    assert(getTypeKindMask(function_index) == TKM_Function);
+    return data[function_index-1];
+}
+
+TypeIndex TypeSystem::getNumRefCap(TypeIndex function_index) const noexcept {
+    assert(getTypeKindMask(function_index) == TKM_Function);
+    return data[function_index+3];
+}
+
+TypeIndex TypeSystem::getRefCapType(TypeIndex function_index, size_t index) const noexcept {
+    assert(index < getNumRefCap(function_index));
+    return data[function_index+4+index];
+}
+
+void TypeSystem::setRefCapType(TypeIndex function_index, size_t index, TypeIndex ref_cap_type) noexcept {
+    assert(index < getNumRefCap(function_index));
+    data[function_index+4+index] = ref_cap_type;
+}
+
+TypeIndex TypeSystem::getValCapType(TypeIndex function_index, size_t index) const noexcept {
+    assert(index < getNumValCap(function_index));
+    return data[function_index-2-index];
+}
+
+void TypeSystem::setValCapType(TypeIndex function_index, size_t index, TypeIndex val_cap_type) noexcept {
+    assert(index < getNumValCap(function_index));
+    data[function_index-2-index] = val_cap_type;
 }
 
 void TypeSystem::writeType(TypeIndex type_index, std::string& out) const {

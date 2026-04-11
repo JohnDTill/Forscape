@@ -33,10 +33,16 @@ public:
     TypeIndex createObject(TypeIndex class_index);
     TypeIndex getObjectClass(TypeIndex obj_index) const noexcept;
     TypeIndex getObjectClassPtr(TypeIndex obj_index) const noexcept;
-    TypeIndex createFunction(size_t fn_ptr);
+    TypeIndex createFunction(size_t fn_ptr, size_t num_val_cap, size_t num_ref_cap);
     size_t getFunctionPtr(TypeIndex function_index) const noexcept;
     void setReturnType(TypeIndex function_index, TypeIndex ret_type) noexcept;
     TypeIndex getReturnType(TypeIndex function_index) const noexcept;
+    TypeIndex getNumValCap(TypeIndex function_index) const noexcept;
+    TypeIndex getNumRefCap(TypeIndex function_index) const noexcept;
+    TypeIndex getRefCapType(TypeIndex function_index, size_t index) const noexcept;
+    void setRefCapType(TypeIndex function_index, size_t index, TypeIndex ref_cap_type) noexcept;
+    TypeIndex getValCapType(TypeIndex function_index, size_t index) const noexcept;
+    void setValCapType(TypeIndex function_index, size_t index, TypeIndex val_cap_type) noexcept;
     void writeType(TypeIndex type_index, std::string& out) const;
     #ifndef NDEBUG
     std::string toString(TypeIndex type_index) const;

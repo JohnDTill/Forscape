@@ -132,6 +132,8 @@ public:
 
 private:
     ParseNodePtr finalise(ParseNode pn) noexcept;
+    ParseNode cloneSubtreeHelper(ParseNode pn);
+    std::vector<ParseNode> clone_heads;
 
     std::vector<size_t> data;
     std::vector<ParseNode> nary_construction_stack;

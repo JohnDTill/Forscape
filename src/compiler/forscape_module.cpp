@@ -253,6 +253,7 @@ void Module::resolveTooltipSymbol(QPoint pt, size_t index, Typeset::Editor* w, c
     switch (parseTree().getOp(pn)) {
         case Code::OP_IDENTIFIER:
         case Code::OP_SYMBOLIC_VAR:
+            std::cout << "Resolving symbol for parse node " << pn << std::endl;
             resolveTooltipSymbol(pt, getSymbol(index), w, bounds);
             return;
 
@@ -337,7 +338,27 @@ void Module::resolveTooltipSymbol(QPoint pt, const Symbol* sym, Typeset::Editor*
             ParseNodePtr fn = parse_tree.getPtr(ts.getFunctionPtr(sym->type));
             ParseNodePtr params = Code::ParseTree::arg(fn, 2);
             const size_t nargs = Code::ParseTree::numArgs(params);
-            type = '(';
+            const size_t nval = ts.getNumValCap(sym->type);
+            const size_t nref = ts.getNumRefCap(sym->type);
+            if(nref){
+                type += '{';
+                for(size_t i = 0; i < nref; i++){
+                    if(i > 0) type += ", ";
+                    ts.writeType(ts.getRefCapType(sym->type, i), type);
+                }
+                type += '}';
+            }
+
+            if(nval){
+                type += '[';
+                for(size_t i = 0; i < nval; i++){
+                    if(i > 0) type += ", ";
+                    ts.writeType(ts.getValCapType(sym->type, i), type);
+                }
+                type += ']';
+            }
+
+            type += '(';
             for(size_t i = 0; i < nargs; i++){
                 if(i > 0) type += ", ";
                 ParseNodePtr param = Code::ParseTree::arg(params, i);

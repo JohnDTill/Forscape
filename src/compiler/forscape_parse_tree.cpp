@@ -33,6 +33,8 @@ void ParseTree::clear() noexcept {
     nary_construction_stack.clear();
     nary_start.clear();
 
+    clone_heads.clear();
+
     #ifndef NDEBUG
     created.clear();
     is_finalised = false;
@@ -339,6 +341,7 @@ ParseNodePtr* ParseTree::rendArgs(ParseNodePtr pn) noexcept {
 void ParseTree::finalise() noexcept {
     assert(!is_finalised);
     root = reinterpret_cast<size_t>(finalise(root));
+    for(ParseNode pn : clone_heads) finalise(pn);
     #ifndef NDEBUG
     is_finalised = true;
     #endif
@@ -488,20 +491,26 @@ void ParseTree::cancelNary() noexcept {
 }
 
 ParseNode ParseTree::cloneSubtree(ParseNode pn) {
+    ParseNode cloned = cloneSubtreeHelper(pn);
+    clone_heads.push_back(cloned);
+    return cloned;
+}
+
+ParseNode ParseTree::cloneSubtreeHelper(ParseNode pn) {
     if(pn == NONE) return NONE;
 
     const Op op = getOp(pn);
     switch (op) {
         case OP_ALGORITHM:{
-            ParseNode clone =  addNode<5>(
+            ParseNode clone = addNode<5>(
                 OP_ALGORITHM,
                 Typeset::Selection(getSelection(pn)),
                 {
-                    cloneSubtree(valCapList(pn)),
-                    cloneSubtree(refCapList(pn)),
-                    cloneSubtree(paramList(pn)),
-                    cloneSubtree(body(pn)),
-                    cloneSubtree(algName(pn))
+                    cloneSubtreeHelper(valCapList(pn)),
+                    cloneSubtreeHelper(refCapList(pn)),
+                    cloneSubtreeHelper(paramList(pn)),
+                    cloneSubtreeHelper(body(pn)),
+                    cloneSubtreeHelper(algName(pn))
                 }
             );
 
@@ -513,7 +522,7 @@ ParseNode ParseTree::cloneSubtree(ParseNode pn) {
         default:
             prepareNary();
             for(size_t i = 0; i < getNumArgs(pn); i++)
-                addNaryChild(cloneSubtree(arg(pn, i)));
+                addNaryChild(cloneSubtreeHelper(arg(pn, i)));
             ParseNode clone = finishNary(op, Typeset::Selection(getSelection(pn)));
             setFlag(clone, getFlag(pn));
 
