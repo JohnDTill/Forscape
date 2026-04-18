@@ -152,12 +152,12 @@ void Compiler::compileAlgorithmStmt(ParseNode pn) {
                 // The default arg is not used for typing, it is only type checked,
                 // because we do not know that the default arg will be used.
                 TypeIndex annotated_type = compileTypeSpecifier(lhs);
-                fn_invocation_arg_types[invocation.arg_start + nparams + nvalcap + i] = annotated_type;
+                fn_invocation_arg_types[invocation.arg_start + i] = annotated_type;
                 typeCheck(default_arg, annotated_type);
             }
         }else if(op == Code::OP_IN){
             TypeIndex annotated_type = compileTypeSpecifier(param);
-            fn_invocation_arg_types[invocation.arg_start + nparams + nvalcap + i] = annotated_type;
+            fn_invocation_arg_types[invocation.arg_start + i] = annotated_type;
         }
     }
 
@@ -227,9 +227,12 @@ void Compiler::compileReturnStmt(ParseNode pn) {
     compileExpr(ret_expr);
     if(ret_type == TypeSystem::INVALID){
         ret_type = ast.getInferredType(ret_expr);
+    }else if(ret_type == TypeSystem::VOID){
+        error(ast.getSelection(pn), "Cannot return value in void function");
+        ret_type = TypeSystem::UNKNOWN;
     }else{
         ts.resetError();
-        ret_type = ts.commonParent(ret_type, ast.getInferredType(ret_expr));
+        ret_type = ts.commonParent(ret_type, ast.getInferredType(ret_expr), true);
         if(ret_type != TypeSystem::ERROR) return;
         error(ast.getSelection(pn), ts.errorMessage());
         ret_type = TypeSystem::UNKNOWN;
@@ -689,9 +692,6 @@ ParseNode Compiler::invoke(const FuncInvocation& invocation, bool is_declaration
     const size_t nval = ts.getNumValCap(fn_index);
     const size_t nref = ts.getNumRefCap(fn_index);
 
-    static constexpr ParseNode IS_BEING_INVOKED = std::numeric_limits<ParseNode>::max();
-    static constexpr ParseNode REQUESTED_BEFORE_INVOKED = std::numeric_limits<ParseNode>::max()-1;
-
     static size_t debug_depth = 0;
     { // DEBUG
         for(size_t i = 0; i < debug_depth; i++) std::cout << "    ";
@@ -713,7 +713,7 @@ ParseNode Compiler::invoke(const FuncInvocation& invocation, bool is_declaration
     }
 
     // Instantiate the generic function
-    const auto& result = invoked_functions.insert({invocation, IS_BEING_INVOKED});
+    const auto& result = invoked_functions.insert({invocation, NONE});
     auto it = result.first;
     const bool was_inserted = result.second;
 
@@ -727,6 +727,7 @@ ParseNode Compiler::invoke(const FuncInvocation& invocation, bool is_declaration
             // TODO: I'm not sure there's a point in including the invoked_fn in the type?
             ast.setInferredType(invoked_fn, invoked_fn_type);
         }
+        it->second = invoked_fn;
 
         rsc.symbol_table.backupTypes(fn);
 
@@ -764,23 +765,17 @@ ParseNode Compiler::invoke(const FuncInvocation& invocation, bool is_declaration
             rsc.symbol_table.symbols[symbol_index].type = param_type;
         }
 
-        const size_t old_capacity = invoked_functions.capacity();
-        compileAlgBody(fn);
+        TypeIndex inferred_type = compileAlgBody(fn);
+        const bool was_accessed_recursively = (ts.getReturnType(fn_index) == TypeSystem::ACCESSED_RECURSIVE);
+        ts.setReturnType(fn_index, inferred_type);
 
-        // Repeat lookup if iterator invalidated
-        if(invoked_functions.capacity() != old_capacity){
-            it = invoked_functions.find(invocation);
-            assert(it != invoked_functions.cend());
-        }
-
-        const bool didRecursionOccur = (it->second == REQUESTED_BEFORE_INVOKED);
-        it->second = invoked_fn;
-
-        if(didRecursionOccur){
-            for(size_t i = 0; i < debug_depth; i++) std::cout << "    ";
-            std::cout << "Recompiling for recursion" << std::endl;
-
-            compileAlgBody(fn);
+        if(ts.isRecursive(inferred_type)){
+            error(ast.getSelection(fn), "Function is recursive with no exit");
+            ts.setReturnType(fn_index, TypeSystem::UNKNOWN);
+        }else if(was_accessed_recursively){
+            std::cout << "Resolved recursion" << std::endl;
+            inferred_type = compileAlgBody(fn);
+            ts.setReturnType(fn_index, inferred_type);
         }
 
         rsc.symbol_table.restoreTypes(DEBUG_ONLY(fn));
@@ -789,34 +784,29 @@ ParseNode Compiler::invoke(const FuncInvocation& invocation, bool is_declaration
             debug_depth--;
             for(size_t i = 0; i < debug_depth; i++) std::cout << "    ";
 
-            std::cout << "Created with result type " << ts.toString(ret_type) << std::endl;
+            std::cout << "Created with result type " << ts.toString(ts.getReturnType(fn_index) ) << std::endl;
         }
     }else{
         fn_invocation_arg_types.resize(invocation.arg_start);
         invoked_fn = it->second;
+        fn_index = ast.getInferredType(invoked_fn);
 
-        if(invoked_fn >= REQUESTED_BEFORE_INVOKED){
-            it->second = REQUESTED_BEFORE_INVOKED;
-        }
+        if(ts.getReturnType(fn_index) == TypeSystem::RECURSIVE)
+            ts.setReturnType(fn_index, TypeSystem::ACCESSED_RECURSIVE);
 
         { // DEBUG
             debug_depth--;
             for(size_t i = 0; i < debug_depth; i++) std::cout << "    ";
 
-            if(invoked_fn == NONE){
-                // Recursive lookup
-                std::cout << "Found but not defined" << std::endl;
-            }else{
-                std::cout << "Found with result type " <<
-                    ts.toString(ts.getReturnType(ast.getInferredType(invoked_fn))) << std::endl;
-            }
+            std::cout << "Found with result type " <<
+                ts.toString(ts.getReturnType(ast.getInferredType(invoked_fn))) << std::endl;
         }
     }
 
     return invoked_fn;
 }
 
-void Compiler::compileAlgBody(ParseNode fn) {
+TypeIndex Compiler::compileAlgBody(ParseNode fn) {
     // TODO: rules for IDE interaction updates don't apply in generic instantiations
     //       (object member resolution and keyword resolution)
     TypeIndex ret_type_backup = ret_type;
@@ -824,8 +814,10 @@ void Compiler::compileAlgBody(ParseNode fn) {
     ParseNode body = ast.body(fn);
     compileStmt(body);  // Note: this invalidates the iterator!!!
     if(ret_type == TypeSystem::INVALID) ret_type = TypeSystem::VOID;  // No return => void
-    ts.setReturnType(ast.getInferredType(fn), ret_type);
+    TypeIndex resolved_type = ret_type;
     ret_type = ret_type_backup;
+
+    return resolved_type;
 }
 
 size_t Compiler::getNumInputTypes(TypeIndex fn) const noexcept {

@@ -24,6 +24,7 @@ constexpr uint8_t VOID_BIT_INDEX = LOCAL_COUNTER;
 
 constexpr uint8_t NOT_OBJECT_BIT_INDEX = LOCAL_COUNTER;
 constexpr uint8_t KNOWN_BIT_INDEX = LOCAL_COUNTER;
+constexpr uint8_t NOT_RECURSIVE_BIT_INDEX = LOCAL_COUNTER;
 
 constexpr size_t NUM_TYPEKINDS = LOCAL_COUNTER;
 static_assert(NUM_TYPEKINDS <= 32);  // Must work on 32-bit architecture
@@ -42,6 +43,7 @@ constexpr TypeKindInt CLASS_BIT_MASK = (TypeKindInt(1) << CLASS_BIT_INDEX);
 constexpr TypeKindInt VOID_BIT_MASK = (TypeKindInt(1) << VOID_BIT_INDEX);
 constexpr TypeKindInt NOT_OBJECT_BIT_MASK = (TypeKindInt(1) << NOT_OBJECT_BIT_INDEX);
 constexpr TypeKindInt KNOWN_BIT_MASK = (TypeKindInt(1) << KNOWN_BIT_INDEX);
+constexpr TypeKindInt NOT_RECURSIVE_MASK = (TypeKindInt(1) << NOT_RECURSIVE_BIT_INDEX);
 
 /// TypeKind as a consecutively ordered integer starting from 0
 enum TypeKindIndex : uint8_t {
@@ -59,25 +61,29 @@ enum TypeKindIndex : uint8_t {
     TKI_TypeError,
     TKI_Object,
 
-    TKI_Unknown = sizeof(TypeKindInt)*8,
+    TKI_Unknown,
+
+    TKI_Recursive = sizeof(TypeKindInt)*8,
 };
 
 /// Mask where high bits indicate supertypes, e.g. types which can be cast to.
 enum TypeKindMask : TypeKindInt {
-    TKM_Unknown = 0,
-    TKM_TypeError = (KNOWN_BIT_MASK|NOT_OBJECT_BIT_MASK),
-    TKM_Object = (KNOWN_BIT_MASK),
+    TKM_Recursive = 0,
 
-    TKM_Scalar = (SCALAR_BIT_MASK|NUMERIC_BIT_MASK|KNOWN_BIT_MASK|NOT_OBJECT_BIT_MASK),
-    TKM_Matrix = (MATRIX_BIT_MASK|NUMERIC_BIT_MASK|KNOWN_BIT_MASK|NOT_OBJECT_BIT_MASK),
-    TKM_Numeric = (NUMERIC_BIT_MASK|KNOWN_BIT_MASK|NOT_OBJECT_BIT_MASK),
-    TKM_Bool = (BOOL_BIT_MASK|KNOWN_BIT_MASK|NOT_OBJECT_BIT_MASK),
-    TKM_Set = (SET_BIT_MASK|KNOWN_BIT_MASK|NOT_OBJECT_BIT_MASK),
-    TKM_List = (LIST_BIT_MASK|KNOWN_BIT_MASK|NOT_OBJECT_BIT_MASK),
-    TKM_String = (STRING_BIT_MASK|KNOWN_BIT_MASK|NOT_OBJECT_BIT_MASK),
-    TKM_Function = (FUNCTION_BIT_MASK|KNOWN_BIT_MASK|NOT_OBJECT_BIT_MASK),
-    TKM_Class = (CLASS_BIT_MASK|KNOWN_BIT_MASK|NOT_OBJECT_BIT_MASK),
-    TKM_Void = (VOID_BIT_MASK|KNOWN_BIT_MASK|NOT_OBJECT_BIT_MASK),
+    TKM_Unknown = (NOT_RECURSIVE_MASK),
+    TKM_TypeError = (NOT_RECURSIVE_MASK|KNOWN_BIT_MASK|NOT_OBJECT_BIT_MASK),
+    TKM_Object = (NOT_RECURSIVE_MASK|KNOWN_BIT_MASK),
+
+    TKM_Scalar = (SCALAR_BIT_MASK|NUMERIC_BIT_MASK|NOT_RECURSIVE_MASK|KNOWN_BIT_MASK|NOT_OBJECT_BIT_MASK),
+    TKM_Matrix = (MATRIX_BIT_MASK|NUMERIC_BIT_MASK|NOT_RECURSIVE_MASK|KNOWN_BIT_MASK|NOT_OBJECT_BIT_MASK),
+    TKM_Numeric = (NUMERIC_BIT_MASK|NOT_RECURSIVE_MASK|KNOWN_BIT_MASK|NOT_OBJECT_BIT_MASK),
+    TKM_Bool = (BOOL_BIT_MASK|NOT_RECURSIVE_MASK|KNOWN_BIT_MASK|NOT_OBJECT_BIT_MASK),
+    TKM_Set = (SET_BIT_MASK|NOT_RECURSIVE_MASK|KNOWN_BIT_MASK|NOT_OBJECT_BIT_MASK),
+    TKM_List = (LIST_BIT_MASK|NOT_RECURSIVE_MASK|KNOWN_BIT_MASK|NOT_OBJECT_BIT_MASK),
+    TKM_String = (STRING_BIT_MASK|NOT_RECURSIVE_MASK|KNOWN_BIT_MASK|NOT_OBJECT_BIT_MASK),
+    TKM_Function = (FUNCTION_BIT_MASK|NOT_RECURSIVE_MASK|KNOWN_BIT_MASK|NOT_OBJECT_BIT_MASK),
+    TKM_Class = (CLASS_BIT_MASK|NOT_RECURSIVE_MASK|KNOWN_BIT_MASK|NOT_OBJECT_BIT_MASK),
+    TKM_Void = (VOID_BIT_MASK|NOT_RECURSIVE_MASK|KNOWN_BIT_MASK|NOT_OBJECT_BIT_MASK),
 };
 
 /// Get type index from type mask
@@ -90,7 +96,7 @@ constexpr TypeKindIndex index(TypeKindMask mask) noexcept {
 
 /// Get mask used for type checking
 constexpr TypeKindMask mask(TypeKindIndex index) noexcept {
-    assert(index <= TKI_Object || index == TKI_Unknown);
+    assert(index <= TKI_Unknown || index == TKI_Recursive);
 
     constexpr std::array<TypeKindMask, 33> masks {
         TKM_Scalar,
@@ -105,6 +111,7 @@ constexpr TypeKindMask mask(TypeKindIndex index) noexcept {
         TKM_Void,
         TKM_TypeError,
         TKM_Object,
+        TKM_Unknown,
 
         // Invalid range
         TKM_TypeError,
@@ -126,10 +133,9 @@ constexpr TypeKindMask mask(TypeKindIndex index) noexcept {
         TKM_TypeError,
         TKM_TypeError,
         TKM_TypeError,
-        TKM_TypeError,
         // End of invalid range
 
-        TKM_Unknown
+        TKM_Recursive
     };
 
     return masks[index];

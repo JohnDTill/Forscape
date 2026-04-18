@@ -23,7 +23,7 @@ public:
     bool supportsAddOperator(TypeIndex type_index) const noexcept;
 
     /// Returns the result type of add, or the lowest possible type if arguments include Unknown type
-    TypeIndex commonParent(TypeIndex a, TypeIndex b) noexcept;
+    TypeIndex commonParent(TypeIndex a, TypeIndex b, bool flush_recursion = false) noexcept;
     static TypeIndex commonParent(ScalarKindCastMask a, ScalarKindCastMask b) noexcept;
     bool isSubtype(TypeIndex sub_candidate, TypeIndex sup_candidate) noexcept;
     bool isEqual(TypeIndex a, TypeIndex b) const noexcept;
@@ -45,6 +45,7 @@ public:
     void setRefCapType(TypeIndex function_index, size_t index, TypeIndex ref_cap_type) noexcept;
     TypeIndex getValCapType(TypeIndex function_index, size_t index) const noexcept;
     void setValCapType(TypeIndex function_index, size_t index, TypeIndex val_cap_type) noexcept;
+    bool isRecursive(TypeIndex a) const noexcept;
     void writeType(TypeIndex type_index, std::string& out) const;
     #ifndef NDEBUG
     std::string toString(TypeIndex type_index) const;
@@ -68,6 +69,8 @@ public:
     static constexpr TypeIndex BOOLEAN = STRING + 1;
     static constexpr TypeIndex UNKNOWN = BOOLEAN + 1;
     static constexpr TypeIndex VOID = UNKNOWN + 1;
+    static constexpr TypeIndex RECURSIVE = VOID + 1;
+    static constexpr TypeIndex ACCESSED_RECURSIVE = RECURSIVE + 1;
 
     static constexpr TypeIndex INVALID = std::numeric_limits<TypeIndex>::max();
 
@@ -88,7 +91,8 @@ private:
         TKM_Bool,
         TKM_Unknown,
         TKM_Void,
-        std::numeric_limits<uint32_t>::max(),
+        TKM_Recursive,
+        TKM_Recursive,
     };
 
     #ifndef NDEBUG
@@ -106,6 +110,8 @@ private:
         BOOLEAN,
         UNKNOWN,
         VOID,
+        RECURSIVE,
+        ACCESSED_RECURSIVE,
     };
 
     bool isValidIndex(TypeIndex type_index) const noexcept {
