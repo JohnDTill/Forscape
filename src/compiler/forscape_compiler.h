@@ -69,6 +69,7 @@ private:
     };
 
     ParseNode invoke(const FuncInvocation& invocation, bool is_declaration);
+    void compileAlgBody(ParseNode fn);
 
     size_t getNumInputTypes(TypeIndex fn) const noexcept;
     bool invocationEquality(const FuncInvocation& a, const FuncInvocation& b) const noexcept;

@@ -689,6 +689,9 @@ ParseNode Compiler::invoke(const FuncInvocation& invocation, bool is_declaration
     const size_t nval = ts.getNumValCap(fn_index);
     const size_t nref = ts.getNumRefCap(fn_index);
 
+    static constexpr ParseNode IS_BEING_INVOKED = std::numeric_limits<ParseNode>::max();
+    static constexpr ParseNode REQUESTED_BEFORE_INVOKED = std::numeric_limits<ParseNode>::max()-1;
+
     static size_t debug_depth = 0;
     { // DEBUG
         for(size_t i = 0; i < debug_depth; i++) std::cout << "    ";
@@ -710,7 +713,9 @@ ParseNode Compiler::invoke(const FuncInvocation& invocation, bool is_declaration
     }
 
     // Instantiate the generic function
-    const auto& [invoke_lookup, was_inserted] = invoked_functions.insert({invocation, NONE});
+    const auto& result = invoked_functions.insert({invocation, IS_BEING_INVOKED});
+    auto it = result.first;
+    const bool was_inserted = result.second;
 
     ParseNode invoked_fn;
     if(was_inserted){
@@ -759,19 +764,26 @@ ParseNode Compiler::invoke(const FuncInvocation& invocation, bool is_declaration
             rsc.symbol_table.symbols[symbol_index].type = param_type;
         }
 
-        // TODO: rules for IDE interaction updates don't apply in generic instantiations
-        //       (object member resolution and keyword resolution)
-        TypeIndex ret_type_backup = ret_type;
-        ret_type = TypeSystem::INVALID;
-        ParseNode body = ast.body(fn);
-        compileStmt(body);
-        if(ret_type == TypeSystem::INVALID) ret_type = TypeSystem::VOID;  // No return => void
-        ts.setReturnType(ast.getInferredType(fn), ret_type);
-        ret_type = ret_type_backup;
+        const size_t old_capacity = invoked_functions.capacity();
+        compileAlgBody(fn);
+
+        // Repeat lookup if iterator invalidated
+        if(invoked_functions.capacity() != old_capacity){
+            it = invoked_functions.find(invocation);
+            assert(it != invoked_functions.cend());
+        }
+
+        const bool didRecursionOccur = (it->second == REQUESTED_BEFORE_INVOKED);
+        it->second = invoked_fn;
+
+        if(didRecursionOccur){
+            for(size_t i = 0; i < debug_depth; i++) std::cout << "    ";
+            std::cout << "Recompiling for recursion" << std::endl;
+
+            compileAlgBody(fn);
+        }
 
         rsc.symbol_table.restoreTypes(DEBUG_ONLY(fn));
-
-        invoke_lookup->second = invoked_fn;
 
         { // DEBUG
             debug_depth--;
@@ -781,7 +793,11 @@ ParseNode Compiler::invoke(const FuncInvocation& invocation, bool is_declaration
         }
     }else{
         fn_invocation_arg_types.resize(invocation.arg_start);
-        invoked_fn = invoke_lookup->second;
+        invoked_fn = it->second;
+
+        if(invoked_fn >= REQUESTED_BEFORE_INVOKED){
+            it->second = REQUESTED_BEFORE_INVOKED;
+        }
 
         { // DEBUG
             debug_depth--;
@@ -798,6 +814,18 @@ ParseNode Compiler::invoke(const FuncInvocation& invocation, bool is_declaration
     }
 
     return invoked_fn;
+}
+
+void Compiler::compileAlgBody(ParseNode fn) {
+    // TODO: rules for IDE interaction updates don't apply in generic instantiations
+    //       (object member resolution and keyword resolution)
+    TypeIndex ret_type_backup = ret_type;
+    ret_type = TypeSystem::INVALID;
+    ParseNode body = ast.body(fn);
+    compileStmt(body);  // Note: this invalidates the iterator!!!
+    if(ret_type == TypeSystem::INVALID) ret_type = TypeSystem::VOID;  // No return => void
+    ts.setReturnType(ast.getInferredType(fn), ret_type);
+    ret_type = ret_type_backup;
 }
 
 size_t Compiler::getNumInputTypes(TypeIndex fn) const noexcept {
