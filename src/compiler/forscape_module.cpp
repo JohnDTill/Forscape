@@ -335,7 +335,7 @@ void Module::resolveTooltipSymbol(QPoint pt, const Symbol* sym, Typeset::Editor*
         }
 
         case TKI_Function: {
-            ParseNodePtr fn = parse_tree.getPtr(ts.getFunctionImpl(sym->type));
+            ParseNodePtr fn = parse_tree.getPtr(ts.getFuncNode(sym->type));
             ParseNodePtr params = Code::ParseTree::arg(fn, 2);
             const size_t nargs = Code::ParseTree::numArgs(params);
             const size_t nval = ts.getNumValCap(sym->type);
@@ -371,7 +371,7 @@ void Module::resolveTooltipSymbol(QPoint pt, const Symbol* sym, Typeset::Editor*
                 ts.writeType(Code::ParseTree::getInferredType(param), type);
             }
             type += ") → ";
-            ts.writeType(ts.getFunctionRetType(sym->type), type);
+            ts.writeType(ts.getReturnType(sym->type), type);
             break;
 
             // TODO: the holes really show here - this isn't recursive for function parameter types

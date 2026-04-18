@@ -92,7 +92,7 @@ void Compiler::compileAlgorithmStmt(ParseNode pn) {
     const size_t ntypes = nrefcap + nvalcap + nparams;  // Total number of types used to invoke the function
     // params, valcap, refcap
 
-    TypeIndex fn_type = ts.createFunction(pn, pn, nvalcap, nrefcap);
+    TypeIndex fn_type = ts.createFunction(pn, nvalcap, nrefcap);
 
     ParseNode id = ast.algName(pn);
     if(ast.getOp(id) == Code::OP_IDENTIFIER){
@@ -439,7 +439,7 @@ void Compiler::compileFunctionCall(ParseNode pn, TypeIndex fn_index) {
 
     bool had_error = false;
 
-    ParseNode fn = ts.getOriginalFunction(fn_index);
+    ParseNode fn = ts.getFuncNode(fn_index);
     ParseNode fn_id = ast.algName(fn);
     ParseNode params = ast.paramList(fn);
 
@@ -615,7 +615,7 @@ void Compiler::compileFunctionCall(ParseNode pn, TypeIndex fn_index) {
     if(invoked_fn == NONE) return;
 
     const TypeIndex invoked_fn_type = ast.getInferredType(invoked_fn);
-    ast.setInferredType(pn, ts.getFunctionRetType(invoked_fn_type));
+    ast.setInferredType(pn, ts.getReturnType(invoked_fn_type));
 }
 
 void Compiler::compileAccess(ParseNode pn) {
@@ -682,7 +682,7 @@ void Compiler::compileObjectAccess(ParseNode pn, ParseNode field, TypeIndex obj_
 
 ParseNode Compiler::invoke(const FuncInvocation& invocation, bool is_declaration) {
     TypeIndex fn_index = invocation.fn;
-    ParseNode fn = ts.getFunctionImpl(fn_index);
+    ParseNode fn = ts.getFuncNode(fn_index);
     ParseNode val_caps = ast.valCapList(fn);
     ParseNode ref_caps = ast.refCapList(fn);
     const size_t nparams = ast.getNumArgs(ast.paramList(fn));
@@ -723,7 +723,7 @@ ParseNode Compiler::invoke(const FuncInvocation& invocation, bool is_declaration
             invoked_fn = fn;
         }else{
             invoked_fn = ast.cloneSubtree(fn);
-            TypeIndex invoked_fn_type = ts.createFunction(fn, invoked_fn, nval, nref);
+            TypeIndex invoked_fn_type = ts.createFunction(invoked_fn, nval, nref);
             // TODO: I'm not sure there's a point in including the invoked_fn in the type?
             ast.setInferredType(invoked_fn, invoked_fn_type);
         }
@@ -829,7 +829,7 @@ void Compiler::compileAlgBody(ParseNode fn) {
 }
 
 size_t Compiler::getNumInputTypes(TypeIndex fn) const noexcept {
-    ParseNode pn = ts.getOriginalFunction(fn);
+    ParseNode pn = ts.getFuncNode(fn);
     return ast.getNumArgs(ast.paramList(pn)) + ast.getNumArgs(ast.refCapList(pn)) + ast.valListSize(ast.valCapList(pn));
 }
 
@@ -839,7 +839,7 @@ bool Compiler::invocationEquality(const FuncInvocation& a, const FuncInvocation&
     // EVENTUALLY: would you be better off memoising types to directly compare indices here,
     //             e.g. like KiCAS?
 
-    if(ast.getFlag(ts.getOriginalFunction(a.fn)) != ast.getFlag(ts.getOriginalFunction(b.fn))) return false;
+    if(ast.getFlag(ts.getFuncNode(a.fn)) != ast.getFlag(ts.getFuncNode(b.fn))) return false;
     const size_t num_input_types = getNumInputTypes(a.fn);
     for(size_t i = 0; i < num_input_types; i++)
         if(!ts.isEqual(fn_invocation_arg_types[a.arg_start + i], fn_invocation_arg_types[b.arg_start + i]))
@@ -851,7 +851,7 @@ bool Compiler::invocationEquality(const FuncInvocation& a, const FuncInvocation&
 size_t Compiler::invocationHash(const FuncInvocation& invocation) const noexcept {
     assert(invocation.compiler != nullptr && invocation.compiler == this);
     TypeIndex fn = invocation.fn;
-    ParseNode fn_pn = ts.getOriginalFunction(fn);
+    ParseNode fn_pn = ts.getFuncNode(fn);
     const size_t sze = getNumInputTypes(fn);
 
     // {  // DEBUG

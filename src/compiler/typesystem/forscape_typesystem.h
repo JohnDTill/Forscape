@@ -35,9 +35,8 @@ public:
     TypeIndex createObject(TypeIndex class_index);
     TypeIndex getObjectClass(TypeIndex obj_index) const noexcept;
     TypeIndex getObjectClassPtr(TypeIndex obj_index) const noexcept;
-    TypeIndex createFunction(size_t fn_ptr, size_t impl_ptr, size_t num_val_cap, size_t num_ref_cap);
-    size_t getOriginalFunction(TypeIndex function_index) const noexcept;
-    size_t getFunctionImpl(TypeIndex function_index) const noexcept;
+    TypeIndex createFunction(size_t fn_ptr, size_t num_val_cap, size_t num_ref_cap);
+    size_t getFuncNode(TypeIndex function_index) const noexcept;
     void setReturnType(TypeIndex function_index, TypeIndex ret_type) noexcept;
     TypeIndex getReturnType(TypeIndex function_index) const noexcept;
     TypeIndex getNumValCap(TypeIndex function_index) const noexcept;
@@ -53,10 +52,6 @@ public:
     bool noError() const noexcept;
     const std::string& errorMessage() const noexcept;
     void resetError() noexcept;
-
-    TypeIndex function(TypeIndex return_type, size_t nparams);
-    void setFunctionRetType(TypeIndex fn_index, TypeIndex ret_type) noexcept;
-    TypeIndex getFunctionRetType(TypeIndex fn_index) const noexcept;
 
     static constexpr TypeIndex ERROR = 0;
     static constexpr TypeIndex SCALARS_START = 1;
