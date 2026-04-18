@@ -335,7 +335,7 @@ void Module::resolveTooltipSymbol(QPoint pt, const Symbol* sym, Typeset::Editor*
         }
 
         case TKI_Function: {
-            ParseNodePtr fn = parse_tree.getPtr(ts.getFunctionPtr(sym->type));
+            ParseNodePtr fn = parse_tree.getPtr(ts.getFunctionImpl(sym->type));
             ParseNodePtr params = Code::ParseTree::arg(fn, 2);
             const size_t nargs = Code::ParseTree::numArgs(params);
             const size_t nval = ts.getNumValCap(sym->type);

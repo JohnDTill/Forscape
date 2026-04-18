@@ -28,7 +28,6 @@ private:
 
     void compileStmt(ParseNode pn);
     void compileAlgorithmStmt(ParseNode pn);
-    void compileAlgorithmStmtBody(ParseNode pn);
     void compileBlockStmt(ParseNode pn);
     void compileClassDeclaration(ParseNode pn);
     void compileConstDeclaration(ParseNode pn);
@@ -61,13 +60,15 @@ private:
 
     TypeIndex ret_type;
 
-    std::vector<TypeIndex> function_invocation_arg_types;
+    std::vector<TypeIndex> fn_invocation_arg_types;
 
     struct FuncInvocation {
-        TypeIndex fn;  // The original generic function being invoked
+        TypeIndex fn;  // The function being invoked
         size_t arg_start;  // The index in `function_invocation_arg_types` where positional arguments start
         const Compiler* compiler  DEBUG_INIT_NULLPTR;  // Reference allowing map operations to read object
     };
+
+    ParseNode invoke(const FuncInvocation& invocation, bool is_declaration);
 
     size_t getNumInputTypes(TypeIndex fn) const noexcept;
     bool invocationEquality(const FuncInvocation& a, const FuncInvocation& b) const noexcept;

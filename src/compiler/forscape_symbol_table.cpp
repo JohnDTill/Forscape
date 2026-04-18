@@ -55,9 +55,6 @@ void SymbolTable::backupTypes(ParseNode pn) {
         : symbols.cbegin() + scope_segments[last_scope_index+1].first_sym_index;
 
     const size_t first_scope_index = lexicalScopeHeadIndexNonglobal(last_scope_index);
-    std::cout << "The first scope index is " << first_scope_index << ", but the id index of " <<
-        parse_tree.getSelection(parse_tree.algName(pn)).str() << " is " <<
-        parse_tree.getFlag(parse_tree.algName(pn)) << std::endl;
     const auto begin = symbols.cbegin() + scope_segments[first_scope_index].first_sym_index;
 
     backup_frames.push_back(pn);

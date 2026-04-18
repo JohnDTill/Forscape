@@ -26,6 +26,8 @@ public:
     TypeIndex commonParent(TypeIndex a, TypeIndex b) noexcept;
     static TypeIndex commonParent(ScalarKindCastMask a, ScalarKindCastMask b) noexcept;
     bool isSubtype(TypeIndex sub_candidate, TypeIndex sup_candidate) noexcept;
+    bool isEqual(TypeIndex a, TypeIndex b) const noexcept;
+    size_t hash(TypeIndex a) const noexcept;
     TypeIndex list(TypeIndex child_index);
     TypeIndex listElementType(TypeIndex list_index) const noexcept;
     TypeIndex createClass(size_t class_ptr);
@@ -33,8 +35,9 @@ public:
     TypeIndex createObject(TypeIndex class_index);
     TypeIndex getObjectClass(TypeIndex obj_index) const noexcept;
     TypeIndex getObjectClassPtr(TypeIndex obj_index) const noexcept;
-    TypeIndex createFunction(size_t fn_ptr, size_t num_val_cap, size_t num_ref_cap);
-    size_t getFunctionPtr(TypeIndex function_index) const noexcept;
+    TypeIndex createFunction(size_t fn_ptr, size_t impl_ptr, size_t num_val_cap, size_t num_ref_cap);
+    size_t getOriginalFunction(TypeIndex function_index) const noexcept;
+    size_t getFunctionImpl(TypeIndex function_index) const noexcept;
     void setReturnType(TypeIndex function_index, TypeIndex ret_type) noexcept;
     TypeIndex getReturnType(TypeIndex function_index) const noexcept;
     TypeIndex getNumValCap(TypeIndex function_index) const noexcept;
@@ -54,9 +57,6 @@ public:
     TypeIndex function(TypeIndex return_type, size_t nparams);
     void setFunctionRetType(TypeIndex fn_index, TypeIndex ret_type) noexcept;
     TypeIndex getFunctionRetType(TypeIndex fn_index) const noexcept;
-    size_t functionNumParams(TypeIndex fn_index) const noexcept;
-    void setFunctionParam(TypeIndex fn_index, size_t param_index, TypeIndex param_type) noexcept;
-    TypeIndex getFunctionParam(TypeIndex fn_index, size_t param_index) const noexcept;
 
     static constexpr TypeIndex ERROR = 0;
     static constexpr TypeIndex SCALARS_START = 1;

@@ -86,7 +86,13 @@ void Compiler::compileAlgorithmStmt(ParseNode pn) {
     const size_t ref_cap_frame = ast.getFlag(ref_cap);
     const size_t nrefcap = rsc.symbol_table.numRefCap(ref_cap_frame);
 
-    TypeIndex fn_type = ts.createFunction(pn, nvalcap, nrefcap);
+    ParseNode params = ast.paramList(pn);
+    const size_t nparams = ast.getNumArgs(params);
+
+    const size_t ntypes = nrefcap + nvalcap + nparams;  // Total number of types used to invoke the function
+    // params, valcap, refcap
+
+    TypeIndex fn_type = ts.createFunction(pn, pn, nvalcap, nrefcap);
 
     ParseNode id = ast.algName(pn);
     if(ast.getOp(id) == Code::OP_IDENTIFIER){
@@ -94,6 +100,12 @@ void Compiler::compileAlgorithmStmt(ParseNode pn) {
         if(symbol_index != NONE) rsc.symbol_table.symbols[symbol_index].type = fn_type;
     }
     ast.setInferredType(pn, fn_type);
+
+    FuncInvocation invocation;
+    invocation.compiler = this;
+    invocation.fn = fn_type;
+    invocation.arg_start = fn_invocation_arg_types.size();
+    fn_invocation_arg_types.insert(fn_invocation_arg_types.end(), ntypes, TypeSystem::UNKNOWN);
 
     if(val_cap != NONE){
         for(size_t i = 0; i < nvalcap; i++){
@@ -105,9 +117,11 @@ void Compiler::compileAlgorithmStmt(ParseNode pn) {
             const size_t shadowed_var_index = captured_symbol.shadowedVarIndex();
             if(shadowed_var_index == NONE) continue;
             const auto& shadowed_symbol = rsc.symbols()[shadowed_var_index];
-            captured_symbol.type = shadowed_symbol.type;
-            ast.setInferredType(arg, shadowed_symbol.type);
-            ts.setValCapType(fn_type, i, shadowed_symbol.type);
+            TypeIndex type = shadowed_symbol.type;
+            captured_symbol.type = type;
+            ast.setInferredType(arg, type);
+            ts.setValCapType(fn_type, i, type);
+            fn_invocation_arg_types[invocation.arg_start + nparams + i] = type;
 
             std::cout << "Set value capture of " << rsc.symbol_table.getSel(symbol_index).str() <<
                 " to type " << ts.toString(captured_symbol.type) << " in alg declaration of " <<
@@ -117,15 +131,15 @@ void Compiler::compileAlgorithmStmt(ParseNode pn) {
 
     for(size_t i = 0; i < nrefcap; i++){
         const size_t symbol_index = rsc.symbol_table.refCapSymIndex(ref_cap_frame, i);
-        ts.setRefCapType(fn_type, i, rsc.symbols()[symbol_index].type);
+        TypeIndex type = rsc.symbols()[symbol_index].type;
+        ts.setRefCapType(fn_type, i, type);
+        fn_invocation_arg_types[invocation.arg_start + nparams + nvalcap + i] = type;
 
         std::cout << "Set reference capture of " << rsc.symbol_table.getSel(symbol_index).str() <<
             " to type " << ts.toString(rsc.symbols()[symbol_index].type) << " in alg declaration of " <<
             rsc.symbol_table.getSel(ast.getFlag(id)).str() << std::endl;
     }
 
-    ParseNode params = ast.paramList(pn);
-    const size_t nparams = ast.getNumArgs(params);
     for(size_t i = 0; i < nparams; i++){
         ParseNode param = ast.arg(params, i);
         const Code::Op op = ast.getOp(param);
@@ -138,24 +152,16 @@ void Compiler::compileAlgorithmStmt(ParseNode pn) {
                 // The default arg is not used for typing, it is only type checked,
                 // because we do not know that the default arg will be used.
                 TypeIndex annotated_type = compileTypeSpecifier(lhs);
+                fn_invocation_arg_types[invocation.arg_start + nparams + nvalcap + i] = annotated_type;
                 typeCheck(default_arg, annotated_type);
             }
         }else if(op == Code::OP_IN){
-            compileTypeSpecifier(param);
+            TypeIndex annotated_type = compileTypeSpecifier(param);
+            fn_invocation_arg_types[invocation.arg_start + nparams + nvalcap + i] = annotated_type;
         }
     }
 
-    compileAlgorithmStmtBody(pn);
-}
-
-void Compiler::compileAlgorithmStmtBody(ParseNode pn) {
-    TypeIndex ret_type_backup = ret_type;
-    ret_type = TypeSystem::INVALID;
-    ParseNode body = ast.body(pn);
-    compileStmt(body);
-    if(ret_type == TypeSystem::INVALID) ret_type = TypeSystem::VOID;  // No return => void
-    ts.setReturnType(ast.getInferredType(pn), ret_type);
-    ret_type = ret_type_backup;
+    invoke(invocation, true);
 }
 
 void Compiler::compileBlockStmt(ParseNode pn) {
@@ -433,10 +439,8 @@ void Compiler::compileFunctionCall(ParseNode pn, TypeIndex fn_index) {
 
     bool had_error = false;
 
-    ParseNode fn = ts.getFunctionPtr(fn_index);
+    ParseNode fn = ts.getOriginalFunction(fn_index);
     ParseNode fn_id = ast.algName(fn);
-    ParseNode ref_caps = ast.refCapList(fn);
-    ParseNode val_caps = ast.valCapList(fn);
     ParseNode params = ast.paramList(fn);
 
     const size_t nref = ts.getNumRefCap(fn_index);
@@ -468,31 +472,31 @@ void Compiler::compileFunctionCall(ParseNode pn, TypeIndex fn_index) {
     FuncInvocation invocation;
     invocation.compiler = this;
     invocation.fn = fn_index;
-    invocation.arg_start = function_invocation_arg_types.size();
+    invocation.arg_start = fn_invocation_arg_types.size();
 
-    function_invocation_arg_types.insert(function_invocation_arg_types.end(), ntypes, TypeSystem::INVALID);
+    fn_invocation_arg_types.insert(fn_invocation_arg_types.end(), ntypes, TypeSystem::INVALID);
 
     // Set default arguments
     for(size_t i = 0; i < nparams; i++){
         ParseNode param = ast.arg(params, i);
         if(ast.getOp(param) != Code::OP_EQUAL) continue;
-        function_invocation_arg_types[invocation.arg_start + i] = ast.getInferredType(ast.arg<1>(param));
+        fn_invocation_arg_types[invocation.arg_start + i] = ast.getInferredType(ast.arg<1>(param));
     }
 
     // Set value captures
     for(size_t i = 0; i < nval; i++)
-        function_invocation_arg_types[invocation.arg_start+nparams+i] = ts.getValCapType(fn_index, i);
+        fn_invocation_arg_types[invocation.arg_start+nparams+i] = ts.getValCapType(fn_index, i);
 
     // Set reference captures
     for(size_t i = 0; i < nref; i++)
-        function_invocation_arg_types[invocation.arg_start+nparams+nval+i] = ts.getRefCapType(fn_index, i);
+        fn_invocation_arg_types[invocation.arg_start+nparams+nval+i] = ts.getRefCapType(fn_index, i);
 
     // Overwrite supplied positional args
     for(size_t i = 0; i < nposargs; i++){
         ParseNode arg = ast.arg(pn, i+1);
         compileExpr(arg);
         const TypeIndex arg_type = ast.getInferredType(arg);
-        function_invocation_arg_types[invocation.arg_start+i] = arg_type;
+        fn_invocation_arg_types[invocation.arg_start+i] = arg_type;
 
         // Type check argument against type specifier
         ParseNode param = ast.arg(params, i);
@@ -563,7 +567,7 @@ void Compiler::compileFunctionCall(ParseNode pn, TypeIndex fn_index) {
             const size_t sym_id = ast.getFlag(id);
             if(sym_id != NONE) rsc.symbol_table.resolveKeywordReference(name, sym_id);
 
-            function_invocation_arg_types[invocation.arg_start + j] = arg_type;
+            fn_invocation_arg_types[invocation.arg_start + j] = arg_type;
 
             if(type_specifier == NONE) continue;
             const TypeIndex specified_type = ast.getInferredType(type_specifier);
@@ -590,12 +594,12 @@ void Compiler::compileFunctionCall(ParseNode pn, TypeIndex fn_index) {
     }
 
     if(had_error){
-        function_invocation_arg_types.resize(invocation.arg_start);
+        fn_invocation_arg_types.resize(invocation.arg_start);
         return;
     }
 
     for(size_t i = 0; i < nparams; i++){
-        if(function_invocation_arg_types[invocation.arg_start + i] != TypeSystem::INVALID) continue;
+        if(fn_invocation_arg_types[invocation.arg_start + i] != TypeSystem::INVALID) continue;
         ParseNode param = ast.arg(params, i);
         const std::string param_name = ast.getSelection(param).str();
         const std::string fn_name = ast.getSelection(fn_id).str();
@@ -603,81 +607,12 @@ void Compiler::compileFunctionCall(ParseNode pn, TypeIndex fn_index) {
         error(
             ast.getSelection(pn),
             "Parameter \"" + param_name + "\" of function \"" + fn_name + "\" is not set by call");
-        function_invocation_arg_types.resize(invocation.arg_start);
+        fn_invocation_arg_types.resize(invocation.arg_start);
         return;
     }
 
-    // Instantiate the generic function
-    const auto& [invoke_lookup, was_inserted] = invoked_functions.insert({invocation, NONE});
-
-    ParseNode invoked_fn;
-    if(was_inserted){
-        invoked_fn = ast.cloneSubtree(fn);
-        TypeIndex invoked_fn_type = ts.createFunction(invoked_fn, nval, nref);
-        ast.setInferredType(invoked_fn, invoked_fn_type);
-
-        rsc.symbol_table.backupTypes(fn);
-
-        // Set value captures
-        for(size_t i = 0; i < nval; i++){
-            TypeIndex valtype = function_invocation_arg_types[invocation.arg_start + nparams + i];
-            ts.setValCapType(fn_index, i, valtype);
-
-            ParseNode valcap = ast.arg(val_caps, i);
-            size_t symbol_index = ast.getFlag(valcap);
-            if(symbol_index == NONE || ast.getOp(valcap) != Code::OP_IDENTIFIER) continue;
-            rsc.symbol_table.symbols[symbol_index].type = valtype;
-
-            std::cout << "Invoking " << ast.getSelection(fn_id).str() << " with val cap " <<
-                ast.getSelection(valcap).str() << " of type " << ts.toString(valtype) << std::endl;
-        }
-
-        // Set reference captures
-        const size_t ref_cap_frame = ast.getFlag(ref_caps);
-        for(size_t i = 0; i < nref; i++){
-            TypeIndex reftype = function_invocation_arg_types[invocation.arg_start+nparams+nval+i];
-            ts.setRefCapType(fn_index, i, reftype);
-            rsc.symbol_table.symbols[rsc.symbol_table.refCapSymIndex(ref_cap_frame, i)].type = reftype;
-        }
-
-        invoke_lookup->second = invoked_fn;
-        ParseNode invoked_params = ast.paramList(invoked_fn);
-        size_t final_scope_segment_index = ast.getFlag(invoked_params);
-
-        for(size_t i = 0; i < nparams; i++){
-            ParseNode param = ast.arg(invoked_params, i);
-            if(ast.getOp(param) == Code::OP_EQUAL) param = ast.lhs(param);
-            if(ast.getOp(param) == Code::OP_IN) param = ast.lhs(param);
-            const TypeIndex param_type = function_invocation_arg_types[invocation.arg_start + i];
-            ast.setInferredType(param, param_type);
-
-            size_t symbol_index = ast.getFlag(param);
-            if(symbol_index == NONE || ast.getOp(param) != Code::OP_IDENTIFIER) continue;
-            rsc.symbol_table.symbols[symbol_index].type = param_type;
-        }
-
-        // TODO: rules for IDE interaction updates don't apply in generic instantiations
-        //       (object member resolution and keyword resolution)
-        compileAlgorithmStmtBody(invoked_fn);
-
-        rsc.symbol_table.restoreTypes(DEBUG_ONLY(fn));
-
-        std::cout << "Inferred " << ast.getSelection(fn_id).str() << ": ";
-        if(ntypes){
-        std::cout << ts.toString(function_invocation_arg_types[invocation.arg_start]);
-        for(size_t i = 1; i < ntypes; i++){
-            std::cout << " × ";
-            std::cout << ts.toString(function_invocation_arg_types[invocation.arg_start + i]);
-        }
-        }else{
-            std::cout << "Void";
-        }
-        std::cout << " → " << ts.toString(ts.getFunctionRetType(ast.getInferredType(invoked_fn))) <<
-            " for parse node " << fn << " cloned to " << invoked_fn << std::endl;
-    }else{
-        function_invocation_arg_types.resize(invocation.arg_start);
-        invoked_fn = invoke_lookup->second;
-    }
+    ParseNode invoked_fn = invoke(invocation, false);
+    if(invoked_fn == NONE) return;
 
     const TypeIndex invoked_fn_type = ast.getInferredType(invoked_fn);
     ast.setInferredType(pn, ts.getFunctionRetType(invoked_fn_type));
@@ -745,27 +680,164 @@ void Compiler::compileObjectAccess(ParseNode pn, ParseNode field, TypeIndex obj_
     ast.setInferredType(pn, tbl.symbols[member_info.sym_index].type);
 }
 
+ParseNode Compiler::invoke(const FuncInvocation& invocation, bool is_declaration) {
+    TypeIndex fn_index = invocation.fn;
+    ParseNode fn = ts.getFunctionImpl(fn_index);
+    ParseNode val_caps = ast.valCapList(fn);
+    ParseNode ref_caps = ast.refCapList(fn);
+    const size_t nparams = ast.getNumArgs(ast.paramList(fn));
+    const size_t nval = ts.getNumValCap(fn_index);
+    const size_t nref = ts.getNumRefCap(fn_index);
+
+    static size_t debug_depth = 0;
+    { // DEBUG
+        for(size_t i = 0; i < debug_depth; i++) std::cout << "    ";
+
+        std::cout << "Invoking " << ast.getSelection(ast.algName(fn)).str() << '(';
+        const size_t ntypes = nparams + nval + nref;
+        if(ntypes){
+            std::cout << ts.toString(fn_invocation_arg_types[invocation.arg_start]);
+            for(size_t i = 1; i < ntypes; i++){
+                std::cout << " × ";
+                std::cout << ts.toString(fn_invocation_arg_types[invocation.arg_start + i]);
+            }
+        }else{
+            std::cout << "Void";
+        }
+        std::cout << ") for parse node " << fn << std::endl;
+
+        debug_depth++;
+    }
+
+    // Instantiate the generic function
+    const auto& [invoke_lookup, was_inserted] = invoked_functions.insert({invocation, NONE});
+
+    ParseNode invoked_fn;
+    if(was_inserted){
+        if(is_declaration){
+            invoked_fn = fn;
+        }else{
+            invoked_fn = ast.cloneSubtree(fn);
+            TypeIndex invoked_fn_type = ts.createFunction(fn, invoked_fn, nval, nref);
+            // TODO: I'm not sure there's a point in including the invoked_fn in the type?
+            ast.setInferredType(invoked_fn, invoked_fn_type);
+        }
+
+        rsc.symbol_table.backupTypes(fn);
+
+        // Set value captures
+        for(size_t i = 0; i < nval; i++){
+            TypeIndex valtype = fn_invocation_arg_types[invocation.arg_start + nparams + i];
+            ts.setValCapType(fn_index, i, valtype);
+
+            ParseNode valcap = ast.arg(val_caps, i);
+            size_t symbol_index = ast.getFlag(valcap);
+            if(symbol_index == NONE || ast.getOp(valcap) != Code::OP_IDENTIFIER) continue;
+            rsc.symbol_table.symbols[symbol_index].type = valtype;
+        }
+
+        // Set reference captures
+        const size_t ref_cap_frame = ast.getFlag(ref_caps);
+        for(size_t i = 0; i < nref; i++){
+            TypeIndex reftype = fn_invocation_arg_types[invocation.arg_start+nparams+nval+i];
+            ts.setRefCapType(fn_index, i, reftype);
+            rsc.symbol_table.symbols[rsc.symbol_table.refCapSymIndex(ref_cap_frame, i)].type = reftype;
+        }
+
+        ParseNode invoked_params = ast.paramList(invoked_fn);
+        size_t final_scope_segment_index = ast.getFlag(invoked_params);
+
+        for(size_t i = 0; i < nparams; i++){
+            ParseNode param = ast.arg(invoked_params, i);
+            if(ast.getOp(param) == Code::OP_EQUAL) param = ast.lhs(param);
+            if(ast.getOp(param) == Code::OP_IN) param = ast.lhs(param);
+            const TypeIndex param_type = fn_invocation_arg_types[invocation.arg_start + i];
+            ast.setInferredType(param, param_type);
+
+            size_t symbol_index = ast.getFlag(param);
+            if(symbol_index == NONE || ast.getOp(param) != Code::OP_IDENTIFIER) continue;
+            rsc.symbol_table.symbols[symbol_index].type = param_type;
+        }
+
+        // TODO: rules for IDE interaction updates don't apply in generic instantiations
+        //       (object member resolution and keyword resolution)
+        TypeIndex ret_type_backup = ret_type;
+        ret_type = TypeSystem::INVALID;
+        ParseNode body = ast.body(fn);
+        compileStmt(body);
+        if(ret_type == TypeSystem::INVALID) ret_type = TypeSystem::VOID;  // No return => void
+        ts.setReturnType(ast.getInferredType(fn), ret_type);
+        ret_type = ret_type_backup;
+
+        rsc.symbol_table.restoreTypes(DEBUG_ONLY(fn));
+
+        invoke_lookup->second = invoked_fn;
+
+        { // DEBUG
+            debug_depth--;
+            for(size_t i = 0; i < debug_depth; i++) std::cout << "    ";
+
+            std::cout << "Created with result type " << ts.toString(ret_type) << std::endl;
+        }
+    }else{
+        fn_invocation_arg_types.resize(invocation.arg_start);
+        invoked_fn = invoke_lookup->second;
+
+        { // DEBUG
+            debug_depth--;
+            for(size_t i = 0; i < debug_depth; i++) std::cout << "    ";
+
+            if(invoked_fn == NONE){
+                // Recursive lookup
+                std::cout << "Found but not defined" << std::endl;
+            }else{
+                std::cout << "Found with result type " <<
+                    ts.toString(ts.getReturnType(ast.getInferredType(invoked_fn))) << std::endl;
+            }
+        }
+    }
+
+    return invoked_fn;
+}
+
 size_t Compiler::getNumInputTypes(TypeIndex fn) const noexcept {
-    ParseNode pn = ts.getFunctionPtr(fn);
-    return ast.getNumArgs(ast.paramList(pn)) + ast.getNumArgs(ast.refCapList(pn)) + ast.valListSize(pn);
+    ParseNode pn = ts.getOriginalFunction(fn);
+    return ast.getNumArgs(ast.paramList(pn)) + ast.getNumArgs(ast.refCapList(pn)) + ast.valListSize(ast.valCapList(pn));
 }
 
 bool Compiler::invocationEquality(const FuncInvocation& a, const FuncInvocation& b) const noexcept {
     assert(a.compiler != nullptr && a.compiler == this && b.compiler != nullptr && b.compiler == this);
-    return a.fn == b.fn && std::equal(
-        function_invocation_arg_types.data() + a.arg_start,
-        function_invocation_arg_types.data() + a.arg_start + getNumInputTypes(a.fn),
-        function_invocation_arg_types.data() + b.arg_start);
+
+    // EVENTUALLY: would you be better off memoising types to directly compare indices here,
+    //             e.g. like KiCAS?
+
+    if(ast.getFlag(ts.getOriginalFunction(a.fn)) != ast.getFlag(ts.getOriginalFunction(b.fn))) return false;
+    const size_t num_input_types = getNumInputTypes(a.fn);
+    for(size_t i = 0; i < num_input_types; i++)
+        if(!ts.isEqual(fn_invocation_arg_types[a.arg_start + i], fn_invocation_arg_types[b.arg_start + i]))
+            return false;
+
+    return true;
 }
 
 size_t Compiler::invocationHash(const FuncInvocation& invocation) const noexcept {
     assert(invocation.compiler != nullptr && invocation.compiler == this);
-    const auto* arg_start = function_invocation_arg_types.data() + invocation.arg_start;
-    const char* hash_start = reinterpret_cast<const char*>(arg_start);
-    const size_t hash_sze = getNumInputTypes(invocation.fn) * (sizeof(TypeIndex) / sizeof(char));
+    TypeIndex fn = invocation.fn;
+    ParseNode fn_pn = ts.getOriginalFunction(fn);
+    const size_t sze = getNumInputTypes(fn);
 
-    return std::hash<size_t>{}(invocation.fn) ^
-           std::hash<std::string_view>{}(std::string_view(hash_start, hash_sze));
+    // {  // DEBUG
+    //     const size_t nparams = ast.getNumArgs(ast.paramList(fn_pn));
+    //     const size_t nref = ast.getNumArgs(ast.refCapList(fn_pn));
+    //     const size_t nval = ast.valListSize(ast.valCapList(fn_pn));
+    //     std::cout << ast.getSelection(ast.algName(fn_pn)).str() << ", " << nparams << ", " << nref << ", " << nval << std::endl;
+    // }
+
+    size_t hash = std::hash<size_t>{}(ast.getFlag(fn_pn));
+    for(size_t i = 0; i < sze; i++)
+        hash ^= (hash << 5) ^ (hash >> 2) ^ ts.hash(fn_invocation_arg_types[invocation.arg_start + i]);
+
+    return hash;
 }
 
 bool Compiler::InvocationEquality::operator()(const FuncInvocation& a, const FuncInvocation& b) const noexcept {
