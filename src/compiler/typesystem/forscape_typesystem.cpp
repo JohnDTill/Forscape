@@ -15,9 +15,6 @@ TypeIndex TypeSystem::commonParent(TypeIndex a, TypeIndex b, bool flush_recursio
 
     switch(index(result_kind)){
         case TKI_Object: return ERROR;  // TODO: handle operator overloading here, or polymorphism
-        case TKI_Recursive:
-            if(flush_recursion) return (a == RECURSIVE) ? b : a;
-            else return RECURSIVE;
         case TKI_String: return STRING;
         case TKI_Scalar: return commonParent(getScalarKindMask(a), getScalarKindMask(b));
         case TKI_Unknown: return UNKNOWN;
@@ -150,7 +147,7 @@ TypeIndex TypeSystem::createFunction(size_t fn_ptr, size_t num_val_cap, size_t n
     data.insert(data.end(), num_val_cap, UNKNOWN);
     data.push_back(num_val_cap);
     TypeIndex index = unary(TKM_Function, fn_ptr);
-    data.push_back(RECURSIVE);  // return type
+    data.push_back(UNINITIALISED);  // return type
     data.push_back(num_ref_cap);
     data.insert(data.end(), num_ref_cap, UNKNOWN);
     return index;
@@ -202,10 +199,6 @@ void TypeSystem::setValCapType(TypeIndex function_index, size_t index, TypeIndex
     data[function_index-2-index] = val_cap_type;
 }
 
-bool TypeSystem::isRecursive(TypeIndex a) const noexcept {
-    return a == RECURSIVE || a == ACCESSED_RECURSIVE;
-}
-
 void TypeSystem::writeType(TypeIndex type_index, std::string& out) const {
     switch(getTypeKindIndex(type_index)){
         case TKI_Bool: out += "Boolean"; break;
@@ -219,9 +212,6 @@ void TypeSystem::writeType(TypeIndex type_index, std::string& out) const {
         case TKI_Unknown: out += "Unknown"; break;
         case TKI_Function: writeFunction(type_index, out); break;
         case TKI_Void: out += "void"; break;
-
-        case TKI_Recursive: out += "Unknown"; break;
-        // case TKI_Recursive: assert(false);
 
         default: assert(false);
     }

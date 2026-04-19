@@ -507,7 +507,7 @@ ParseNode ParseTree::cloneSubtreeHelper(ParseNode pn) {
     const Op op = getOp(pn);
     switch (op) {
         case OP_ALGORITHM:{
-            ParseNode clone = addNode<5>(
+            ParseNode clone = addNode<6>(
                 OP_ALGORITHM,
                 Typeset::Selection(getSelection(pn)),
                 {
@@ -515,6 +515,7 @@ ParseNode ParseTree::cloneSubtreeHelper(ParseNode pn) {
                     cloneSubtreeHelper(refCapList(pn)),
                     cloneSubtreeHelper(paramList(pn)),
                     cloneSubtreeHelper(body(pn)),
+                    cloneSubtreeHelper(algRetType(pn)),
                     cloneSubtreeHelper(algName(pn))
                 }
             );
@@ -530,6 +531,7 @@ ParseNode ParseTree::cloneSubtreeHelper(ParseNode pn) {
                 addNaryChild(cloneSubtreeHelper(arg(pn, i)));
             ParseNode clone = finishNary(op, Typeset::Selection(getSelection(pn)));
             setFlag(clone, getFlag(pn));
+            setInferredType(clone, getInferredType(pn));
 
             return clone;
     }

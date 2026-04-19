@@ -720,7 +720,10 @@ ParseNode Compiler::invoke(const FuncInvocation& invocation, bool is_declaration
         }else{
             std::cout << "Void";
         }
-        std::cout << ") for parse node " << fn << std::endl;
+        std::cout << ") ";
+        if(ast.algRetType(fn) != NONE) std::cout << "-> " << ts.toString(ast.getInferredType(ast.algRetType(fn)));
+        else std::cout << "-> Inferred";
+        std::cout << " for parse node " << fn << std::endl;
 
         debug_depth++;
     }
@@ -733,14 +736,14 @@ ParseNode Compiler::invoke(const FuncInvocation& invocation, bool is_declaration
     ParseNode invoked_fn;
     if(was_inserted){
         ParseNode ret_node = ast.algRetType(fn);
-        const TypeIndex return_constraint = (ret_node == NONE) ? TypeSystem::UNKNOWN : ast.getInferredType(ret_node);
+        const TypeIndex return_constraint = (ret_node == NONE) ? TypeSystem::UNINITIALISED : ast.getInferredType(ret_node);
 
         if(is_declaration){
             invoked_fn = fn;
         }else{
             invoked_fn = ast.cloneSubtree(fn);
             TypeIndex invoked_fn_type = ts.createFunction(invoked_fn, nval, nref);
-            // TODO: I'm not sure there's a point in including the invoked_fn in the type?
+            ts.setReturnType(invoked_fn_type, return_constraint);
             ast.setInferredType(invoked_fn, invoked_fn_type);
         }
         it->second = invoked_fn;
@@ -782,13 +785,8 @@ ParseNode Compiler::invoke(const FuncInvocation& invocation, bool is_declaration
         }
 
         TypeIndex inferred_type = compileAlgBody(fn, return_constraint);
-        const bool was_accessed_recursively = (ts.getReturnType(fn_index) == TypeSystem::ACCESSED_RECURSIVE);
-        if(return_constraint == TypeSystem::UNKNOWN){
+        if(return_constraint == TypeSystem::UNINITIALISED){
             ts.setReturnType(fn_index, inferred_type);
-            if(was_accessed_recursively){
-                error(ast.getSelection(fn), "Recursive function requires return type specifier");
-                ts.setReturnType(fn_index, TypeSystem::UNKNOWN);
-            }
         }else if(!ts.isSubtype(inferred_type, return_constraint)){
             error(ast.getSelection(fn), "Inferred return type does not match specificier");
         }
@@ -806,8 +804,10 @@ ParseNode Compiler::invoke(const FuncInvocation& invocation, bool is_declaration
         invoked_fn = it->second;
         fn_index = ast.getInferredType(invoked_fn);
 
-        if(ts.getReturnType(fn_index) == TypeSystem::RECURSIVE)
-            ts.setReturnType(fn_index, TypeSystem::ACCESSED_RECURSIVE);
+        if(ts.getReturnType(fn_index) == TypeSystem::UNINITIALISED){
+            error(ast.getSelection(fn), "Recursive function requires return type specifier");
+            ts.setReturnType(fn_index, TypeSystem::UNKNOWN);
+        }
 
         { // DEBUG
             debug_depth--;

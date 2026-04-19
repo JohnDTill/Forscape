@@ -21,7 +21,6 @@ struct TypeKindEntry {
 };
 
 static const std::array<TypeKindEntry, NUM_TYPEKINDS> tks {
-    TypeKindEntry(TKI_Recursive, TKM_Recursive),
     TypeKindEntry(TKI_Unknown, TKM_Unknown),
 
     TypeKindEntry(TKI_Scalar, TKM_Scalar),
@@ -41,18 +40,16 @@ TEST_CASE("tks_populated") { for(auto tk:tks) REQUIRE(tk.mask + tk.index != 0); 
 TEST_CASE("index") { for(auto tk:tks) REQUIRE(index(tk.mask) == tk.index); }
 TEST_CASE("mask") { for(auto tk:tks) REQUIRE(mask(tk.index) == tk.mask); }
 TEST_CASE("lca_self") { for(auto tk:tks) REQUIRE(lca(tk.mask, tk.mask) == tk.mask); }
-TEST_CASE("lca_recursive_rhs") { for(auto tk:tks) REQUIRE(lca(tk.mask, TKM_Recursive) == TKM_Recursive); }
-TEST_CASE("lca_recursive_lhs") { for(auto tk:tks) REQUIRE(lca(TKM_Recursive, tk.mask) == TKM_Recursive); }
-TEST_CASE("lca_unknown_rhs") { for(auto tk:tks) if(tk.mask != TKM_Recursive) REQUIRE(lca(tk.mask, TKM_Unknown) == TKM_Unknown); }
-TEST_CASE("lca_unknown_lhs") { for(auto tk:tks) if(tk.mask != TKM_Recursive) REQUIRE(lca(TKM_Unknown, tk.mask) == TKM_Unknown); }
+TEST_CASE("lca_unknown_rhs") { for(auto tk:tks) REQUIRE(lca(tk.mask, TKM_Unknown) == TKM_Unknown); }
+TEST_CASE("lca_unknown_lhs") { for(auto tk:tks) REQUIRE(lca(TKM_Unknown, tk.mask) == TKM_Unknown); }
 TEST_CASE( "lca_matrix" ) { REQUIRE(lca(TKM_Scalar, TKM_Matrix) == TKM_Numeric); }
 
 TEST_CASE("lca_object_rhs") {
-    for(auto tk:tks) if(tk.mask != TKM_Recursive) REQUIRE(lca(tk.mask, TKM_Object) == (tk.mask==TKM_Unknown ? TKM_Unknown : TKM_Object));
+    for(auto tk:tks) REQUIRE(lca(tk.mask, TKM_Object) == (tk.mask==TKM_Unknown ? TKM_Unknown : TKM_Object));
 }
 
 TEST_CASE("lca_object_lhs") {
-    for(auto tk:tks) if(tk.mask != TKM_Recursive) REQUIRE(lca(TKM_Object, tk.mask) == (tk.mask==TKM_Unknown ? TKM_Unknown : TKM_Object));
+    for(auto tk:tks) REQUIRE(lca(TKM_Object, tk.mask) == (tk.mask==TKM_Unknown ? TKM_Unknown : TKM_Object));
 }
 
 TEST_CASE( "lca_none" ) {

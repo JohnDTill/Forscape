@@ -45,7 +45,6 @@ public:
     void setRefCapType(TypeIndex function_index, size_t index, TypeIndex ref_cap_type) noexcept;
     TypeIndex getValCapType(TypeIndex function_index, size_t index) const noexcept;
     void setValCapType(TypeIndex function_index, size_t index, TypeIndex val_cap_type) noexcept;
-    bool isRecursive(TypeIndex a) const noexcept;
     void writeType(TypeIndex type_index, std::string& out) const;
     #ifndef NDEBUG
     std::string toString(TypeIndex type_index) const;
@@ -68,9 +67,8 @@ public:
     static constexpr TypeIndex STRING = COMPLEX_FLOAT + SCALAR_SIZE;
     static constexpr TypeIndex BOOLEAN = STRING + 1;
     static constexpr TypeIndex UNKNOWN = BOOLEAN + 1;
-    static constexpr TypeIndex VOID = UNKNOWN + 1;
-    static constexpr TypeIndex RECURSIVE = VOID + 1;
-    static constexpr TypeIndex ACCESSED_RECURSIVE = RECURSIVE + 1;
+    static constexpr TypeIndex UNINITIALISED = UNKNOWN + 1;
+    static constexpr TypeIndex VOID = UNINITIALISED + 1;
 
     static constexpr TypeIndex INVALID = std::numeric_limits<TypeIndex>::max();
 
@@ -90,9 +88,8 @@ private:
         TKM_String,
         TKM_Bool,
         TKM_Unknown,
+        TKM_Unknown,
         TKM_Void,
-        TKM_Recursive,
-        TKM_Recursive,
     };
 
     #ifndef NDEBUG
@@ -109,9 +106,8 @@ private:
         STRING,
         BOOLEAN,
         UNKNOWN,
+        UNINITIALISED,
         VOID,
-        RECURSIVE,
-        ACCESSED_RECURSIVE,
     };
 
     bool isValidIndex(TypeIndex type_index) const noexcept {
