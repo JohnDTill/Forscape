@@ -928,6 +928,9 @@ void SymbolLexicalResolver::resolveAlgorithm(ParseNode pn) alloc_except {
     if(is_lambda){
         resolveExpr(body);
     }else{
+        ParseNode ret_type = parse_tree->algRetType(pn);
+        if(ret_type != NONE) resolveExpr(ret_type);
+
         resolveStmt(body);
     }
 

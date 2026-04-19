@@ -65,6 +65,7 @@ void Compiler::compileStmt(ParseNode pn) {
         case Code::OP_CLASS: compileClassDeclaration(pn); break;
         case Code::OP_EQUAL: compileConstDeclaration(pn); break;
         case Code::OP_IF: compileIfStmt(pn); break;
+        case Code::OP_IF_ELSE: compileIfElseStmt(pn); break;
         case Code::OP_LET: compileLetDeclaration(pn); break;
         case Code::OP_PRINT: compilePrintStmt(pn); break;
         case Code::OP_REASSIGN: compileReassignment(pn); break;
@@ -161,6 +162,13 @@ void Compiler::compileAlgorithmStmt(ParseNode pn) {
         }
     }
 
+    ParseNode ret_constraint = ast.algRetType(pn);
+    if(ret_constraint != NONE){
+        TypeIndex type = compileType(ret_constraint);
+        ast.setInferredType(ret_constraint, type);
+        ts.setReturnType(fn_type, type);
+    }
+
     invoke(invocation, true);
 }
 
@@ -198,7 +206,7 @@ void Compiler::compileConstDeclaration(ParseNode pn) {
 }
 
 void Compiler::compileIfStmt(ParseNode pn) {
-    assert(ast.getOp(pn) == Code::OP_IF);
+    assert(ast.getOp(pn) == Code::OP_IF || ast.getOp(pn) == Code::OP_IF_ELSE);
 
     ParseNode condition = ast.arg<0>(pn);
     compileExpr(condition);
@@ -212,6 +220,11 @@ void Compiler::compileIfStmt(ParseNode pn) {
 
     ParseNode body = ast.arg<1>(pn);
     compileStmt(body);
+}
+
+void Compiler::compileIfElseStmt(ParseNode pn) {
+    compileIfStmt(pn);
+    compileStmt(ast.arg<2>(pn));
 }
 
 void Compiler::compilePrintStmt(ParseNode pn) {
@@ -615,7 +628,7 @@ void Compiler::compileFunctionCall(ParseNode pn, TypeIndex fn_index) {
     }
 
     ParseNode invoked_fn = invoke(invocation, false);
-    if(invoked_fn == NONE) return;
+    ast.setInferredType(ast.arg<0>(pn), invoked_fn);  // Cache the function for future use
 
     const TypeIndex invoked_fn_type = ast.getInferredType(invoked_fn);
     ast.setInferredType(pn, ts.getReturnType(invoked_fn_type));
@@ -719,6 +732,9 @@ ParseNode Compiler::invoke(const FuncInvocation& invocation, bool is_declaration
 
     ParseNode invoked_fn;
     if(was_inserted){
+        ParseNode ret_node = ast.algRetType(fn);
+        const TypeIndex return_constraint = (ret_node == NONE) ? TypeSystem::UNKNOWN : ast.getInferredType(ret_node);
+
         if(is_declaration){
             invoked_fn = fn;
         }else{
@@ -765,17 +781,16 @@ ParseNode Compiler::invoke(const FuncInvocation& invocation, bool is_declaration
             rsc.symbol_table.symbols[symbol_index].type = param_type;
         }
 
-        TypeIndex inferred_type = compileAlgBody(fn);
+        TypeIndex inferred_type = compileAlgBody(fn, return_constraint);
         const bool was_accessed_recursively = (ts.getReturnType(fn_index) == TypeSystem::ACCESSED_RECURSIVE);
-        ts.setReturnType(fn_index, inferred_type);
-
-        if(ts.isRecursive(inferred_type)){
-            error(ast.getSelection(fn), "Function is recursive with no exit");
-            ts.setReturnType(fn_index, TypeSystem::UNKNOWN);
-        }else if(was_accessed_recursively){
-            std::cout << "Resolved recursion" << std::endl;
-            inferred_type = compileAlgBody(fn);
+        if(return_constraint == TypeSystem::UNKNOWN){
             ts.setReturnType(fn_index, inferred_type);
+            if(was_accessed_recursively){
+                error(ast.getSelection(fn), "Recursive function requires return type specifier");
+                ts.setReturnType(fn_index, TypeSystem::UNKNOWN);
+            }
+        }else if(!ts.isSubtype(inferred_type, return_constraint)){
+            error(ast.getSelection(fn), "Inferred return type does not match specificier");
         }
 
         rsc.symbol_table.restoreTypes(DEBUG_ONLY(fn));
@@ -806,11 +821,11 @@ ParseNode Compiler::invoke(const FuncInvocation& invocation, bool is_declaration
     return invoked_fn;
 }
 
-TypeIndex Compiler::compileAlgBody(ParseNode fn) {
+TypeIndex Compiler::compileAlgBody(ParseNode fn, TypeIndex ret_constraint) {
     // TODO: rules for IDE interaction updates don't apply in generic instantiations
     //       (object member resolution and keyword resolution)
     TypeIndex ret_type_backup = ret_type;
-    ret_type = TypeSystem::INVALID;
+    ret_type = (ret_constraint == TypeSystem::UNKNOWN) ? TypeSystem::INVALID : ret_constraint;
     ParseNode body = ast.body(fn);
     compileStmt(body);  // Note: this invalidates the iterator!!!
     if(ret_type == TypeSystem::INVALID) ret_type = TypeSystem::VOID;  // No return => void

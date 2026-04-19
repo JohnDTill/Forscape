@@ -25,6 +25,7 @@ private:
 
     TypeIndex compileType(ParseNode pn);
     void typeCheck(ParseNode pn, TypeIndex parent);
+    void typeCheck(TypeIndex child, TypeIndex parent);
 
     void compileStmt(ParseNode pn);
     void compileAlgorithmStmt(ParseNode pn);
@@ -32,6 +33,7 @@ private:
     void compileClassDeclaration(ParseNode pn);
     void compileConstDeclaration(ParseNode pn);
     void compileIfStmt(ParseNode pn);
+    void compileIfElseStmt(ParseNode pn);
     void compilePrintStmt(ParseNode pn);
     void compileReturnStmt(ParseNode pn);
     void compileReturnStmtEmpty(ParseNode pn);
@@ -69,7 +71,7 @@ private:
     };
 
     ParseNode invoke(const FuncInvocation& invocation, bool is_declaration);
-    TypeIndex compileAlgBody(ParseNode fn);
+    TypeIndex compileAlgBody(ParseNode fn, TypeIndex ret_constraint);
 
     size_t getNumInputTypes(TypeIndex fn) const noexcept;
     bool invocationEquality(const FuncInvocation& a, const FuncInvocation& b) const noexcept;

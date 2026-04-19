@@ -619,13 +619,15 @@ ParseNode Parser::algStatement() alloc_except {
     CONSUME(LEFTPAREN);
     ParseNode params = paramList();
 
+    ParseNode type_specifier = match(RIGHTARROW) ? type() : NONE;
+
     size_t loops_backup = 0;
     std::swap(loops_backup, loop_depth);
     ParseNode body = blockStatement();
     std::swap(loops_backup, loop_depth);
     Typeset::Selection sel(left, rMarkPrev());
 
-    return parse_tree->addNode<5>(OP_ALGORITHM, sel, {val_captures, ref_upvalues, params, body, id});
+    return parse_tree->addNode<6>(OP_ALGORITHM, sel, {val_captures, ref_upvalues, params, body, type_specifier, id});
 }
 
 ParseNode Parser::returnStatement() alloc_except {

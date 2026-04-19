@@ -154,9 +154,14 @@ void ParseTree::setBody(ParseNode pn, ParseNode body) noexcept {
     setArg<3>(pn, body);
 }
 
-ParseNode ParseTree::algName(ParseNode pn) const noexcept {
+ParseNode ParseTree::algRetType(ParseNode pn) const noexcept {
     assert(getOp(pn) == OP_ALGORITHM);
     return arg<4>(pn);
+}
+
+ParseNode ParseTree::algName(ParseNode pn) const noexcept {
+    assert(getOp(pn) == OP_ALGORITHM);
+    return arg<5>(pn);
 }
 
 ParseNode ParseTree::className(ParseNode pn) const noexcept {
@@ -600,9 +605,11 @@ template ParseNode ParseTree::addNode(Op, const Selection&, const std::array<Par
 template ParseNode ParseTree::addNode(Op, const Selection&, const std::array<ParseNode, 3>&) alloc_except;
 template ParseNode ParseTree::addNode(Op, const Selection&, const std::array<ParseNode, 4>&) alloc_except;
 template ParseNode ParseTree::addNode(Op, const Selection&, const std::array<ParseNode, 5>&) alloc_except;
+template ParseNode ParseTree::addNode(Op, const Selection&, const std::array<ParseNode, 6>&) alloc_except;
 template ParseNode ParseTree::addNode(Op, const std::array<ParseNode, 2>&) alloc_except;
 template ParseNode ParseTree::addNode(Op, const std::array<ParseNode, 3>&) alloc_except;
 template ParseNode ParseTree::addNode(Op, const std::array<ParseNode, 5>&) alloc_except;
+template ParseNode ParseTree::addNode(Op, const std::array<ParseNode, 6>&) alloc_except;
 
 }
 

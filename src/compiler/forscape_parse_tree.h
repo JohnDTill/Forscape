@@ -55,6 +55,7 @@ public:
     ParseNode paramList(ParseNode pn) const noexcept;
     ParseNode body(ParseNode pn) const noexcept;
     void setBody(ParseNode pn, ParseNode body) noexcept;
+    ParseNode algRetType(ParseNode pn) const noexcept;
     ParseNode algName(ParseNode pn) const noexcept;
     ParseNode className(ParseNode pn) const noexcept;
     ParseNode parentList(ParseNode pn) const noexcept;
@@ -168,9 +169,11 @@ extern template ParseNode ParseTree::addNode(Op, const Selection&, const std::ar
 extern template ParseNode ParseTree::addNode(Op, const Selection&, const std::array<ParseNode, 3>&) alloc_except;
 extern template ParseNode ParseTree::addNode(Op, const Selection&, const std::array<ParseNode, 4>&) alloc_except;
 extern template ParseNode ParseTree::addNode(Op, const Selection&, const std::array<ParseNode, 5>&) alloc_except;
+extern template ParseNode ParseTree::addNode(Op, const Selection&, const std::array<ParseNode, 6>&) alloc_except;
 extern template ParseNode ParseTree::addNode(Op, const std::array<ParseNode, 2>&) alloc_except;
 extern template ParseNode ParseTree::addNode(Op, const std::array<ParseNode, 3>&) alloc_except;
 extern template ParseNode ParseTree::addNode(Op, const std::array<ParseNode, 5>&) alloc_except;
+extern template ParseNode ParseTree::addNode(Op, const std::array<ParseNode, 6>&) alloc_except;
 
 }
 
