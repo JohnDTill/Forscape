@@ -147,7 +147,7 @@ TypeIndex TypeSystem::createFunction(size_t fn_ptr, size_t num_val_cap, size_t n
     data.insert(data.end(), num_val_cap, UNKNOWN);
     data.push_back(num_val_cap);
     TypeIndex index = unary(TKM_Function, fn_ptr);
-    data.push_back(UNINITIALISED);  // return type
+    data.push_back(INVALID);  // return type
     data.push_back(num_ref_cap);
     data.insert(data.end(), num_ref_cap, UNKNOWN);
     return index;

@@ -817,31 +817,39 @@ void SymbolLexicalResolver::resolveBlock(ParseNode pn) alloc_except {
     for(size_t i = 0; i < parse_tree->getNumArgs(pn); i++){
         ParseNode child = parse_tree->arg(pn, i);
         const Op op = parse_tree->getOp(child);
-        if(op == OP_ALGORITHM)
-            defineLocalScope(parse_tree->algName(child));
+        if(op != OP_ALGORITHM) continue;
+        ParseNode alg_name = parse_tree->algName(child);
+        defineLocalScope(alg_name);
+
+        const size_t sym_index = parse_tree->getFlag(alg_name);
+        if(sym_index == NONE) continue;
+        TypeIndex type = code_model.shared_resources->ts.createFunction(child, 0, 0);
+        code_model.shared_resources->ts.setReturnType(type, TypeSystem::INVALID);
+        symbols->at(sym_index).type = type;
+        parse_tree->setInferredType(child, type);
     }
 
     for(size_t i = 0; i < parse_tree->getNumArgs(pn); i++)
         resolveStmt( parse_tree->arg(pn, i) );
 
     //Re-order functions
-    static std::vector<ParseNode> algs;
-    for(size_t i = parse_tree->getNumArgs(pn); i-->0;){
-        ParseNode child = parse_tree->arg(pn, i);
+    // static std::vector<ParseNode> algs;
+    // for(size_t i = parse_tree->getNumArgs(pn); i-->0;){
+    //     ParseNode child = parse_tree->arg(pn, i);
 
-        //Non-capturing algorithms are moved to the top
-        const Op op = parse_tree->getOp(child);
-        if(op == OP_ALGORITHM
-           && parse_tree->valCapList(child) == NONE
-           && parse_tree->getNumArgs(parse_tree->refCapList(child)) == 0){
-            algs.push_back(child);
-        }else{
-            parse_tree->setArg(pn, i+algs.size(), child);
-        }
-    }
-    for(size_t i = algs.size(); i-->0;)
-        parse_tree->setArg(pn, algs.size()-i-1, algs[i]);
-    algs.clear();
+    //     //Non-capturing algorithms are moved to the top
+    //     const Op op = parse_tree->getOp(child);
+    //     if(op == OP_ALGORITHM
+    //        && parse_tree->valCapList(child) == NONE
+    //        && parse_tree->getNumArgs(parse_tree->refCapList(child)) == 0){
+    //         algs.push_back(child);
+    //     }else{
+    //         parse_tree->setArg(pn, i+algs.size(), child);
+    //     }
+    // }
+    // for(size_t i = algs.size(); i-->0;)
+    //     parse_tree->setArg(pn, algs.size()-i-1, algs[i]);
+    // algs.clear();
 }
 
 void SymbolLexicalResolver::resolveLexicalScope(ParseNode pn) alloc_except {
