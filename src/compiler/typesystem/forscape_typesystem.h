@@ -31,6 +31,7 @@ public:
     size_t hash(TypeIndex a) const noexcept;
     TypeIndex wrapComplex(TypeIndex child_index);
     TypeIndex wrapSymbolic(TypeIndex child_index);
+    TypeIndex matrix(TypeIndex element_type, size_t rows, size_t cols);
     TypeIndex list(TypeIndex child_index);
     TypeIndex listElementType(TypeIndex list_index) const noexcept;
     TypeIndex createClass(size_t class_ptr);

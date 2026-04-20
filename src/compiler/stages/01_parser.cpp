@@ -1698,6 +1698,7 @@ ParseNode Parser::setWithSigns() alloc_except {
     if(match(ARGCLOSE)){
         pn = parse_tree->addUnary(basic, Typeset::Selection(left, rMarkPrev()), dim1);
     }else{
+        CONSUME(TIMES);
         ParseNode dim2 = expression();
         CONSUME(ARGCLOSE);
         pn = parse_tree->addNode<2>(basic, Typeset::Selection(left, rMarkPrev()), {dim1, dim2});
@@ -1707,8 +1708,9 @@ ParseNode Parser::setWithSigns() alloc_except {
     return pn;
 }
 
+template<bool do_advance>
 ParseNode Parser::generalSet(Op op) alloc_except {
-    advance();
+    if(do_advance) advance();
     if(!match(TOKEN_SUPERSCRIPT)) return parse_tree->addTerminal(op, selectionPrev());
 
     Typeset::Marker left = lMarkPrev();
@@ -1720,6 +1722,7 @@ ParseNode Parser::generalSet(Op op) alloc_except {
     if(match(ARGCLOSE)){
         pn = parse_tree->addUnary(op, Typeset::Selection(left, rMarkPrev()), dim1);
     }else{
+        CONSUME(TIMES);
         ParseNode dim2 = expression();
         CONSUME(ARGCLOSE);
         pn = parse_tree->addNode<2>(op, Typeset::Selection(left, rMarkPrev()), {dim1, dim2});
@@ -2467,7 +2470,7 @@ ParseNode Parser::symbolicType() {
 
 ParseNode Parser::complexType() {
     if(!match(DOUBLESTRUCK_C)) return primaryType();
-    if(!peek(LESS)) return parse_tree->addTerminal(OP_COMPLEX_NUMS, selectionPrev());
+    if(!peek(LESS)) return generalSet<false>(OP_COMPLEX_NUMS);
 
     const size_t open_index = index;
     assertMatch(LESS);
@@ -2479,7 +2482,7 @@ ParseNode Parser::complexType() {
     tokens[open_index].flag = index-1;
     tokens[index-1].flag = open_index;
 
-    ParseNode pn = parse_tree->addUnary(OP_COMPLEX_NUMS, child);
+    ParseNode pn = parse_tree->addUnary(OP_COMPLEX_WRAPPER, child);
 
     return pn;
 }

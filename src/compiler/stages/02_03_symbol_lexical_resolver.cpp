@@ -365,7 +365,7 @@ void SymbolLexicalResolver::resolveImmutableDeclaration(ParseNode pn) alloc_exce
 void SymbolLexicalResolver::resolveMutableDeclaration(ParseNode pn) noexcept {
     assert(parse_tree->getNumArgs(pn) == 3);
     ParseNode type = parse_tree->arg<1>(pn);
-    if(type != NONE) resolveExpr(type);
+    if(type != NONE) resolveType(type);
 
     resolveExpr(parse_tree->arg<2>(pn));
 
@@ -377,7 +377,7 @@ void SymbolLexicalResolver::resolveSymbolicDeclaration(ParseNode pn) {
     assert(parse_tree->getNumArgs(pn) == 2);
 
     ParseNode type_specifier = parse_tree->rhs(pn);
-    if(type_specifier != NONE) resolveExpr(type_specifier);
+    if(type_specifier != NONE) resolveType(type_specifier);
 
     defineLocalScope(parse_tree->lhs(pn));
 }
@@ -583,7 +583,12 @@ void Forscape::SymbolLexicalResolver::handleUndeclaredSymbol(ParseNode pn, bool 
             code_model.error(parse_tree->getSelection(pn), ErrorCode::BAD_READ);
         }
     }else{
-        if(allow_declaration && code_model.shared_resources->settings.getImplicitSymbolDeclarationOption() == ImplicitSymbolDeclarationOption::ALLOW){
+        if(in_type){
+            defineLocalScope(pn);
+            parse_tree->setOp(pn, OP_SYMBOLIC_VAR);
+            parse_tree->setInferredType(pn, TypeSystem::SYM_INT);
+            symbol_table->symbols.back().type = TypeSystem::SYM_INT;
+        }else if(allow_declaration && code_model.shared_resources->settings.getImplicitSymbolDeclarationOption() == ImplicitSymbolDeclarationOption::ALLOW){
             defineLocalScope(pn);
             parse_tree->setOp(pn, OP_SYMBOLIC_VAR);
         }else{
@@ -938,7 +943,7 @@ void SymbolLexicalResolver::resolveAlgorithm(ParseNode pn) alloc_except {
 
         // Handle type specifications
         if(parse_tree->getOp(param) == OP_IN){
-            resolveExpr(parse_tree->rhs(param));
+            resolveType(parse_tree->rhs(param));
             param = parse_tree->lhs(param);
         }
 
@@ -951,7 +956,7 @@ void SymbolLexicalResolver::resolveAlgorithm(ParseNode pn) alloc_except {
         resolveExpr(body);
     }else{
         ParseNode ret_type = parse_tree->algRetType(pn);
-        if(ret_type != NONE) resolveExpr(ret_type);
+        if(ret_type != NONE) resolveType(ret_type);
 
         resolveStmt(body);
     }
@@ -1317,6 +1322,13 @@ void SymbolLexicalResolver::resolveDefiniteIntegral(ParseNode pn) alloc_except {
     resolveExpr(parse_tree->arg<3>(pn));
 
     decreaseLexicalDepth(parse_tree->getRight(pn));
+}
+
+void SymbolLexicalResolver::resolveType(ParseNode pn) {
+    assert(in_type == false);
+    in_type = true;
+    resolveExpr(pn);
+    in_type = false;
 }
 
 void SymbolLexicalResolver::resolveSetBuilder(ParseNode pn) alloc_except {

@@ -51,6 +51,8 @@ private:
     bool in_class_with_parents = false;
     SymbolIndex class_index = NONE;
 
+    bool in_type = false;
+
     // To be resolved in global stage after local lexical resolution
     struct FromImport {
         Module* module;
@@ -136,6 +138,7 @@ private:
     void resolveLimit(ParseNode pn) alloc_except;
     void resolveIndefiniteIntegral(ParseNode pn) alloc_except;
     void resolveDefiniteIntegral(ParseNode pn) alloc_except;
+    void resolveType(ParseNode pn);
     void resolveSetBuilder(ParseNode pn) alloc_except;
     void resolveUnknownDeclaration(ParseNode pn) alloc_except;
     void resolveImport(ParseNode pn) alloc_except;

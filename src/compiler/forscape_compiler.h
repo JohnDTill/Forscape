@@ -24,6 +24,7 @@ private:
     void decreaseLexicalDepth();
 
     TypeIndex compileType(ParseNode pn);
+    TypeIndex compileTypeWithDimensions(TypeIndex base_type, ParseNode pn);
     void typeCheck(ParseNode pn, TypeIndex parent);
     void typeCheck(TypeIndex child, TypeIndex parent);
 

@@ -33,18 +33,31 @@ void Compiler::decreaseLexicalDepth() {
 TypeIndex Compiler::compileType(ParseNode pn) {
     switch (ast.getOp(pn)){
         case Code::OP_BOOLEANS: return TypeSystem::BOOLEAN;
-        case Code::OP_FLOATS: return TypeSystem::FLOAT;
-        case Code::OP_INTEGERS: return TypeSystem::INT;
-        case Code::OP_RATIONALS: return TypeSystem::RATIONAL;
-        case Code::OP_REALS: return TypeSystem::REAL;
-
-        case Code::OP_COMPLEX_NUMS:
-            if(ast.getNumArgs(pn) == 0) return TypeSystem::COMPLEX;
-            else return ts.wrapComplex(compileType(ast.child(pn)));
+        case Code::OP_FLOATS: return compileTypeWithDimensions(TypeSystem::FLOAT, pn);
+        case Code::OP_INTEGERS: return compileTypeWithDimensions(TypeSystem::INT, pn);
+        case Code::OP_RATIONALS: return compileTypeWithDimensions(TypeSystem::RATIONAL, pn);
+        case Code::OP_REALS: return compileTypeWithDimensions(TypeSystem::REAL, pn);
+        case Code::OP_COMPLEX_NUMS: return compileTypeWithDimensions(TypeSystem::COMPLEX, pn);
+        case Code::OP_COMPLEX_WRAPPER: return ts.wrapComplex(compileType(ast.child(pn)));
 
         default:
             error(ast.getSelection(pn), "unknown type " + std::to_string(ast.getOp(pn)));
             return TypeSystem::UNKNOWN;
+    }
+}
+
+TypeIndex Compiler::compileTypeWithDimensions(TypeIndex base_type, ParseNode pn) {
+    const size_t nargs = ast.getNumArgs(pn);
+    switch(nargs){
+        case 0: return base_type;
+        case 1:
+            compileExpr(ast.child(pn));
+            return TypeSystem::UNKNOWN;  // TODO: handle vector
+        case 2:
+            compileExpr(ast.lhs(pn));
+            compileExpr(ast.rhs(pn));
+            return TypeSystem::UNKNOWN;  // TODO: handle matrix
+        default: assert(false);  // TODO: support tensors
     }
 }
 
@@ -335,6 +348,7 @@ void Compiler::compileExpr(ParseNode pn) {
         case Code::OP_PI: compileIrrationalValue(pn); break;
         case Code::OP_RATIONAL_SCIENTIFIC_LITERAL: compileRationalScientificLiteral(pn); break;
         case Code::OP_STRING: compileString(pn); break;
+        case Code::OP_SYMBOLIC_VAR: compileIdentifier(pn); break;
         case Code::OP_TRUE: ast.setInferredType(pn, TypeSystem::BOOLEAN); break;
         default: error(ast.getSelection(pn),
                   "type checking not implemented for this expr " + std::to_string(ast.getOp(pn)));
@@ -383,7 +397,7 @@ void Compiler::compileDecimal(ParseNode pn) {
 }
 
 void Compiler::compileIdentifier(ParseNode pn) {
-    assert(ast.getOp(pn) == Code::OP_IDENTIFIER);
+    assert(ast.getOp(pn) == Code::OP_IDENTIFIER || ast.getOp(pn) == Code::OP_SYMBOLIC_VAR);
 
     const size_t sym_index = ast.getFlag(pn);
     if(sym_index == NONE) return;

@@ -122,7 +122,7 @@ private:
     ParseNode grouping(size_t type, TokenTypes::TokenType close) alloc_except;
     ParseNode set() alloc_except;
     template<Code::Op basic, Code::Op positive, Code::Op negative> ParseNode setWithSigns() alloc_except;
-    ParseNode generalSet(Code::Op op) alloc_except;
+    template<bool do_advance=true> ParseNode generalSet(Code::Op op) alloc_except;
     ParseNode integerRange() alloc_except;
     ParseNode norm() alloc_except;
     ParseNode innerProduct() alloc_except;
