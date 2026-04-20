@@ -81,7 +81,6 @@ void Compiler::compileAlgorithmStmt(ParseNode pn) {
     assert(ast.getOp(pn) == Code::OP_ALGORITHM);
 
     TypeIndex fn_type = ast.getInferredType(pn);
-    if(ts.getReturnType(fn_type) != TypeSystem::INVALID) return;  // Already invoked
 
     ParseNode val_cap = ast.valCapList(pn);
     const size_t nvalcap = ast.valListSize(val_cap);
@@ -162,13 +161,16 @@ void Compiler::compileAlgorithmStmt(ParseNode pn) {
         }
     }
 
-    ParseNode ret_constraint = ast.algRetType(pn);
-    if(ret_constraint != NONE){
-        TypeIndex type = compileType(ret_constraint);
-        ast.setInferredType(ret_constraint, type);
-        ts.setReturnType(fn_type, type);
-    }else{
-        ts.setReturnType(fn_type, TypeSystem::UNINITIALISED);
+    // Set return type if not previously compiled
+    if(ts.getReturnType(fn_type) == TypeSystem::ALG_NOT_COMPILED){
+        ParseNode ret_constraint = ast.algRetType(pn);
+        if(ret_constraint != NONE){
+            TypeIndex type = compileType(ret_constraint);
+            ast.setInferredType(ret_constraint, type);
+            ts.setReturnType(fn_type, type);
+        }else{
+            ts.setReturnType(fn_type, TypeSystem::UNINITIALISED);
+        }
     }
 
     invoke(invocation, true);
@@ -236,8 +238,6 @@ void Compiler::compilePrintStmt(ParseNode pn) {
 }
 
 void Compiler::compileReturnStmt(ParseNode pn) {
-    std::cout << "COMPILING RETURN!!!" << std::endl;
-
     assert(ast.getOp(pn) == Code::OP_RETURN);
 
     ParseNode ret_expr = ast.child(pn);
@@ -468,11 +468,8 @@ void Compiler::compileFunctionCall(ParseNode pn, TypeIndex fn_index) {
     ParseNode fn_id = ast.algName(fn);
     ParseNode params = ast.paramList(fn);
 
-    const bool invoked_before_definition = (ts.getReturnType(fn_index) == TypeSystem::INVALID);
-    if(invoked_before_definition){
-        std::cout << "Invoked before definition" << std::endl;
-        compileAlgorithmStmt(fn);
-    }
+    const bool invoked_before_definition = (ts.getReturnType(fn_index) == TypeSystem::ALG_NOT_COMPILED);
+    if(invoked_before_definition) compileAlgorithmStmt(fn);
 
     const size_t nref = ts.getNumRefCap(fn_index);
     const size_t nval = ts.getNumValCap(fn_index);
@@ -749,7 +746,7 @@ ParseNode Compiler::invoke(const FuncInvocation& invocation, bool is_declaration
     const bool was_inserted = result.second;
 
     ParseNode invoked_fn;
-    if(was_inserted){
+    if(was_inserted || is_declaration){
         ParseNode ret_node = ast.algRetType(fn);
         const TypeIndex return_constraint = (ret_node == NONE) ? TypeSystem::UNINITIALISED : ast.getInferredType(ret_node);
 
@@ -785,7 +782,6 @@ ParseNode Compiler::invoke(const FuncInvocation& invocation, bool is_declaration
         }
 
         ParseNode invoked_params = ast.paramList(invoked_fn);
-        size_t final_scope_segment_index = ast.getFlag(invoked_params);
 
         for(size_t i = 0; i < nparams; i++){
             ParseNode param = ast.arg(invoked_params, i);
@@ -844,7 +840,6 @@ TypeIndex Compiler::compileAlgBody(ParseNode fn, TypeIndex ret_constraint) {
     TypeIndex ret_type_backup = ret_type;
     ret_type = (ret_constraint == TypeSystem::UNINITIALISED) ? TypeSystem::INVALID : ret_constraint;
     ParseNode body = ast.body(fn);
-    std::cout << "COMPILING BODY!!!" << std::endl;
     compileStmt(body);  // Note: this invalidates the iterator!!!
     if(ret_type == TypeSystem::INVALID) ret_type = TypeSystem::VOID;  // No return => void
     TypeIndex resolved_type = ret_type;

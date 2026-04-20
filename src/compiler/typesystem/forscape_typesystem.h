@@ -72,6 +72,8 @@ public:
 
     static constexpr TypeIndex INVALID = std::numeric_limits<TypeIndex>::max();
 
+    static constexpr TypeIndex ALG_NOT_COMPILED = INVALID;
+
 private:
     std::vector<uint32_t> data = {
         TKM_TypeError,

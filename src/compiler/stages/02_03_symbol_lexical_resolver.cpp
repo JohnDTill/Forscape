@@ -824,7 +824,7 @@ void SymbolLexicalResolver::resolveBlock(ParseNode pn) alloc_except {
         const size_t sym_index = parse_tree->getFlag(alg_name);
         if(sym_index == NONE) continue;
         TypeIndex type = code_model.shared_resources->ts.createFunction(child, 0, 0);
-        code_model.shared_resources->ts.setReturnType(type, TypeSystem::INVALID);
+        code_model.shared_resources->ts.setReturnType(type, TypeSystem::ALG_NOT_COMPILED);
         symbols->at(sym_index).type = type;
         parse_tree->setInferredType(child, type);
     }
