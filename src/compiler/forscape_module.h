@@ -55,7 +55,7 @@ public:
         std::vector<Typeset::Construct*>& construct_groupings);
     void resolveTooltip(QPoint pt, size_t index, Typeset::Editor* w);
     void resolveTooltipSymbol(QPoint pt, size_t index, Typeset::Editor* w, const QRect& bounds);
-    void resolveTooltipSymbol(QPoint pt, const Symbol* sym, Typeset::Editor* w, const QRect& bounds);
+    void resolveTooltipSymbol(QPoint pt, const Symbol* sym, ParseNode pn, Typeset::Editor* w, const QRect& bounds);
     void findUsages(const Typeset::Marker& marker) const noexcept;
     bool findUsages(size_t index) const noexcept;
     void followSymbol(const Typeset::Marker& marker) const noexcept;

@@ -96,6 +96,7 @@ void Compiler::compileAlgorithmStmt(ParseNode pn) {
 
     ParseNode id = ast.algName(pn);
     if(ast.getOp(id) == Code::OP_IDENTIFIER){
+        ast.setInferredType(id, fn_type);
         const size_t symbol_index = ast.getFlag(id);
         if(symbol_index != NONE) rsc.symbol_table.symbols[symbol_index].type = fn_type;
     }
@@ -206,7 +207,9 @@ void Compiler::compileConstDeclaration(ParseNode pn) {
     ParseNode lhs = ast.lhs(pn);
     size_t symbol_index = ast.getFlag(lhs);
     Symbol& sym = rsc.symbol_table.symbols[symbol_index];
-    sym.type = ast.getInferredType(rhs);
+    TypeIndex type = ast.getInferredType(rhs);
+    sym.type = type;
+    ast.setInferredType(lhs, type);
 }
 
 void Compiler::compileIfStmt(ParseNode pn) {
@@ -640,10 +643,9 @@ void Compiler::compileFunctionCall(ParseNode pn, TypeIndex fn_index) {
     }
 
     ParseNode invoked_fn = invoke(invocation, false);
-    ast.setInferredType(ast.arg<0>(pn), invoked_fn);  // Cache the function for future use
-
     const TypeIndex invoked_fn_type = ast.getInferredType(invoked_fn);
     ast.setInferredType(pn, ts.getReturnType(invoked_fn_type));
+    ast.setInferredType(ast.arg<0>(pn), invoked_fn_type);  // Cache the function for future use
 }
 
 void Compiler::compileAccess(ParseNode pn) {

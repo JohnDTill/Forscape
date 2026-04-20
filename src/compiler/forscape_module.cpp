@@ -254,11 +254,11 @@ void Module::resolveTooltipSymbol(QPoint pt, size_t index, Typeset::Editor* w, c
         case Code::OP_IDENTIFIER:
         case Code::OP_SYMBOLIC_VAR:
             std::cout << "Resolving symbol for parse node " << pn << std::endl;
-            resolveTooltipSymbol(pt, getSymbol(index), w, bounds);
+            resolveTooltipSymbol(pt, getSymbol(index), pn, w, bounds);
             return;
 
         case Code::OP_ACCESSED_VAR:
-            resolveTooltipSymbol(pt, reinterpret_cast<Symbol*>(parseTree().getFlag(pn)), w, bounds);
+            resolveTooltipSymbol(pt, reinterpret_cast<Symbol*>(parseTree().getFlag(pn)), pn, w, bounds);
             return;
 
         case Code::OP_PI:
@@ -318,66 +318,68 @@ void Module::resolveTooltipSymbol(QPoint pt, size_t index, Typeset::Editor* w, c
     }
 }
 
-void Module::resolveTooltipSymbol(QPoint pt, const Symbol* sym, Typeset::Editor* w, const QRect& bounds) {
+void Module::resolveTooltipSymbol(
+    QPoint pt, const Symbol* sym, ParseNode pn, Typeset::Editor* w, const QRect& bounds) {
     if(sym == nullptr) return;
 
     std::string comment;
-    std::string type;
+    std::string type_str;
     const auto& ts = shared_resources->ts;
     auto& parse_tree = shared_resources->parse_tree;
-    switch(ts.getTypeKindIndex(sym->type)){
+    TypeIndex type = parse_tree.getInferredType(pn);
+    switch(ts.getTypeKindIndex(type)){
         case TKI_Object: {
-            const size_t class_index = ts.getObjectClassPtr(sym->type);
-            type = symbols()[class_index].str();
+            const size_t class_index = ts.getObjectClassPtr(type);
+            type_str = symbols()[class_index].str();
             break;
 
             // TODO: you struggle here where the type system isn't cleanly separated from Forscape.
         }
 
         case TKI_Function: {
-            ParseNodePtr fn = parse_tree.getPtr(ts.getFuncNode(sym->type));
+            ParseNodePtr fn = parse_tree.getPtr(ts.getFuncNode(type));
             ParseNodePtr params = Code::ParseTree::arg(fn, 2);
             const size_t nargs = Code::ParseTree::numArgs(params);
-            const size_t nval = ts.getNumValCap(sym->type);
-            const size_t nref = ts.getNumRefCap(sym->type);
+            const size_t nval = ts.getNumValCap(type);
+            const size_t nref = ts.getNumRefCap(type);
             if(nref){
-                type += '{';
+                type_str += '{';
                 for(size_t i = 0; i < nref; i++){
-                    if(i > 0) type += ", ";
-                    ts.writeType(ts.getRefCapType(sym->type, i), type);
+                    if(i > 0) type_str += ", ";
+                    ts.writeType(ts.getRefCapType(type, i), type_str);
                 }
-                type += '}';
+                type_str += '}';
             }
 
             if(nval){
-                type += '[';
+                type_str += '[';
                 for(size_t i = 0; i < nval; i++){
-                    if(i > 0) type += ", ";
-                    ts.writeType(ts.getValCapType(sym->type, i), type);
+                    if(i > 0) type_str += ", ";
+                    ts.writeType(ts.getValCapType(type, i), type_str);
                 }
-                type += ']';
+                type_str += ']';
             }
 
-            type += '(';
+            type_str += '(';
             for(size_t i = 0; i < nargs; i++){
-                if(i > 0) type += ", ";
+                if(i > 0) type_str += ", ";
                 ParseNodePtr param = Code::ParseTree::arg(params, i);
                 if(Code::ParseTree::getOp(param) == Code::OP_EQUAL)
                     param = Code::ParseTree::arg(param, 0);
                 if(Code::ParseTree::getOp(param) == Code::OP_IN)
                     param = Code::ParseTree::arg(param, 0);
-                type += Code::ParseTree::getSelection(param).str();
-                type += ": ";
-                ts.writeType(Code::ParseTree::getInferredType(param), type);
+                type_str += Code::ParseTree::getSelection(param).str();
+                type_str += ": ";
+                ts.writeType(Code::ParseTree::getInferredType(param), type_str);
             }
-            type += ") → ";
-            ts.writeType(ts.getReturnType(sym->type), type);
+            type_str += ") → ";
+            ts.writeType(ts.getReturnType(type), type_str);
             break;
 
             // TODO: the holes really show here - this isn't recursive for function parameter types
         }
 
-        default: ts.writeType(sym->type, type);
+        default: ts.writeType(type, type_str);
     }
 
     const Typeset::Selection* sym_comment = sym->getComment();
@@ -385,7 +387,7 @@ void Module::resolveTooltipSymbol(QPoint pt, const Symbol* sym, Typeset::Editor*
 
     // DO THIS: what gets shown here?
     std::string text = sym->sel().str();
-    if(!type.empty()) text += ": " + type;
+    if(!type_str.empty()) text += ": " + type_str;
     Typeset::Tooltip::showText(pt, text, w, bounds, comment);
 
     symTable().getLocalUsages(sym, w->hovered_words);
