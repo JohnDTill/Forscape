@@ -23,57 +23,58 @@ private:
     void increaseLexicalDepth();
     void decreaseLexicalDepth();
 
-    TypeIndex compileType(ParseNode pn);
-    TypeIndex compileTypeWithDimensions(TypeIndex base_type, ParseNode pn);
+    TypeIndex typeTypeSpec(ParseNode pn);
+    TypeIndex typeTypeSpecWithDimensions(TypeIndex base_type, ParseNode pn);
     void typeCheck(ParseNode pn, TypeIndex parent);
     void typeCheck(TypeIndex child, TypeIndex parent);
 
-    void compileStmt(ParseNode pn);
-    void compileAlgorithmStmt(ParseNode pn);
-    void compileBlockStmt(ParseNode pn);
-    void compileClassDeclaration(ParseNode pn);
-    void compileConstDeclaration(ParseNode pn);
-    void compileIfStmt(ParseNode pn);
-    void compileIfElseStmt(ParseNode pn);
-    void compileLetDeclaration(ParseNode pn);
-    void compilePrintStmt(ParseNode pn);
-    void compileReturnStmt(ParseNode pn);
-    void compileReturnStmtEmpty(ParseNode pn);
-    void compileSettingsStmt(ParseNode pn);
-    void compileSymDeclaration(ParseNode pn);
+    void typeStmt(ParseNode pn);
+    void typeAlgorithmStmt(ParseNode pn);
+    void typeBlockStmt(ParseNode pn);
+    void typeClassDeclaration(ParseNode pn);
+    void typeConstDeclaration(ParseNode pn);
+    void typeIfStmt(ParseNode pn);
+    void typeIfElseStmt(ParseNode pn);
+    void typeLetDeclaration(ParseNode pn);
+    void typePrintStmt(ParseNode pn);
+    void typeReturnStmt(ParseNode pn);
+    void typeReturnStmtEmpty(ParseNode pn);
+    void typeSettingsStmt(ParseNode pn);
+    void typeSymDeclaration(ParseNode pn);
 
-    void compileExpr(ParseNode pn);
-    void compileAddition(ParseNode pn);
-    void compileDecimal(ParseNode pn);
-    void compileIdentifier(ParseNode pn);
-    void compileImaginary(ParseNode pn);
-    void compileInt(ParseNode pn);
-    void compileIntegerScientificLiteral(ParseNode pn);
-    void compileIrrationalValue(ParseNode pn);
-    void compileRationalScientificLiteral(ParseNode pn);
-    void compileReassignment(ParseNode pn);
-    void compileString(ParseNode pn);
-    TypeIndex compileTypeSpecifier(ParseNode pn);
+    void typeExpr(ParseNode pn);
+    void typeAddition(ParseNode pn);
+    void typeDecimal(ParseNode pn);
+    void typeIdentifier(ParseNode pn);
+    void typeImaginary(ParseNode pn);
+    void typeInt(ParseNode pn);
+    void typeIntegerScientificLiteral(ParseNode pn);
+    void typeIrrationalValue(ParseNode pn);
+    void typeRationalScientificLiteral(ParseNode pn);
+    void typeReassignment(ParseNode pn);
+    void typeString(ParseNode pn);
+    TypeIndex typeTypeSpecifier(ParseNode pn);
 
-    void compileCall(ParseNode pn);
-    void compileClassConstructorCall(ParseNode pn, TypeIndex class_index);
-    void compileFunctionCall(ParseNode pn, TypeIndex fn_index);
+    void typeCall(ParseNode pn);
+    void typeClassConstructorCall(ParseNode pn, TypeIndex class_index);
+    void typeFunctionCall(ParseNode pn, TypeIndex fn_index);
 
-    void compileAccess(ParseNode pn);
-    void compileObjectAccess(ParseNode pn, ParseNode field, TypeIndex obj_index);
+    void typeAccess(ParseNode pn);
+    void typeObjectAccess(ParseNode pn, ParseNode field, TypeIndex obj_index);
 
     TypeIndex ret_type;
+    bool is_specialising_fn = false;
 
     std::vector<TypeIndex> fn_invocation_arg_types;
 
     struct FuncInvocation {
         TypeIndex fn;  // The function being invoked
         size_t arg_start;  // The index in `function_invocation_arg_types` where positional arguments start
-        const Compiler* compiler  DEBUG_INIT_NULLPTR;  // Reference allowing map operations to read object
+        const Compiler* typer  DEBUG_INIT_NULLPTR;  // Reference allowing map operations to read object
     };
 
     ParseNode invoke(const FuncInvocation& invocation, bool is_declaration);
-    TypeIndex compileAlgBody(ParseNode fn, TypeIndex ret_constraint);
+    TypeIndex typeAlgBody(ParseNode fn, TypeIndex ret_constraint);
 
     size_t getNumInputTypes(TypeIndex fn) const noexcept;
     bool invocationEquality(const FuncInvocation& a, const FuncInvocation& b) const noexcept;

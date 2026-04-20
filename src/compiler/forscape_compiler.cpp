@@ -15,7 +15,7 @@ Compiler::Compiler(ModuleSharedResources& rsc) noexcept
 void Compiler::compile() {
     ret_type = TypeSystem::UNKNOWN;
 
-    compileStmt(ast.root);
+    typeStmt(ast.root);
 }
 
 void Compiler::error(const Typeset::Selection& selection, const std::string& msg) {
@@ -30,15 +30,15 @@ void Compiler::decreaseLexicalDepth() {
     rsc.settings.leaveScope();
 }
 
-TypeIndex Compiler::compileType(ParseNode pn) {
+TypeIndex Compiler::typeTypeSpec(ParseNode pn) {
     switch (ast.getOp(pn)){
         case Code::OP_BOOLEANS: return TypeSystem::BOOLEAN;
-        case Code::OP_FLOATS: return compileTypeWithDimensions(TypeSystem::FLOAT, pn);
-        case Code::OP_INTEGERS: return compileTypeWithDimensions(TypeSystem::INT, pn);
-        case Code::OP_RATIONALS: return compileTypeWithDimensions(TypeSystem::RATIONAL, pn);
-        case Code::OP_REALS: return compileTypeWithDimensions(TypeSystem::REAL, pn);
-        case Code::OP_COMPLEX_NUMS: return compileTypeWithDimensions(TypeSystem::COMPLEX, pn);
-        case Code::OP_COMPLEX_WRAPPER: return ts.wrapComplex(compileType(ast.child(pn)));
+        case Code::OP_FLOATS: return typeTypeSpecWithDimensions(TypeSystem::FLOAT, pn);
+        case Code::OP_INTEGERS: return typeTypeSpecWithDimensions(TypeSystem::INT, pn);
+        case Code::OP_RATIONALS: return typeTypeSpecWithDimensions(TypeSystem::RATIONAL, pn);
+        case Code::OP_REALS: return typeTypeSpecWithDimensions(TypeSystem::REAL, pn);
+        case Code::OP_COMPLEX_NUMS: return typeTypeSpecWithDimensions(TypeSystem::COMPLEX, pn);
+        case Code::OP_COMPLEX_WRAPPER: return ts.wrapComplex(typeTypeSpec(ast.child(pn)));
 
         default:
             error(ast.getSelection(pn), "unknown type " + std::to_string(ast.getOp(pn)));
@@ -46,23 +46,23 @@ TypeIndex Compiler::compileType(ParseNode pn) {
     }
 }
 
-TypeIndex Compiler::compileTypeWithDimensions(TypeIndex base_type, ParseNode pn) {
+TypeIndex Compiler::typeTypeSpecWithDimensions(TypeIndex base_type, ParseNode pn) {
     const size_t nargs = ast.getNumArgs(pn);
     switch(nargs){
         case 0: return base_type;
         case 1:
-            compileExpr(ast.child(pn));
+            typeExpr(ast.child(pn));
             return TypeSystem::UNKNOWN;  // TODO: handle vector
         case 2:
-            compileExpr(ast.lhs(pn));
-            compileExpr(ast.rhs(pn));
+            typeExpr(ast.lhs(pn));
+            typeExpr(ast.rhs(pn));
             return TypeSystem::UNKNOWN;  // TODO: handle matrix
         default: assert(false);  // TODO: support tensors
     }
 }
 
 void Compiler::typeCheck(ParseNode pn, TypeIndex parent) {
-    compileExpr(pn);
+    typeExpr(pn);
     TypeIndex node_type = ast.getInferredType(pn);
     if(ts.isSubtype(node_type, parent)) return;
     ts.resetError();
@@ -74,27 +74,27 @@ void Compiler::typeCheck(ParseNode pn, TypeIndex parent) {
     error(ast.getSelection(pn), err_msg);
 }
 
-void Compiler::compileStmt(ParseNode pn) {
+void Compiler::typeStmt(ParseNode pn) {
     switch (ast.getOp(pn)) {
-        case Code::OP_ALGORITHM: compileAlgorithmStmt(pn); break;
-        case Code::OP_BLOCK: compileBlockStmt(pn); break;
-        case Code::OP_CLASS: compileClassDeclaration(pn); break;
-        case Code::OP_EQUAL: compileConstDeclaration(pn); break;
-        case Code::OP_IF: compileIfStmt(pn); break;
-        case Code::OP_IF_ELSE: compileIfElseStmt(pn); break;
-        case Code::OP_LET: compileLetDeclaration(pn); break;
-        case Code::OP_PRINT: compilePrintStmt(pn); break;
-        case Code::OP_REASSIGN: compileReassignment(pn); break;
-        case Code::OP_RETURN: compileReturnStmt(pn); break;
-        case Code::OP_RETURN_EMPTY: compileReturnStmtEmpty(pn); break;
-        case Code::OP_SETTINGS_UPDATE: compileSettingsStmt(pn); break;
-        case Code::OP_SYM: compileSymDeclaration(pn); break;
+        case Code::OP_ALGORITHM: typeAlgorithmStmt(pn); break;
+        case Code::OP_BLOCK: typeBlockStmt(pn); break;
+        case Code::OP_CLASS: typeClassDeclaration(pn); break;
+        case Code::OP_EQUAL: typeConstDeclaration(pn); break;
+        case Code::OP_IF: typeIfStmt(pn); break;
+        case Code::OP_IF_ELSE: typeIfElseStmt(pn); break;
+        case Code::OP_LET: typeLetDeclaration(pn); break;
+        case Code::OP_PRINT: typePrintStmt(pn); break;
+        case Code::OP_REASSIGN: typeReassignment(pn); break;
+        case Code::OP_RETURN: typeReturnStmt(pn); break;
+        case Code::OP_RETURN_EMPTY: typeReturnStmtEmpty(pn); break;
+        case Code::OP_SETTINGS_UPDATE: typeSettingsStmt(pn); break;
+        case Code::OP_SYM: typeSymDeclaration(pn); break;
         default: error(ast.getSelection(pn), "type checking not implemented for this stmt");
             // TODO: this should use lifted source for selection
     }
 }
 
-void Compiler::compileAlgorithmStmt(ParseNode pn) {
+void Compiler::typeAlgorithmStmt(ParseNode pn) {
     assert(ast.getOp(pn) == Code::OP_ALGORITHM);
 
     TypeIndex fn_type = ast.getInferredType(pn);
@@ -120,7 +120,7 @@ void Compiler::compileAlgorithmStmt(ParseNode pn) {
     ast.setInferredType(pn, fn_type);
 
     FuncInvocation invocation;
-    invocation.compiler = this;
+    invocation.typer = this;
     invocation.fn = fn_type;
     invocation.arg_start = fn_invocation_arg_types.size();
     fn_invocation_arg_types.insert(fn_invocation_arg_types.end(), ntypes, TypeSystem::UNKNOWN);
@@ -164,26 +164,26 @@ void Compiler::compileAlgorithmStmt(ParseNode pn) {
 
         if(op == Code::OP_EQUAL){
             ParseNode default_arg = ast.arg<1>(param);
-            compileExpr(default_arg);
+            typeExpr(default_arg);
             ParseNode lhs = ast.arg<0>(param);
             if(ast.getOp(lhs) == Code::OP_IN){
                 // The default arg is not used for typing, it is only type checked,
                 // because we do not know that the default arg will be used.
-                TypeIndex annotated_type = compileTypeSpecifier(lhs);
+                TypeIndex annotated_type = typeTypeSpecifier(lhs);
                 fn_invocation_arg_types[invocation.arg_start + i] = annotated_type;
                 typeCheck(default_arg, annotated_type);
             }
         }else if(op == Code::OP_IN){
-            TypeIndex annotated_type = compileTypeSpecifier(param);
+            TypeIndex annotated_type = typeTypeSpecifier(param);
             fn_invocation_arg_types[invocation.arg_start + i] = annotated_type;
         }
     }
 
-    // Set return type if not previously compiled
+    // Set return type if not previously typed
     if(ts.getReturnType(fn_type) == TypeSystem::ALG_NOT_COMPILED){
         ParseNode ret_constraint = ast.algRetType(pn);
         if(ret_constraint != NONE){
-            TypeIndex type = compileType(ret_constraint);
+            TypeIndex type = typeTypeSpec(ret_constraint);
             ast.setInferredType(ret_constraint, type);
             ts.setReturnType(fn_type, type);
         }else{
@@ -194,15 +194,15 @@ void Compiler::compileAlgorithmStmt(ParseNode pn) {
     invoke(invocation, true);
 }
 
-void Compiler::compileBlockStmt(ParseNode pn) {
+void Compiler::typeBlockStmt(ParseNode pn) {
     assert(ast.getOp(pn) == Code::OP_BLOCK);
     increaseLexicalDepth();
     const size_t nargs = ast.getNumArgs(pn);
-    for(size_t i = 0; i < nargs; i++) compileStmt(ast.arg(pn, i));
+    for(size_t i = 0; i < nargs; i++) typeStmt(ast.arg(pn, i));
     decreaseLexicalDepth();
 }
 
-void Compiler::compileClassDeclaration(ParseNode pn) {
+void Compiler::typeClassDeclaration(ParseNode pn) {
     assert(ast.getOp(pn) == Code::OP_CLASS);
 
     ParseNode name = ast.className(pn);
@@ -211,16 +211,16 @@ void Compiler::compileClassDeclaration(ParseNode pn) {
 
     const size_t num_members = ast.getNumArgs(members);
     for(size_t i = 0; i < num_members; i++)
-        compileStmt(ast.arg(members, i));
+        typeStmt(ast.arg(members, i));
 
     const size_t class_index = ast.getFlag(name);
     if(class_index != NONE)
         rsc.symbol_table.symbols[class_index].type = ts.createClass(ast.getFlag(name));
 }
 
-void Compiler::compileConstDeclaration(ParseNode pn) {
+void Compiler::typeConstDeclaration(ParseNode pn) {
     ParseNode rhs = ast.rhs(pn);
-    compileExpr(rhs);
+    typeExpr(rhs);
     TypeIndex type = ast.getInferredType(rhs);
     ParseNode lhs = ast.lhs(pn);
     size_t symbol_index = ast.getFlag(lhs);
@@ -231,11 +231,11 @@ void Compiler::compileConstDeclaration(ParseNode pn) {
     ast.setInferredType(lhs, type);
 }
 
-void Compiler::compileIfStmt(ParseNode pn) {
+void Compiler::typeIfStmt(ParseNode pn) {
     assert(ast.getOp(pn) == Code::OP_IF || ast.getOp(pn) == Code::OP_IF_ELSE);
 
     ParseNode condition = ast.arg<0>(pn);
-    compileExpr(condition);
+    typeExpr(condition);
     TypeIndex condition_type = ast.getInferredType(condition);
     if(condition_type != TypeSystem::BOOLEAN && condition_type != TypeSystem::UNKNOWN){
         std::string error_msg = "IF statement requires Boolean condition, not type \"";
@@ -245,25 +245,25 @@ void Compiler::compileIfStmt(ParseNode pn) {
     }
 
     ParseNode body = ast.arg<1>(pn);
-    compileStmt(body);
+    typeStmt(body);
 }
 
-void Compiler::compileIfElseStmt(ParseNode pn) {
-    compileIfStmt(pn);
-    compileStmt(ast.arg<2>(pn));
+void Compiler::typeIfElseStmt(ParseNode pn) {
+    typeIfStmt(pn);
+    typeStmt(ast.arg<2>(pn));
 }
 
-void Compiler::compileLetDeclaration(ParseNode pn) {
+void Compiler::typeLetDeclaration(ParseNode pn) {
     ParseNode id = ast.arg<0>(pn);
     ParseNode type_node = ast.arg<1>(pn);
     ParseNode initialiser = ast.arg<2>(pn);
 
     TypeIndex type_index;
     if(type_node != NONE){
-        type_index = compileType(type_node);
+        type_index = typeTypeSpec(type_node);
         typeCheck(initialiser, type_index);
     }else{
-        compileExpr(initialiser);
+        typeExpr(initialiser);
         type_index = ast.getInferredType(initialiser);
     }
 
@@ -271,17 +271,17 @@ void Compiler::compileLetDeclaration(ParseNode pn) {
     ast.setInferredType(id, type_index);
 }
 
-void Compiler::compilePrintStmt(ParseNode pn) {
+void Compiler::typePrintStmt(ParseNode pn) {
     assert(ast.getOp(pn) == Code::OP_PRINT);
     const size_t nargs = ast.getNumArgs(pn);
-    for(size_t i = 0; i < nargs; i++) compileExpr(ast.arg(pn, i));
+    for(size_t i = 0; i < nargs; i++) typeExpr(ast.arg(pn, i));
 }
 
-void Compiler::compileReturnStmt(ParseNode pn) {
+void Compiler::typeReturnStmt(ParseNode pn) {
     assert(ast.getOp(pn) == Code::OP_RETURN);
 
     ParseNode ret_expr = ast.child(pn);
-    compileExpr(ret_expr);
+    typeExpr(ret_expr);
     if(ret_type == TypeSystem::INVALID){
         ret_type = ast.getInferredType(ret_expr);
         std::cout << "Set return type to " << ts.toString(ret_type) << std::endl;
@@ -297,7 +297,7 @@ void Compiler::compileReturnStmt(ParseNode pn) {
     }
 }
 
-void Compiler::compileReturnStmtEmpty(ParseNode pn) {
+void Compiler::typeReturnStmtEmpty(ParseNode pn) {
     assert(ast.getOp(pn) == Code::OP_RETURN_EMPTY);
 
     if(ret_type == TypeSystem::INVALID){
@@ -310,7 +310,7 @@ void Compiler::compileReturnStmtEmpty(ParseNode pn) {
     }
 }
 
-void Compiler::compileSettingsStmt(ParseNode pn) {
+void Compiler::typeSettingsStmt(ParseNode pn) {
     assert(ast.getOp(pn) == Code::OP_SETTINGS_UPDATE);
 
     ScopedSettings& s = rsc.settings;
@@ -318,10 +318,10 @@ void Compiler::compileSettingsStmt(ParseNode pn) {
     s.applyDiff(settings_construct->updates);
 }
 
-void Compiler::compileSymDeclaration(ParseNode pn) {
+void Compiler::typeSymDeclaration(ParseNode pn) {
     ParseNode rhs = ast.rhs(pn);
     TypeIndex type = (rhs != NONE)
-        ? ts.wrapSymbolic(compileType(rhs))
+        ? ts.wrapSymbolic(typeTypeSpec(rhs))
         : TypeSystem::SYM_REAL;
 
     ParseNode lhs = ast.lhs(pn);
@@ -333,22 +333,22 @@ void Compiler::compileSymDeclaration(ParseNode pn) {
     ast.setInferredType(lhs, type);
 }
 
-void Compiler::compileExpr(ParseNode pn) {
+void Compiler::typeExpr(ParseNode pn) {
     switch (ast.getOp(pn)) {
-        case Code::OP_SCOPE_ACCESS: compileAccess(pn); break;
-        case Code::OP_ADDITION: compileAddition(pn); break;
-        case Code::OP_CALL: compileCall(pn); break;
-        case Code::OP_DECIMAL_LITERAL: compileDecimal(pn); break;
-        case Code::OP_EULERS_NUMBER: compileIrrationalValue(pn); break;
+        case Code::OP_SCOPE_ACCESS: typeAccess(pn); break;
+        case Code::OP_ADDITION: typeAddition(pn); break;
+        case Code::OP_CALL: typeCall(pn); break;
+        case Code::OP_DECIMAL_LITERAL: typeDecimal(pn); break;
+        case Code::OP_EULERS_NUMBER: typeIrrationalValue(pn); break;
         case Code::OP_FALSE: ast.setInferredType(pn, TypeSystem::BOOLEAN); break;
-        case Code::OP_IDENTIFIER: compileIdentifier(pn); break;
-        case Code::OP_IMAGINARY: compileImaginary(pn); break;
-        case Code::OP_INTEGER_LITERAL: compileInt(pn); break;
-        case Code::OP_INTEGER_SCIENTIFIC_LITERAL: compileIntegerScientificLiteral(pn); break;
-        case Code::OP_PI: compileIrrationalValue(pn); break;
-        case Code::OP_RATIONAL_SCIENTIFIC_LITERAL: compileRationalScientificLiteral(pn); break;
-        case Code::OP_STRING: compileString(pn); break;
-        case Code::OP_SYMBOLIC_VAR: compileIdentifier(pn); break;
+        case Code::OP_IDENTIFIER: typeIdentifier(pn); break;
+        case Code::OP_IMAGINARY: typeImaginary(pn); break;
+        case Code::OP_INTEGER_LITERAL: typeInt(pn); break;
+        case Code::OP_INTEGER_SCIENTIFIC_LITERAL: typeIntegerScientificLiteral(pn); break;
+        case Code::OP_PI: typeIrrationalValue(pn); break;
+        case Code::OP_RATIONAL_SCIENTIFIC_LITERAL: typeRationalScientificLiteral(pn); break;
+        case Code::OP_STRING: typeString(pn); break;
+        case Code::OP_SYMBOLIC_VAR: typeIdentifier(pn); break;
         case Code::OP_TRUE: ast.setInferredType(pn, TypeSystem::BOOLEAN); break;
         default: error(ast.getSelection(pn),
                   "type checking not implemented for this expr " + std::to_string(ast.getOp(pn)));
@@ -356,14 +356,14 @@ void Compiler::compileExpr(ParseNode pn) {
     }
 }
 
-void Compiler::compileAddition(ParseNode pn) {
+void Compiler::typeAddition(ParseNode pn) {
     assert(ast.getOp(pn) == Code::OP_ADDITION);
 
     const size_t nargs = ast.getNumArgs(pn);
     bool had_error = false;
     for(size_t i = 0; i < nargs; i++){
         ParseNode child_node = ast.arg(pn, i);
-        compileExpr(child_node);
+        typeExpr(child_node);
         if(ts.supportsAddOperator(ast.getInferredType(child_node))) continue;
         had_error = true;
         std::string err_msg = "Type \"";
@@ -389,14 +389,14 @@ void Compiler::compileAddition(ParseNode pn) {
     ast.setInferredType(pn, inferred_type);
 }
 
-void Compiler::compileDecimal(ParseNode pn) {
+void Compiler::typeDecimal(ParseNode pn) {
     assert(ast.getOp(pn) == Code::OP_DECIMAL_LITERAL);
     const bool exact = (rsc.settings.getRationalConversionOption()
                         == RationalConversionOption::ARBITRARY_PRECISION);
     ast.setInferredType(pn, exact ? TypeSystem::RATIONAL : TypeSystem::FLOAT);
 }
 
-void Compiler::compileIdentifier(ParseNode pn) {
+void Compiler::typeIdentifier(ParseNode pn) {
     assert(ast.getOp(pn) == Code::OP_IDENTIFIER || ast.getOp(pn) == Code::OP_SYMBOLIC_VAR);
 
     const size_t sym_index = ast.getFlag(pn);
@@ -409,35 +409,35 @@ void Compiler::compileIdentifier(ParseNode pn) {
     ast.setInferredType(pn, type_index);
 }
 
-void Compiler::compileImaginary(ParseNode pn) {
+void Compiler::typeImaginary(ParseNode pn) {
     assert(ast.getOp(pn) == Code::OP_IMAGINARY);
     ast.setInferredType(pn, TypeSystem::COMPLEX_INT);
 }
 
-void Compiler::compileInt(ParseNode pn) {
+void Compiler::typeInt(ParseNode pn) {
     assert(ast.getOp(pn) == Code::OP_INTEGER_LITERAL);
     ast.setInferredType(pn, TypeSystem::INT);
 }
 
-void Compiler::compileIntegerScientificLiteral(ParseNode pn) {
+void Compiler::typeIntegerScientificLiteral(ParseNode pn) {
     assert(ast.getOp(pn) == Code::OP_INTEGER_SCIENTIFIC_LITERAL);
     ast.setInferredType(pn, TypeSystem::INT);
 }
 
-void Compiler::compileIrrationalValue(ParseNode pn) {
+void Compiler::typeIrrationalValue(ParseNode pn) {
     const bool exact = (rsc.settings.getIrrationalConversionOption()
                         == IrrationalConversionOption::FULL_SYMBOLIC);
     ast.setInferredType(pn, exact ? TypeSystem::REAL : TypeSystem::FLOAT);
 }
 
-void Compiler::compileRationalScientificLiteral(ParseNode pn) {
+void Compiler::typeRationalScientificLiteral(ParseNode pn) {
     assert(ast.getOp(pn) == Code::OP_RATIONAL_SCIENTIFIC_LITERAL);
     const bool exact = (rsc.settings.getRationalConversionOption()
                         == RationalConversionOption::ARBITRARY_PRECISION);
     ast.setInferredType(pn, exact ? TypeSystem::RATIONAL : TypeSystem::FLOAT);
 }
 
-void Compiler::compileReassignment(ParseNode pn) {
+void Compiler::typeReassignment(ParseNode pn) {
     assert(ast.getOp(pn) == Code::OP_REASSIGN);
 
     ParseNode id = ast.lhs(pn);
@@ -446,14 +446,14 @@ void Compiler::compileReassignment(ParseNode pn) {
     typeCheck(ast.rhs(pn), expected);
 }
 
-void Compiler::compileString(ParseNode pn) {
+void Compiler::typeString(ParseNode pn) {
     assert(ast.getOp(pn) == Code::OP_STRING);
     ast.setInferredType(pn, TypeSystem::STRING);
 }
 
-TypeIndex Compiler::compileTypeSpecifier(ParseNode pn) {
+TypeIndex Compiler::typeTypeSpecifier(ParseNode pn) {
     assert(ast.getOp(pn) == Code::OP_IN);
-    TypeIndex type = compileType(ast.rhs(pn));
+    TypeIndex type = typeTypeSpec(ast.rhs(pn));
     ParseNode id = ast.lhs(pn);
     if(ast.getOp(id) != Code::OP_IDENTIFIER) return type;
     size_t symbol_index = ast.getFlag(id);
@@ -465,17 +465,17 @@ TypeIndex Compiler::compileTypeSpecifier(ParseNode pn) {
     return type;
 }
 
-void Compiler::compileCall(ParseNode pn) {
+void Compiler::typeCall(ParseNode pn) {
     assert(ast.getOp(pn) == Code::OP_CALL);
 
     ParseNode called = ast.arg<0>(pn);
 
-    compileExpr(called);
+    typeExpr(called);
     const TypeIndex called_type = ast.getInferredType(called);
     switch(ts.getTypeKindIndex(called_type)){
         case TKI_Unknown: break;
-        case TKI_Class: compileClassConstructorCall(pn, called_type); break;
-        case TKI_Function: compileFunctionCall(pn, called_type); break;
+        case TKI_Class: typeClassConstructorCall(pn, called_type); break;
+        case TKI_Function: typeFunctionCall(pn, called_type); break;
         case TKI_Scalar:  // Implicit mult
 
         default:
@@ -487,7 +487,7 @@ void Compiler::compileCall(ParseNode pn) {
     }
 }
 
-void Compiler::compileClassConstructorCall(ParseNode pn, TypeIndex class_index) {
+void Compiler::typeClassConstructorCall(ParseNode pn, TypeIndex class_index) {
     assert(ast.getOp(pn) == Code::OP_CALL);
     assert(ast.getInferredType(ast.arg<0>(pn)) == class_index);
     assert(ts.getTypeKindIndex(class_index) == TKI_Class);
@@ -495,14 +495,14 @@ void Compiler::compileClassConstructorCall(ParseNode pn, TypeIndex class_index) 
     const size_t nargs = ast.getNumArgs(pn);
     for(size_t i = 1; i < nargs; i++){
         ParseNode arg = ast.arg(pn, i);
-        compileExpr(arg);
+        typeExpr(arg);
         // DO THIS: check against constructors
     }
 
     ast.setInferredType(pn, ts.createObject(class_index));
 }
 
-void Compiler::compileFunctionCall(ParseNode pn, TypeIndex fn_index) {
+void Compiler::typeFunctionCall(ParseNode pn, TypeIndex fn_index) {
     assert(ast.getOp(pn) == Code::OP_CALL);
     assert(ast.getInferredType(ast.arg<0>(pn)) == fn_index);
     assert(ts.getTypeKindIndex(fn_index) == TKI_Function);
@@ -514,7 +514,7 @@ void Compiler::compileFunctionCall(ParseNode pn, TypeIndex fn_index) {
     ParseNode params = ast.paramList(fn);
 
     const bool invoked_before_definition = (ts.getReturnType(fn_index) == TypeSystem::ALG_NOT_COMPILED);
-    if(invoked_before_definition) compileAlgorithmStmt(fn);
+    if(invoked_before_definition) typeAlgorithmStmt(fn);
 
     const size_t nref = ts.getNumRefCap(fn_index);
     const size_t nval = ts.getNumValCap(fn_index);
@@ -543,7 +543,7 @@ void Compiler::compileFunctionCall(ParseNode pn, TypeIndex fn_index) {
     }
 
     FuncInvocation invocation;
-    invocation.compiler = this;
+    invocation.typer = this;
     invocation.fn = fn_index;
     invocation.arg_start = fn_invocation_arg_types.size();
 
@@ -567,7 +567,7 @@ void Compiler::compileFunctionCall(ParseNode pn, TypeIndex fn_index) {
     // Overwrite supplied positional args
     for(size_t i = 0; i < nposargs; i++){
         ParseNode arg = ast.arg(pn, i+1);
-        compileExpr(arg);
+        typeExpr(arg);
         const TypeIndex arg_type = ast.getInferredType(arg);
         fn_invocation_arg_types[invocation.arg_start+i] = arg_type;
 
@@ -597,7 +597,7 @@ void Compiler::compileFunctionCall(ParseNode pn, TypeIndex fn_index) {
         const Typeset::Selection& keyword = ast.getSelection(name);
         ParseNode val = ast.rhs(arg);
 
-        compileExpr(val);
+        typeExpr(val);
         const TypeIndex arg_type = ast.getInferredType(val);
 
         // For the best asymptotic cost, we would intern parameter names the first time a function
@@ -638,12 +638,20 @@ void Compiler::compileFunctionCall(ParseNode pn, TypeIndex fn_index) {
             found = true;
 
             const size_t sym_id = ast.getFlag(id);
-            if(sym_id != NONE) rsc.symbol_table.resolveKeywordReference(name, sym_id);
+            if(sym_id != NONE){
+                if(is_specialising_fn){ /* TODO: what does code model do when use here is specialised? */ }
+                else rsc.symbol_table.resolveKeywordReference(name, sym_id);
+                    // TODO: does this account for multiple possible functions invoked?
+            }
 
             fn_invocation_arg_types[invocation.arg_start + j] = arg_type;
 
-            if(type_specifier == NONE) continue;
+            if(type_specifier == NONE){
+                ast.setInferredType(name, arg_type);
+                continue;
+            }
             const TypeIndex specified_type = ast.getInferredType(type_specifier);
+            ast.setInferredType(name, specified_type);
             if(ts.isSubtype(arg_type, specified_type)) continue;
 
             std::string err_msg = "Argument type \"";
@@ -690,18 +698,18 @@ void Compiler::compileFunctionCall(ParseNode pn, TypeIndex fn_index) {
     ast.setInferredType(ast.arg<0>(pn), invoked_fn_type);  // Cache the function for future use
 }
 
-void Compiler::compileAccess(ParseNode pn) {
+void Compiler::typeAccess(ParseNode pn) {
     assert(ast.getOp(pn) == Code::OP_SCOPE_ACCESS);
 
     ParseNode lhs = ast.lhs(pn);
-    compileExpr(lhs);
+    typeExpr(lhs);
 
     ParseNode rhs = ast.rhs(pn);
     if(ast.getOp(rhs) != Code::OP_ACCESSED_VAR) return;
     TypeIndex lhs_type = ast.getInferredType(lhs);
 
     switch(ts.getTypeKindIndex(lhs_type)){
-        case TKI_Object: compileObjectAccess(pn, rhs, lhs_type); break;
+        case TKI_Object: typeObjectAccess(pn, rhs, lhs_type); break;
         case TKI_Class:  // Static member lookup
 
         default:
@@ -713,7 +721,7 @@ void Compiler::compileAccess(ParseNode pn) {
     }
 }
 
-void Compiler::compileObjectAccess(ParseNode pn, ParseNode field, TypeIndex obj_index) {
+void Compiler::typeObjectAccess(ParseNode pn, ParseNode field, TypeIndex obj_index) {
     assert(ast.getOp(pn) == Code::OP_SCOPE_ACCESS);
     assert(ast.rhs(pn) == field);
     assert(ast.getInferredType(ast.lhs(pn)) == obj_index);
@@ -748,7 +756,8 @@ void Compiler::compileObjectAccess(ParseNode pn, ParseNode field, TypeIndex obj_
         return;
     }
 
-    tbl.resolveMemberReference(field, member_info.sym_index);
+    if(is_specialising_fn){ /* TODO: how does code model account for this? */ }
+    else tbl.resolveMemberReference(field, member_info.sym_index);
     ast.setInferredType(pn, tbl.symbols[member_info.sym_index].type);
 }
 
@@ -839,7 +848,11 @@ ParseNode Compiler::invoke(const FuncInvocation& invocation, bool is_declaration
             rsc.symbol_table.symbols[symbol_index].type = param_type;
         }
 
-        TypeIndex inferred_type = compileAlgBody(fn, return_constraint);
+        const bool was_specialising_fn = is_specialising_fn;
+        is_specialising_fn |= !is_declaration;
+        TypeIndex inferred_type = typeAlgBody(fn, return_constraint);
+        is_specialising_fn = was_specialising_fn;
+
         if(return_constraint == TypeSystem::UNINITIALISED){
             std::cout << "Inferred type " << ts.toString(inferred_type) << std::endl;
             ts.setReturnType(fn_index, inferred_type);
@@ -878,13 +891,13 @@ ParseNode Compiler::invoke(const FuncInvocation& invocation, bool is_declaration
     return invoked_fn;
 }
 
-TypeIndex Compiler::compileAlgBody(ParseNode fn, TypeIndex ret_constraint) {
+TypeIndex Compiler::typeAlgBody(ParseNode fn, TypeIndex ret_constraint) {
     // TODO: rules for IDE interaction updates don't apply in generic instantiations
     //       (object member resolution and keyword resolution)
     TypeIndex ret_type_backup = ret_type;
     ret_type = (ret_constraint == TypeSystem::UNINITIALISED) ? TypeSystem::INVALID : ret_constraint;
     ParseNode body = ast.body(fn);
-    compileStmt(body);  // Note: this invalidates the iterator!!!
+    typeStmt(body);  // Note: this invalidates the iterator!!!
     if(ret_type == TypeSystem::INVALID) ret_type = TypeSystem::VOID;  // No return => void
     TypeIndex resolved_type = ret_type;
     ret_type = ret_type_backup;
@@ -898,7 +911,7 @@ size_t Compiler::getNumInputTypes(TypeIndex fn) const noexcept {
 }
 
 bool Compiler::invocationEquality(const FuncInvocation& a, const FuncInvocation& b) const noexcept {
-    assert(a.compiler != nullptr && a.compiler == this && b.compiler != nullptr && b.compiler == this);
+    assert(a.typer != nullptr && a.typer == this && b.typer != nullptr && b.typer == this);
 
     // EVENTUALLY: would you be better off memoising types to directly compare indices here,
     //             e.g. like KiCAS?
@@ -913,7 +926,7 @@ bool Compiler::invocationEquality(const FuncInvocation& a, const FuncInvocation&
 }
 
 size_t Compiler::invocationHash(const FuncInvocation& invocation) const noexcept {
-    assert(invocation.compiler != nullptr && invocation.compiler == this);
+    assert(invocation.typer != nullptr && invocation.typer == this);
     TypeIndex fn = invocation.fn;
     ParseNode fn_pn = ts.getFuncNode(fn);
     const size_t sze = getNumInputTypes(fn);
@@ -933,11 +946,11 @@ size_t Compiler::invocationHash(const FuncInvocation& invocation) const noexcept
 }
 
 bool Compiler::InvocationEquality::operator()(const FuncInvocation& a, const FuncInvocation& b) const noexcept {
-    return a.compiler->invocationEquality(a, b);
+    return a.typer->invocationEquality(a, b);
 }
 
 size_t Compiler::InvocationHash::operator()(const FuncInvocation& invocation) const noexcept {
-    return invocation.compiler->invocationHash(invocation);
+    return invocation.typer->invocationHash(invocation);
 }
 
 }  // namespace Forscape
