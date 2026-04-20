@@ -53,12 +53,8 @@ TypeIndex TypeSystem::commonParent(TypeIndex a, TypeIndex b, bool flush_recursio
     }
 }
 
-TypeIndex TypeSystem::commonParent(ScalarKindCastMask a, ScalarKindCastMask b) noexcept {
-    // EVENTUALLY: could include scalarkind as significant bits of typekind
-
-    const ScalarKindCastMask result_kind = lca(a, b);
-
-    switch(result_kind){
+constexpr TypeIndex TypeSystem::typeFromScalarKind(ScalarKindCastMask a) noexcept {
+    switch(a){
         case SKCM_Int: return INT;
         case SKCM_Rational: return RATIONAL;
         case SKCM_Real: return REAL;
@@ -67,8 +63,25 @@ TypeIndex TypeSystem::commonParent(ScalarKindCastMask a, ScalarKindCastMask b) n
         case SKCM_ComplexRational: return COMPLEX_RATIONAL;
         case SKCM_Complex: return COMPLEX;
         case SKCM_ComplexFloat: return COMPLEX_FLOAT;
+
+        case SKCM_SymInt: return SYM_INT;
+        case SKCM_SymRational: return SYM_RATIONAL;
+        case SKCM_SymReal: return SYM_REAL;
+        case SKCM_SymFloat: return SYM_FLOAT;
+        case SKCM_SymComplexInt: return SYM_COMPLEX_INT;
+        case SKCM_SymComplexRational: return SYM_COMPLEX_RATIONAL;
+        case SKCM_SymComplex: return SYM_COMPLEX;
+        case SKCM_SymComplexFloat: return SYM_COMPLEX_FLOAT;
+
         default: assert(false); return ERROR;
     }
+}
+
+constexpr TypeIndex TypeSystem::commonParent(ScalarKindCastMask a, ScalarKindCastMask b) noexcept {
+    // EVENTUALLY: could include scalarkind as significant bits of typekind
+
+    const ScalarKindCastMask result_kind = lca(a, b);
+    return typeFromScalarKind(result_kind);
 }
 
 bool TypeSystem::isSubtype(TypeIndex sub_candidate, TypeIndex sup_candidate) noexcept {
@@ -101,6 +114,24 @@ size_t TypeSystem::hash(TypeIndex a) const noexcept {
         case TKM_Scalar: return getScalarKindMask(a);
         case TKM_String: return 857146721714uLL;
         case TKM_Unknown: assert(a == UNKNOWN); return 998437368752uLL;
+        default: assert(false);
+    }
+}
+
+TypeIndex TypeSystem::wrapComplex(TypeIndex child_index) {
+    const TypeKindMask ma = getTypeKindMask(child_index);
+    switch(ma){
+        case TKM_Scalar: return typeFromScalarKind(complex(getScalarKindMask(child_index)));
+        case TKM_Unknown: return UNKNOWN;
+        default: assert(false);
+    }
+}
+
+TypeIndex TypeSystem::wrapSymbolic(TypeIndex child_index) {
+    const TypeKindMask ma = getTypeKindMask(child_index);
+    switch(ma){
+        case TKM_Scalar: return typeFromScalarKind(symbolic(getScalarKindMask(child_index)));
+        case TKM_Unknown: return UNKNOWN;
         default: assert(false);
     }
 }

@@ -675,6 +675,7 @@ void Module::populateGroupings(
         case TokenTypes::RIGHTFLOOR:
         case TokenTypes::RIGHTDOUBLEBRACE:
         case TokenTypes::RIGHTDOUBLEANGLE:
+        case TokenTypes::GREATER:
             if(cursor_is_left || token.flag == NONE) return;
             groupings.push_back(token.sel);
             groupings.push_back(tokens[token.flag].sel);
@@ -688,6 +689,7 @@ void Module::populateGroupings(
         case TokenTypes::LEFTFLOOR:
         case TokenTypes::LEFTDOUBLEBRACE:
         case TokenTypes::LEFTDOUBLEANGLE:
+        case TokenTypes::LESS:
             if(!cursor_is_left || token.flag == NONE) return;
             groupings.push_back(token.sel);
             groupings.push_back(tokens[token.flag].sel);

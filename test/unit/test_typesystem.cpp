@@ -84,6 +84,13 @@ TEST_CASE("Lists") {
     REQUIRE(ts.toString(list_of_errors) == "List<Type Error>");
 }
 
+TEST_CASE("Symbolic Scalars"){
+    TypeSystem ts;
+    TypeIndex result = ts.commonParent(TypeSystem::SYM_INT, TypeSystem::FLOAT);
+    REQUIRE(result == TypeSystem::SYM_FLOAT);
+    REQUIRE(ts.toString(result) == "sym<𝔽>");
+}
+
 // TODO: how do functions work?
 // TEST_CASE("Functions") {
 //     TypeSystem ts;

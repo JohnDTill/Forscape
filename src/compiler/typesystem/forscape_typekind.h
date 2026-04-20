@@ -161,6 +161,7 @@ constexpr bool isAddable(TypeKindMask tkm) noexcept {
 constexpr size_t _SK_COUNTER_BASE = __COUNTER__ + 1;
 #undef LOCAL_COUNTER
 #define LOCAL_COUNTER static_cast<uint8_t>(__COUNTER__ - _SK_COUNTER_BASE);
+constexpr uint8_t NOT_SYMBOLIC_BIT_INDEX = LOCAL_COUNTER;
 constexpr uint8_t NOT_COMPLEX_BIT_INDEX = LOCAL_COUNTER;
 constexpr uint8_t EXACT_BIT_INDEX = LOCAL_COUNTER;
 constexpr uint8_t RATIONAL_BIT_INDEX = LOCAL_COUNTER;
@@ -168,25 +169,53 @@ constexpr uint8_t INT_BIT_INDEX = LOCAL_COUNTER;
 
 typedef uint8_t ScalarKindInt;
 
+constexpr ScalarKindInt NOT_SYMBOLIC_BIT_MASK = (ScalarKindInt(1) << NOT_SYMBOLIC_BIT_INDEX);
 constexpr ScalarKindInt NOT_COMPLEX_BIT_MASK = (ScalarKindInt(1) << NOT_COMPLEX_BIT_INDEX);
 constexpr ScalarKindInt EXACT_BIT_MASK = (ScalarKindInt(1) << EXACT_BIT_INDEX);
 constexpr ScalarKindInt RATIONAL_BIT_MASK = (ScalarKindInt(1) << RATIONAL_BIT_INDEX);
 constexpr ScalarKindInt INT_BIT_MASK = (ScalarKindInt(1) << INT_BIT_INDEX);
 
 enum ScalarKindCastMask : ScalarKindInt {
-    SKCM_Float = NOT_COMPLEX_BIT_MASK,
-    SKCM_Real = (NOT_COMPLEX_BIT_MASK|EXACT_BIT_MASK),
+    SKCM_Float = (NOT_SYMBOLIC_BIT_MASK|NOT_COMPLEX_BIT_MASK),
+    SKCM_Real = (NOT_SYMBOLIC_BIT_MASK|NOT_COMPLEX_BIT_MASK|EXACT_BIT_MASK),
     SKCM_Rational = (SKCM_Real|RATIONAL_BIT_MASK),
     SKCM_Int = (SKCM_Rational|INT_BIT_MASK),
     SKCM_ComplexFloat = (SKCM_Float&~NOT_COMPLEX_BIT_MASK),
     SKCM_Complex = (SKCM_Real&~NOT_COMPLEX_BIT_MASK),
     SKCM_ComplexRational = (SKCM_Rational&~NOT_COMPLEX_BIT_MASK),
     SKCM_ComplexInt = (SKCM_Int&~NOT_COMPLEX_BIT_MASK),
+
+    SKCM_SymFloat = (SKCM_Float&~NOT_SYMBOLIC_BIT_MASK),
+    SKCM_SymReal = (SKCM_Real&~NOT_SYMBOLIC_BIT_MASK),
+    SKCM_SymRational = (SKCM_Rational&~NOT_SYMBOLIC_BIT_MASK),
+    SKCM_SymInt = (SKCM_Int&~NOT_SYMBOLIC_BIT_MASK),
+    SKCM_SymComplexFloat = (SKCM_ComplexFloat&~NOT_SYMBOLIC_BIT_MASK),
+    SKCM_SymComplex = (SKCM_Complex&~NOT_SYMBOLIC_BIT_MASK),
+    SKCM_SymComplexRational = (SKCM_ComplexRational&~NOT_SYMBOLIC_BIT_MASK),
+    SKCM_SymComplexInt = (SKCM_ComplexInt&~NOT_SYMBOLIC_BIT_MASK),
 };
 
 /// Least common ancestor - return type which is intersection of argument parent types, inclusive of this type.
 constexpr ScalarKindCastMask lca(ScalarKindCastMask a, ScalarKindCastMask b) noexcept {
     return static_cast<ScalarKindCastMask>(a&b);
+}
+
+constexpr bool isComplex(ScalarKindCastMask tkm) noexcept {
+    return !(tkm & NOT_COMPLEX_BIT_MASK);
+}
+
+constexpr ScalarKindCastMask complex(ScalarKindCastMask tkm) noexcept {
+    assert(!isComplex(tkm));
+    return static_cast<ScalarKindCastMask>(tkm&~NOT_COMPLEX_BIT_MASK);
+}
+
+constexpr bool isSymbolic(ScalarKindCastMask tkm) noexcept {
+    return !(tkm & NOT_SYMBOLIC_BIT_MASK);
+}
+
+constexpr ScalarKindCastMask symbolic(ScalarKindCastMask tkm) noexcept {
+    assert(!isSymbolic(tkm));
+    return static_cast<ScalarKindCastMask>(tkm&~NOT_SYMBOLIC_BIT_MASK);
 }
 
 constexpr ScalarKindInt REAL_MASK = NOT_COMPLEX_BIT_MASK;
@@ -201,6 +230,15 @@ enum ScalarKindParentTypeMask : ScalarKindInt {
     SKPTM_Complex = (SKCM_Complex ^ FLOAT_MASK),
     SKPTM_ComplexRational = (SKCM_ComplexRational ^ FLOAT_MASK),
     SKPTM_ComplexInt = (SKCM_ComplexInt ^ FLOAT_MASK),
+
+    SKPTM_SymFloat = (SKCM_SymFloat ^ FLOAT_MASK),
+    SKPTM_SymReal = (SKCM_SymReal ^ FLOAT_MASK),
+    SKPTM_SymRational = (SKCM_SymRational ^ FLOAT_MASK),
+    SKPTM_SymInt = (SKCM_SymInt ^ FLOAT_MASK),
+    SKPTM_SymComplexFloat = (SKCM_SymComplexFloat ^ FLOAT_MASK),
+    SKPTM_SymComplex = (SKCM_SymComplex ^ FLOAT_MASK),
+    SKPTM_SymComplexRational = (SKCM_SymComplexRational ^ FLOAT_MASK),
+    SKPTM_SymComplexInt = (SKCM_SymComplexInt ^ FLOAT_MASK),
 };
 
 /// Least common ancestor - return type which is intersection of argument parent types, inclusive of this type.
@@ -227,6 +265,16 @@ inline void writeScalarKind(ScalarKindCastMask cast_mask, std::string& out) noex
         case SKCM_ComplexRational: out += "ℂ<ℚ>"; break;
         case SKCM_Complex: out += "ℂ"; break;
         case SKCM_ComplexFloat: out += "ℂ<𝔽>"; break;
+
+        case SKCM_SymInt: out += "sym<ℤ>"; break;
+        case SKCM_SymRational: out += "sym<ℚ>"; break;
+        case SKCM_SymReal: out += "sym<ℝ>"; break;
+        case SKCM_SymFloat: out += "sym<𝔽>"; break;
+
+        case SKCM_SymComplexInt: out += "sym<ℂ<ℤ>>"; break;
+        case SKCM_SymComplexRational: out += "sym<ℂ<ℚ>>"; break;
+        case SKCM_SymComplex: out += "sym<ℂ>"; break;
+        case SKCM_SymComplexFloat: out += "sym<ℂ<𝔽>>"; break;
 
         default: assert(false);
     }

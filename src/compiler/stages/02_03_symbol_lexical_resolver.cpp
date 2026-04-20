@@ -311,6 +311,7 @@ void SymbolLexicalResolver::resolveStmt(ParseNode pn) alloc_except {
             break;
         case OP_SETTINGS_UPDATE: resolveSettingsUpdate(pn); break;
         case OP_SWITCH: resolveSwitch(pn); break;
+        case OP_SYM: resolveSymbolicDeclaration(pn); break;
         case OP_UNKNOWN_LIST: resolveUnknownDeclaration(pn); break;
         case OP_WHILE: resolveConditional1(SCOPE_NAME("-while-")  pn); break;
         default: resolveDefault(pn);
@@ -363,9 +364,22 @@ void SymbolLexicalResolver::resolveImmutableDeclaration(ParseNode pn) alloc_exce
 
 void SymbolLexicalResolver::resolveMutableDeclaration(ParseNode pn) noexcept {
     assert(parse_tree->getNumArgs(pn) == 3);
+    ParseNode type = parse_tree->arg<1>(pn);
+    if(type != NONE) resolveExpr(type);
+
     resolveExpr(parse_tree->arg<2>(pn));
-    resolveExpr(parse_tree->arg<1>(pn));
+
     defineLocalScope(parse_tree->arg<0>(pn), false);
+}
+
+void SymbolLexicalResolver::resolveSymbolicDeclaration(ParseNode pn) {
+    assert(parse_tree->getOp(pn) == OP_SYM);
+    assert(parse_tree->getNumArgs(pn) == 2);
+
+    ParseNode type_specifier = parse_tree->rhs(pn);
+    if(type_specifier != NONE) resolveExpr(type_specifier);
+
+    defineLocalScope(parse_tree->lhs(pn));
 }
 
 void SymbolLexicalResolver::resolveAssignment(ParseNode pn) alloc_except {

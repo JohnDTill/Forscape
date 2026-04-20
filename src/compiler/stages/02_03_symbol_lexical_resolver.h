@@ -99,6 +99,7 @@ private:
     void resolveExpr(ParseNode pn) alloc_except;
     void resolveImmutableDeclaration(ParseNode pn) alloc_except;
     void resolveMutableDeclaration(ParseNode pn) alloc_except;
+    void resolveSymbolicDeclaration(ParseNode pn);
     void resolveAssignment(ParseNode pn) alloc_except;
     void resolveAssignmentId(ParseNode pn) alloc_except;
     void resolveAssignmentSubscript(ParseNode pn, ParseNode lhs, ParseNode rhs) alloc_except;

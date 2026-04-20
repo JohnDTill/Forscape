@@ -24,10 +24,13 @@ public:
 
     /// Returns the result type of add, or the lowest possible type if arguments include Unknown type
     TypeIndex commonParent(TypeIndex a, TypeIndex b, bool flush_recursion = false) noexcept;
-    static TypeIndex commonParent(ScalarKindCastMask a, ScalarKindCastMask b) noexcept;
+    static constexpr TypeIndex typeFromScalarKind(ScalarKindCastMask a) noexcept;
+    static constexpr TypeIndex commonParent(ScalarKindCastMask a, ScalarKindCastMask b) noexcept;
     bool isSubtype(TypeIndex sub_candidate, TypeIndex sup_candidate) noexcept;
     bool isEqual(TypeIndex a, TypeIndex b) const noexcept;
     size_t hash(TypeIndex a) const noexcept;
+    TypeIndex wrapComplex(TypeIndex child_index);
+    TypeIndex wrapSymbolic(TypeIndex child_index);
     TypeIndex list(TypeIndex child_index);
     TypeIndex listElementType(TypeIndex list_index) const noexcept;
     TypeIndex createClass(size_t class_ptr);
@@ -56,6 +59,7 @@ public:
     static constexpr TypeIndex ERROR = 0;
     static constexpr TypeIndex SCALARS_START = 1;
     static constexpr TypeIndex SCALAR_SIZE = 2;
+
     static constexpr TypeIndex INT = SCALARS_START;
     static constexpr TypeIndex RATIONAL = INT + SCALAR_SIZE;
     static constexpr TypeIndex REAL = RATIONAL + SCALAR_SIZE;
@@ -64,7 +68,17 @@ public:
     static constexpr TypeIndex COMPLEX_RATIONAL = COMPLEX_INT + SCALAR_SIZE;
     static constexpr TypeIndex COMPLEX = COMPLEX_RATIONAL + SCALAR_SIZE;
     static constexpr TypeIndex COMPLEX_FLOAT = COMPLEX + SCALAR_SIZE;
-    static constexpr TypeIndex STRING = COMPLEX_FLOAT + SCALAR_SIZE;
+
+    static constexpr TypeIndex SYM_INT = COMPLEX_FLOAT + SCALAR_SIZE;
+    static constexpr TypeIndex SYM_RATIONAL = SYM_INT + SCALAR_SIZE;
+    static constexpr TypeIndex SYM_REAL = SYM_RATIONAL + SCALAR_SIZE;
+    static constexpr TypeIndex SYM_FLOAT = SYM_REAL + SCALAR_SIZE;
+    static constexpr TypeIndex SYM_COMPLEX_INT = SYM_FLOAT + SCALAR_SIZE;
+    static constexpr TypeIndex SYM_COMPLEX_RATIONAL = SYM_COMPLEX_INT + SCALAR_SIZE;
+    static constexpr TypeIndex SYM_COMPLEX = SYM_COMPLEX_RATIONAL + SCALAR_SIZE;
+    static constexpr TypeIndex SYM_COMPLEX_FLOAT = SYM_COMPLEX + SCALAR_SIZE;
+
+    static constexpr TypeIndex STRING = SYM_COMPLEX_FLOAT + SCALAR_SIZE;
     static constexpr TypeIndex BOOLEAN = STRING + 1;
     static constexpr TypeIndex UNKNOWN = BOOLEAN + 1;
     static constexpr TypeIndex UNINITIALISED = UNKNOWN + 1;
@@ -87,6 +101,15 @@ private:
         TKM_Scalar, SKCM_Complex,
         TKM_Scalar, SKCM_ComplexFloat,
 
+        TKM_Scalar, SKCM_SymInt,
+        TKM_Scalar, SKCM_SymRational,
+        TKM_Scalar, SKCM_SymReal,
+        TKM_Scalar, SKCM_SymFloat,
+        TKM_Scalar, SKCM_SymComplexInt,
+        TKM_Scalar, SKCM_SymComplexRational,
+        TKM_Scalar, SKCM_SymComplex,
+        TKM_Scalar, SKCM_SymComplexFloat,
+
         TKM_String,
         TKM_Bool,
         TKM_Unknown,
@@ -97,6 +120,7 @@ private:
     #ifndef NDEBUG
     std::unordered_set<TypeIndex> type_indices = {
         ERROR,
+
         INT,
         RATIONAL,
         REAL,
@@ -105,6 +129,16 @@ private:
         COMPLEX_RATIONAL,
         COMPLEX,
         COMPLEX_FLOAT,
+
+        SYM_INT,
+        SYM_RATIONAL,
+        SYM_REAL,
+        SYM_FLOAT,
+        SYM_COMPLEX_INT,
+        SYM_COMPLEX_RATIONAL,
+        SYM_COMPLEX,
+        SYM_COMPLEX_FLOAT,
+
         STRING,
         BOOLEAN,
         UNKNOWN,

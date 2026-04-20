@@ -33,14 +33,17 @@ void Compiler::decreaseLexicalDepth() {
 TypeIndex Compiler::compileType(ParseNode pn) {
     switch (ast.getOp(pn)){
         case Code::OP_BOOLEANS: return TypeSystem::BOOLEAN;
-        case Code::OP_COMPLEX_NUMS: return TypeSystem::COMPLEX;
         case Code::OP_FLOATS: return TypeSystem::FLOAT;
         case Code::OP_INTEGERS: return TypeSystem::INT;
         case Code::OP_RATIONALS: return TypeSystem::RATIONAL;
         case Code::OP_REALS: return TypeSystem::REAL;
 
+        case Code::OP_COMPLEX_NUMS:
+            if(ast.getNumArgs(pn) == 0) return TypeSystem::COMPLEX;
+            else return ts.wrapComplex(compileType(ast.child(pn)));
+
         default:
-            error(ast.getSelection(pn), "unknown type");
+            error(ast.getSelection(pn), "unknown type " + std::to_string(ast.getOp(pn)));
             return TypeSystem::UNKNOWN;
     }
 }
@@ -72,6 +75,7 @@ void Compiler::compileStmt(ParseNode pn) {
         case Code::OP_RETURN: compileReturnStmt(pn); break;
         case Code::OP_RETURN_EMPTY: compileReturnStmtEmpty(pn); break;
         case Code::OP_SETTINGS_UPDATE: compileSettingsStmt(pn); break;
+        case Code::OP_SYM: compileSymDeclaration(pn); break;
         default: error(ast.getSelection(pn), "type checking not implemented for this stmt");
             // TODO: this should use lifted source for selection
     }
@@ -204,11 +208,13 @@ void Compiler::compileClassDeclaration(ParseNode pn) {
 void Compiler::compileConstDeclaration(ParseNode pn) {
     ParseNode rhs = ast.rhs(pn);
     compileExpr(rhs);
+    TypeIndex type = ast.getInferredType(rhs);
     ParseNode lhs = ast.lhs(pn);
     size_t symbol_index = ast.getFlag(lhs);
-    Symbol& sym = rsc.symbol_table.symbols[symbol_index];
-    TypeIndex type = ast.getInferredType(rhs);
-    sym.type = type;
+    if(symbol_index != NONE){
+        Symbol& sym = rsc.symbol_table.symbols[symbol_index];
+        sym.type = type;
+    }
     ast.setInferredType(lhs, type);
 }
 
@@ -232,6 +238,24 @@ void Compiler::compileIfStmt(ParseNode pn) {
 void Compiler::compileIfElseStmt(ParseNode pn) {
     compileIfStmt(pn);
     compileStmt(ast.arg<2>(pn));
+}
+
+void Compiler::compileLetDeclaration(ParseNode pn) {
+    ParseNode id = ast.arg<0>(pn);
+    ParseNode type_node = ast.arg<1>(pn);
+    ParseNode initialiser = ast.arg<2>(pn);
+
+    TypeIndex type_index;
+    if(type_node != NONE){
+        type_index = compileType(type_node);
+        typeCheck(initialiser, type_index);
+    }else{
+        compileExpr(initialiser);
+        type_index = ast.getInferredType(initialiser);
+    }
+
+    rsc.symbol_table.symbols[ast.getFlag(id)].type = type_index;
+    ast.setInferredType(id, type_index);
 }
 
 void Compiler::compilePrintStmt(ParseNode pn) {
@@ -279,6 +303,21 @@ void Compiler::compileSettingsStmt(ParseNode pn) {
     ScopedSettings& s = rsc.settings;
     const auto settings_construct = rsc.getSettingsConstruct(pn);
     s.applyDiff(settings_construct->updates);
+}
+
+void Compiler::compileSymDeclaration(ParseNode pn) {
+    ParseNode rhs = ast.rhs(pn);
+    TypeIndex type = (rhs != NONE)
+        ? ts.wrapSymbolic(compileType(rhs))
+        : TypeSystem::SYM_REAL;
+
+    ParseNode lhs = ast.lhs(pn);
+    size_t symbol_index = ast.getFlag(lhs);
+    if(symbol_index != NONE){
+        Symbol& sym = rsc.symbol_table.symbols[symbol_index];
+        sym.type = type;
+    }
+    ast.setInferredType(lhs, type);
 }
 
 void Compiler::compileExpr(ParseNode pn) {
@@ -375,17 +414,6 @@ void Compiler::compileIrrationalValue(ParseNode pn) {
     const bool exact = (rsc.settings.getIrrationalConversionOption()
                         == IrrationalConversionOption::FULL_SYMBOLIC);
     ast.setInferredType(pn, exact ? TypeSystem::REAL : TypeSystem::FLOAT);
-}
-
-void Compiler::compileLetDeclaration(ParseNode pn) {
-    ParseNode id = ast.arg<0>(pn);
-    ParseNode type_node = ast.arg<1>(pn);
-    ParseNode initialiser = ast.arg<2>(pn);
-
-    TypeIndex type_index = compileType(type_node);
-    typeCheck(initialiser, type_index);
-
-    rsc.symbol_table.symbols[ast.getFlag(id)].type = type_index;
 }
 
 void Compiler::compileRationalScientificLiteral(ParseNode pn) {

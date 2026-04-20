@@ -34,10 +34,12 @@ private:
     void compileConstDeclaration(ParseNode pn);
     void compileIfStmt(ParseNode pn);
     void compileIfElseStmt(ParseNode pn);
+    void compileLetDeclaration(ParseNode pn);
     void compilePrintStmt(ParseNode pn);
     void compileReturnStmt(ParseNode pn);
     void compileReturnStmtEmpty(ParseNode pn);
     void compileSettingsStmt(ParseNode pn);
+    void compileSymDeclaration(ParseNode pn);
 
     void compileExpr(ParseNode pn);
     void compileAddition(ParseNode pn);
@@ -47,7 +49,6 @@ private:
     void compileInt(ParseNode pn);
     void compileIntegerScientificLiteral(ParseNode pn);
     void compileIrrationalValue(ParseNode pn);
-    void compileLetDeclaration(ParseNode pn);
     void compileRationalScientificLiteral(ParseNode pn);
     void compileReassignment(ParseNode pn);
     void compileString(ParseNode pn);

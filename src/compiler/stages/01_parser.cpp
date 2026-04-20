@@ -353,11 +353,11 @@ ParseNode Parser::rangedFor(Typeset::Marker stmt_left, size_t open_index, ParseN
 }
 
 ParseNode Parser::letStatement() noexcept {
-    Typeset::Marker start;
     advance();
     ParseNode id = isolatedIdentifier();
-    if(!match(MEMBER)) CONSUME(COLON);
-    ParseNode t = type();
+    ParseNode t = NONE;
+    if(match(MEMBER) || match(COLON))
+        t = type();
     CONSUME(LEFTARROW);
 
     ParseNode pn = parse_tree->addNode<3>(OP_LET, {id, t, expression()});
@@ -367,14 +367,14 @@ ParseNode Parser::letStatement() noexcept {
 }
 
 ParseNode Parser::symbolStatement() alloc_except {
-    Typeset::Marker start;
+    Typeset::Marker start = lMark();
     advance();
     ParseNode id = isolatedIdentifier();
-    if(!match(MEMBER)) CONSUME(COLON);
-    ParseNode t = type();
-    CONSUME(LEFTARROW);
+    ParseNode t = NONE;
+    if(match(MEMBER) || match(COLON))
+        t = complexType();
 
-    ParseNode pn = parse_tree->addNode<2>(OP_SYM, {id, t});
+    ParseNode pn = parse_tree->addNode<2>(OP_SYM, Typeset::Selection(start, rMarkPrev()), {id, t});
     if(match(COMMENT)) comment = parse_tree->addTerminal(OP_COMMENT, selectionPrev());
     parse_tree->setFlag(id, comment);
     return pn;
@@ -2443,8 +2443,80 @@ ParseNode Parser::oneArgConstruct(Op type) alloc_except {
 }
 
 ParseNode Parser::type() {
-    // TODO: should this be more restrictive?
-    return primary();
+    return symbolicType();
+}
+
+ParseNode Parser::symbolicType() {
+    if(!match(SYM)) return complexType();
+    if(!peek(LESS)) return parse_tree->addTerminal(OP_SYM, selectionPrev());
+
+    const size_t open_index = index;
+    assertMatch(LESS);
+
+    ParseNode child = complexType();
+    CONSUME(GREATER);
+
+    // Link grouping
+    tokens[open_index].flag = index-1;
+    tokens[index-1].flag = open_index;
+
+    ParseNode pn = parse_tree->addUnary(OP_SYM, child);
+
+    return pn;
+}
+
+ParseNode Parser::complexType() {
+    if(!match(DOUBLESTRUCK_C)) return primaryType();
+    if(!peek(LESS)) return parse_tree->addTerminal(OP_COMPLEX_NUMS, selectionPrev());
+
+    const size_t open_index = index;
+    assertMatch(LESS);
+
+    ParseNode child = primaryScalarType();
+    CONSUME(GREATER);
+
+    // Link grouping
+    tokens[open_index].flag = index-1;
+    tokens[index-1].flag = open_index;
+
+    ParseNode pn = parse_tree->addUnary(OP_COMPLEX_NUMS, child);
+
+    return pn;
+}
+
+ParseNode Parser::primaryType() {
+    switch (currentType()) {
+        case IDENTIFIER: return identifier();
+        case DOUBLESTRUCK_R: return setWithSigns<OP_REALS, OP_POSITIVE_REALS, OP_NEGATIVE_REALS>();
+        case DOUBLESTRUCK_Q: return setWithSigns<OP_RATIONALS, OP_POSITIVE_RATIONALS, OP_NEGATIVE_RATIONALS>();
+        case DOUBLESTRUCK_Z: return generalSet(OP_INTEGERS);
+        case DOUBLESTRUCK_N: return generalSet(OP_NATURALS);
+        case DOUBLESTRUCK_B: return generalSet(OP_BOOLEANS);
+        case DOUBLESTRUCK_P: return generalSet(OP_PRIMES);
+        case DOUBLESTRUCK_H: advance(); return parse_tree->addTerminal(OP_QUATERNIONS, selectionPrev());
+        case DOUBLESTRUCK_F: advance(); return parse_tree->addTerminal(OP_FLOATS, selectionPrev());
+        case SPECIALORTHOGONAL: return oneArgRequireParen(OP_SPECIAL_ORTHOGONAL);
+
+        case ARGCLOSE: return error(EXPECTED_PRIMARY, Typeset::Selection(lMark(), lMark()));
+
+    default:
+        return error(EXPECTED_PRIMARY);
+    }
+}
+
+ParseNode Parser::primaryScalarType() {
+    switch (currentType()) {
+        case IDENTIFIER: return identifier();
+        case DOUBLESTRUCK_R: return setWithSigns<OP_REALS, OP_POSITIVE_REALS, OP_NEGATIVE_REALS>();
+        case DOUBLESTRUCK_Q: return setWithSigns<OP_RATIONALS, OP_POSITIVE_RATIONALS, OP_NEGATIVE_RATIONALS>();
+        case DOUBLESTRUCK_Z: return generalSet(OP_INTEGERS);
+        case DOUBLESTRUCK_N: return generalSet(OP_NATURALS);
+        case DOUBLESTRUCK_P: return generalSet(OP_PRIMES);
+        case ARGCLOSE: return error(EXPECTED_PRIMARY, Typeset::Selection(lMark(), lMark()));
+
+    default:
+        return error(EXPECTED_PRIMARY);
+    }
 }
 
 }

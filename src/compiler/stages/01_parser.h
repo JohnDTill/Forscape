@@ -159,6 +159,10 @@ private:
     ParseNode oneArgConstruct(Code::Op type) alloc_except;
 
     ParseNode type();
+    ParseNode symbolicType();
+    ParseNode complexType();
+    ParseNode primaryType();
+    ParseNode primaryScalarType();
 };
 
 }
