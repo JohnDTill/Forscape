@@ -6,6 +6,8 @@
 #include <vector>
 
 #include "ki_cas_big_num_wrapper.h"
+#include "ki_cas_native_float.h"
+#include "ki_cas_native_rational.h"
 
 #ifndef NDEBUG
 #include <unordered_set>
@@ -18,6 +20,11 @@ typedef size_t ValueIndex;
 enum ValueType {
     VT_Unknown,
     VT_Int,
+    VT_Rational,
+    VT_Float,
+    VT_PosWordRat,
+    VT_NegWordRat,
+    VT_String,
 };
 
 class ValueSystem {
@@ -27,9 +34,27 @@ public:
     ValueType getType(ValueIndex index) const noexcept;
 
     ValueIndex createInteger(std::string_view str);
+    ValueIndex createIntegerScientific(std::string_view str);
     fmpz readInteger(ValueIndex index) const noexcept;
 
+    ValueIndex createRationalFromDecimal(std::string_view str);
+    ValueIndex createRationalFromScientificDecimal(std::string_view str);
+    fmpq readRational(ValueIndex index) const noexcept;
+
+    ValueIndex createFloatFromDecimal(std::string_view str);
+    ValueIndex createFloatFromScientificDecimal(std::string_view str);
+    KiCAS2::NativeRational readNatRat(ValueIndex index) const noexcept;
+    KiCAS2::FloatingPoint readFloat(ValueIndex index) const noexcept;
+
+    ValueIndex createString(std::string_view str);
+    ValueIndex createString(const std::string& str);
+    std::string_view readString(ValueIndex index) const noexcept;
+
     void writeString(ValueIndex index, std::string& out) const;
+    void writeInt(ValueIndex index, std::string& out) const;
+    void writeRational(ValueIndex index, std::string& out) const;
+    void writeWordRat(ValueIndex index, std::string& out) const;
+    static void writeCommas(size_t start, std::string& out);
 
     static constexpr ValueIndex UNKNOWN = 0;
 
@@ -39,6 +64,10 @@ private:
     };
 
     std::vector<fmpz> big_ints;
+    std::vector<fmpq> big_rats;
+    std::vector<KiCAS2::NativeRational> natrat;
+    std::vector<KiCAS2::FloatingPoint> fp;
+    std::string str_buffer;
 
     #ifndef NDEBUG
     std::unordered_set<ValueIndex> valid_types;

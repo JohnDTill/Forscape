@@ -402,7 +402,23 @@ void Compiler::typeDecimal(ParseNode pn) {
     assert(ast.getOp(pn) == Code::OP_DECIMAL_LITERAL);
     const bool exact = (rsc.settings.getRationalConversionOption()
                         == RationalConversionOption::ARBITRARY_PRECISION);
-    ast.setInferredType(pn, exact ? TypeSystem::RATIONAL : TypeSystem::FLOAT);
+    if(exact){
+        ast.setInferredType(pn, TypeSystem::RATIONAL);
+
+        Typeset::Selection sel = ast.getSelection(pn);
+        ParseNode val_node = ast.addTerminal(Code::OP_VALUE, sel);
+        ValueIndex val = vs.createRationalFromDecimal(sel.strView());
+        ast.setFlag(val_node, val);
+        ast.setSimplification(pn, val_node);
+    }else{
+        ast.setInferredType(pn, TypeSystem::FLOAT);
+
+        Typeset::Selection sel = ast.getSelection(pn);
+        ParseNode val_node = ast.addTerminal(Code::OP_VALUE, sel);
+        ValueIndex val = vs.createFloatFromDecimal(sel.strView());
+        ast.setFlag(val_node, val);
+        ast.setSimplification(pn, val_node);
+    }
 }
 
 void Compiler::typeIdentifier(ParseNode pn) {
@@ -437,19 +453,44 @@ void Compiler::typeInt(ParseNode pn) {
 void Compiler::typeIntegerScientificLiteral(ParseNode pn) {
     assert(ast.getOp(pn) == Code::OP_INTEGER_SCIENTIFIC_LITERAL);
     ast.setInferredType(pn, TypeSystem::INT);
+
+    Typeset::Selection sel = ast.getSelection(pn);
+    ParseNode val_node = ast.addTerminal(Code::OP_VALUE, sel);
+    ValueIndex val = vs.createIntegerScientific(sel.strView());
+    ast.setFlag(val_node, val);
+    ast.setSimplification(pn, val_node);
 }
 
 void Compiler::typeIrrationalValue(ParseNode pn) {
     const bool exact = (rsc.settings.getIrrationalConversionOption()
                         == IrrationalConversionOption::FULL_SYMBOLIC);
     ast.setInferredType(pn, exact ? TypeSystem::REAL : TypeSystem::FLOAT);
+
+    // TODO: these need values!
 }
 
 void Compiler::typeRationalScientificLiteral(ParseNode pn) {
     assert(ast.getOp(pn) == Code::OP_RATIONAL_SCIENTIFIC_LITERAL);
     const bool exact = (rsc.settings.getRationalConversionOption()
                         == RationalConversionOption::ARBITRARY_PRECISION);
-    ast.setInferredType(pn, exact ? TypeSystem::RATIONAL : TypeSystem::FLOAT);
+
+    if(exact){
+        ast.setInferredType(pn, TypeSystem::RATIONAL);
+
+        Typeset::Selection sel = ast.getSelection(pn);
+        ParseNode val_node = ast.addTerminal(Code::OP_VALUE, sel);
+        ValueIndex val = vs.createRationalFromScientificDecimal(sel.strView());
+        ast.setFlag(val_node, val);
+        ast.setSimplification(pn, val_node);
+    }else{
+        ast.setInferredType(pn, TypeSystem::FLOAT);
+
+        Typeset::Selection sel = ast.getSelection(pn);
+        ParseNode val_node = ast.addTerminal(Code::OP_VALUE, sel);
+        ValueIndex val = vs.createFloatFromScientificDecimal(sel.strView());
+        ast.setFlag(val_node, val);
+        ast.setSimplification(pn, val_node);
+    }
 }
 
 void Compiler::typeReassignment(ParseNode pn) {
@@ -464,6 +505,22 @@ void Compiler::typeReassignment(ParseNode pn) {
 void Compiler::typeString(ParseNode pn) {
     assert(ast.getOp(pn) == Code::OP_STRING);
     ast.setInferredType(pn, TypeSystem::STRING);
+
+    Typeset::Selection sel = ast.getSelection(pn);
+    ParseNode val_node = ast.addTerminal(Code::OP_VALUE, sel);
+    const std::string str = sel.str();
+    ValueIndex val;
+    if(sel.isTextSelection()){
+        const std::string_view strview = sel.strView();
+        const std::string_view woutquotes = strview.substr(1, strview.size()-2);
+        val = vs.createString(woutquotes);
+    }else{
+        const std::string str = sel.str();
+        const std::string_view woutquotes(&str[1], str.size()-2);
+        val = vs.createString(woutquotes);
+    }
+    ast.setFlag(val_node, val);
+    ast.setSimplification(pn, val_node);
 }
 
 TypeIndex Compiler::typeTypeSpecifier(ParseNode pn) {
