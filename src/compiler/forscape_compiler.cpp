@@ -343,13 +343,13 @@ void Compiler::typeExpr(ParseNode pn) {
         case Code::OP_ADDITION: typeAddition(pn); break;
         case Code::OP_CALL: typeCall(pn); break;
         case Code::OP_DECIMAL_LITERAL: typeDecimal(pn); break;
-        case Code::OP_EULERS_NUMBER: typeIrrationalValue(pn); break;
+        case Code::OP_EULERS_NUMBER: typeIrrationalValue<Code::OP_EULERS_NUMBER>(pn, M_E); break;
         case Code::OP_FALSE: ast.setInferredType(pn, TypeSystem::BOOLEAN); break;
         case Code::OP_IDENTIFIER: typeIdentifier(pn); break;
         case Code::OP_IMAGINARY: typeImaginary(pn); break;
         case Code::OP_INTEGER_LITERAL: typeInt(pn); break;
         case Code::OP_INTEGER_SCIENTIFIC_LITERAL: typeIntegerScientificLiteral(pn); break;
-        case Code::OP_PI: typeIrrationalValue(pn); break;
+        case Code::OP_PI: typeIrrationalValue<Code::OP_PI>(pn, M_PI); break;
         case Code::OP_RATIONAL_SCIENTIFIC_LITERAL: typeRationalScientificLiteral(pn); break;
         case Code::OP_STRING: typeString(pn); break;
         case Code::OP_SYMBOLIC_VAR: typeIdentifier(pn); break;
@@ -461,12 +461,30 @@ void Compiler::typeIntegerScientificLiteral(ParseNode pn) {
     ast.setSimplification(pn, val_node);
 }
 
-void Compiler::typeIrrationalValue(ParseNode pn) {
+template<Code::Op op>
+void Compiler::typeIrrationalValue(ParseNode pn, KiCAS2::FloatingPoint approx) {
+    assert(ast.getOp(pn) == op);
+
     const bool exact = (rsc.settings.getIrrationalConversionOption()
                         == IrrationalConversionOption::FULL_SYMBOLIC);
-    ast.setInferredType(pn, exact ? TypeSystem::REAL : TypeSystem::FLOAT);
 
-    // TODO: these need values!
+    if(exact){
+        ast.setInferredType(pn, TypeSystem::REAL);
+
+        Typeset::Selection sel = ast.getSelection(pn);
+        ParseNode val_node = ast.addTerminal(Code::OP_VALUE, sel);
+        ValueIndex val = vs.createIrrationalNumber<op>();
+        ast.setFlag(val_node, val);
+        ast.setSimplification(pn, val_node);
+    }else{
+        ast.setInferredType(pn, TypeSystem::FLOAT);
+
+        Typeset::Selection sel = ast.getSelection(pn);
+        ParseNode val_node = ast.addTerminal(Code::OP_VALUE, sel);
+        ValueIndex val = vs.createFloat(approx);
+        ast.setFlag(val_node, val);
+        ast.setSimplification(pn, val_node);
+    }
 }
 
 void Compiler::typeRationalScientificLiteral(ParseNode pn) {

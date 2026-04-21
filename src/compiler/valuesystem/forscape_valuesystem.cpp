@@ -10,6 +10,8 @@ namespace Forscape {
 ValueSystem::~ValueSystem() noexcept {
     for(fmpz to_free : big_ints) fmpz_clear(&to_free);
     for(fmpq to_free : big_rats) fmpq_clear(&to_free);
+
+    if(cas_context) KiCAS2::freeContext(cas_context);
 }
 
 ValueType ValueSystem::getType(ValueIndex index) const noexcept {
@@ -114,6 +116,16 @@ ValueIndex ValueSystem::createFloatFromScientificDecimal(std::string_view str) {
     return index;
 }
 
+ValueIndex ValueSystem::createFloat(KiCAS2::FloatingPoint val) {
+    const ValueIndex index = data.size();
+    DEBUG_ONLY( valid_types.insert(index); )
+    data.push_back(VT_Float);
+    data.push_back(fp.size());
+    fp.push_back(val);
+
+    return index;
+}
+
 KiCAS2::NativeRational ValueSystem::readNatRat(ValueIndex index) const noexcept {
     assert(getType(index) == VT_PosWordRat || getType(index) == VT_NegWordRat);
     const size_t val_index = data[index+1];
@@ -157,6 +169,34 @@ std::string_view ValueSystem::readString(ValueIndex index) const noexcept {
     return std::string_view(str_buffer.data() + data[index+1], data[index+2]);
 }
 
+template<Code::Op op>
+ValueIndex ValueSystem::createIrrationalNumber() {
+    // TODO: this could all be handled before compile time
+
+    KiCAS2::Context* ctx = getCasContext();
+
+    KiCAS2::NodeIndex cas_index;
+    switch (op) {
+        case Code::OP_EULERS_NUMBER: cas_index = KiCAS2::getEulersNumberE(ctx); break;
+        case Code::OP_PI: cas_index = KiCAS2::getPi(ctx); break;
+        default: assert(false);
+    }
+
+    const ValueIndex index = data.size();
+    DEBUG_ONLY( valid_types.insert(index); )
+    data.push_back(VT_KiCAS_Number);
+    data.push_back(cas_index);
+
+    return index;
+}
+template ValueIndex ValueSystem::createIrrationalNumber<Code::OP_EULERS_NUMBER>();
+template ValueIndex ValueSystem::createIrrationalNumber<Code::OP_PI>();
+
+KiCAS2::NodeIndex ValueSystem::readCasIndex(ValueIndex index) const noexcept {
+    assert(getType(index) == VT_KiCAS_Number);
+    return data[index+1];
+}
+
 void ValueSystem::writeString(ValueIndex index, std::string& out) const {
     switch (getType(index)) {
         case VT_Float: KiCAS2::write_float(out, readFloat(index)); break;
@@ -165,6 +205,7 @@ void ValueSystem::writeString(ValueIndex index, std::string& out) const {
         case VT_PosWordRat: writeWordRat(index, out); break;
         case VT_Rational: writeRational(index, out); break;
         case VT_String: out += '"'; out += readString(index); out += '"'; break;
+        case VT_KiCAS_Number: KiCAS2::writeString(cas_context, out, readCasIndex(index)); break;
         default: assert(false);
     }
 }
@@ -226,6 +267,12 @@ void ValueSystem::writeCommas(size_t start, std::string& out) {
         out[post_index--] = out[pre_index--];
         out[post_index--] = ',';
     }
+}
+
+KiCAS2::Context* ValueSystem::getCasContext() {
+    if(cas_context == nullptr) cas_context = KiCAS2::createContext();
+
+    return cas_context;
 }
 
 }  // namespace Forscape

@@ -1,7 +1,9 @@
 #ifndef FORSCAPE_COMPILER_H
 #define FORSCAPE_COMPILER_H
 
+#include "code_parsenode_ops.h"
 #include "forscape_common.h"
+#include "ki_cas_native_float.h"
 
 namespace Forscape {
 
@@ -51,7 +53,7 @@ private:
     void typeImaginary(ParseNode pn);
     void typeInt(ParseNode pn);
     void typeIntegerScientificLiteral(ParseNode pn);
-    void typeIrrationalValue(ParseNode pn);
+    template<Code::Op op> void typeIrrationalValue(ParseNode pn, KiCAS2::FloatingPoint approx);
     void typeRationalScientificLiteral(ParseNode pn);
     void typeReassignment(ParseNode pn);
     void typeString(ParseNode pn);
