@@ -344,16 +344,17 @@ void Compiler::typeExpr(ParseNode pn) {
         case Code::OP_CALL: typeCall(pn); break;
         case Code::OP_DECIMAL_LITERAL: typeDecimal(pn); break;
         case Code::OP_EULERS_NUMBER: typeIrrationalValue<Code::OP_EULERS_NUMBER>(pn, M_E); break;
-        case Code::OP_FALSE: ast.setInferredType(pn, TypeSystem::BOOLEAN); break;
+        case Code::OP_FALSE: ast.setInferredType(pn, TypeSystem::BOOLEAN); makeValue(pn, ValueSystem::FALSE); break;
         case Code::OP_IDENTIFIER: typeIdentifier(pn); break;
         case Code::OP_IMAGINARY: typeImaginary(pn); break;
         case Code::OP_INTEGER_LITERAL: typeInt(pn); break;
         case Code::OP_INTEGER_SCIENTIFIC_LITERAL: typeIntegerScientificLiteral(pn); break;
+        case Code::OP_MATRIX: typeMatrix(pn); break;
         case Code::OP_PI: typeIrrationalValue<Code::OP_PI>(pn, M_PI); break;
         case Code::OP_RATIONAL_SCIENTIFIC_LITERAL: typeRationalScientificLiteral(pn); break;
         case Code::OP_STRING: typeString(pn); break;
         case Code::OP_SYMBOLIC_VAR: typeIdentifier(pn); break;
-        case Code::OP_TRUE: ast.setInferredType(pn, TypeSystem::BOOLEAN); break;
+        case Code::OP_TRUE: ast.setInferredType(pn, TypeSystem::BOOLEAN); makeValue(pn, ValueSystem::TRUE); break;
         default: error(ast.getSelection(pn),
                   "type checking not implemented for this expr " + std::to_string(ast.getOp(pn)));
             // TODO: this should use lifted source for selection
@@ -459,6 +460,12 @@ void Compiler::typeIntegerScientificLiteral(ParseNode pn) {
     ValueIndex val = vs.createIntegerScientific(sel.strView());
     ast.setFlag(val_node, val);
     ast.setSimplification(pn, val_node);
+}
+
+void Compiler::typeMatrix(ParseNode pn) {
+    assert(ast.getOp(pn) == Code::OP_MATRIX);
+
+    // TODO: how do matrix dimensions work?
 }
 
 template<Code::Op op>
@@ -857,6 +864,13 @@ ValueIndex Compiler::getValue(ParseNode pn) const noexcept {
     assert(simplified != NONE);
     if(ast.getOp(simplified) != Code::OP_VALUE) return ValueSystem::UNKNOWN;
     else return ast.getFlag(simplified);
+}
+
+void Compiler::makeValue(ParseNode pn, ValueIndex val) {
+    Typeset::Selection sel = ast.getSelection(pn);
+    ParseNode val_node = ast.addTerminal(Code::OP_VALUE, sel);
+    ast.setFlag(val_node, val);
+    ast.setSimplification(pn, val_node);
 }
 
 ParseNode Compiler::invoke(const FuncInvocation& invocation, bool is_declaration) {

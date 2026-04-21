@@ -21,6 +21,7 @@ typedef size_t ValueIndex;
 
 enum ValueType {
     VT_Unknown,
+
     VT_Int,
     VT_Rational,
     VT_Float,
@@ -29,6 +30,9 @@ enum ValueType {
     VT_String,
 
     VT_KiCAS_Number,
+
+    VT_True,
+    VT_False,
 };
 
 class ValueSystem {
@@ -61,14 +65,19 @@ public:
     void writeString(ValueIndex index, std::string& out) const;
     void writeInt(ValueIndex index, std::string& out) const;
     void writeRational(ValueIndex index, std::string& out) const;
-    void writeWordRat(ValueIndex index, std::string& out) const;
+    template<bool is_negative=false> void writeWordRat(ValueIndex index, std::string& out) const;
+    template<bool is_negative=false> void writeWordRat(KiCAS2::NativeRational rat, std::string& out) const;
     static void writeCommas(size_t start, std::string& out);
 
     static constexpr ValueIndex UNKNOWN = 0;
+    static constexpr ValueIndex FALSE = UNKNOWN + 1;
+    static constexpr ValueIndex TRUE = FALSE + 1;
 
 private:
     std::vector<size_t> data = {
         VT_Unknown,
+        VT_False,
+        VT_True,
     };
 
     std::vector<fmpz> big_ints;
@@ -78,7 +87,11 @@ private:
     std::string str_buffer;
 
     #ifndef NDEBUG
-    std::unordered_set<ValueIndex> valid_types;
+    std::unordered_set<ValueIndex> valid_types = {
+        UNKNOWN,
+        FALSE,
+        TRUE,
+    };
     bool isValidType(ValueIndex index) const noexcept { return valid_types.find(index) != valid_types.cend(); }
     #endif
 

@@ -54,6 +54,7 @@ private:
     void typeInt(ParseNode pn);
     void typeIntegerScientificLiteral(ParseNode pn);
     template<Code::Op op> void typeIrrationalValue(ParseNode pn, KiCAS2::FloatingPoint approx);
+    void typeMatrix(ParseNode pn);
     void typeRationalScientificLiteral(ParseNode pn);
     void typeReassignment(ParseNode pn);
     void typeString(ParseNode pn);
@@ -67,6 +68,7 @@ private:
     void typeObjectAccess(ParseNode pn, ParseNode field, TypeIndex obj_index);
 
     ValueIndex getValue(ParseNode pn) const noexcept;
+    void makeValue(ParseNode pn, ValueIndex val);
 
     TypeIndex ret_type;
     bool is_specialising_fn = false;

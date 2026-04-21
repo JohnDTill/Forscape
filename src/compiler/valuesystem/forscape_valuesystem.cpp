@@ -199,13 +199,15 @@ KiCAS2::NodeIndex ValueSystem::readCasIndex(ValueIndex index) const noexcept {
 
 void ValueSystem::writeString(ValueIndex index, std::string& out) const {
     switch (getType(index)) {
+        case VT_False: out += "false"; break;
         case VT_Float: KiCAS2::write_float(out, readFloat(index)); break;
         case VT_Int: writeInt(index, out); break;
-        case VT_NegWordRat: out += '-'; writeWordRat(index, out); break;
+        case VT_KiCAS_Number: KiCAS2::writeString(cas_context, out, readCasIndex(index)); break;
+        case VT_NegWordRat: writeWordRat<true>(index, out); break;
         case VT_PosWordRat: writeWordRat(index, out); break;
         case VT_Rational: writeRational(index, out); break;
         case VT_String: out += '"'; out += readString(index); out += '"'; break;
-        case VT_KiCAS_Number: KiCAS2::writeString(cas_context, out, readCasIndex(index)); break;
+        case VT_True: out += "true"; break;
         default: assert(false);
     }
 }
@@ -239,19 +241,69 @@ void ValueSystem::writeRational(ValueIndex index, std::string& out) const {
     assert(getType(index) == VT_Rational);
 
     fmpq rat = readRational(index);
+    if(fmpz_is_one(fmpq_denref(&rat))){
+        KiCAS2::write_big_int(out, fmpq_numref(&rat));
+        return;
+    }else if(fmpz_fits_si(fmpq_numref(&rat)) && fmpz_fits_si(fmpq_denref(&rat))){
+        // Only worry with exact representation if it fits words
+
+        bool is_negative = false;
+        fmpz num = *fmpq_numref(&rat);
+        fmpz den = *fmpq_denref(&rat);
+
+        if(num > std::numeric_limits<fmpz>::min() && den > std::numeric_limits<fmpz>::min()){
+            if(num < 0){
+                is_negative = true;
+                num *= -1;
+            }
+            if(den < 0){
+                is_negative = !is_negative;
+                den *= -1;
+            }
+
+            KiCAS2::NativeRational natrat(num, den);
+            if(is_negative) writeWordRat<true>(natrat, out);
+            else writeWordRat(natrat, out);
+            return;
+        }
+    }
+
     KiCAS2::write_big_rational(out, &rat);
     out += "\n ≈ ";
     const auto fval = fmpq_get_d(&rat);
     KiCAS2::write_float(out, fval);
 }
 
+template<bool is_negative>
 void ValueSystem::writeWordRat(ValueIndex index, std::string& out) const {
-    assert(getType(index) == VT_PosWordRat || getType(index) == VT_NegWordRat);
+    if(is_negative) assert(getType(index) == VT_NegWordRat);
+    else assert(getType(index) == VT_PosWordRat);
 
     KiCAS2::NativeRational rat = readNatRat(index);
-    KiCAS2::write_native_rational(out, rat);
-    out += "\n ≈ ";
-    KiCAS2::write_float(out, static_cast<KiCAS2::FloatingPoint>(rat));
+    writeWordRat<is_negative>(rat, out);
+}
+
+template<bool is_negative>
+void ValueSystem::writeWordRat(KiCAS2::NativeRational rat, std::string& out) const {
+    rat.reduceInPlace();
+    if(rat.den == 1){
+        if(is_negative) out += '-';
+        KiCAS2::write_native_int(out, rat.num);
+    }else{
+        if(is_negative) out += '-';
+        KiCAS2::write_native_rational(out, rat);
+        out += "\n ";
+        std::string decimal_str;
+        if(KiCAS2::write_native_rational_in_decimal_fmt(decimal_str, rat)){
+            if(is_negative) out += "= -";
+            else out += "= ";
+            out += decimal_str;
+        }else{
+            if(is_negative) out += "≈ -";
+            else out += "≈ ";
+            KiCAS2::write_float(out, static_cast<KiCAS2::FloatingPoint>(rat));
+        }
+    }
 }
 
 void ValueSystem::writeCommas(size_t start, std::string& out) {
