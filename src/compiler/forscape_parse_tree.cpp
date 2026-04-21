@@ -30,6 +30,7 @@ ParseTree::~ParseTree() {
 
 void ParseTree::clear() noexcept {
     data.clear();
+    all_nodes.clear();
     nary_construction_stack.clear();
     nary_start.clear();
 
@@ -181,6 +182,17 @@ ParseNode ParseTree::memberList(ParseNode pn) const noexcept {
 
 size_t ParseTree::valListSize(ParseNode pn) const noexcept {
     return pn == NONE ? 0 : getNumArgs(pn);
+}
+
+void ParseTree::takeSimplifications(ParseNode pn) {
+    const size_t nargs = getNumArgs(pn);
+    for(size_t i = 0; i < nargs; i++){
+        ParseNode a = arg(pn, i);
+        if(a == NONE) continue;
+        ParseNode simplification = getSimplification(a);
+        if(simplification == NONE) continue;
+        setArg(pn, i, simplification);
+    }
 }
 
 size_t ParseTree::getNumSpacesForNewline(const Typeset::Marker& m) const noexcept {
@@ -345,20 +357,21 @@ ParseNodePtr* ParseTree::rendArgs(ParseNodePtr pn) noexcept {
 
 void ParseTree::finalise() noexcept {
     assert(!is_finalised);
-    root = reinterpret_cast<size_t>(finalise(root));
-    for(ParseNode pn : clone_heads) finalise(pn);
+    for(ParseNode node : all_nodes) finalise(node);
+    root = reinterpret_cast<size_t>(root);
     #ifndef NDEBUG
     is_finalised = true;
     #endif
 }
 
 ParseNodePtr ParseTree::finalise(ParseNode pn) noexcept {
-    if(pn == NONE) return nullptr;
+    assert(pn != NONE);
 
     const size_t start = pn + FIXED_FIELDS;
     const size_t end = start + getNumArgs(pn);
     for(size_t i = start; i < end; i++)
-        data[i] = reinterpret_cast<size_t>(finalise(data[i]));
+        data[i] = reinterpret_cast<size_t>(data.data() + data[i]);
+        // data[i] = reinterpret_cast<size_t>(finalise(data[i]));
 
     return &data[pn];
 }
@@ -378,6 +391,7 @@ ParseNode ParseTree::addError(const Typeset::Selection& sel) alloc_except {
     #ifndef NDEBUG
     created.insert(pn);
     #endif
+    all_nodes.push_back(pn);
     data.resize(data.size() + FIXED_FIELDS + 2);
     setOp(pn, OP_ERROR);
     setSelection(pn, sel);
@@ -401,6 +415,7 @@ template<typename T> ParseNode ParseTree::addNode(Op type, const Selection& sel,
     for(ParseNode child : children) assert(child == NONE || isNode(child));
     created.insert(pn);
     #endif
+    all_nodes.push_back(pn);
     data.resize(data.size() + FIXED_FIELDS);
     setOp(pn, type);
     setFlag(pn, NONE);
@@ -470,6 +485,7 @@ ParseNode ParseTree::finishNary(Op type, const Selection& sel) alloc_except {
     #ifndef NDEBUG
     created.insert(pn);
     #endif
+    all_nodes.push_back(pn);
     data.resize(data.size() + FIXED_FIELDS);
     setOp(pn, type);
     setFlag(pn, NONE);

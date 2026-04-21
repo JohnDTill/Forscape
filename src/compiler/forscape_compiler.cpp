@@ -10,7 +10,7 @@
 namespace Forscape {
 
 Compiler::Compiler(ModuleSharedResources& rsc) noexcept
-    : rsc(rsc), ast(rsc.parse_tree), ts(rsc.ts) {}
+    : rsc(rsc), ast(rsc.parse_tree), ts(rsc.ts), vs(rsc.vs) {}
 
 void Compiler::compile() {
     ret_type = TypeSystem::UNKNOWN;
@@ -221,14 +221,20 @@ void Compiler::typeClassDeclaration(ParseNode pn) {
 void Compiler::typeConstDeclaration(ParseNode pn) {
     ParseNode rhs = ast.rhs(pn);
     typeExpr(rhs);
+    ParseNode simplified_value = simplifiedLiteral(rhs);
+
     TypeIndex type = ast.getInferredType(rhs);
     ParseNode lhs = ast.lhs(pn);
     size_t symbol_index = ast.getFlag(lhs);
     if(symbol_index != NONE){
         Symbol& sym = rsc.symbol_table.symbols[symbol_index];
         sym.type = type;
+        sym.simplified_value = simplified_value;
+
+        std::cout << "Set simplified value " << simplified_value << std::endl;
     }
     ast.setInferredType(lhs, type);
+    ast.setSimplification(lhs, simplified_value);
 }
 
 void Compiler::typeIfStmt(ParseNode pn) {
@@ -387,6 +393,11 @@ void Compiler::typeAddition(ParseNode pn) {
     }
 
     ast.setInferredType(pn, inferred_type);
+
+    // TODO: constant evaluation... how does it work?
+    ast.takeSimplifications(pn);
+    // Flatten '+'
+    // Fold constants
 }
 
 void Compiler::typeDecimal(ParseNode pn) {
@@ -417,6 +428,12 @@ void Compiler::typeImaginary(ParseNode pn) {
 void Compiler::typeInt(ParseNode pn) {
     assert(ast.getOp(pn) == Code::OP_INTEGER_LITERAL);
     ast.setInferredType(pn, TypeSystem::INT);
+    ast.setSimplification(pn, pn);
+
+    // if(ast.getFlag(pn) == NONE)
+    ValueIndex val = vs.createInteger(ast.getSelection(pn).strView());
+    std::cout << "Set val to " << val << std::endl;
+    ast.setFlag(pn, val);
 }
 
 void Compiler::typeIntegerScientificLiteral(ParseNode pn) {
@@ -759,6 +776,18 @@ void Compiler::typeObjectAccess(ParseNode pn, ParseNode field, TypeIndex obj_ind
     if(is_specialising_fn){ /* TODO: how does code model account for this? */ }
     else tbl.resolveMemberReference(field, member_info.sym_index);
     ast.setInferredType(pn, tbl.symbols[member_info.sym_index].type);
+}
+
+ParseNode Compiler::simplifiedLiteral(ParseNode pn) {
+    ParseNode simplified = ast.getSimplification(pn);
+    if(simplified == NONE) return NONE;
+    std::cout << "Simplification was " << simplified << " with " << ast.getOp(simplified) << std::endl;
+    switch(ast.getOp(simplified)){
+        case Code::OP_INTEGER_LITERAL:
+            return simplified;
+
+        default: return NONE;
+    }
 }
 
 ParseNode Compiler::invoke(const FuncInvocation& invocation, bool is_declaration) {

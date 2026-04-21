@@ -13,6 +13,7 @@
 #include "forscape_symbol_table.h"
 #include "forscape_threadsafe_module_errors.h"
 #include "forscape_typesystem.h"
+#include "forscape_valuesystem.h"
 #include <ki_cas_2.h>
 
 namespace Forscape {
@@ -92,8 +93,11 @@ public:
     Typeset::SettingsConstruct* getSettingsConstruct(ParseNode pn) const noexcept;
     SettingsDiffView getSettingsDiff(ParseNodePtr pn) const noexcept;
 
+    void writeSimplifications(ParseNode pn, std::string& out) const;
+
     Compiler compiler;
     TypeSystem ts;
+    ValueSystem vs;
     KiCAS2::Context* getCasContext();
 
 private:

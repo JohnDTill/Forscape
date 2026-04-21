@@ -82,6 +82,7 @@ public:
     void cancelNary() noexcept;
 
     ParseNode cloneSubtree(ParseNode pn);
+    void takeSimplifications(ParseNode pn);
 
     #ifndef NDEBUG
     bool isNode(ParseNode pn) const noexcept;
@@ -143,6 +144,9 @@ private:
     #ifndef NDEBUG
     FORSCAPE_UNORDERED_SET<ParseNode> created;
     #endif
+
+    /// Used to finalise the parse tree, while allowing for a DAG and not colouring
+    std::vector<ParseNode> all_nodes;
 
     static constexpr size_t LEFT_MARKER_OFFSET = SELECTION_OFFSET + 2;
     static constexpr size_t RIGHT_MARKER_OFFSET = SELECTION_OFFSET;

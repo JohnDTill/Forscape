@@ -7,7 +7,7 @@
 
 namespace Forscape {
 
-enum ValueType {
+enum HackType {
     ValueType_Module,  // DO THIS: consolidate with values
     ValueType_Class,
 };

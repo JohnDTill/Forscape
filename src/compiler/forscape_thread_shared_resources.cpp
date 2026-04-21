@@ -95,6 +95,17 @@ SettingsDiffView ModuleSharedResources::getSettingsDiff(ParseNodePtr pn) const n
     return SettingsDiffView::fromBuffer(&settings_buffer[Code::ParseTree::getFlag(pn)+1]);
 }
 
+void ModuleSharedResources::writeSimplifications(ParseNode pn, std::string& out) const {
+    ParseNode simplification = parse_tree.getSimplification(pn);
+    if(simplification == pn || simplification == NONE) return;
+
+    out += "\n = ";
+    switch(parse_tree.getOp(simplification)){
+        case Code::OP_INTEGER_LITERAL: vs.writeString(parse_tree.getFlag(pn), out); break;
+        default: out += "NOT IMPLEMENTED";
+    }
+}
+
 KiCAS2::Context* ModuleSharedResources::getCasContext() {
     if(cas_context == nullptr) cas_context = KiCAS2::createContext();
 

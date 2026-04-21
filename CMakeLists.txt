@@ -94,6 +94,9 @@ include_directories(${AST_DIR})
 set(TYPESYSTEM_DIR ${COMPILER_DIR}/typesystem)
 include_directories(${TYPESYSTEM_DIR})
 
+set(VALUESYSTEM_DIR ${COMPILER_DIR}/valuesystem)
+include_directories(${VALUESYSTEM_DIR})
+
 set(EXPR_DIR ${AST_DIR}/expressions)
 include_directories(${EXPR_DIR})
 
@@ -273,10 +276,16 @@ set(TYPESYSTEM_FILES
     ${TYPESYSTEM_DIR}/forscape_typesystem.h
 )
 
+set(VALUESYSTEM_FILES
+    ${VALUESYSTEM_DIR}/forscape_valuesystem.cpp
+    ${VALUESYSTEM_DIR}/forscape_valuesystem.h
+)
+
 set(COMPILER_FILES
     ${AST_FILES}
     ${CODE_STAGES_FILES}
     ${TYPESYSTEM_FILES}
+    ${VALUESYSTEM_FILES}
     ${COMPILER_DIR}/forscape_code_model.cpp
     ${COMPILER_DIR}/forscape_code_model.h
     ${COMPILER_DIR}/forscape_compiler.cpp

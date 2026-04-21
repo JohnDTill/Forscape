@@ -3,4 +3,5 @@ op,Op,y
 flag,size_t,y
 selection,Typeset::Selection,n
 inferred_type,size_t,y
+simplification,size_t,y
 num_args,size_t,y

@@ -6,12 +6,14 @@
 namespace Forscape {
 
 class TypeSystem;
+class ValueSystem;
 
 class Compiler {
 private:
     ModuleSharedResources& rsc;
     Code::ParseTree& ast;
     TypeSystem& ts;
+    ValueSystem& vs;
 
 public:
     Compiler(ModuleSharedResources& rsc) noexcept;
@@ -61,6 +63,8 @@ private:
 
     void typeAccess(ParseNode pn);
     void typeObjectAccess(ParseNode pn, ParseNode field, TypeIndex obj_index);
+
+    ParseNode simplifiedLiteral(ParseNode pn);
 
     TypeIndex ret_type;
     bool is_specialising_fn = false;

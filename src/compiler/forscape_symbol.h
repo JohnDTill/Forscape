@@ -50,6 +50,7 @@ public:
     uint8_t use_level; //EVENTUALLY: could consolidate with is_used?
     size_t parse_node = NONE;
     size_t type = TypeSystem::UNINITIALISED;
+    ParseNode simplified_value = NONE;
     size_t closure_flag = NONE;
     size_t flag = NONE;
     size_t module_id  DEBUG_INIT_NONE;
