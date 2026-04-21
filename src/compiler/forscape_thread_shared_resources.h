@@ -93,7 +93,7 @@ public:
     Typeset::SettingsConstruct* getSettingsConstruct(ParseNode pn) const noexcept;
     SettingsDiffView getSettingsDiff(ParseNodePtr pn) const noexcept;
 
-    void writeSimplifications(ParseNode pn, std::string& out) const;
+    void writeValue(ParseNode pn, std::string& out) const;
 
     Compiler compiler;
     TypeSystem ts;

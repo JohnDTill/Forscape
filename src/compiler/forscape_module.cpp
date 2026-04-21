@@ -130,7 +130,7 @@ void Module::resolveTooltip(QPoint pt, size_t index, Typeset::Editor* w) {
                 TypeIndex type_index = shared_resources->parse_tree.getInferredType(pn);
                 std::string out = "Type: ";
                 shared_resources->ts.writeType(type_index, out);
-                shared_resources->writeSimplifications(pn, out);
+                shared_resources->writeValue(pn, out);
                 Typeset::Tooltip::showText(pt, out, w, bounds);
 
                 // EVENTUALLY: get the value
@@ -154,7 +154,7 @@ void Module::resolveTooltip(QPoint pt, size_t index, Typeset::Editor* w) {
                     TypeIndex type_index = shared_resources->parse_tree.getInferredType(pn);
                     std::string out = "Type: ";
                     shared_resources->ts.writeType(type_index, out);
-                    shared_resources->writeSimplifications(pn, out);
+                    shared_resources->writeValue(pn, out);
                     Typeset::Tooltip::showText(pt, out, w, bounds);
 
                     // EVENTUALLY: get the value
@@ -390,7 +390,7 @@ void Module::resolveTooltipSymbol(
     // DO THIS: what gets shown here?
     std::string text = sym->sel().str();
     if(!type_str.empty()) text += ": " + type_str;
-    shared_resources->writeSimplifications(pn, text);
+    shared_resources->writeValue(pn, text);
     Typeset::Tooltip::showText(pt, text, w, bounds, comment);
 
     symTable().getLocalUsages(sym, w->hovered_words);

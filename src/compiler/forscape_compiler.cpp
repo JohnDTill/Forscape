@@ -221,7 +221,7 @@ void Compiler::typeClassDeclaration(ParseNode pn) {
 void Compiler::typeConstDeclaration(ParseNode pn) {
     ParseNode rhs = ast.rhs(pn);
     typeExpr(rhs);
-    ParseNode simplified_value = simplifiedLiteral(rhs);
+    ValueIndex value = getValue(rhs);
 
     TypeIndex type = ast.getInferredType(rhs);
     ParseNode lhs = ast.lhs(pn);
@@ -229,12 +229,10 @@ void Compiler::typeConstDeclaration(ParseNode pn) {
     if(symbol_index != NONE){
         Symbol& sym = rsc.symbol_table.symbols[symbol_index];
         sym.type = type;
-        sym.simplified_value = simplified_value;
-
-        std::cout << "Set simplified value " << simplified_value << std::endl;
+        sym.value = value;
     }
     ast.setInferredType(lhs, type);
-    ast.setSimplification(lhs, simplified_value);
+    if(value != ValueSystem::UNKNOWN) ast.setSimplification(lhs, ast.getSimplification(rhs));
 }
 
 void Compiler::typeIfStmt(ParseNode pn) {
@@ -428,12 +426,12 @@ void Compiler::typeImaginary(ParseNode pn) {
 void Compiler::typeInt(ParseNode pn) {
     assert(ast.getOp(pn) == Code::OP_INTEGER_LITERAL);
     ast.setInferredType(pn, TypeSystem::INT);
-    ast.setSimplification(pn, pn);
 
-    // if(ast.getFlag(pn) == NONE)
-    ValueIndex val = vs.createInteger(ast.getSelection(pn).strView());
-    std::cout << "Set val to " << val << std::endl;
-    ast.setFlag(pn, val);
+    Typeset::Selection sel = ast.getSelection(pn);
+    ParseNode val_node = ast.addTerminal(Code::OP_VALUE, sel);
+    ValueIndex val = vs.createInteger(sel.strView());
+    ast.setFlag(val_node, val);
+    ast.setSimplification(pn, val_node);
 }
 
 void Compiler::typeIntegerScientificLiteral(ParseNode pn) {
@@ -778,16 +776,12 @@ void Compiler::typeObjectAccess(ParseNode pn, ParseNode field, TypeIndex obj_ind
     ast.setInferredType(pn, tbl.symbols[member_info.sym_index].type);
 }
 
-ParseNode Compiler::simplifiedLiteral(ParseNode pn) {
+ValueIndex Compiler::getValue(ParseNode pn) const noexcept {
+    assert(pn != NONE);
     ParseNode simplified = ast.getSimplification(pn);
-    if(simplified == NONE) return NONE;
-    std::cout << "Simplification was " << simplified << " with " << ast.getOp(simplified) << std::endl;
-    switch(ast.getOp(simplified)){
-        case Code::OP_INTEGER_LITERAL:
-            return simplified;
-
-        default: return NONE;
-    }
+    assert(simplified != NONE);
+    if(ast.getOp(simplified) != Code::OP_VALUE) return ValueSystem::UNKNOWN;
+    else return ast.getFlag(simplified);
 }
 
 ParseNode Compiler::invoke(const FuncInvocation& invocation, bool is_declaration) {

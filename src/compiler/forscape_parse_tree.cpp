@@ -421,6 +421,7 @@ template<typename T> ParseNode ParseTree::addNode(Op type, const Selection& sel,
     setFlag(pn, NONE);
     setSelection(pn, sel);
     setInferredType(pn, TypeSystem::UNKNOWN);
+    setSimplification(pn, pn);
     setNumArgs(pn, children.size());
 
     data.insert(data.end(), children.begin(), children.end());
@@ -491,6 +492,7 @@ ParseNode ParseTree::finishNary(Op type, const Selection& sel) alloc_except {
     setFlag(pn, NONE);
     setSelection(pn, sel);
     setInferredType(pn, TypeSystem::UNKNOWN);
+    setSimplification(pn, pn);
     setNumArgs(pn, N);
     data.insert(data.end(), nary_construction_stack.end()-N, nary_construction_stack.end());
 

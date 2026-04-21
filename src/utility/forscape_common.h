@@ -28,6 +28,7 @@ typedef size_t* ParseNodePtr;
 typedef size_t AstNode;
 typedef size_t MemberIndex;
 typedef uint32_t TypeIndex;
+typedef size_t ValueIndex;
 typedef size_t ConstValIndex;
 class Module;
 struct ModuleSharedResources;

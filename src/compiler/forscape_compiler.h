@@ -64,7 +64,7 @@ private:
     void typeAccess(ParseNode pn);
     void typeObjectAccess(ParseNode pn, ParseNode field, TypeIndex obj_index);
 
-    ParseNode simplifiedLiteral(ParseNode pn);
+    ValueIndex getValue(ParseNode pn) const noexcept;
 
     TypeIndex ret_type;
     bool is_specialising_fn = false;

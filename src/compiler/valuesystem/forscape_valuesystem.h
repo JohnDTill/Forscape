@@ -16,6 +16,7 @@ namespace Forscape {
 typedef size_t ValueIndex;
 
 enum ValueType {
+    VT_Unknown,
     VT_Int,
 };
 
@@ -30,8 +31,12 @@ public:
 
     void writeString(ValueIndex index, std::string& out) const;
 
+    static constexpr ValueIndex UNKNOWN = 0;
+
 private:
-    std::vector<size_t> data;
+    std::vector<size_t> data = {
+        VT_Unknown,
+    };
 
     std::vector<fmpz> big_ints;
 
