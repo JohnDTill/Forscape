@@ -358,7 +358,7 @@ ParseNodePtr* ParseTree::rendArgs(ParseNodePtr pn) noexcept {
 void ParseTree::finalise() noexcept {
     assert(!is_finalised);
     for(ParseNode node : all_nodes) finalise(node);
-    root = reinterpret_cast<size_t>(root);
+    root = reinterpret_cast<size_t>(data.data() + root);
     #ifndef NDEBUG
     is_finalised = true;
     #endif
