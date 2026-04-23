@@ -323,18 +323,35 @@ void Compiler::typeSettingsStmt(ParseNode pn) {
 }
 
 void Compiler::typeSymDeclaration(ParseNode pn) {
+    ParseNode lhs = ast.lhs(pn);
     ParseNode rhs = ast.rhs(pn);
+
     TypeIndex type = (rhs != NONE)
         ? ts.wrapSymbolic(typeTypeSpec(rhs))
         : TypeSystem::SYM_REAL;
 
-    ParseNode lhs = ast.lhs(pn);
+    const std::string id = ast.getSelection(lhs).str();
+    ValueIndex value = vs.createSymbol(id);
+
     size_t symbol_index = ast.getFlag(lhs);
     if(symbol_index != NONE){
         Symbol& sym = rsc.symbol_table.symbols[symbol_index];
         sym.type = type;
+        sym.value = value;
     }
     ast.setInferredType(lhs, type);
+
+    makeValue(lhs, value);
+}
+
+void Compiler::typeExprTop(ParseNode pn) {
+    const bool was_refinement_requested = request_refinement;
+    request_refinement = false;
+
+    typeExpr(pn);
+    if(request_refinement) refine(pn);
+
+    request_refinement = was_refinement_requested;
 }
 
 void Compiler::typeExpr(ParseNode pn) {
@@ -346,6 +363,7 @@ void Compiler::typeExpr(ParseNode pn) {
         case Code::OP_EULERS_NUMBER: typeIrrationalValue<Code::OP_EULERS_NUMBER>(pn, M_E); break;
         case Code::OP_FALSE: ast.setInferredType(pn, TypeSystem::BOOLEAN); makeValue(pn, ValueSystem::FALSE); break;
         case Code::OP_IDENTIFIER: typeIdentifier(pn); break;
+        case Code::OP_IDENTITY_AUTOSIZE: typeIdentity(pn); break;
         case Code::OP_IMAGINARY: typeImaginary(pn); break;
         case Code::OP_INTEGER_LITERAL: typeInt(pn); break;
         case Code::OP_INTEGER_SCIENTIFIC_LITERAL: typeIntegerScientificLiteral(pn); break;
@@ -353,8 +371,9 @@ void Compiler::typeExpr(ParseNode pn) {
         case Code::OP_PI: typeIrrationalValue<Code::OP_PI>(pn, M_PI); break;
         case Code::OP_RATIONAL_SCIENTIFIC_LITERAL: typeRationalScientificLiteral(pn); break;
         case Code::OP_STRING: typeString(pn); break;
-        case Code::OP_SYMBOLIC_VAR: typeIdentifier(pn); break;
+        case Code::OP_SYMBOLIC_VAR: typeSymImplicitDeclaration(pn); break;
         case Code::OP_TRUE: ast.setInferredType(pn, TypeSystem::BOOLEAN); makeValue(pn, ValueSystem::TRUE); break;
+        case Code::OP_UNIT_VECTOR_AUTOSIZE: typeUnitVector(pn); break;
         default: error(ast.getSelection(pn),
                   "type checking not implemented for this expr " + std::to_string(ast.getOp(pn)));
             // TODO: this should use lifted source for selection
@@ -435,6 +454,28 @@ void Compiler::typeIdentifier(ParseNode pn) {
     ast.setInferredType(pn, type_index);
 }
 
+void Compiler::typeIdentity(ParseNode pn) {
+    assert(ast.getOp(pn) == Code::OP_IDENTITY_AUTOSIZE);
+    ast.setInferredType(pn, ts.matrix(TypeSystem::INT, ValueSystem::AUTODIM, ValueSystem::AUTODIM));
+    request_refinement = true;
+}
+
+void Compiler::typeSymImplicitDeclaration(ParseNode pn) {
+    assert(ast.getOp(pn) == Code::OP_IDENTIFIER || ast.getOp(pn) == Code::OP_SYMBOLIC_VAR);
+
+    const size_t sym_index = ast.getFlag(pn);
+    assert(sym_index != NONE);
+    Symbol& sym = rsc.symbol_table.symbols[sym_index];
+    TypeIndex type_index = sym.type;
+    assert(type_index != TypeSystem::UNINITIALISED);  // Symbol resolution set type
+    ast.setInferredType(pn, type_index);
+
+    const std::string id = ast.getSelection(pn).str();
+    ValueIndex value = vs.createSymbol(id);
+    sym.value = value;
+    makeValue(pn, value);
+}
+
 void Compiler::typeImaginary(ParseNode pn) {
     assert(ast.getOp(pn) == Code::OP_IMAGINARY);
     ast.setInferredType(pn, TypeSystem::COMPLEX_INT);
@@ -465,7 +506,71 @@ void Compiler::typeIntegerScientificLiteral(ParseNode pn) {
 void Compiler::typeMatrix(ParseNode pn) {
     assert(ast.getOp(pn) == Code::OP_MATRIX);
 
-    // TODO: how do matrix dimensions work?
+    const size_t nrows = ast.matrixRows(pn);
+    const size_t ncols = ast.matrixCols(pn);
+    const size_t nargs = nrows * ncols;
+    assert(nargs == ast.getNumArgs(pn));
+
+    // ParseNode first_elem = ast.arg<0>(pn);
+    // typeExpr(first_elem);
+    // TypeIndex unified_type = elemType(first_elem);
+    // for(size_t i = 1; i < nargs; i++){
+    //     ParseNode elem = ast.arg(pn, i);
+    //     typeExpr(elem);
+    //     TypeIndex elem_type = elemType(elem);
+    //     unified_type = unify(unified_type, elem_type);
+    // }
+
+    // const size_t col_frame_start = col_dims.size();
+    // const size_t row_frame_start = row_dims.size();
+    // col_dims.resize(col_dims.size() + ncols);
+    // row_dims.resize(row_dims.size() + nrows);
+
+    // // Within a row, each entry must have the same row count
+    // for(size_t i = 0; i < nrows; i++){
+    //     const size_t first_elem_index = i * ncols;
+    //     ParseNode first_elem = ast.arg(pn, first_elem_index);
+    //     TypeIndex row_count = getRows(first_elem);
+    //     for(size_t j = 1; j < ncols; j++){
+    //         const size_t elem_index = first_elem_index + j;
+    //         ParseNode elem = ast.arg(pn, elem_index);
+    //         TypeIndex elem_row_count = getRows(elem);
+    //         row_count = resolveDims(row_count, elem_row_count);
+    //     }
+
+    //     row_dims[i] = row_count;
+    // }
+
+    // // Within a column, each entry must have the same col count
+    // for(size_t i = 0; i < ncols; i++){
+    //     const size_t first_elem_index = i;
+    //     ParseNode first_elem = ast.arg(pn, first_elem_index);
+    //     TypeIndex col_count = getCols(first_elem);
+    //     for(size_t j = 1; j < nrows; j++){
+    //         const size_t elem_index = first_elem_index + j*ncols;
+    //         ParseNode elem = ast.arg(pn, elem_index);
+    //         TypeIndex elem_col_count = getCols(elem);
+    //         col_count = resolveDims(col_count, elem_col_count);
+    //     }
+
+    //     col_dims[i] = col_count;
+    // }
+
+    // // Result rows is sum of row count over rows
+    // ValueIndex row_sum = row_dims[row_frame_start];
+    // for(size_t i = row_frame_start+1; i < row_dims.size(); i++)
+    //     row_sum = vs.sum(row_sum, row_dims[i]);
+
+    // // Result cols is sum of col count over cols
+    // ValueIndex col_sum = col_dims[Col_frame_start];
+    // for(size_t i = col_frame_start+1; i < col_dims.size(); i++)
+    //     col_sum = vs.sum(col_sum, col_dims[i]);
+
+    // TypeIndex type = ts.matrix(unified_type, row_sum, col_sum);
+    // ast.setInferredType(type);
+
+    // Wait for 2nd pass to assign values
+    request_refinement = true;
 }
 
 template<Code::Op op>
@@ -546,6 +651,12 @@ void Compiler::typeString(ParseNode pn) {
     }
     ast.setFlag(val_node, val);
     ast.setSimplification(pn, val_node);
+}
+
+void Compiler::typeUnitVector(ParseNode pn) {
+    assert(ast.getOp(pn) == Code::OP_UNIT_VECTOR_AUTOSIZE);
+    ast.setInferredType(pn, ts.matrix(TypeSystem::INT, ValueSystem::AUTODIM, ValueSystem::AUTODIM));
+    request_refinement = true;
 }
 
 TypeIndex Compiler::typeTypeSpecifier(ParseNode pn) {
@@ -856,6 +967,28 @@ void Compiler::typeObjectAccess(ParseNode pn, ParseNode field, TypeIndex obj_ind
     if(is_specialising_fn){ /* TODO: how does code model account for this? */ }
     else tbl.resolveMemberReference(field, member_info.sym_index);
     ast.setInferredType(pn, tbl.symbols[member_info.sym_index].type);
+}
+
+void Compiler::refine(ParseNode pn){
+    switch(ast.getOp(pn)){
+        case Code::OP_MATRIX: refineMatrixLiteral(pn); break;
+
+        default:
+            const size_t nargs = ast.getNumArgs(pn);
+            for(size_t i = 0; i < nargs; i++)
+                refine(ast.arg(pn, i));
+    }
+}
+
+void Compiler::refineMatrixLiteral(ParseNode pn) {
+    assert(ast.getOp(pn) == Code::OP_MATRIX);
+
+    const size_t nrows = ast.getFlag(pn);
+    const size_t nelem = ast.getNumArgs(pn);
+    assert(nelem % nrows == 0);
+    const size_t ncols = nelem / nrows;
+
+    // TODO: what happens here?
 }
 
 ValueIndex Compiler::getValue(ParseNode pn) const noexcept {

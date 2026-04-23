@@ -46,10 +46,13 @@ private:
     void typeSettingsStmt(ParseNode pn);
     void typeSymDeclaration(ParseNode pn);
 
+    void typeExprTop(ParseNode pn);
     void typeExpr(ParseNode pn);
     void typeAddition(ParseNode pn);
     void typeDecimal(ParseNode pn);
     void typeIdentifier(ParseNode pn);
+    void typeIdentity(ParseNode pn);
+    void typeSymImplicitDeclaration(ParseNode pn);
     void typeImaginary(ParseNode pn);
     void typeInt(ParseNode pn);
     void typeIntegerScientificLiteral(ParseNode pn);
@@ -58,6 +61,8 @@ private:
     void typeRationalScientificLiteral(ParseNode pn);
     void typeReassignment(ParseNode pn);
     void typeString(ParseNode pn);
+    void typeUnitVector(ParseNode pn);
+
     TypeIndex typeTypeSpecifier(ParseNode pn);
 
     void typeCall(ParseNode pn);
@@ -67,11 +72,17 @@ private:
     void typeAccess(ParseNode pn);
     void typeObjectAccess(ParseNode pn, ParseNode field, TypeIndex obj_index);
 
+    void refine(ParseNode pn);
+    void refineMatrixLiteral(ParseNode pn);
+
     ValueIndex getValue(ParseNode pn) const noexcept;
     void makeValue(ParseNode pn, ValueIndex val);
 
     TypeIndex ret_type;
     bool is_specialising_fn = false;
+    bool request_refinement = false;
+    std::vector<ValueIndex> col_dims;
+    std::vector<ValueIndex> row_dims;
 
     std::vector<TypeIndex> fn_invocation_arg_types;
 

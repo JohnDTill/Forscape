@@ -136,6 +136,35 @@ TypeIndex TypeSystem::wrapSymbolic(TypeIndex child_index) {
     }
 }
 
+TypeIndex TypeSystem::matrix(TypeIndex element_type, size_t rows, size_t cols) {
+    const TypeIndex type_index = data.size();
+    #ifndef NDEBUG
+    type_indices.insert(type_index);
+    #endif
+
+    data.push_back(TKM_Matrix);
+    data.push_back(element_type);
+    data.push_back(rows);
+    data.push_back(cols);
+
+    return type_index;
+}
+
+TypeIndex TypeSystem::matrixElementType(TypeIndex mat_index) const noexcept {
+    assert(getTypeKindMask(mat_index) == TKM_Matrix);
+    return data[mat_index + 1];
+}
+
+size_t TypeSystem::matrixRows(TypeIndex mat_index) const noexcept {
+    assert(getTypeKindMask(mat_index) == TKM_Matrix);
+    return data[mat_index + 2];
+}
+
+size_t TypeSystem::matrixCols(TypeIndex mat_index) const noexcept {
+    assert(getTypeKindMask(mat_index) == TKM_Matrix);
+    return data[mat_index + 3];
+}
+
 TypeIndex TypeSystem::list(TypeIndex child_index) {
     return unary(TKM_List, child_index);
 }

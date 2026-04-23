@@ -81,6 +81,10 @@ public:
     ParseNode finishNary(Op type) alloc_except;
     void cancelNary() noexcept;
 
+    void pushMatrixDims(size_t rows, size_t cols);
+    size_t matrixRows(ParseNode pn) const noexcept;
+    size_t matrixCols(ParseNode pn) const noexcept;
+
     ParseNode cloneSubtree(ParseNode pn);
     void takeSimplifications(ParseNode pn);
 

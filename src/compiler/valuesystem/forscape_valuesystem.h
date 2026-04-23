@@ -30,9 +30,13 @@ enum ValueType {
     VT_String,
 
     VT_KiCAS_Number,
+    VT_KiCAS_Expr,
 
     VT_True,
     VT_False,
+
+    VT_AutoDim,  // The dimension is entirely dependent on the context
+    VT_DefaultDim,  // The dimension has a default which will yield to the context needs
 };
 
 class ValueSystem {
@@ -60,7 +64,11 @@ public:
     std::string_view readString(ValueIndex index) const noexcept;
 
     template<Code::Op op> ValueIndex createIrrationalNumber();
+    ValueIndex createSymbol(const std::string_view id);
     KiCAS2::NodeIndex readCasIndex(ValueIndex index) const noexcept;
+
+    ValueIndex createDefaultDim(ValueIndex default_value);
+    ValueIndex dimDefaultValue(ValueIndex default_index) const noexcept;
 
     void writeString(ValueIndex index, std::string& out) const;
     void writeInt(ValueIndex index, std::string& out) const;
@@ -72,12 +80,18 @@ public:
     static constexpr ValueIndex UNKNOWN = 0;
     static constexpr ValueIndex FALSE = UNKNOWN + 1;
     static constexpr ValueIndex TRUE = FALSE + 1;
+    static constexpr ValueIndex AUTODIM = TRUE + 1;
+    static constexpr ValueIndex ONE = AUTODIM + 1;
+    static constexpr ValueIndex DEFAULT_SCALAR_DIM = ONE + 2;
 
 private:
     std::vector<size_t> data = {
         VT_Unknown,
         VT_False,
         VT_True,
+        VT_AutoDim,
+        VT_Int, 1,
+        VT_DefaultDim, ONE,
     };
 
     std::vector<fmpz> big_ints;
@@ -91,6 +105,9 @@ private:
         UNKNOWN,
         FALSE,
         TRUE,
+        AUTODIM,
+        ONE,
+        DEFAULT_SCALAR_DIM,
     };
     bool isValidType(ValueIndex index) const noexcept { return valid_types.find(index) != valid_types.cend(); }
     #endif

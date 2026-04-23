@@ -2186,9 +2186,12 @@ ParseNode Parser::matrix() alloc_except {
         CONSUME(ARGCLOSE);
     }
 
+    const size_t nrows = c.getMatrixRows();
+    assert(argc % nrows == 0);
+    const size_t ncols = argc / nrows;
+    parse_tree->pushMatrixDims(nrows, ncols);
     ParseNode m = parse_tree->finishNary(OP_MATRIX, c);
     tokens[matrix_index].pn = m;
-    parse_tree->setFlag(m, c.getMatrixRows());
     if(argc == 1) return error(SCALAR_MATRIX, c);
 
     return m;

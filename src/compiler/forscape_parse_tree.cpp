@@ -514,6 +514,21 @@ void ParseTree::cancelNary() noexcept {
     nary_start.pop_back();
 }
 
+void ParseTree::pushMatrixDims(size_t rows, size_t cols) {
+    data.push_back(rows);
+    data.push_back(cols);
+}
+
+size_t ParseTree::matrixRows(ParseNode pn) const noexcept {
+    assert(getOp(pn) == OP_MATRIX);
+    return data[pn-2];
+}
+
+size_t ParseTree::matrixCols(ParseNode pn) const noexcept {
+    assert(getOp(pn) == OP_MATRIX);
+    return data[pn-1];
+}
+
 ParseNode ParseTree::cloneSubtree(ParseNode pn) {
     ParseNode cloned = cloneSubtreeHelper(pn);
     clone_heads.push_back(cloned);
@@ -540,6 +555,18 @@ ParseNode ParseTree::cloneSubtreeHelper(ParseNode pn) {
             );
 
             setFlag(clone, getFlag(pn));
+
+            return clone;
+        }
+
+        case OP_MATRIX: {
+            prepareNary();
+            for(size_t i = 0; i < getNumArgs(pn); i++)
+                addNaryChild(cloneSubtreeHelper(arg(pn, i)));
+            pushMatrixDims(matrixRows(pn), matrixCols(pn));
+            ParseNode clone = finishNary(op, Typeset::Selection(getSelection(pn)));
+            setFlag(clone, getFlag(pn));
+            setInferredType(clone, getInferredType(pn));
 
             return clone;
         }

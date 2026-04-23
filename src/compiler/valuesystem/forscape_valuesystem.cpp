@@ -192,9 +192,34 @@ ValueIndex ValueSystem::createIrrationalNumber() {
 template ValueIndex ValueSystem::createIrrationalNumber<Code::OP_EULERS_NUMBER>();
 template ValueIndex ValueSystem::createIrrationalNumber<Code::OP_PI>();
 
+ValueIndex ValueSystem::createSymbol(const std::string_view id) {
+    KiCAS2::Context* ctx = getCasContext();
+
+    const ValueIndex index = data.size();
+    DEBUG_ONLY( valid_types.insert(index); )
+    data.push_back(VT_KiCAS_Number);
+    data.push_back( KiCAS2::createSymbol(ctx, id) );
+
+    return index;
+}
+
 KiCAS2::NodeIndex ValueSystem::readCasIndex(ValueIndex index) const noexcept {
-    assert(getType(index) == VT_KiCAS_Number);
+    assert(getType(index) == VT_KiCAS_Number || getType(index) == VT_KiCAS_Expr);
     return data[index+1];
+}
+
+ValueIndex ValueSystem::createDefaultDim(ValueIndex default_value) {
+    const ValueIndex index = data.size();
+    DEBUG_ONLY( valid_types.insert(index); )
+    data.push_back(VT_DefaultDim);
+    data.push_back(default_value);
+
+    return index;
+}
+
+ValueIndex ValueSystem::dimDefaultValue(ValueIndex default_index) const noexcept {
+    assert(getType(default_index) == VT_DefaultDim);
+    return data[default_index+1];
 }
 
 void ValueSystem::writeString(ValueIndex index, std::string& out) const {
@@ -202,6 +227,7 @@ void ValueSystem::writeString(ValueIndex index, std::string& out) const {
         case VT_False: out += "false"; break;
         case VT_Float: KiCAS2::write_float(out, readFloat(index)); break;
         case VT_Int: writeInt(index, out); break;
+        case VT_KiCAS_Expr: KiCAS2::writeString(cas_context, out, readCasIndex(index)); break;  // TODO: probably sanitise
         case VT_KiCAS_Number: KiCAS2::writeString(cas_context, out, readCasIndex(index)); break;
         case VT_NegWordRat: writeWordRat<true>(index, out); break;
         case VT_PosWordRat: writeWordRat(index, out); break;

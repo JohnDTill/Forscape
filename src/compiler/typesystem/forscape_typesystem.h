@@ -32,6 +32,9 @@ public:
     TypeIndex wrapComplex(TypeIndex child_index);
     TypeIndex wrapSymbolic(TypeIndex child_index);
     TypeIndex matrix(TypeIndex element_type, size_t rows, size_t cols);
+    TypeIndex matrixElementType(TypeIndex mat_index) const noexcept;
+    size_t matrixRows(TypeIndex mat_index) const noexcept;
+    size_t matrixCols(TypeIndex mat_index) const noexcept;
     TypeIndex list(TypeIndex child_index);
     TypeIndex listElementType(TypeIndex list_index) const noexcept;
     TypeIndex createClass(size_t class_ptr);
