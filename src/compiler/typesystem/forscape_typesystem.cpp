@@ -237,6 +237,39 @@ ValueIndex TypeSystem::matCols(TypeIndex mat_index) const noexcept {
     return data[mat_index + 3];
 }
 
+TypeIndex TypeSystem::blockEType(TypeIndex index) const noexcept {
+    switch (getTypeKindIndex(index)) {
+        case TKI_DenseMatrix:
+        case TKI_SparseMatrix:
+        case TKI_SymMatrix:
+            return matEType(index);
+
+        default: return index;
+    }
+}
+
+TypeIndex TypeSystem::blockRows(TypeIndex index) const noexcept {
+    switch (getTypeKindIndex(index)) {
+        case TKI_DenseMatrix:
+        case TKI_SparseMatrix:
+        case TKI_SymMatrix:
+            return matRows(index);
+
+        default: return ValueSystem::ONE;
+    }
+}
+
+TypeIndex TypeSystem::blockCols(TypeIndex index) const noexcept {
+    switch (getTypeKindIndex(index)) {
+        case TKI_DenseMatrix:
+        case TKI_SparseMatrix:
+        case TKI_SymMatrix:
+            return matCols(index);
+
+        default: return ValueSystem::ONE;
+    }
+}
+
 TypeIndex TypeSystem::list(TypeIndex child_index) {
     return unary(TKM_List, child_index);
 }

@@ -48,6 +48,7 @@ public:
 
     ValueIndex createInteger(std::string_view str);
     ValueIndex createIntegerScientific(std::string_view str);
+    ValueIndex createInteger(fmpz big_int);
     fmpz readInteger(ValueIndex index) const noexcept;
 
     ValueIndex createRationalFromDecimal(std::string_view str);
@@ -66,6 +67,7 @@ public:
 
     template<Code::Op op> ValueIndex createIrrationalNumber();
     ValueIndex createSymbol(const std::string_view id);
+    ValueIndex wrapCasExpr(KiCAS2::NodeIndex cas_index);
     KiCAS2::NodeIndex readCasIndex(ValueIndex index) const noexcept;
 
     ValueIndex createDefaultDim(ValueIndex default_value);
@@ -80,6 +82,10 @@ public:
 
     bool isEqual(ValueIndex a, ValueIndex b) const noexcept;
     size_t hash(ValueIndex a) const noexcept;
+
+    ValueIndex unifyDims(ValueIndex a, ValueIndex b) const noexcept;
+
+    ValueIndex add(ValueIndex a, ValueIndex b);
 
     static constexpr ValueIndex UNKNOWN = 0;
     static constexpr ValueIndex FALSE = UNKNOWN + 1;

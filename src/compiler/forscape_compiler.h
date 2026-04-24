@@ -78,6 +78,9 @@ private:
     ValueIndex getValue(ParseNode pn) const noexcept;
     void makeValue(ParseNode pn, ValueIndex val);
 
+    ValueIndex blockRows(ParseNode pn) const noexcept;
+    ValueIndex blockCols(ParseNode pn) const noexcept;
+
     TypeIndex ret_type;
     bool is_specialising_fn = false;
     bool request_refinement = false;

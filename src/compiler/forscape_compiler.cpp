@@ -570,63 +570,90 @@ void Compiler::typeMatrix(ParseNode pn) {
     const size_t nargs = nrows * ncols;
     assert(nargs == ast.getNumArgs(pn));
 
-    // ParseNode first_elem = ast.arg<0>(pn);
-    // typeExpr(first_elem);
-    // TypeIndex unified_type = elemType(first_elem);
-    // for(size_t i = 1; i < nargs; i++){
-    //     ParseNode elem = ast.arg(pn, i);
-    //     typeExpr(elem);
-    //     TypeIndex elem_type = elemType(elem);
-    //     unified_type = unify(unified_type, elem_type);
-    // }
+    ParseNode first_elem = ast.arg<0>(pn);
+    typeExpr(first_elem);
+    TypeIndex unified_type = ts.blockEType(ast.getInferredType(first_elem));
+    ts.resetError();
+    for(size_t i = 1; i < nargs; i++){
+        ParseNode elem = ast.arg(pn, i);
+        typeExpr(elem);
+        TypeIndex elem_type = ts.blockEType(ast.getInferredType(elem));
+        unified_type = ts.commonParent(unified_type, elem_type);
 
-    // const size_t col_frame_start = col_dims.size();
-    // const size_t row_frame_start = row_dims.size();
-    // col_dims.resize(col_dims.size() + ncols);
-    // row_dims.resize(row_dims.size() + nrows);
+        if(unified_type == TypeSystem::ERROR){
+            error(ast.getSelection(pn), ts.errorMessage());
+            return;
+        }
+    }
 
-    // // Within a row, each entry must have the same row count
-    // for(size_t i = 0; i < nrows; i++){
-    //     const size_t first_elem_index = i * ncols;
-    //     ParseNode first_elem = ast.arg(pn, first_elem_index);
-    //     TypeIndex row_count = getRows(first_elem);
-    //     for(size_t j = 1; j < ncols; j++){
-    //         const size_t elem_index = first_elem_index + j;
-    //         ParseNode elem = ast.arg(pn, elem_index);
-    //         TypeIndex elem_row_count = getRows(elem);
-    //         row_count = resolveDims(row_count, elem_row_count);
-    //     }
+    const size_t col_frame_start = col_dims.size();
+    const size_t row_frame_start = row_dims.size();
+    col_dims.resize(col_dims.size() + ncols);
+    row_dims.resize(row_dims.size() + nrows);
 
-    //     row_dims[i] = row_count;
-    // }
+    // Within a row, each entry must have the same row count
+    for(size_t i = 0; i < nrows; i++){
+        const size_t first_elem_index = i * ncols;
+        ParseNode first_elem = ast.arg(pn, first_elem_index);
+        TypeIndex row_count = blockRows(first_elem);
+        for(size_t j = 1; j < ncols; j++){
+            const size_t elem_index = first_elem_index + j;
+            ParseNode elem = ast.arg(pn, elem_index);
+            TypeIndex elem_row_count = blockRows(elem);
+            row_count = vs.unifyDims(row_count, elem_row_count);
+        }
 
-    // // Within a column, each entry must have the same col count
-    // for(size_t i = 0; i < ncols; i++){
-    //     const size_t first_elem_index = i;
-    //     ParseNode first_elem = ast.arg(pn, first_elem_index);
-    //     TypeIndex col_count = getCols(first_elem);
-    //     for(size_t j = 1; j < nrows; j++){
-    //         const size_t elem_index = first_elem_index + j*ncols;
-    //         ParseNode elem = ast.arg(pn, elem_index);
-    //         TypeIndex elem_col_count = getCols(elem);
-    //         col_count = resolveDims(col_count, elem_col_count);
-    //     }
+        row_dims[i] = row_count;
+    }
 
-    //     col_dims[i] = col_count;
-    // }
+    // Within a column, each entry must have the same col count
+    for(size_t i = 0; i < ncols; i++){
+        const size_t first_elem_index = i;
+        ParseNode first_elem = ast.arg(pn, first_elem_index);
+        TypeIndex col_count = blockCols(first_elem);
+        for(size_t j = 1; j < nrows; j++){
+            const size_t elem_index = first_elem_index + j*ncols;
+            ParseNode elem = ast.arg(pn, elem_index);
+            TypeIndex elem_col_count = blockCols(elem);
+            col_count = vs.unifyDims(col_count, elem_col_count);
+        }
 
-    // // Result rows is sum of row count over rows
-    // ValueIndex row_sum = row_dims[row_frame_start];
-    // for(size_t i = row_frame_start+1; i < row_dims.size(); i++)
-    //     row_sum = vs.sum(row_sum, row_dims[i]);
+        col_dims[i] = col_count;
+    }
 
-    // // Result cols is sum of col count over cols
-    // ValueIndex col_sum = col_dims[Col_frame_start];
-    // for(size_t i = col_frame_start+1; i < col_dims.size(); i++)
-    //     col_sum = vs.sum(col_sum, col_dims[i]);
+    std::cout << "Parsed matrix where rows had row counts: [";
+    for(size_t i = row_frame_start; i < row_dims.size(); i++){
+        if(i != row_frame_start) std::cout << ", ";
+        std::string dim;
+        vs.writeValue(row_dims[i], dim);
+        std::cout << dim;
+    }
+    std::cout << ']' << std::endl;
 
-    // TypeIndex type = ts.matrix(unified_type, row_sum, col_sum);
-    // ast.setInferredType(type);
+    std::cout << "    and cols had col counts: [";
+    for(size_t i = col_frame_start; i < col_dims.size(); i++){
+        if(i != col_frame_start) std::cout << ", ";
+        std::string dim;
+        vs.writeValue(col_dims[i], dim);
+        std::cout << dim;
+    }
+    std::cout << ']' << std::endl;
+
+    // Result rows is sum of row count over rows
+    ValueIndex row_sum = row_dims[row_frame_start];
+    for(size_t i = row_frame_start+1; i < row_dims.size(); i++)
+        row_sum = vs.add(row_sum, row_dims[i]);
+
+    // Result cols is sum of col count over cols
+    ValueIndex col_sum = col_dims[col_frame_start];
+    for(size_t i = col_frame_start+1; i < col_dims.size(); i++)
+        col_sum = vs.add(col_sum, col_dims[i]);
+
+    TypeIndex type = ts.matrix(unified_type, row_sum, col_sum);
+    ast.setInferredType(pn, type);
+
+    row_dims.resize(row_frame_start);
+    col_dims.resize(col_frame_start);
 
     // Wait for 2nd pass to assign values
     request_refinement = true;
@@ -1063,6 +1090,24 @@ void Compiler::makeValue(ParseNode pn, ValueIndex val) {
     ParseNode val_node = ast.addTerminal(Code::OP_VALUE, sel);
     ast.setFlag(val_node, val);
     ast.setSimplification(pn, val_node);
+}
+
+ValueIndex Compiler::blockRows(ParseNode pn) const noexcept {
+    const Typeset::Selection& sel = ast.getSelection(pn);
+    if(sel.isTextSelection()
+       && (sel.right.index - sel.left.index == 1)
+       && (sel.left.charRight() == '0' || sel.left.charRight() == '1')) return ValueSystem::DEFAULT_SCALAR_DIM;
+
+    return ts.blockRows(ast.getInferredType(pn));
+}
+
+ValueIndex Compiler::blockCols(ParseNode pn) const noexcept {
+    const Typeset::Selection& sel = ast.getSelection(pn);
+    if(sel.isTextSelection()
+        && (sel.right.index - sel.left.index == 1)
+        && (sel.left.charRight() == '0' || sel.left.charRight() == '1')) return ValueSystem::DEFAULT_SCALAR_DIM;
+
+    return ts.blockCols(ast.getInferredType(pn));
 }
 
 ParseNode Compiler::invoke(const FuncInvocation& invocation, bool is_declaration) {

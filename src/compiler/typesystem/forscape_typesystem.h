@@ -44,6 +44,9 @@ public:
     TypeIndex matEType(TypeIndex mat_index) const noexcept;
     ValueIndex matRows(TypeIndex mat_index) const noexcept;
     ValueIndex matCols(TypeIndex mat_index) const noexcept;
+    TypeIndex blockEType(TypeIndex index) const noexcept;
+    TypeIndex blockRows(TypeIndex index) const noexcept;
+    TypeIndex blockCols(TypeIndex index) const noexcept;
     TypeIndex list(TypeIndex child_index);
     TypeIndex listElementType(TypeIndex list_index) const noexcept;
     TypeIndex createClass(size_t class_ptr);

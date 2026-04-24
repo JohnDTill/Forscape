@@ -7,6 +7,11 @@
 
 namespace Forscape {
 
+typedef uint8_t ValueTypePair;
+static constexpr ValueTypePair VT_PAIR(ValueType a, ValueType b) noexcept {
+    return a | (b << 4u);
+}
+
 ValueSystem::~ValueSystem() noexcept {
     for(fmpz to_free : big_ints) fmpz_clear(&to_free);
     for(fmpq to_free : big_rats) fmpq_clear(&to_free);
@@ -22,19 +27,14 @@ ValueType ValueSystem::getType(ValueIndex index) const noexcept {
 ValueIndex ValueSystem::createInteger(std::string_view str) {
     fmpz big_int;
     KiCAS2::fmpz_init_set_strview(&big_int, str);
-    const bool must_free = !fmpz_fits_si(&big_int);
-    if(must_free) big_ints.push_back(big_int);
-
-    const ValueIndex index = data.size();
-    DEBUG_ONLY( valid_types.insert(index); )
-    data.push_back(VT_Int);
-    data.push_back(big_int);
-
-    return index;
+    return createInteger(big_int);
 }
 
 ValueIndex ValueSystem::createIntegerScientific(std::string_view str) {
-    fmpz big_int = KiCAS2::fmpz_from_scientific_str(str);
+    return createInteger(KiCAS2::fmpz_from_scientific_str(str));
+}
+
+ValueIndex ValueSystem::createInteger(fmpz big_int) {
     const bool must_free = !fmpz_fits_si(&big_int);
     if(must_free) big_ints.push_back(big_int);
 
@@ -197,8 +197,17 @@ ValueIndex ValueSystem::createSymbol(const std::string_view id) {
 
     const ValueIndex index = data.size();
     DEBUG_ONLY( valid_types.insert(index); )
-    data.push_back(VT_KiCAS_Number);
+    data.push_back(VT_KiCAS_Expr);
     data.push_back( KiCAS2::createSymbol(ctx, id) );
+
+    return index;
+}
+
+ValueIndex ValueSystem::wrapCasExpr(KiCAS2::NodeIndex cas_index) {
+    const ValueIndex index = data.size();
+    DEBUG_ONLY( valid_types.insert(index); )
+    data.push_back(VT_KiCAS_Expr);
+    data.push_back(cas_index);
 
     return index;
 }
@@ -224,6 +233,8 @@ ValueIndex ValueSystem::dimDefaultValue(ValueIndex default_index) const noexcept
 
 void ValueSystem::writeValue(ValueIndex index, std::string& out) const {
     switch (getType(index)) {
+        case VT_AutoDim: out += "AutoDim"; break;
+        case VT_DefaultDim: out += "Default<"; writeValue(dimDefaultValue(index), out); out += '>'; break;
         case VT_False: out += "false"; break;
         case VT_Float: KiCAS2::write_float(out, readFloat(index)); break;
         case VT_Int: writeInt(index, out); break;
@@ -402,6 +413,59 @@ size_t ValueSystem::hash(ValueIndex a) const noexcept {
         case VT_String: return std::hash<std::string_view>{}(readString(a));
         case VT_True: return std::hash<size_t>{}(VT_True);
         case VT_Unknown: return std::hash<size_t>{}(VT_Unknown);
+    }
+}
+
+ValueIndex ValueSystem::unifyDims(ValueIndex a, ValueIndex b) const noexcept {
+    ValueType a_type = getType(a);
+    ValueType b_type = getType(b);
+    if(a_type == VT_AutoDim) return b;
+    if(b_type == VT_AutoDim) return a;
+    if(a_type == VT_DefaultDim) return b;
+    if(b_type == VT_DefaultDim) return a;
+    if(a_type == VT_KiCAS_Expr) return b;
+
+    return a;
+}
+
+ValueIndex ValueSystem::add(ValueIndex a, ValueIndex b) {
+    ValueType a_type = getType(a);
+    ValueType b_type = getType(b);
+
+    if(a_type == VT_Unknown || b_type == VT_Unknown) return UNKNOWN;
+    if(a_type == VT_AutoDim || b_type == VT_AutoDim) return AUTODIM;
+    if(a_type == VT_DefaultDim) return createDefaultDim(add(dimDefaultValue(a), b));
+    if(b_type == VT_DefaultDim) return createDefaultDim(add(a, dimDefaultValue(b)));
+
+    switch (VT_PAIR(a_type, b_type)) {
+        case VT_PAIR(VT_Int, VT_Int):{
+            fmpz l = readInteger(a);
+            fmpz r = readInteger(b);
+            fmpz result = 0;
+            fmpz_add(&result, &l, &r);
+            return createInteger(result);
+        }
+
+        case VT_PAIR(VT_KiCAS_Expr, VT_KiCAS_Expr):
+            return wrapCasExpr(KiCAS2::ADD(cas_context, readCasIndex(a), readCasIndex(b)));
+
+        case VT_PAIR(VT_Int, VT_KiCAS_Expr):{
+            fmpz val = readInteger(a);
+            assert(fmpz_fits_si(&val));  // TODO: reckoning with big num handling
+            assert(fmpz_sgn(&val) >= 0);
+            KiCAS2::NodeIndex cas_val = KiCAS2::memoiseInt(cas_context, val);
+            return wrapCasExpr(KiCAS2::ADD(cas_context, cas_val, readCasIndex(b)));
+        }
+
+        case VT_PAIR(VT_KiCAS_Expr, VT_Int):{
+            fmpz val = readInteger(b);
+            assert(fmpz_fits_si(&val));  // TODO: reckoning with big num handling
+            assert(fmpz_sgn(&val) >= 0);
+            KiCAS2::NodeIndex cas_val = KiCAS2::memoiseInt(cas_context, val);
+            return wrapCasExpr(KiCAS2::ADD(cas_context, readCasIndex(a), cas_val));
+        }
+
+        default: assert(false);
     }
 }
 

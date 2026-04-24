@@ -139,6 +139,27 @@ void Module::resolveTooltip(QPoint pt, size_t index, Typeset::Editor* w) {
                 return;
             }
 
+            case TokenTypes::TOKEN_MATRIX: {
+                ParseNode pn = token.pn;
+                if(pn == NONE) return;
+                w->hovered_words.push_back(parseTree().getSelection(pn));
+                // EVENTUALLY: do something better here to show the parse node
+                // w->hovered_words.push_back(token.sel);
+                // for(size_t i = token.flag; i != index; i = tokens[i].flag)
+                //     w->hovered_words.push_back(tokens[i].sel);
+
+                TypeIndex type_index = shared_resources->parse_tree.getInferredType(pn);
+                std::string out = "Type: ";
+                shared_resources->ts.writeType(type_index, out);
+                shared_resources->writeValue(pn, out);
+                Typeset::Tooltip::showText(pt, out, w, bounds);
+
+                // EVENTUALLY: get the value
+                w->update();
+
+                return;
+            }
+
             case TokenTypes::LEFTPAREN:
             case TokenTypes::RIGHTPAREN:{
                 ParseNode pn = token.pn;
@@ -212,7 +233,6 @@ void Module::resolveTooltip(QPoint pt, size_t index, Typeset::Editor* w) {
             case TokenTypes::TOKEN_INTEGRAL0:
             case TokenTypes::TOKEN_INTEGRAL2:
             case TokenTypes::TOKEN_LIMIT:
-            case TokenTypes::TOKEN_MATRIX:
             case TokenTypes::TOKEN_NRT:
             case TokenTypes::TOKEN_SQRT:{
                 ParseNode pn = token.pn;
