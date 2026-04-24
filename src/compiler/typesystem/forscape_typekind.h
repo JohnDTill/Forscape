@@ -200,6 +200,10 @@ constexpr ScalarKindCastMask lca(ScalarKindCastMask a, ScalarKindCastMask b) noe
     return static_cast<ScalarKindCastMask>(a&b);
 }
 
+constexpr bool isScalarKindStrictlyInteger(ScalarKindCastMask tkm) noexcept {
+    return tkm & INT_BIT_MASK;
+}
+
 constexpr bool isComplex(ScalarKindCastMask tkm) noexcept {
     return !(tkm & NOT_COMPLEX_BIT_MASK);
 }

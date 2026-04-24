@@ -96,8 +96,8 @@ public:
     void writeValue(ParseNode pn, std::string& out) const;
 
     Compiler compiler;
-    TypeSystem ts;
     ValueSystem vs;
+    TypeSystem ts;
     KiCAS2::Context* getCasContext();
 
 private:

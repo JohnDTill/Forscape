@@ -50,13 +50,68 @@ TypeIndex Compiler::typeTypeSpecWithDimensions(TypeIndex base_type, ParseNode pn
     const size_t nargs = ast.getNumArgs(pn);
     switch(nargs){
         case 0: return base_type;
-        case 1:
-            typeExpr(ast.child(pn));
-            return TypeSystem::UNKNOWN;  // TODO: handle vector
-        case 2:
-            typeExpr(ast.lhs(pn));
-            typeExpr(ast.rhs(pn));
-            return TypeSystem::UNKNOWN;  // TODO: handle matrix
+        case 1:{
+            ParseNode rows_pn = ast.child(pn);
+            typeExprTop(rows_pn);
+            TypeIndex t = ast.getInferredType(rows_pn);
+            if(t == TypeSystem::UNKNOWN) return TypeSystem::UNKNOWN;
+            if(!ts.isInteger(t)){
+                std::string err = "Dimension must be integer, found type \"";
+                ts.writeType(t, err);
+                err += '"';
+                error(ast.getSelection(rows_pn), err);
+                return TypeSystem::UNKNOWN;
+            }
+
+            ValueIndex v = getValue(rows_pn);
+            if(v == ValueSystem::UNKNOWN){
+                error(ast.getSelection(rows_pn), "Dimension not resolved at compile time");
+                return TypeSystem::UNKNOWN;
+            }
+
+            return ts.matrix(base_type, v, ValueSystem::ONE);
+        }
+        case 2:{
+            ParseNode rows_pn = ast.lhs(pn);
+            ParseNode cols_pn = ast.rhs(pn);
+            typeExprTop(rows_pn);
+            typeExprTop(cols_pn);
+
+            TypeIndex t_rows = ast.getInferredType(rows_pn);
+            if(t_rows == TypeSystem::UNKNOWN) return TypeSystem::UNKNOWN;
+            if(!ts.isInteger(t_rows)){
+                std::string err = "Dimension must be integer, found type \"";
+                ts.writeType(t_rows, err);
+                err += '"';
+                error(ast.getSelection(rows_pn), err);
+                return TypeSystem::UNKNOWN;
+            }
+
+            TypeIndex t_cols = ast.getInferredType(cols_pn);
+            if(t_cols == TypeSystem::UNKNOWN) return TypeSystem::UNKNOWN;
+            if(!ts.isInteger(t_cols)){
+                std::string err = "Dimension must be integer, found type \"";
+                ts.writeType(t_cols, err);
+                err += '"';
+                error(ast.getSelection(cols_pn), err);
+                return TypeSystem::UNKNOWN;
+            }
+
+            ValueIndex v_rows = getValue(rows_pn);
+            if(v_rows == ValueSystem::UNKNOWN){
+                error(ast.getSelection(rows_pn), "Dimension not resolved at compile time");
+                return TypeSystem::UNKNOWN;
+            }
+
+            ValueIndex v_cols = getValue(cols_pn);
+            if(v_cols == ValueSystem::UNKNOWN){
+                error(ast.getSelection(cols_pn), "Dimension not resolved at compile time");
+                return TypeSystem::UNKNOWN;
+            }
+
+            return ts.matrix(base_type, v_rows, v_cols);
+        }
+
         default: assert(false);  // TODO: support tensors
     }
 }
@@ -294,7 +349,7 @@ void Compiler::typeReturnStmt(ParseNode pn) {
         ret_type = TypeSystem::UNKNOWN;
     }else{
         ts.resetError();
-        ret_type = ts.commonParent(ret_type, ast.getInferredType(ret_expr), true);
+        ret_type = ts.commonParent(ret_type, ast.getInferredType(ret_expr));
         if(ret_type != TypeSystem::ERROR) return;
         error(ast.getSelection(pn), ts.errorMessage());
         ret_type = TypeSystem::UNKNOWN;
@@ -402,7 +457,7 @@ void Compiler::typeAddition(ParseNode pn) {
     for(size_t i = 1; i < nargs; i++){
         ParseNode child_node = ast.arg(pn, i);
         TypeIndex child_type = ast.getInferredType(child_node);
-        TypeIndex result_type = ts.commonParent(inferred_type, child_type);
+        TypeIndex result_type = ts.addResultType(inferred_type, child_type);
         if(result_type == TypeSystem::ERROR){
             error(ast.getSelection(child_node), ts.errorMessage());
             return;
@@ -446,12 +501,16 @@ void Compiler::typeIdentifier(ParseNode pn) {
 
     const size_t sym_index = ast.getFlag(pn);
     if(sym_index == NONE) return;
-    TypeIndex type_index = rsc.symbols()[sym_index].type;
+    Symbol& sym = rsc.symbol_table.symbols[sym_index];
+    TypeIndex type_index = sym.type;
     if(type_index == TypeSystem::UNINITIALISED){
         error(ast.getSelection(pn), "Variable referenced before assignment");
-        rsc.symbol_table.symbols[sym_index].type = type_index = TypeSystem::UNKNOWN;
+        sym.type = type_index = TypeSystem::UNKNOWN;
     }
     ast.setInferredType(pn, type_index);
+
+    if(sym.value != ValueSystem::UNKNOWN)
+        makeValue(pn, sym.value);
 }
 
 void Compiler::typeIdentity(ParseNode pn) {

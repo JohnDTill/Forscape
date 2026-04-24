@@ -37,6 +37,7 @@ enum ValueType {
 
     VT_AutoDim,  // The dimension is entirely dependent on the context
     VT_DefaultDim,  // The dimension has a default which will yield to the context needs
+    VT_DynamicDim,  // The dimension can vary at runtime, so is represented by a symbolic variable
 };
 
 class ValueSystem {
@@ -70,12 +71,15 @@ public:
     ValueIndex createDefaultDim(ValueIndex default_value);
     ValueIndex dimDefaultValue(ValueIndex default_index) const noexcept;
 
-    void writeString(ValueIndex index, std::string& out) const;
+    void writeValue(ValueIndex index, std::string& out) const;
     void writeInt(ValueIndex index, std::string& out) const;
     void writeRational(ValueIndex index, std::string& out) const;
     template<bool is_negative=false> void writeWordRat(ValueIndex index, std::string& out) const;
     template<bool is_negative=false> void writeWordRat(KiCAS2::NativeRational rat, std::string& out) const;
     static void writeCommas(size_t start, std::string& out);
+
+    bool isEqual(ValueIndex a, ValueIndex b) const noexcept;
+    size_t hash(ValueIndex a) const noexcept;
 
     static constexpr ValueIndex UNKNOWN = 0;
     static constexpr ValueIndex FALSE = UNKNOWN + 1;

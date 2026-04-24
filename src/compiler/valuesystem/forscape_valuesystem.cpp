@@ -222,7 +222,7 @@ ValueIndex ValueSystem::dimDefaultValue(ValueIndex default_index) const noexcept
     return data[default_index+1];
 }
 
-void ValueSystem::writeString(ValueIndex index, std::string& out) const {
+void ValueSystem::writeValue(ValueIndex index, std::string& out) const {
     switch (getType(index)) {
         case VT_False: out += "false"; break;
         case VT_Float: KiCAS2::write_float(out, readFloat(index)); break;
@@ -344,6 +344,64 @@ void ValueSystem::writeCommas(size_t start, std::string& out) {
         out[post_index--] = out[pre_index--];
         out[post_index--] = out[pre_index--];
         out[post_index--] = ',';
+    }
+}
+
+bool ValueSystem::isEqual(ValueIndex a, ValueIndex b) const noexcept {
+    const ValueType type = getType(a);
+    if(getType(b) != type) return false;
+
+    switch(type){
+        case VT_AutoDim: return true;
+        case VT_DefaultDim: return isEqual(dimDefaultValue(a), dimDefaultValue(b));
+        case VT_DynamicDim: return true;
+        case VT_False: return true;
+        case VT_Float: return readFloat(a) == readFloat(b);
+        case VT_Int: {
+            const fmpz val_a = readInteger(a);
+            const fmpz val_b = readInteger(b);
+            return fmpz_equal(&val_a, &val_b);
+        }
+        case VT_KiCAS_Expr: return readCasIndex(a) == readCasIndex(b);
+        case VT_KiCAS_Number: return readCasIndex(a) == readCasIndex(b);
+        case VT_NegWordRat: return readNatRat(a) == readNatRat(b);
+        case VT_PosWordRat: return readNatRat(a) == readNatRat(b);
+        case VT_Rational: {
+            const fmpq val_a = readRational(a);
+            const fmpq val_b = readRational(b);
+            return fmpq_equal(&val_a, &val_b);
+        }
+        case VT_String: return readString(a) == readString(b);
+        case VT_True: return true;
+        case VT_Unknown: return true;
+    }
+}
+
+size_t ValueSystem::hash(ValueIndex a) const noexcept {
+    switch(getType(a)){
+        case VT_AutoDim: return std::hash<size_t>{}(VT_AutoDim);
+        case VT_DefaultDim: return std::hash<size_t>{}(VT_DefaultDim) ^ hash(dimDefaultValue(a));
+        case VT_DynamicDim: return std::hash<size_t>{}(VT_DynamicDim);
+        case VT_False: return std::hash<size_t>{}(VT_False);
+        case VT_Float: return std::hash<KiCAS2::FloatingPoint>{}(readFloat(a));
+        case VT_Int: return std::hash<size_t>{}(readInteger(a));
+        case VT_KiCAS_Expr: return readCasIndex(a);
+        case VT_KiCAS_Number: return readCasIndex(a);
+        case VT_NegWordRat: {
+            const KiCAS2::NativeRational natrat = readNatRat(a);
+            return std::hash<size_t>{}(natrat.num) ^ (std::hash<size_t>{}(natrat.den << 8u));
+        }
+        case VT_PosWordRat: {
+            const KiCAS2::NativeRational natrat = readNatRat(a);
+            return std::hash<size_t>{}(natrat.num) ^ (std::hash<size_t>{}(natrat.den << 8u));
+        }
+        case VT_Rational: {
+            const fmpq val_a = readRational(a);
+            return std::hash<size_t>{}(*fmpq_numref(&val_a)) ^ std::hash<size_t>{}(*fmpq_denref(&val_a));
+        }
+        case VT_String: return std::hash<std::string_view>{}(readString(a));
+        case VT_True: return std::hash<size_t>{}(VT_True);
+        case VT_Unknown: return std::hash<size_t>{}(VT_Unknown);
     }
 }
 

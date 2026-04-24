@@ -15,26 +15,35 @@ namespace Forscape {
 
 typedef uint32_t TypeIndex;
 
+class ValueSystem;
+typedef size_t ValueIndex;
+
 class TypeSystem {
 public:
+    TypeSystem(ValueSystem& vs) noexcept;
+
     TypeKindIndex getTypeKindIndex(TypeIndex type_index) const noexcept;
 
     /// Returns true if the type is addable, including unknown types
     bool supportsAddOperator(TypeIndex type_index) const noexcept;
+    bool isInteger(TypeIndex type_index) const noexcept;
 
     /// Returns the result type of add, or the lowest possible type if arguments include Unknown type
-    TypeIndex commonParent(TypeIndex a, TypeIndex b, bool flush_recursion = false) noexcept;
+    TypeIndex commonParent(TypeIndex a, TypeIndex b) noexcept;
+    TypeIndex addResultType(TypeIndex a, TypeIndex b) noexcept;
     static constexpr TypeIndex typeFromScalarKind(ScalarKindCastMask a) noexcept;
     static constexpr TypeIndex commonParent(ScalarKindCastMask a, ScalarKindCastMask b) noexcept;
     bool isSubtype(TypeIndex sub_candidate, TypeIndex sup_candidate) noexcept;
     bool isEqual(TypeIndex a, TypeIndex b) const noexcept;
+    bool isEqualMatrix(TypeIndex a, TypeIndex b) const noexcept;
     size_t hash(TypeIndex a) const noexcept;
+    size_t hashMatrix(TypeIndex a) const noexcept;
     TypeIndex wrapComplex(TypeIndex child_index);
     TypeIndex wrapSymbolic(TypeIndex child_index);
-    TypeIndex matrix(TypeIndex element_type, size_t rows, size_t cols);
+    TypeIndex matrix(TypeIndex element_type, ValueIndex rows, ValueIndex cols);
     TypeIndex matrixElementType(TypeIndex mat_index) const noexcept;
-    size_t matrixRows(TypeIndex mat_index) const noexcept;
-    size_t matrixCols(TypeIndex mat_index) const noexcept;
+    ValueIndex matrixRows(TypeIndex mat_index) const noexcept;
+    ValueIndex matrixCols(TypeIndex mat_index) const noexcept;
     TypeIndex list(TypeIndex child_index);
     TypeIndex listElementType(TypeIndex list_index) const noexcept;
     TypeIndex createClass(size_t class_ptr);
@@ -56,6 +65,7 @@ public:
     #ifndef NDEBUG
     std::string toString(TypeIndex type_index) const;
     #endif
+    void writeMatrix(TypeIndex type_index, std::string& out) const;
     bool noError() const noexcept;
     const std::string& errorMessage() const noexcept;
     void resetError() noexcept;
@@ -93,6 +103,8 @@ public:
     static constexpr TypeIndex ALG_NOT_COMPILED = INVALID;
 
 private:
+    ValueSystem& vs;
+
     std::vector<uint32_t> data = {
         TKM_TypeError,
 

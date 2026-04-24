@@ -1,6 +1,10 @@
 #include "forscape_typesystem.h"
 
+#include "forscape_valuesystem.h"
+
 namespace Forscape {
+
+TypeSystem::TypeSystem(ValueSystem& vs) noexcept : vs(vs) {}
 
 bool TypeSystem::supportsAddOperator(TypeIndex type_index) const noexcept {
     const TypeKindMask tkm = getTypeKindMask(type_index);
@@ -10,7 +14,55 @@ bool TypeSystem::supportsAddOperator(TypeIndex type_index) const noexcept {
     return isAddable(tkm);
 }
 
-TypeIndex TypeSystem::commonParent(TypeIndex a, TypeIndex b, bool flush_recursion) noexcept {
+bool TypeSystem::isInteger(TypeIndex type_index) const noexcept {
+    return (getTypeKindMask(type_index) == TKM_Scalar)
+           && isScalarKindStrictlyInteger(getScalarKindMask(type_index));
+}
+
+TypeIndex TypeSystem::commonParent(TypeIndex a, TypeIndex b) noexcept {
+    const TypeKindMask result_kind = lca(getTypeKindMask(a), getTypeKindMask(b));
+
+    switch(index(result_kind)){
+        case TKI_Object: return ERROR;  // TODO: handle operator overloading here, or polymorphism
+        case TKI_String: return STRING;
+        case TKI_Scalar: return commonParent(getScalarKindMask(a), getScalarKindMask(b));
+        case TKI_Unknown: return UNKNOWN;
+
+        case TKI_List:
+        case TKI_Set:
+            // Don't worry about memoising types- we expect type expressions to be narrow and shallow.
+            return list(commonParent(listElementType(a), listElementType(b)));
+
+        case TKI_TypeError:
+            if(noError()){
+                error_msg = "cannot unify types \"";
+                writeType(a, error_msg);
+                error_msg += "\" and \"";
+                writeType(b, error_msg);
+                error_msg += '"';
+            }
+            return ERROR;
+
+        // TODO: these need the element type to be the scalar result type, and there is dimension checking
+        case TKI_Matrix:
+        case TKI_Numeric:
+
+        case TKI_Function:
+            assert(false);
+            // TODO: how does this work with default arguments and keywords?
+            // It seems like something fundamentally different. Instead of finding the common parent type,
+            // you want to show that one function is a subtype of the other.
+            // You could generalise f(x) and g(x, y=2) to the same type.
+            // Does the type include number of default arguments and intersection of parameter names?
+            // I think you do need to track the list of functions though
+
+        case TKI_Class: assert(false);  // Is there cause to unify these?
+
+        default: assert(false);  // Unhandled/unreachable
+    }
+}
+
+TypeIndex TypeSystem::addResultType(TypeIndex a, TypeIndex b) noexcept {
     const TypeKindMask result_kind = lca(getTypeKindMask(a), getTypeKindMask(b));
 
     switch(index(result_kind)){
@@ -100,6 +152,7 @@ bool TypeSystem::isEqual(TypeIndex a, TypeIndex b) const noexcept {
 
     switch(ma){
         case TKM_Bool: return true;
+        case TKM_Matrix: return isEqualMatrix(a, b);
         case TKM_Scalar: return getScalarKindMask(ma) == getScalarKindMask(mb);
         case TKM_String: return true;
         case TKM_Unknown: assert(a == UNKNOWN); assert(b == UNKNOWN); return true;
@@ -107,15 +160,26 @@ bool TypeSystem::isEqual(TypeIndex a, TypeIndex b) const noexcept {
     }
 }
 
+bool TypeSystem::isEqualMatrix(TypeIndex a, TypeIndex b) const noexcept {
+    return isEqual(matrixElementType(a), matrixElementType(b))
+        && vs.isEqual(matrixRows(a), matrixRows(b))
+        && vs.isEqual(matrixCols(a), matrixCols(b));
+}
+
 size_t TypeSystem::hash(TypeIndex a) const noexcept {
     const TypeKindMask ma = getTypeKindMask(a);
     switch(ma){
         case TKM_Bool: return 1397843892702uLL;
+        case TKM_Matrix: return hashMatrix(a);
         case TKM_Scalar: return getScalarKindMask(a);
         case TKM_String: return 857146721714uLL;
         case TKM_Unknown: assert(a == UNKNOWN); return 998437368752uLL;
         default: assert(false);
     }
+}
+
+size_t TypeSystem::hashMatrix(TypeIndex a) const noexcept {
+    return hash(matrixElementType(a)) ^ (vs.hash(matrixRows(a)) << 4u) ^ (vs.hash(matrixCols(a)) << 12u);
 }
 
 TypeIndex TypeSystem::wrapComplex(TypeIndex child_index) {
@@ -136,7 +200,7 @@ TypeIndex TypeSystem::wrapSymbolic(TypeIndex child_index) {
     }
 }
 
-TypeIndex TypeSystem::matrix(TypeIndex element_type, size_t rows, size_t cols) {
+TypeIndex TypeSystem::matrix(TypeIndex element_type, ValueIndex rows, ValueIndex cols) {
     const TypeIndex type_index = data.size();
     #ifndef NDEBUG
     type_indices.insert(type_index);
@@ -155,12 +219,12 @@ TypeIndex TypeSystem::matrixElementType(TypeIndex mat_index) const noexcept {
     return data[mat_index + 1];
 }
 
-size_t TypeSystem::matrixRows(TypeIndex mat_index) const noexcept {
+ValueIndex TypeSystem::matrixRows(TypeIndex mat_index) const noexcept {
     assert(getTypeKindMask(mat_index) == TKM_Matrix);
     return data[mat_index + 2];
 }
 
-size_t TypeSystem::matrixCols(TypeIndex mat_index) const noexcept {
+ValueIndex TypeSystem::matrixCols(TypeIndex mat_index) const noexcept {
     assert(getTypeKindMask(mat_index) == TKM_Matrix);
     return data[mat_index + 3];
 }
@@ -264,7 +328,7 @@ void TypeSystem::writeType(TypeIndex type_index, std::string& out) const {
         case TKI_Bool: out += "Boolean"; break;
         case TKI_Class: out += "Class"; break;  // EVENTUALLY: write specific class - necessarily coupled with AST
         case TKI_List: out += "List<"; writeType(listElementType(type_index), out); out += '>'; break;
-        case TKI_Matrix: out += "Matrix"; break;  // EVENTUALLY: write element type and superscript dimensions
+        case TKI_Matrix: writeMatrix(type_index, out); break;
         case TKI_Object: out += "Object"; break;  // EVENTUALLY: write specific class - necessarily coupled with AST
         case TKI_Scalar: writeScalarKind(getScalarKindMask(type_index), out); break;
         case TKI_String: out += "String"; break;
@@ -284,6 +348,16 @@ std::string TypeSystem::toString(TypeIndex type_index) const {
     return out;
 }
 #endif
+
+void TypeSystem::writeMatrix(TypeIndex type_index, std::string& out) const {
+    assert(getTypeKindMask(type_index) == TKM_Matrix);
+    writeType(matrixElementType(type_index), out);
+    out += "⁜^⏴";
+    vs.writeValue(matrixRows(type_index), out);
+    out += "×";
+    vs.writeValue(matrixCols(type_index), out);
+    out += "⏵";
+}
 
 bool TypeSystem::noError() const noexcept {
     return error_msg.empty();

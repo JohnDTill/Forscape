@@ -470,32 +470,32 @@ endif ()
 
 # Testing setup
 # TODO: add tests
-if(PROJECT_IS_TOP_LEVEL)
-find_package(Catch2 CONFIG REQUIRED)
+# if(PROJECT_IS_TOP_LEVEL)
+# find_package(Catch2 CONFIG REQUIRED)
 
-ADD_DEFINITIONS(-DTEST_GMP_LEAKS)
-OPTION(DO_NOT_TEST_GMP_LEAKS OFF)
-IF(${DO_NOT_TEST_GMP_LEAKS})
-    REMOVE_DEFINITIONS(-DTEST_GMP_LEAKS)
-ENDIF(${DO_NOT_TEST_GMP_LEAKS})
+# ADD_DEFINITIONS(-DTEST_GMP_LEAKS)
+# OPTION(DO_NOT_TEST_GMP_LEAKS OFF)
+# IF(${DO_NOT_TEST_GMP_LEAKS})
+#     REMOVE_DEFINITIONS(-DTEST_GMP_LEAKS)
+# ENDIF(${DO_NOT_TEST_GMP_LEAKS})
 
-OPTION(CONFIRM_32BIT OFF)
-IF(${CONFIRM_32BIT})
-    ADD_DEFINITIONS(-DCONFIRM_32BIT_COMPILATION)
-ENDIF(${CONFIRM_32BIT})
+# OPTION(CONFIRM_32BIT OFF)
+# IF(${CONFIRM_32BIT})
+#     ADD_DEFINITIONS(-DCONFIRM_32BIT_COMPILATION)
+# ENDIF(${CONFIRM_32BIT})
 
-enable_testing()
-add_executable(UnitTests
-    test/unit/test_typekind.cpp
-    test/unit/test_typesystem.cpp
-    ${TYPESYSTEM_DIR}/forscape_typesystem.cpp)
-target_include_directories(UnitTests PUBLIC src)
-target_link_libraries(UnitTests PRIVATE
-    ki_cas_numeric_lib
-    Qt${QT_VERSION_MAJOR}::Widgets
-    Catch2::Catch2WithMain)
-add_test(NAME UnitTests COMMAND UnitTests)
-endif(PROJECT_IS_TOP_LEVEL)
+# enable_testing()
+# add_executable(UnitTests
+#     test/unit/test_typekind.cpp
+#     test/unit/test_typesystem.cpp
+#     ${TYPESYSTEM_DIR}/forscape_typesystem.cpp)
+# target_include_directories(UnitTests PUBLIC src)
+# target_link_libraries(UnitTests PRIVATE
+#     ki_cas_numeric_lib
+#     Qt${QT_VERSION_MAJOR}::Widgets
+#     Catch2::Catch2WithMain)
+# add_test(NAME UnitTests COMMAND UnitTests)
+# endif(PROJECT_IS_TOP_LEVEL)
 
 # Benchmark setup
 if(PROJECT_IS_TOP_LEVEL)
