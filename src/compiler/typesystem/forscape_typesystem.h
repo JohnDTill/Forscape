@@ -40,10 +40,10 @@ public:
     size_t hashMatrix(TypeIndex a) const noexcept;
     TypeIndex wrapComplex(TypeIndex child_index);
     TypeIndex wrapSymbolic(TypeIndex child_index);
-    TypeIndex matrix(TypeIndex element_type, ValueIndex rows, ValueIndex cols);
-    TypeIndex matrixElementType(TypeIndex mat_index) const noexcept;
-    ValueIndex matrixRows(TypeIndex mat_index) const noexcept;
-    ValueIndex matrixCols(TypeIndex mat_index) const noexcept;
+    TypeIndex matrix(TypeIndex element_type, ValueIndex rows, ValueIndex cols, TypeKindMask tkm = TKM_DenseMatrix);
+    TypeIndex matEType(TypeIndex mat_index) const noexcept;
+    ValueIndex matRows(TypeIndex mat_index) const noexcept;
+    ValueIndex matCols(TypeIndex mat_index) const noexcept;
     TypeIndex list(TypeIndex child_index);
     TypeIndex listElementType(TypeIndex list_index) const noexcept;
     TypeIndex createClass(size_t class_ptr);
@@ -98,6 +98,8 @@ public:
     static constexpr TypeIndex UNINITIALISED = UNKNOWN + 1;
     static constexpr TypeIndex VOID = UNINITIALISED + 1;
 
+    static constexpr TypeIndex SYMBOLIC_BOOL = VOID + 1;
+
     static constexpr TypeIndex INVALID = std::numeric_limits<TypeIndex>::max();
 
     static constexpr TypeIndex ALG_NOT_COMPILED = INVALID;
@@ -131,6 +133,7 @@ private:
         TKM_Unknown,
         TKM_Unknown,
         TKM_Void,
+        TKM_SymBool,
     };
 
     #ifndef NDEBUG
@@ -160,6 +163,7 @@ private:
         UNKNOWN,
         UNINITIALISED,
         VOID,
+        SYMBOLIC_BOOL,
     };
 
     bool isValidIndex(TypeIndex type_index) const noexcept {

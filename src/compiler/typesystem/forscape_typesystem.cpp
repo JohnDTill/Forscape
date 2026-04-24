@@ -44,7 +44,6 @@ TypeIndex TypeSystem::commonParent(TypeIndex a, TypeIndex b) noexcept {
             return ERROR;
 
         // TODO: these need the element type to be the scalar result type, and there is dimension checking
-        case TKI_Matrix:
         case TKI_Numeric:
 
         case TKI_Function:
@@ -87,7 +86,6 @@ TypeIndex TypeSystem::addResultType(TypeIndex a, TypeIndex b) noexcept {
             return ERROR;
 
         // TODO: these need the element type to be the scalar result type, and there is dimension checking
-        case TKI_Matrix:
         case TKI_Numeric:
 
         case TKI_Function:
@@ -152,61 +150,71 @@ bool TypeSystem::isEqual(TypeIndex a, TypeIndex b) const noexcept {
 
     switch(ma){
         case TKM_Bool: return true;
-        case TKM_Matrix: return isEqualMatrix(a, b);
+        case TKM_SymBool: return true;
+        case TKM_DenseMatrix: return isEqualMatrix(a, b);
         case TKM_Scalar: return getScalarKindMask(ma) == getScalarKindMask(mb);
+        case TKM_SparseMatrix: return isEqualMatrix(a, b);
         case TKM_String: return true;
+        case TKM_SymMatrix: return isEqualMatrix(a, b);
         case TKM_Unknown: assert(a == UNKNOWN); assert(b == UNKNOWN); return true;
         default: assert(false);
     }
 }
 
 bool TypeSystem::isEqualMatrix(TypeIndex a, TypeIndex b) const noexcept {
-    return isEqual(matrixElementType(a), matrixElementType(b))
-        && vs.isEqual(matrixRows(a), matrixRows(b))
-        && vs.isEqual(matrixCols(a), matrixCols(b));
+    return isEqual(matEType(a), matEType(b))
+        && vs.isEqual(matRows(a), matRows(b))
+        && vs.isEqual(matCols(a), matCols(b));
 }
 
 size_t TypeSystem::hash(TypeIndex a) const noexcept {
     const TypeKindMask ma = getTypeKindMask(a);
     switch(ma){
         case TKM_Bool: return 1397843892702uLL;
-        case TKM_Matrix: return hashMatrix(a);
+        case TKM_SymBool: return 7253632655uLL;
+        case TKM_DenseMatrix: return 123783127u ^ hashMatrix(a);
         case TKM_Scalar: return getScalarKindMask(a);
+        case TKM_SparseMatrix: return 756136146u ^ hashMatrix(a);
         case TKM_String: return 857146721714uLL;
+        case TKM_SymMatrix: return 9874379243873u ^ hashMatrix(a);
         case TKM_Unknown: assert(a == UNKNOWN); return 998437368752uLL;
         default: assert(false);
     }
 }
 
 size_t TypeSystem::hashMatrix(TypeIndex a) const noexcept {
-    return hash(matrixElementType(a)) ^ (vs.hash(matrixRows(a)) << 4u) ^ (vs.hash(matrixCols(a)) << 12u);
+    return hash(matEType(a)) ^ (vs.hash(matRows(a)) << 4u) ^ (vs.hash(matCols(a)) << 12u);
 }
 
-TypeIndex TypeSystem::wrapComplex(TypeIndex child_index) {
-    const TypeKindMask ma = getTypeKindMask(child_index);
-    switch(ma){
-        case TKM_Scalar: return typeFromScalarKind(complex(getScalarKindMask(child_index)));
-        case TKM_Unknown: return UNKNOWN;
+TypeIndex TypeSystem::wrapComplex(TypeIndex index) {
+    const TypeKindIndex tki = getTypeKindIndex(index);
+    switch(tki){
+        case TKI_DenseMatrix: return matrix(wrapComplex(matEType(index)), matRows(index), matCols(index));
+        case TKI_Scalar: return typeFromScalarKind(complex(getScalarKindMask(index)));
+        case TKI_SymMatrix: return matrix(wrapComplex(matEType(index)), matRows(index), matCols(index), TKM_SymMatrix);
+        case TKI_Unknown: return UNKNOWN;
         default: assert(false);
     }
 }
 
-TypeIndex TypeSystem::wrapSymbolic(TypeIndex child_index) {
-    const TypeKindMask ma = getTypeKindMask(child_index);
-    switch(ma){
-        case TKM_Scalar: return typeFromScalarKind(symbolic(getScalarKindMask(child_index)));
-        case TKM_Unknown: return UNKNOWN;
+TypeIndex TypeSystem::wrapSymbolic(TypeIndex index) {
+    const TypeKindIndex tki = getTypeKindIndex(index);
+    switch(tki){
+        case TKI_Bool: return SYMBOLIC_BOOL;
+        case TKI_DenseMatrix: return matrix(matEType(index), matRows(index), matCols(index), TKM_SymMatrix);
+        case TKI_Scalar: return typeFromScalarKind(symbolic(getScalarKindMask(index)));
+        case TKI_Unknown: return UNKNOWN;
         default: assert(false);
     }
 }
 
-TypeIndex TypeSystem::matrix(TypeIndex element_type, ValueIndex rows, ValueIndex cols) {
+TypeIndex TypeSystem::matrix(TypeIndex element_type, ValueIndex rows, ValueIndex cols, TypeKindMask tkm) {
     const TypeIndex type_index = data.size();
     #ifndef NDEBUG
     type_indices.insert(type_index);
     #endif
 
-    data.push_back(TKM_Matrix);
+    data.push_back(tkm);
     data.push_back(element_type);
     data.push_back(rows);
     data.push_back(cols);
@@ -214,18 +222,18 @@ TypeIndex TypeSystem::matrix(TypeIndex element_type, ValueIndex rows, ValueIndex
     return type_index;
 }
 
-TypeIndex TypeSystem::matrixElementType(TypeIndex mat_index) const noexcept {
-    assert(getTypeKindMask(mat_index) == TKM_Matrix);
+TypeIndex TypeSystem::matEType(TypeIndex mat_index) const noexcept {
+    assert(getTypeKindMask(mat_index) & MATRIX_BIT_MASK);
     return data[mat_index + 1];
 }
 
-ValueIndex TypeSystem::matrixRows(TypeIndex mat_index) const noexcept {
-    assert(getTypeKindMask(mat_index) == TKM_Matrix);
+ValueIndex TypeSystem::matRows(TypeIndex mat_index) const noexcept {
+    assert(getTypeKindMask(mat_index) & MATRIX_BIT_MASK);
     return data[mat_index + 2];
 }
 
-ValueIndex TypeSystem::matrixCols(TypeIndex mat_index) const noexcept {
-    assert(getTypeKindMask(mat_index) == TKM_Matrix);
+ValueIndex TypeSystem::matCols(TypeIndex mat_index) const noexcept {
+    assert(getTypeKindMask(mat_index) & MATRIX_BIT_MASK);
     return data[mat_index + 3];
 }
 
@@ -327,11 +335,14 @@ void TypeSystem::writeType(TypeIndex type_index, std::string& out) const {
     switch(getTypeKindIndex(type_index)){
         case TKI_Bool: out += "Boolean"; break;
         case TKI_Class: out += "Class"; break;  // EVENTUALLY: write specific class - necessarily coupled with AST
+        case TKI_DenseMatrix: writeMatrix(type_index, out); break;
         case TKI_List: out += "List<"; writeType(listElementType(type_index), out); out += '>'; break;
-        case TKI_Matrix: writeMatrix(type_index, out); break;
         case TKI_Object: out += "Object"; break;  // EVENTUALLY: write specific class - necessarily coupled with AST
         case TKI_Scalar: writeScalarKind(getScalarKindMask(type_index), out); break;
+        case TKI_SparseMatrix: out += "Sparse<"; writeMatrix(type_index, out); out += '>'; break;
         case TKI_String: out += "String"; break;
+        case TKI_SymBool: out += "Sym<Boolean>"; break;
+        case TKI_SymMatrix: out += "Sym<"; writeMatrix(type_index, out); out += '>'; break;
         case TKI_TypeError: out += "Type Error"; break;
         case TKI_Unknown: out += "Unknown"; break;
         case TKI_Function: writeFunction(type_index, out); break;
@@ -350,12 +361,12 @@ std::string TypeSystem::toString(TypeIndex type_index) const {
 #endif
 
 void TypeSystem::writeMatrix(TypeIndex type_index, std::string& out) const {
-    assert(getTypeKindMask(type_index) == TKM_Matrix);
-    writeType(matrixElementType(type_index), out);
+    assert(getTypeKindMask(type_index) & MATRIX_BIT_MASK);
+    writeType(matEType(type_index), out);
     out += "⁜^⏴";
-    vs.writeValue(matrixRows(type_index), out);
+    vs.writeValue(matRows(type_index), out);
     out += "×";
-    vs.writeValue(matrixCols(type_index), out);
+    vs.writeValue(matCols(type_index), out);
     out += "⏵";
 }
 

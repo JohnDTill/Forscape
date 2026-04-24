@@ -12,9 +12,12 @@ namespace Forscape {
 constexpr size_t _LOCAL_COUNTER_BASE = __COUNTER__ + 1;
 #define LOCAL_COUNTER static_cast<uint8_t>(__COUNTER__ - _LOCAL_COUNTER_BASE);
 constexpr uint8_t SCALAR_BIT_INDEX = LOCAL_COUNTER;
+constexpr uint8_t SPARSE_MATRIX_BIT_INDEX = LOCAL_COUNTER;
+constexpr uint8_t DENSE_MATRIX_BIT_INDEX = LOCAL_COUNTER;
 constexpr uint8_t MATRIX_BIT_INDEX = LOCAL_COUNTER;
 constexpr uint8_t NUMERIC_BIT_INDEX = LOCAL_COUNTER;
 constexpr uint8_t BOOL_BIT_INDEX = LOCAL_COUNTER;
+constexpr uint8_t SYMBOLIC_BOOL_BIT_INDEX = LOCAL_COUNTER;
 constexpr uint8_t SET_BIT_INDEX = LOCAL_COUNTER;
 constexpr uint8_t LIST_BIT_INDEX = LOCAL_COUNTER;
 constexpr uint8_t STRING_BIT_INDEX = LOCAL_COUNTER;
@@ -31,9 +34,12 @@ static_assert(NUM_TYPEKINDS <= 32);  // Must work on 32-bit architecture
 typedef uint32_t TypeKindInt;
 
 constexpr TypeKindInt SCALAR_BIT_MASK = (TypeKindInt(1) << SCALAR_BIT_INDEX);
+constexpr TypeKindInt SPARSE_MATRIX_BIT_MASK = (TypeKindInt(1) << SPARSE_MATRIX_BIT_INDEX);
+constexpr TypeKindInt DENSE_MATRIX_BIT_MASK = (TypeKindInt(1) << DENSE_MATRIX_BIT_INDEX);
 constexpr TypeKindInt MATRIX_BIT_MASK = (TypeKindInt(1) << MATRIX_BIT_INDEX);
 constexpr TypeKindInt NUMERIC_BIT_MASK = (TypeKindInt(1) << NUMERIC_BIT_INDEX);
 constexpr TypeKindInt BOOL_BIT_MASK = (TypeKindInt(1) << BOOL_BIT_INDEX);
+constexpr TypeKindInt SYMBOLIC_BOOL_BIT_MASK = (TypeKindInt(1) << SYMBOLIC_BOOL_BIT_INDEX);
 constexpr TypeKindInt SET_BIT_MASK = (TypeKindInt(1) << SET_BIT_INDEX);
 constexpr TypeKindInt LIST_BIT_MASK = (TypeKindInt(1) << LIST_BIT_INDEX);
 constexpr TypeKindInt STRING_BIT_MASK = (TypeKindInt(1) << STRING_BIT_INDEX);
@@ -46,9 +52,12 @@ constexpr TypeKindInt KNOWN_BIT_MASK = (TypeKindInt(1) << KNOWN_BIT_INDEX);
 /// TypeKind as a consecutively ordered integer starting from 0
 enum TypeKindIndex : uint8_t {
     TKI_Scalar,
-    TKI_Matrix,
+    TKI_SparseMatrix,
+    TKI_DenseMatrix,
+    TKI_SymMatrix,
     TKI_Numeric,
     TKI_Bool,
+    TKI_SymBool,
     TKI_Set,
     TKI_List,
     TKI_String,
@@ -69,9 +78,12 @@ enum TypeKindMask : TypeKindInt {
     TKM_Object = (KNOWN_BIT_MASK),
 
     TKM_Scalar = (SCALAR_BIT_MASK|NUMERIC_BIT_MASK|KNOWN_BIT_MASK|NOT_OBJECT_BIT_MASK),
-    TKM_Matrix = (MATRIX_BIT_MASK|NUMERIC_BIT_MASK|KNOWN_BIT_MASK|NOT_OBJECT_BIT_MASK),
+    TKM_SymMatrix = (MATRIX_BIT_MASK|NUMERIC_BIT_MASK|KNOWN_BIT_MASK|NOT_OBJECT_BIT_MASK),
+    TKM_DenseMatrix = (TKM_SymMatrix|DENSE_MATRIX_BIT_MASK),
+    TKM_SparseMatrix = (TKM_DenseMatrix|SPARSE_MATRIX_BIT_MASK),
     TKM_Numeric = (NUMERIC_BIT_MASK|KNOWN_BIT_MASK|NOT_OBJECT_BIT_MASK),
-    TKM_Bool = (BOOL_BIT_MASK|KNOWN_BIT_MASK|NOT_OBJECT_BIT_MASK),
+    TKM_SymBool = (SYMBOLIC_BOOL_BIT_MASK|KNOWN_BIT_MASK|NOT_OBJECT_BIT_MASK),
+    TKM_Bool = (TKM_SymBool|BOOL_BIT_MASK),
     TKM_Set = (SET_BIT_MASK|KNOWN_BIT_MASK|NOT_OBJECT_BIT_MASK),
     TKM_List = (LIST_BIT_MASK|KNOWN_BIT_MASK|NOT_OBJECT_BIT_MASK),
     TKM_String = (STRING_BIT_MASK|KNOWN_BIT_MASK|NOT_OBJECT_BIT_MASK),
@@ -94,9 +106,12 @@ constexpr TypeKindMask mask(TypeKindIndex index) noexcept {
 
     constexpr std::array<TypeKindMask, 33> masks {
         TKM_Scalar,
-        TKM_Matrix,
+        TKM_SparseMatrix,
+        TKM_DenseMatrix,
+        TKM_SymMatrix,
         TKM_Numeric,
         TKM_Bool,
+        TKM_SymBool,
         TKM_Set,
         TKM_List,
         TKM_String,
@@ -107,9 +122,6 @@ constexpr TypeKindMask mask(TypeKindIndex index) noexcept {
         TKM_Object,
 
         // Invalid range
-        TKM_TypeError,
-        TKM_TypeError,
-        TKM_TypeError,
         TKM_TypeError,
         TKM_TypeError,
         TKM_TypeError,
@@ -146,7 +158,7 @@ constexpr TypeKindMask lca(TypeKindMask a, TypeKindMask b) noexcept {
 
 constexpr size_t TK_SUPPORTS_ADD_OPERATOR =
     TKM_Scalar |
-    TKM_Matrix |
+    TKM_SparseMatrix |
     TKM_Numeric |
     TKM_String |
     0;
