@@ -4,6 +4,7 @@ Comment,JuliaMono,Regular,COLOUR_COMMENT
 String,JuliaMono,Regular,COLOUR_STRING
 Keyword,JuliaMono,Regular,COLOUR_KEYWORD
 Number,JuliaMono,Regular,COLOUR_NUMBER
+NumberBold,JuliaMono,Bold,COLOUR_NUMBER
 Error,JuliaMono,Regular,COLOUR_ERRORTEXT
 Id,TrimmedJuliaMono,Italic,COLOUR_ID
 Id_Fun_Impure,CMU_Typewriter_Scaled,Regular,COLOUR_IMPURE

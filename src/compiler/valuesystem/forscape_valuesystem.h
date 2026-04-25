@@ -86,6 +86,7 @@ public:
     ValueIndex unifyDims(ValueIndex a, ValueIndex b) const noexcept;
 
     ValueIndex add(ValueIndex a, ValueIndex b);
+    ValueIndex sub(ValueIndex a, ValueIndex b);
 
     static constexpr ValueIndex UNKNOWN = 0;
     static constexpr ValueIndex FALSE = UNKNOWN + 1;

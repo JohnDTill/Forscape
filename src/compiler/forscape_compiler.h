@@ -72,14 +72,16 @@ private:
     void typeAccess(ParseNode pn);
     void typeObjectAccess(ParseNode pn, ParseNode field, TypeIndex obj_index);
 
-    void refine(ParseNode pn);
-    void refineMatrixLiteral(ParseNode pn);
+    void refine(ParseNode pn, ValueIndex rows, ValueIndex cols);
+    void refineMatrixLiteral(ParseNode pn, ValueIndex rows, ValueIndex cols);
 
     ValueIndex getValue(ParseNode pn) const noexcept;
     void makeValue(ParseNode pn, ValueIndex val);
 
     ValueIndex blockRows(ParseNode pn) const noexcept;
     ValueIndex blockCols(ParseNode pn) const noexcept;
+    ValueIndex blockRowsWithScalarExpansions(ParseNode pn) const noexcept;
+    ValueIndex blockColsWithScalarExpansions(ParseNode pn) const noexcept;
 
     TypeIndex ret_type;
     bool is_specialising_fn = false;

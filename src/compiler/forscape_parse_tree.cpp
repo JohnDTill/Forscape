@@ -515,8 +515,26 @@ void ParseTree::cancelNary() noexcept {
 }
 
 void ParseTree::pushMatrixDims(size_t rows, size_t cols) {
+    data.push_back(NONE);
+    data.push_back(NONE);
     data.push_back(rows);
     data.push_back(cols);
+}
+
+void ParseTree::setMatrixFrames(ParseNode pn, size_t row_frame, size_t col_frame) noexcept {
+    assert(getOp(pn) == OP_MATRIX);
+    data[pn-4] = row_frame;
+    data[pn-3] = col_frame;
+}
+
+size_t ParseTree::matrixRowFrame(ParseNode pn) const noexcept {
+    assert(getOp(pn) == OP_MATRIX);
+    return data[pn-4];
+}
+
+size_t ParseTree::matrixColFrame(ParseNode pn) const noexcept {
+    assert(getOp(pn) == OP_MATRIX);
+    return data[pn-3];
 }
 
 size_t ParseTree::matrixRows(ParseNode pn) const noexcept {

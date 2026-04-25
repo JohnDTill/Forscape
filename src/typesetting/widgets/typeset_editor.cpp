@@ -113,6 +113,8 @@ bool Editor::event(QEvent* ev) {
 
         ev->ignore();
         return true;
+    }else if(ev->type() == QEvent::Wheel){
+        Tooltip::hideText();
     }
     return View::event(ev);
 }

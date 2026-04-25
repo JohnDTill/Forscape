@@ -14,7 +14,6 @@ Compiler::Compiler(ModuleSharedResources& rsc) noexcept
 
 void Compiler::compile() {
     ret_type = TypeSystem::UNKNOWN;
-
     typeStmt(ast.root);
 }
 
@@ -275,7 +274,7 @@ void Compiler::typeClassDeclaration(ParseNode pn) {
 
 void Compiler::typeConstDeclaration(ParseNode pn) {
     ParseNode rhs = ast.rhs(pn);
-    typeExpr(rhs);
+    typeExprTop(rhs);
     ValueIndex value = getValue(rhs);
 
     TypeIndex type = ast.getInferredType(rhs);
@@ -340,7 +339,7 @@ void Compiler::typeReturnStmt(ParseNode pn) {
     assert(ast.getOp(pn) == Code::OP_RETURN);
 
     ParseNode ret_expr = ast.child(pn);
-    typeExpr(ret_expr);
+    typeExprTop(ret_expr);
     if(ret_type == TypeSystem::INVALID){
         ret_type = ast.getInferredType(ret_expr);
         std::cout << "Set return type to " << ts.toString(ret_type) << std::endl;
@@ -404,7 +403,7 @@ void Compiler::typeExprTop(ParseNode pn) {
     request_refinement = false;
 
     typeExpr(pn);
-    if(request_refinement) refine(pn);
+    if(request_refinement) refine(pn, ValueSystem::AUTODIM, ValueSystem::AUTODIM);
 
     request_refinement = was_refinement_requested;
 }
@@ -516,6 +515,7 @@ void Compiler::typeIdentifier(ParseNode pn) {
 void Compiler::typeIdentity(ParseNode pn) {
     assert(ast.getOp(pn) == Code::OP_IDENTITY_AUTOSIZE);
     ast.setInferredType(pn, ts.matrix(TypeSystem::INT, ValueSystem::AUTODIM, ValueSystem::AUTODIM));
+    ast.getSelection(pn).format(SEM_PREDEFINEDMAT);
     request_refinement = true;
 }
 
@@ -588,6 +588,7 @@ void Compiler::typeMatrix(ParseNode pn) {
 
     const size_t col_frame_start = col_dims.size();
     const size_t row_frame_start = row_dims.size();
+    ast.setMatrixFrames(pn, row_frame_start, col_frame_start);
     col_dims.resize(col_dims.size() + ncols);
     row_dims.resize(row_dims.size() + nrows);
 
@@ -595,11 +596,11 @@ void Compiler::typeMatrix(ParseNode pn) {
     for(size_t i = 0; i < nrows; i++){
         const size_t first_elem_index = i * ncols;
         ParseNode first_elem = ast.arg(pn, first_elem_index);
-        TypeIndex row_count = blockRows(first_elem);
+        TypeIndex row_count = blockRowsWithScalarExpansions(first_elem);
         for(size_t j = 1; j < ncols; j++){
             const size_t elem_index = first_elem_index + j;
             ParseNode elem = ast.arg(pn, elem_index);
-            TypeIndex elem_row_count = blockRows(elem);
+            TypeIndex elem_row_count = blockRowsWithScalarExpansions(elem);
             row_count = vs.unifyDims(row_count, elem_row_count);
         }
 
@@ -610,11 +611,11 @@ void Compiler::typeMatrix(ParseNode pn) {
     for(size_t i = 0; i < ncols; i++){
         const size_t first_elem_index = i;
         ParseNode first_elem = ast.arg(pn, first_elem_index);
-        TypeIndex col_count = blockCols(first_elem);
+        TypeIndex col_count = blockColsWithScalarExpansions(first_elem);
         for(size_t j = 1; j < nrows; j++){
             const size_t elem_index = first_elem_index + j*ncols;
             ParseNode elem = ast.arg(pn, elem_index);
-            TypeIndex elem_col_count = blockCols(elem);
+            TypeIndex elem_col_count = blockColsWithScalarExpansions(elem);
             col_count = vs.unifyDims(col_count, elem_col_count);
         }
 
@@ -651,9 +652,6 @@ void Compiler::typeMatrix(ParseNode pn) {
 
     TypeIndex type = ts.matrix(unified_type, row_sum, col_sum);
     ast.setInferredType(pn, type);
-
-    row_dims.resize(row_frame_start);
-    col_dims.resize(col_frame_start);
 
     // Wait for 2nd pass to assign values
     request_refinement = true;
@@ -1055,26 +1053,213 @@ void Compiler::typeObjectAccess(ParseNode pn, ParseNode field, TypeIndex obj_ind
     ast.setInferredType(pn, tbl.symbols[member_info.sym_index].type);
 }
 
-void Compiler::refine(ParseNode pn){
+void Compiler::refine(ParseNode pn, ValueIndex rows, ValueIndex cols){
     switch(ast.getOp(pn)){
-        case Code::OP_MATRIX: refineMatrixLiteral(pn); break;
+        case Code::OP_MATRIX: refineMatrixLiteral(pn, rows, cols); break;
+
+        case Code::OP_IDENTITY_AUTOSIZE:{
+            TypeIndex type_index = ast.getInferredType(pn);
+            ts.setMatRows(type_index, rows);
+            ts.setMatCols(type_index, cols);
+            return;
+        }
+
+        case Code::OP_INTEGER_LITERAL:{
+            const Typeset::Selection& sel = ast.getSelection(pn);
+            if(!sel.isTextSelection()
+                || (sel.right.index - sel.left.index != 1)
+                || (sel.left.charRight() != '0' && sel.left.charRight() != '1')) return;
+            if(vs.isEqual(rows, ValueSystem::ONE) && vs.isEqual(cols, ValueSystem::ONE)){
+                ast.setInferredType(pn, TypeSystem::INT);
+            }else{
+                ast.setInferredType(pn, ts.matrix(TypeSystem::INT, rows, cols));
+                sel.format(SEM_NUMBERBOLD);
+            }
+            return;
+        }
 
         default:
             const size_t nargs = ast.getNumArgs(pn);
             for(size_t i = 0; i < nargs; i++)
-                refine(ast.arg(pn, i));
+                refine(ast.arg(pn, i), ValueSystem::ONE, ValueSystem::ONE);
     }
 }
 
-void Compiler::refineMatrixLiteral(ParseNode pn) {
+void Compiler::refineMatrixLiteral(ParseNode pn, ValueIndex rows, ValueIndex cols) {
     assert(ast.getOp(pn) == Code::OP_MATRIX);
 
-    const size_t nrows = ast.getFlag(pn);
-    const size_t nelem = ast.getNumArgs(pn);
-    assert(nelem % nrows == 0);
-    const size_t ncols = nelem / nrows;
+    const size_t nrows = ast.matrixRows(pn);
+    const size_t ncols = ast.matrixCols(pn);
+    const size_t nargs = nrows * ncols;
+    assert(nargs == ast.getNumArgs(pn));
 
-    // TODO: what happens here?
+    const size_t row_frame_start = ast.matrixRowFrame(pn);
+    const size_t col_frame_start = ast.matrixColFrame(pn);
+    ValueIndex* row_frame = row_dims.data() + row_frame_start;
+    ValueIndex* col_frame = col_dims.data() + col_frame_start;
+
+    TypeIndex propogated_type = ast.getInferredType(pn);
+    TypeIndex previous_rows = ts.matRows(propogated_type);
+    TypeIndex previous_cols = ts.matCols(propogated_type);
+
+    size_t flex_row = NONE;
+    size_t flex_col = NONE;
+
+    if(previous_rows == ValueSystem::AUTODIM){
+        // Automatic dimension is sized to fit
+        for(size_t i = 0; i < nrows; i++){
+            ValueIndex block_rows = row_frame[i];
+            if(block_rows == ValueSystem::AUTODIM){
+                if(flex_row != NONE){
+                    error(ast.getSelection(pn), "Automatic dimensions are ambiguous");
+                    return;
+                }
+                flex_row = i;
+            }else if(vs.getType(block_rows) == VT_DefaultDim){
+                row_frame[i] = vs.dimDefaultValue(block_rows);
+            }
+        }
+    }else if(vs.getType(previous_rows) == VT_DefaultDim){
+        std::cout << "At least it was here" << std::endl;
+
+        if(vs.dimDefaultValue(previous_rows) != rows){
+            // A default value needs to be adjusted
+            for(size_t i = 0; i < nrows; i++){
+                ValueIndex block_rows = row_frame[i];
+                if(vs.getType(block_rows) != VT_DefaultDim) continue;
+                if(flex_row != NONE){
+                    error(ast.getSelection(pn), "Automatic dimensions are ambiguous");
+                    return;
+                }
+                flex_row = i;
+            }
+        }else{
+            // Take defaults
+            for(size_t i = 0; i < nrows; i++){
+                ValueIndex block_rows = row_frame[i];
+                if(vs.getType(block_rows) != VT_DefaultDim) continue;
+                row_frame[i] = vs.dimDefaultValue(block_rows);
+            }
+        }
+    }
+
+    if(flex_row != NONE){
+        if(rows == ValueSystem::AUTODIM){
+            if(row_frame[flex_row] == ValueSystem::AUTODIM){
+                // No previous result - failure
+                error(ast.getSelection(pn), "Failed to infer dimensions");
+                return;
+            }else{
+                // Previous default is taken
+                rows = vs.dimDefaultValue(previous_rows);
+            }
+        }
+
+        ValueIndex flex_row_dims = rows;
+        for(size_t i = 0; i < flex_row; i++) flex_row_dims = vs.sub(flex_row_dims, row_frame[i]);
+        for(size_t i = flex_row + 1; i < nrows; i++) flex_row_dims = vs.sub(flex_row_dims, row_frame[i]);
+        row_frame[flex_row] = flex_row_dims;
+
+        ts.setMatRows(propogated_type, rows);
+    }
+
+
+    if(previous_cols == ValueSystem::AUTODIM){
+        // Automatic dimension is sized to fit
+        for(size_t i = 0; i < ncols; i++){
+            ValueIndex block_cols = col_frame[i];
+            if(block_cols == ValueSystem::AUTODIM){
+                if(flex_col != NONE){
+                    error(ast.getSelection(pn), "Automatic dimensions are ambiguous");
+                    return;
+                }
+                flex_col = i;
+            }else if(vs.getType(block_cols) == VT_DefaultDim){
+                col_frame[i] = vs.dimDefaultValue(block_cols);
+            }
+        }
+    }else if(vs.getType(previous_cols) == VT_DefaultDim){
+        if(vs.dimDefaultValue(previous_cols) != cols){
+            // A default value needs to be adjusted
+            for(size_t i = 0; i < ncols; i++){
+                ValueIndex block_cols = col_frame[i];
+                if(vs.getType(block_cols) != VT_DefaultDim) continue;
+                if(flex_col != NONE){
+                    error(ast.getSelection(pn), "Automatic dimensions are ambiguous");
+                    return;
+                }
+                flex_col = i;
+            }
+        }else{
+            // Take defaults
+            for(size_t i = 0; i < ncols; i++){
+                ValueIndex block_cols = col_frame[i];
+                if(vs.getType(block_cols) != VT_DefaultDim) continue;
+                col_frame[i] = vs.dimDefaultValue(block_cols);
+            }
+        }
+    }
+
+    if(flex_col != NONE){
+        if(cols == ValueSystem::AUTODIM){
+            if(col_frame[flex_col] == ValueSystem::AUTODIM){
+                // No previous result - failure
+                error(ast.getSelection(pn), "Failed to infer dimensions");
+                return;
+            }else{
+                // Previous default is taken
+                cols = vs.dimDefaultValue(previous_cols);
+            }
+        }
+
+        ValueIndex flex_col_dims = cols;
+        for(size_t i = 0; i < flex_col; i++) flex_col_dims = vs.sub(flex_col_dims, col_frame[i]);
+        for(size_t i = flex_col + 1; i < ncols; i++) flex_col_dims = vs.sub(flex_col_dims, col_frame[i]);
+        col_frame[flex_col] = flex_col_dims;
+
+        ts.setMatRows(propogated_type, cols);
+    }
+
+    std::cout << "Refined matrix where rows had row counts: [";
+    for(size_t i = 0; i < nrows; i++){
+        if(i != 0) std::cout << ", ";
+        std::string dim;
+        vs.writeValue(row_frame[i], dim);
+        std::cout << dim;
+    }
+    std::cout << ']' << std::endl;
+
+    std::cout << "    and cols had col counts: [";
+    for(size_t i = 0; i < ncols; i++){
+        if(i != 0) std::cout << ", ";
+        std::string dim;
+        vs.writeValue(col_frame[i], dim);
+        std::cout << dim;
+    }
+    std::cout << ']' << std::endl;
+
+    // Visit child nodes
+    for(size_t i = 0; i < nrows; i++){
+        for(size_t j = 0; j < ncols; j++){
+            ParseNode arg = ast.arg(pn, j + i*ncols);
+            refine(arg, row_frame[i], col_frame[j]);
+            ValueIndex found_rows = blockRows(arg);
+            ValueIndex found_cols = blockCols(arg);
+
+            if(vs.isEqual(found_rows, row_frame[i]) && vs.isEqual(found_cols, col_frame[j])) continue;
+
+            std::string err = "Dimension error: expected ";
+            vs.writeValue(row_frame[i], err);
+            err += "×";
+            vs.writeValue(col_frame[j], err);
+            err += ", but found ";
+            vs.writeValue(found_rows, err);
+            err += "×";
+            vs.writeValue(found_cols, err);
+            error(ast.getSelection(arg), err);
+            return;
+        }
+    }
 }
 
 ValueIndex Compiler::getValue(ParseNode pn) const noexcept {
@@ -1093,6 +1278,14 @@ void Compiler::makeValue(ParseNode pn, ValueIndex val) {
 }
 
 ValueIndex Compiler::blockRows(ParseNode pn) const noexcept {
+    return ts.blockRows(ast.getInferredType(pn));
+}
+
+ValueIndex Compiler::blockCols(ParseNode pn) const noexcept {
+    return ts.blockCols(ast.getInferredType(pn));
+}
+
+ValueIndex Compiler::blockRowsWithScalarExpansions(ParseNode pn) const noexcept {
     const Typeset::Selection& sel = ast.getSelection(pn);
     if(sel.isTextSelection()
        && (sel.right.index - sel.left.index == 1)
@@ -1101,7 +1294,7 @@ ValueIndex Compiler::blockRows(ParseNode pn) const noexcept {
     return ts.blockRows(ast.getInferredType(pn));
 }
 
-ValueIndex Compiler::blockCols(ParseNode pn) const noexcept {
+ValueIndex Compiler::blockColsWithScalarExpansions(ParseNode pn) const noexcept {
     const Typeset::Selection& sel = ast.getSelection(pn);
     if(sel.isTextSelection()
         && (sel.right.index - sel.left.index == 1)

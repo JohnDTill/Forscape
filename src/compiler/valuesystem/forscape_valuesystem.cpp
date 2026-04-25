@@ -469,6 +469,47 @@ ValueIndex ValueSystem::add(ValueIndex a, ValueIndex b) {
     }
 }
 
+ValueIndex ValueSystem::sub(ValueIndex a, ValueIndex b) {
+    ValueType a_type = getType(a);
+    ValueType b_type = getType(b);
+
+    if(a_type == VT_Unknown || b_type == VT_Unknown) return UNKNOWN;
+    if(a_type == VT_AutoDim || b_type == VT_AutoDim) return AUTODIM;
+    if(a_type == VT_DefaultDim) return createDefaultDim(sub(dimDefaultValue(a), b));
+    if(b_type == VT_DefaultDim) return createDefaultDim(sub(a, dimDefaultValue(b)));
+
+    switch (VT_PAIR(a_type, b_type)) {
+        case VT_PAIR(VT_Int, VT_Int):{
+            fmpz l = readInteger(a);
+            fmpz r = readInteger(b);
+            fmpz result = 0;
+            fmpz_sub(&result, &l, &r);
+            return createInteger(result);
+        }
+
+        case VT_PAIR(VT_KiCAS_Expr, VT_KiCAS_Expr):
+            return wrapCasExpr(KiCAS2::SUB(cas_context, readCasIndex(a), readCasIndex(b)));
+
+        case VT_PAIR(VT_Int, VT_KiCAS_Expr):{
+            fmpz val = readInteger(a);
+            assert(fmpz_fits_si(&val));  // TODO: reckoning with big num handling
+            assert(fmpz_sgn(&val) >= 0);
+            KiCAS2::NodeIndex cas_val = KiCAS2::memoiseInt(cas_context, val);
+            return wrapCasExpr(KiCAS2::SUB(cas_context, cas_val, readCasIndex(b)));
+        }
+
+        case VT_PAIR(VT_KiCAS_Expr, VT_Int):{
+            fmpz val = readInteger(b);
+            assert(fmpz_fits_si(&val));  // TODO: reckoning with big num handling
+            assert(fmpz_sgn(&val) >= 0);
+            KiCAS2::NodeIndex cas_val = KiCAS2::memoiseInt(cas_context, val);
+            return wrapCasExpr(KiCAS2::SUB(cas_context, readCasIndex(a), cas_val));
+        }
+
+        default: assert(false);
+    }
+}
+
 KiCAS2::Context* ValueSystem::getCasContext() {
     if(cas_context == nullptr) cas_context = KiCAS2::createContext();
 

@@ -82,6 +82,9 @@ public:
     void cancelNary() noexcept;
 
     void pushMatrixDims(size_t rows, size_t cols);
+    void setMatrixFrames(ParseNode pn, size_t row_frame, size_t col_frame) noexcept;
+    size_t matrixRowFrame(ParseNode pn) const noexcept;
+    size_t matrixColFrame(ParseNode pn) const noexcept;
     size_t matrixRows(ParseNode pn) const noexcept;
     size_t matrixCols(ParseNode pn) const noexcept;
 

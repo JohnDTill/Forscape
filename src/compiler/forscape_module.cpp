@@ -139,6 +139,7 @@ void Module::resolveTooltip(QPoint pt, size_t index, Typeset::Editor* w) {
                 return;
             }
 
+            case TokenTypes::INTEGER:
             case TokenTypes::TOKEN_MATRIX: {
                 ParseNode pn = token.pn;
                 if(pn == NONE) return;
@@ -282,6 +283,21 @@ void Module::resolveTooltipSymbol(QPoint pt, size_t index, Typeset::Editor* w, c
         case Code::OP_ACCESSED_VAR:
             resolveTooltipSymbol(pt, reinterpret_cast<Symbol*>(parseTree().getFlag(pn)), pn, w, bounds);
             return;
+
+        case Code::OP_IDENTITY_AUTOSIZE:{
+            w->hovered_words.push_back(parseTree().getSelection(pn));
+
+            TypeIndex type_index = shared_resources->parse_tree.getInferredType(pn);
+            std::string out = "Type: ";
+            shared_resources->ts.writeType(type_index, out);
+            shared_resources->writeValue(pn, out);
+            Typeset::Tooltip::showText(pt, out, w, bounds);
+
+            // EVENTUALLY: get the value
+            w->update();
+
+            return;
+        }
 
         case Code::OP_PI:
             Typeset::Tooltip::showText(
