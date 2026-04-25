@@ -141,6 +141,18 @@ void SymbolTable::finishClosure(ParseNode fn, size_t closure_depth) {
     closed_var_frames.push_back(closed_vars.size());
 }
 
+void SymbolTable::formatMatrix(const Symbol& sym) {
+    // SemanticType sem_type = sym.is_const ? SEM_ID_MAT : SEM_ID_MAT_IMPURE;
+    SemanticType sem_type = SEM_PREDEFINEDMAT;
+
+    size_t usage_index = sym.last_local_usage;
+    while(usage_index != NONE){
+        const SymbolLocalUsage& usage = symbol_usages[usage_index];
+        usage.sel.format(sem_type);
+        usage_index = usage.prev_usage_index;
+    }
+}
+
 SymbolLocalUsage::SymbolLocalUsage() noexcept
     : prev_usage_index(NONE), symbol_index(NONE) {}
 

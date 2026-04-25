@@ -15,6 +15,11 @@ Compiler::Compiler(ModuleSharedResources& rsc) noexcept
 void Compiler::compile() {
     ret_type = TypeSystem::UNKNOWN;
     typeStmt(ast.root);
+
+    for(const Symbol& sym : rsc.symbols()){
+        if(!ts.isMatrix(sym.type)) continue;
+        rsc.symbol_table.formatMatrix(sym);
+    }
 }
 
 void Compiler::error(const Typeset::Selection& selection, const std::string& msg) {
@@ -1122,7 +1127,7 @@ void Compiler::refineMatrixLiteral(ParseNode pn, ValueIndex rows, ValueIndex col
     }else if(vs.getType(previous_rows) == VT_DefaultDim){
         std::cout << "At least it was here" << std::endl;
 
-        if(vs.dimDefaultValue(previous_rows) != rows){
+        if(rows != ValueSystem::AUTODIM && !vs.isEqual(vs.dimDefaultValue(previous_rows), rows)){
             // A default value needs to be adjusted
             for(size_t i = 0; i < nrows; i++){
                 ValueIndex block_rows = row_frame[i];
@@ -1140,6 +1145,8 @@ void Compiler::refineMatrixLiteral(ParseNode pn, ValueIndex rows, ValueIndex col
                 if(vs.getType(block_rows) != VT_DefaultDim) continue;
                 row_frame[i] = vs.dimDefaultValue(block_rows);
             }
+            rows = vs.dimDefaultValue(previous_rows);
+            ts.setMatRows(propogated_type, rows);
         }
     }
 
@@ -1179,7 +1186,7 @@ void Compiler::refineMatrixLiteral(ParseNode pn, ValueIndex rows, ValueIndex col
             }
         }
     }else if(vs.getType(previous_cols) == VT_DefaultDim){
-        if(vs.dimDefaultValue(previous_cols) != cols){
+        if(cols != ValueSystem::AUTODIM && !vs.isEqual(vs.dimDefaultValue(previous_cols), cols)){
             // A default value needs to be adjusted
             for(size_t i = 0; i < ncols; i++){
                 ValueIndex block_cols = col_frame[i];
@@ -1197,6 +1204,8 @@ void Compiler::refineMatrixLiteral(ParseNode pn, ValueIndex rows, ValueIndex col
                 if(vs.getType(block_cols) != VT_DefaultDim) continue;
                 col_frame[i] = vs.dimDefaultValue(block_cols);
             }
+            cols = vs.dimDefaultValue(previous_cols);
+            ts.setMatCols(propogated_type, cols);
         }
     }
 

@@ -434,6 +434,8 @@ ValueIndex ValueSystem::add(ValueIndex a, ValueIndex b) {
 
     if(a_type == VT_Unknown || b_type == VT_Unknown) return UNKNOWN;
     if(a_type == VT_AutoDim || b_type == VT_AutoDim) return AUTODIM;
+    if(a_type == VT_DefaultDim && b_type == VT_DefaultDim)
+        return createDefaultDim(add(dimDefaultValue(a), dimDefaultValue(b)));
     if(a_type == VT_DefaultDim) return createDefaultDim(add(dimDefaultValue(a), b));
     if(b_type == VT_DefaultDim) return createDefaultDim(add(a, dimDefaultValue(b)));
 

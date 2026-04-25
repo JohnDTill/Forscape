@@ -41,6 +41,7 @@ public:
     TypeIndex wrapComplex(TypeIndex child_index);
     TypeIndex wrapSymbolic(TypeIndex child_index);
     TypeIndex matrix(TypeIndex element_type, ValueIndex rows, ValueIndex cols, TypeKindMask tkm = TKM_DenseMatrix);
+    bool isMatrix(TypeIndex index) const noexcept;
     TypeIndex matEType(TypeIndex mat_index) const noexcept;
     void setMatRows(TypeIndex mat_index, ValueIndex rows) noexcept;
     ValueIndex matRows(TypeIndex mat_index) const noexcept;

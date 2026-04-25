@@ -222,28 +222,32 @@ TypeIndex TypeSystem::matrix(TypeIndex element_type, ValueIndex rows, ValueIndex
     return type_index;
 }
 
+bool TypeSystem::isMatrix(TypeIndex index) const noexcept {
+    return getTypeKindMask(index) & MATRIX_BIT_MASK;
+}
+
 TypeIndex TypeSystem::matEType(TypeIndex mat_index) const noexcept {
-    assert(getTypeKindMask(mat_index) & MATRIX_BIT_MASK);
+    assert(isMatrix(mat_index));
     return data[mat_index + 1];
 }
 
 void TypeSystem::setMatRows(TypeIndex mat_index, ValueIndex rows) noexcept {
-    assert(getTypeKindMask(mat_index) & MATRIX_BIT_MASK);
+    assert(isMatrix(mat_index));
     data[mat_index + 2] = rows;
 }
 
 ValueIndex TypeSystem::matRows(TypeIndex mat_index) const noexcept {
-    assert(getTypeKindMask(mat_index) & MATRIX_BIT_MASK);
+    assert(isMatrix(mat_index));
     return data[mat_index + 2];
 }
 
 void TypeSystem::setMatCols(TypeIndex mat_index, ValueIndex cols) noexcept {
-    assert(getTypeKindMask(mat_index) & MATRIX_BIT_MASK);
+    assert(isMatrix(mat_index));
     data[mat_index + 3] = cols;
 }
 
 ValueIndex TypeSystem::matCols(TypeIndex mat_index) const noexcept {
-    assert(getTypeKindMask(mat_index) & MATRIX_BIT_MASK);
+    assert(isMatrix(mat_index));
     return data[mat_index + 3];
 }
 

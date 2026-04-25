@@ -229,6 +229,8 @@ public:
         assert(frame_index < numRefCap(closure_frame));
         return closed_vars[closed_var_frames[closure_frame-1] + frame_index];
     }
+
+    void formatMatrix(const Symbol& sym);
 };
 
 }
