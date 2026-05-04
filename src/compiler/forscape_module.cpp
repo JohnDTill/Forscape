@@ -375,9 +375,9 @@ void Module::resolveTooltipSymbol(
         }
 
         case TKI_Function: {
-            ParseNodePtr fn = parse_tree.getPtr(ts.getFuncNode(type));
-            ParseNodePtr params = Code::ParseTree::arg(fn, 2);
-            const size_t nargs = Code::ParseTree::numArgs(params);
+            ParseNode fn = ts.getFuncNode(type);
+            ParseNode params = parse_tree.arg<2>(fn);
+            const size_t nargs = parse_tree.getNumArgs(params);
             const size_t nval = ts.getNumValCap(type);
             const size_t nref = ts.getNumRefCap(type);
             if(nref){
@@ -401,14 +401,14 @@ void Module::resolveTooltipSymbol(
             type_str += '(';
             for(size_t i = 0; i < nargs; i++){
                 if(i > 0) type_str += ", ";
-                ParseNodePtr param = Code::ParseTree::arg(params, i);
-                if(Code::ParseTree::getOp(param) == Code::OP_EQUAL)
-                    param = Code::ParseTree::arg(param, 0);
-                if(Code::ParseTree::getOp(param) == Code::OP_IN)
-                    param = Code::ParseTree::arg(param, 0);
-                type_str += Code::ParseTree::getSelection(param).str();
+                ParseNode param = parse_tree.arg(params, i);
+                if(parse_tree.getOp(param) == Code::OP_EQUAL)
+                    param = parse_tree.arg(param, 0);
+                if(parse_tree.getOp(param) == Code::OP_IN)
+                    param = parse_tree.arg(param, 0);
+                type_str += parse_tree.getSelection(param).str();
                 type_str += ": ";
-                ts.writeType(Code::ParseTree::getInferredType(param), type_str);
+                ts.writeType(parse_tree.getInferredType(param), type_str);
             }
             type_str += ") → ";
             ts.writeType(ts.getReturnType(type), type_str);
@@ -565,8 +565,8 @@ AutocompleteCategory Module::getAutocompletePool(
                     return AutocompleteDefault;
                 }
 
-                const ParseNodePtr lhs = Code::ParseTree::arg(parseTree().getPtr(pn), 0);
-                const TypeIndex type_index = Code::ParseTree::getInferredType(lhs);
+                const ParseNode lhs = parseTree().arg<0>(pn);
+                const TypeIndex type_index = parseTree().getInferredType(lhs);
                 const TypeKindIndex type_kind = shared_resources->ts.getTypeKindIndex(type_index);
                 switch (type_kind) {
                     case TKI_Object:
@@ -581,8 +581,6 @@ AutocompleteCategory Module::getAutocompletePool(
                         return AutocompleteDefault;
                     default: return AutocompleteDefault;
                 }
-
-
             }
 
             default: break;

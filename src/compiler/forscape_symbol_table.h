@@ -177,7 +177,7 @@ public:
     bool isLocal(const Symbol* const sym) const noexcept;
     bool isLocal(const SymbolExternalUsage* const usage) const noexcept;
     size_t getIndex(const Symbol* const sym) const noexcept;
-    void getScopeSymbols(ParseNodePtr closure_pn, std::vector<const Symbol*>& scope_vars) const;
+    void getScopeSymbols(ParseNode closure_pn, std::vector<const Symbol*>& scope_vars) const;
     void getClassMembers(size_t class_index, std::vector<std::string>& members) const;
     size_t lexicalScopeHeadIndex(size_t lexical_scope_index) const noexcept;
     size_t lexicalScopeHeadIndexNonglobal(size_t lexical_scope_index) const noexcept;

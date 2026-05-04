@@ -12,7 +12,6 @@ ModuleSharedResources::~ModuleSharedResources() noexcept {
 }
 
 void ModuleSharedResources::updateParseTreeAndSymbolTableToUsePtrs() noexcept {
-    parse_tree.finalise();
     symbol_table.finalize();
 
     return;  // TODO: work out member resolution and scope lookups
@@ -38,8 +37,8 @@ void ModuleSharedResources::addThreadsafeError(const Error& err) {
     error_list.addError(err);
 }
 
-std::string_view ModuleSharedResources::getSource(ParseNodePtr pn) noexcept {
-    const auto [str, sze] = *reinterpret_cast<std::pair<const char*, size_t>*>(Code::ParseTree::getFlag(pn));
+std::string_view ModuleSharedResources::getSource(ParseNode pn) noexcept {
+    const auto [str, sze] = *reinterpret_cast<std::pair<const char*, size_t>*>(parse_tree.getFlag(pn));
     return std::string_view(str, sze);
 }
 
@@ -91,8 +90,8 @@ Typeset::SettingsConstruct* ModuleSharedResources::getSettingsConstruct(ParseNod
     return reinterpret_cast<Typeset::SettingsConstruct*>(settings_buffer[parse_tree.getFlag(pn)]);
 }
 
-SettingsDiffView ModuleSharedResources::getSettingsDiff(ParseNodePtr pn) const noexcept {
-    return SettingsDiffView::fromBuffer(&settings_buffer[Code::ParseTree::getFlag(pn)+1]);
+SettingsDiffView ModuleSharedResources::getSettingsDiff(ParseNode pn) const noexcept {
+    return SettingsDiffView::fromBuffer(&settings_buffer[parse_tree.getFlag(pn)+1]);
 }
 
 void ModuleSharedResources::writeValue(ParseNode pn, std::string& out) const {

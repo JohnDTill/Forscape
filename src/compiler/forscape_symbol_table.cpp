@@ -251,13 +251,13 @@ size_t SymbolTable::getIndex(const Symbol* const sym) const noexcept {
     return sym - symbols.data();
 }
 
-void SymbolTable::getScopeSymbols(ParseNodePtr closure_pn, std::vector<const Symbol*>& scope_vars) const {
-    assert(ParseTree::getOp(closure_pn) == OP_LAMBDA || ParseTree::getOp(closure_pn) == OP_ALGORITHM);
+void SymbolTable::getScopeSymbols(ParseNode closure_pn, std::vector<const Symbol*>& scope_vars) const {
+    assert(parse_tree.getOp(closure_pn) == OP_LAMBDA || parse_tree.getOp(closure_pn) == OP_ALGORITHM);
     size_t scope_segment_index = parse_tree.getFlag(closure_pn);
 
     do {
         const ScopeSegment& segment = scope_segments[scope_segment_index];
-        assert(parse_tree.getPtr(segment.fn) == closure_pn);
+        assert(segment.fn == closure_pn);
 
         const size_t start = segment.first_sym_index;
         assert(scope_segment_index+1 < scope_segments.size());

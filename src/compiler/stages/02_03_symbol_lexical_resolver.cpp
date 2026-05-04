@@ -59,19 +59,18 @@ size_t SymbolLexicalResolver::getModuleId(ParseNode pn) const noexcept {
     if(pn == NONE || parse_tree->getOp(pn) != OP_SCOPE_ACCESS) return NONE;
 
     // Get the module from the LHS
-    ParseNodePtr ptr = parse_tree->getPtr(pn);
-    ParseNodePtr lhs = Code::ParseTree::arg(ptr, 0);
+    ParseNode lhs = parse_tree->arg<0>(pn);
     const Symbol* sym = nullptr;
     switch (parse_tree->getOp(lhs)) {
         case OP_IDENTIFIER: {
-            const size_t sym_index = Code::ParseTree::getFlag(lhs);
+            const size_t sym_index = parse_tree->getFlag(lhs);
             if(sym_index == NONE) return NONE;
             sym = &(*symbols)[sym_index];
             break;
         }
         case OP_SCOPE_ACCESS: {
             // Check if a cached scope var exists from a previous lookup
-            const size_t lhs_flag = Code::ParseTree::getFlag(lhs);
+            const size_t lhs_flag = parse_tree->getFlag(lhs);
             if(lhs_flag == NONE) return NONE;
             sym = reinterpret_cast<Symbol*>(lhs_flag);
             break;
@@ -129,30 +128,30 @@ void SymbolLexicalResolver::resolveExternalAccessors() noexcept {
 
     for(Code::SymbolExternalUsage& usage : symbol_table->scope_lookups){
         ParseNode access = usage.access_pn;
-        ParseNodePtr rhs = ParseTree::arg(parse_tree->getPtr(access), 1);
+        ParseNode rhs = parse_tree->arg<1>(access);
         parse_tree->setOp(rhs, OP_DECIMAL_LITERAL);  // DO THIS: for lack of a better substitute
         parse_tree->setFlag(access, NONE);  // Initialise cached scope var to none
         usage.module = nullptr;
 
         // Get the module from the LHS
-        ParseNodePtr lhs = ParseTree::arg(parse_tree->getPtr(access), 0);
+        ParseNode lhs = parse_tree->arg<0>(access);
         const Symbol* sym = nullptr;
         switch (parse_tree->getOp(lhs)) {
             case OP_IDENTIFIER: {
-                const size_t sym_index = ParseTree::getFlag(lhs);
+                const size_t sym_index = parse_tree->getFlag(lhs);
                 if(sym_index == NONE) continue;
                 sym = &(*symbols)[sym_index];
                 break;
             }
             case OP_SCOPE_ACCESS: {
                 // Check if a cached scope var exists from a previous lookup
-                const size_t lhs_flag = ParseTree::getFlag(lhs);
+                const size_t lhs_flag = parse_tree->getFlag(lhs);
                 if(lhs_flag == NONE) continue;
                 sym = reinterpret_cast<Symbol*>(lhs_flag);
                 break;
             }
             default:
-                error(ParseTree::getSelection(lhs), Code::NOT_A_SCOPE);
+                error(parse_tree->getSelection(lhs), Code::NOT_A_SCOPE);
                 continue;
         }
 

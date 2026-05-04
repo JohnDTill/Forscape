@@ -38,7 +38,6 @@ void ParseTree::clear() noexcept {
 
     #ifndef NDEBUG
     created.clear();
-    is_finalised = false;
     #endif
 }
 
@@ -71,14 +70,12 @@ void ParseTree::setRight(ParseNode pn, const Typeset::Marker& m) noexcept {
 }
 
 ParseNode ParseTree::arg(ParseNode pn, size_t index) const noexcept {
-    assert(!is_finalised);
     assert(index < getNumArgs(pn));
     return data[pn+FIXED_FIELDS+index];
 }
 
 template<size_t index>
 ParseNode ParseTree::arg(ParseNode pn) const noexcept {
-    assert(!is_finalised);
     assert(index < getNumArgs(pn));
     return data[pn+FIXED_FIELDS+index];
 }
@@ -203,22 +200,22 @@ size_t ParseTree::getNumSpacesForNewline(const Typeset::Marker& m) const noexcep
     // This needs to be declaratively structured somehow to support many rules.
 
     size_t spaces = 0;
-    ParseNodePtr node = getRootPtr();
+    ParseNode node = root;
     for(;;){
         switch(getOp(node)){
             case OP_ALGORITHM: {
                 spaces = getLeft(node).countSpacesLeft();
-                const ParseNodePtr val_captures = arg(node, 0);
-                const ParseNodePtr params = arg(node, 2);
-                const ParseNodePtr body = arg(node, 3);
-                const ParseNodePtr id = arg(node, 4);
+                const ParseNode val_captures = arg(node, 0);
+                const ParseNode params = arg(node, 2);
+                const ParseNode body = arg(node, 3);
+                const ParseNode id = arg(node, 4);
 
                 if(m.precedesInclusive(getLeft(id))) return spaces;
                 if(getRight(body).precedesInclusive(m)) return spaces;
                 if(getOp(body) == OP_BLOCK){
-                    const size_t body_nargs = numArgs(body);
+                    const size_t body_nargs = getNumArgs(body);
                     if(body_nargs){
-                        ParseNodePtr last = arg(body, body_nargs-1);
+                        ParseNode last = arg(body, body_nargs-1);
                         if(getRight(last).precedesInclusive(m) &&
                            getRight(body).text == m.text){
                             return spaces - (getRight(body).index - m.index - 1);
@@ -244,136 +241,20 @@ size_t ParseTree::getNumSpacesForNewline(const Typeset::Marker& m) const noexcep
             default: break;
         }
 
-        const size_t nargs = numArgs(node);
+        const size_t nargs = getNumArgs(node);
         if(nargs == 0) return spaces;
 
-        ParseNodePtr found_node = nullptr;
+        ParseNode found_node = NONE;
         for(size_t i = nargs; i-->0;){
-            ParseNodePtr child = arg(node, i);
+            ParseNode child = arg(node, i);
             if(!getSelection(child).containsInclusive(m)) continue;
             found_node = child;
             break;
         }
 
-        if(found_node == nullptr) return spaces;
+        if(found_node == NONE) return spaces;
         else node = found_node;
     }
-}
-
-#ifndef NDEBUG
-bool ParseTree::parseNodeExists(ParseNodePtr pn) noexcept {
-    for(ParseTree* parse_tree : all_parse_trees){
-        if(pn < parse_tree->data.data() || pn >= parse_tree->data.data() + parse_tree->data.size())
-            continue;
-        assert(parse_tree->is_finalised);
-        ParseNode node = (pn - parse_tree->data.data());
-        return parse_tree->isNode(node);
-    }
-
-    return false;
-}
-#endif
-
-ParseNodePtr ParseTree::getRootPtr() const noexcept {
-    assert(is_finalised);
-    return reinterpret_cast<ParseNodePtr>(root);
-}
-
-ParseNodePtr ParseTree::getPtr(ParseNode pn) noexcept {
-    return &data[pn];
-}
-
-Op ParseTree::getOp(ParseNodePtr pn) noexcept {
-    assert(parseNodeExists(pn));
-    return pn[OP_OFFSET];
-}
-
-void ParseTree::setOp(ParseNodePtr pn, Op op) noexcept {
-    assert(parseNodeExists(pn));
-    pn[OP_OFFSET] = op;
-}
-
-const Typeset::Marker& ParseTree::getLeft(ParseNodePtr pn) noexcept {
-    assert(parseNodeExists(pn));
-    return *reinterpret_cast<Typeset::Marker*>(&pn[LEFT_MARKER_OFFSET]);
-}
-
-const Typeset::Marker& ParseTree::getRight(ParseNodePtr pn) noexcept {
-    assert(parseNodeExists(pn));
-    return *reinterpret_cast<Typeset::Marker*>(&pn[RIGHT_MARKER_OFFSET]);
-}
-
-const Typeset::Selection& ParseTree::getSelection(ParseNodePtr pn) noexcept {
-    assert(parseNodeExists(pn));
-    return *reinterpret_cast<Typeset::Selection*>(&pn[SELECTION_OFFSET]);
-}
-
-std::string_view ParseTree::strView(ParseNodePtr pn) noexcept {
-    assert(parseNodeExists(pn));
-    return getSelection(pn).strView();
-}
-
-size_t ParseTree::getFlag(ParseNodePtr pn) noexcept {
-    assert(parseNodeExists(pn));
-    return pn[FLAG_OFFSET];
-}
-
-void ParseTree::setFlag(ParseNodePtr pn, size_t val) noexcept {
-    assert(parseNodeExists(pn));
-    pn[FLAG_OFFSET] = val;
-}
-
-size_t ParseTree::getInferredType(ParseNodePtr pn) noexcept {
-    assert(parseNodeExists(pn));
-    return pn[INFERRED_TYPE_OFFSET];
-}
-
-size_t ParseTree::numArgs(ParseNodePtr pn) noexcept {
-    assert(parseNodeExists(pn));
-    return pn[NUM_ARGS_OFFSET];
-}
-
-ParseNodePtr ParseTree::arg(ParseNodePtr pn, size_t index) noexcept {
-    assert(parseNodeExists(pn));
-    return reinterpret_cast<ParseNodePtr>(pn[FIXED_FIELDS + index]);
-}
-
-ParseNodePtr* ParseTree::beginArgs(ParseNodePtr pn) noexcept {
-    assert(parseNodeExists(pn));
-    return reinterpret_cast<ParseNodePtr*>(pn + FIXED_FIELDS);
-}
-
-ParseNodePtr* ParseTree::endArgs(ParseNodePtr pn) noexcept {
-    return reinterpret_cast<ParseNodePtr*>(pn + (FIXED_FIELDS) + numArgs(pn));
-}
-
-ParseNodePtr* ParseTree::rbeginArgs(ParseNodePtr pn) noexcept {
-    return reinterpret_cast<ParseNodePtr*>(pn + (FIXED_FIELDS-1) + numArgs(pn));
-}
-
-ParseNodePtr* ParseTree::rendArgs(ParseNodePtr pn) noexcept {
-    return reinterpret_cast<ParseNodePtr*>(pn + (FIXED_FIELDS - 1));
-}
-
-void ParseTree::finalise() noexcept {
-    assert(!is_finalised);
-    for(ParseNode node : all_nodes) finalise(node);
-    root = reinterpret_cast<size_t>(data.data() + root);
-    #ifndef NDEBUG
-    is_finalised = true;
-    #endif
-}
-
-ParseNodePtr ParseTree::finalise(ParseNode pn) noexcept {
-    assert(pn != NONE);
-
-    const size_t start = pn + FIXED_FIELDS;
-    const size_t end = start + getNumArgs(pn);
-    for(size_t i = start; i < end; i++)
-        data[i] = reinterpret_cast<size_t>(data.data() + data[i]);
-        // data[i] = reinterpret_cast<size_t>(finalise(data[i]));
-
-    return &data[pn];
 }
 
 std::string ParseTree::str(ParseNode pn) const alloc_except {

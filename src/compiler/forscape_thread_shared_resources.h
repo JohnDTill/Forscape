@@ -72,7 +72,7 @@ public:
     std::vector<StringViewWrapper> lifted_source_str_view;
     std::vector<ParseNode> lifted_source_nodes;
 
-    static std::string_view getSource(ParseNodePtr pn) noexcept;
+    std::string_view getSource(ParseNode pn) noexcept;
     static std::string_view getSource(const Symbol& sym) noexcept;
 
     // In general, the source file is not needed because the CAS thread can send a message referring to ParseNode,
@@ -91,7 +91,7 @@ public:
 
     void writeSettings(const Typeset::SettingsConstruct& construct, ParseNode pn);
     Typeset::SettingsConstruct* getSettingsConstruct(ParseNode pn) const noexcept;
-    SettingsDiffView getSettingsDiff(ParseNodePtr pn) const noexcept;
+    SettingsDiffView getSettingsDiff(ParseNode pn) const noexcept;
 
     void writeValue(ParseNode pn, std::string& out) const;
 

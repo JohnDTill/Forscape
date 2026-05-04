@@ -31,11 +31,11 @@ const ModuleSharedResources* ProgramData::getModuleResources(size_t module_id) n
     return module_resources[module_id];
 }
 
-void ProgramData::pushCallFrame(ParseNodePtr origin, ParseNodePtr destination){
-    stack_trace.push_back(CallFrame(
-        &Code::ParseTree::getSelection(origin),
-                              &Code::ParseTree::getSelection(destination)));
-}
+// void ProgramData::pushCallFrame(ParseNodePtr origin, ParseNodePtr destination){
+//     stack_trace.push_back(CallFrame(
+//         &Code::ParseTree::getSelection(origin),
+//                               &Code::ParseTree::getSelection(destination)));
+// }
 
 void ProgramData::pushObject(Ast::Object& obj) {
     objects.push_back(&obj);
@@ -56,13 +56,13 @@ Ast::Object* ProgramData::activeObjectPtr() const noexcept {
     else return objects.back();
 }
 
-void ProgramData::popCallFrame(DEBUG_ONLY(ParseNodePtr origin)  DEBUG_ARG(ParseNodePtr destination)) noexcept {
-    assert(!stack_trace.empty());
-    assert(stack_trace.back().origin == &Code::ParseTree::getSelection(origin));
-    assert(stack_trace.back().destination == &Code::ParseTree::getSelection(destination));
+// void ProgramData::popCallFrame(DEBUG_ONLY(ParseNode origin)  DEBUG_ARG(ParseNode destination)) noexcept {
+//     assert(!stack_trace.empty());
+//     assert(stack_trace.back().origin == &Code::ParseTree::getSelection(origin));
+//     assert(stack_trace.back().destination == &Code::ParseTree::getSelection(destination));
 
-    stack_trace.pop_back();
-}
+//     stack_trace.pop_back();
+// }
 
 void ProgramData::terminateWithRuntimeError(const Error& error) {
     // DO THIS: what information is needed? In general, we want a message describing what went wrong,

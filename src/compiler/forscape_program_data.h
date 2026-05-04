@@ -43,8 +43,8 @@ public:
     bool isModuleInitialised(size_t module_id) const noexcept;
     void setModuleInitialised(size_t module_id) noexcept;
     const ModuleSharedResources* getModuleResources(size_t module_id) noexcept;
-    void pushCallFrame(ParseNodePtr origin, ParseNodePtr destination);
-    void popCallFrame(DEBUG_ONLY(ParseNodePtr origin)  DEBUG_ARG(ParseNodePtr destination)) noexcept;
+    // void pushCallFrame(ParseNode origin, ParseNode destination);
+    // void popCallFrame(DEBUG_ONLY(ParseNode origin)  DEBUG_ARG(ParseNode destination)) noexcept;
     void pushObject(Ast::Object& obj);
     void popObject() noexcept;
     Ast::Object& activeObjectReference() const noexcept;
