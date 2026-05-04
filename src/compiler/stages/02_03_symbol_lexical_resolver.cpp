@@ -357,7 +357,8 @@ void SymbolLexicalResolver::resolveImmutableDeclaration(ParseNode pn) alloc_exce
         error(pn, ErrorCode::TYPE_ERROR);
     }else{
         resolveExpr(parse_tree->rhs(pn));
-        defineLocalScope(parse_tree->lhs(pn));
+        const bool success = defineLocalScope(parse_tree->lhs(pn));
+        if(success) symbols->back().defining_stmt = pn;
     }
 }
 
@@ -368,7 +369,8 @@ void SymbolLexicalResolver::resolveMutableDeclaration(ParseNode pn) noexcept {
 
     resolveExpr(parse_tree->arg<2>(pn));
 
-    defineLocalScope(parse_tree->arg<0>(pn), false);
+    const bool success = defineLocalScope(parse_tree->arg<0>(pn), false);
+    if(success) symbols->back().defining_stmt = pn;
 }
 
 void SymbolLexicalResolver::resolveSymbolicDeclaration(ParseNode pn) {
@@ -837,10 +839,12 @@ void SymbolLexicalResolver::resolveBlock(ParseNode pn) alloc_except {
         const Op op = parse_tree->getOp(child);
         if(op != OP_ALGORITHM) continue;
         ParseNode alg_name = parse_tree->algName(child);
-        defineLocalScope(alg_name);
+        const bool success = defineLocalScope(alg_name);
+        if(!success) continue;
+        symbols->back().defining_stmt = pn;
 
         const size_t sym_index = parse_tree->getFlag(alg_name);
-        if(sym_index == NONE) continue;
+        assert(sym_index != NONE);
         TypeIndex type = code_model.shared_resources->ts.createFunction(child, 0, 0);
         code_model.shared_resources->ts.setReturnType(type, TypeSystem::ALG_NOT_COMPILED);
         symbols->at(sym_index).type = type;
@@ -1017,6 +1021,7 @@ void SymbolLexicalResolver::resolveClass(ParseNode pn) alloc_except {
     const SymbolIndex local_class_index = symbols->size();
     const bool success = defineLocalScope(name);
     if(!success) return;  // EVENTUALLY: need to guard against invalid ops, but can we do more?
+    symbols->back().defining_stmt = pn;
 
     // Resolve inheritance references
     ParseNode parents = parse_tree->parentList(pn);

@@ -19,6 +19,12 @@ namespace Code {
     struct SymbolExternalUsage;
 }
 
+enum ResolutionStatus {
+    RS_NotStarted,
+    RS_InProgress,
+    RS_Done,
+};
+
 struct Symbol {
     // The contexts act as a single-linked list. The list will be traversed to find appropriate
     // info based on the scope's active context.
@@ -54,6 +60,8 @@ public:
     ValueIndex value = ValueSystem::UNKNOWN;
     size_t closure_flag = NONE;
     size_t flag = NONE;
+    ParseNode defining_stmt = NONE;
+    ResolutionStatus resolution_status;
     size_t module_id  DEBUG_INIT_NONE;
     size_t lifted_source_index  DEBUG_INIT_NONE;
     ParseNode comment = NONE;
