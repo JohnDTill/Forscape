@@ -531,7 +531,8 @@ AutocompleteCategory Module::getAutocompletePool(
                     case Code::OP_FROM_IMPORT: {
                         ParseNode file = parseTree().arg<0>(pn);
                         if(parseTree().getOp(file) != Code::OP_FILE_REF) return AutocompleteDefault;
-                        Module* module = reinterpret_cast<Module*>(parseTree().getFlag(file));
+                        const size_t module_id = parseTree().getFlag(file);
+                        Module* module = project.getModule(module_id);
                         assert(module);
                         module->getGlobalVariables(candidate_pool);
                         return AutocompleteFromImport;
@@ -547,7 +548,8 @@ AutocompleteCategory Module::getAutocompletePool(
                 if(pn == NONE || parseTree().getOp(pn) != Code::OP_FROM_IMPORT) break;
                 ParseNode file = parseTree().arg<0>(pn);
                 if(parseTree().getOp(file) != Code::OP_FILE_REF) return AutocompleteDefault;
-                Module* module = reinterpret_cast<Module*>(parseTree().getFlag(file));
+                const size_t module_id = parseTree().getFlag(file);
+                Module* module = project.getModule(module_id);
                 assert(module);
                 module->getGlobalVariables(candidate_pool);
                 return AutocompleteFromImport;
@@ -802,7 +804,9 @@ void Module::runCompilerLocalStages() {
 
 void Module::runExternalReferenceResolution() {
     symbol_lexical_resolver.resolveGlobal();
+}
 
+void Module::runCompilerParallelStage() {
     // TODO: this should be in a separate thread
     shared_resources->compiler.compile();
 
@@ -881,6 +885,8 @@ void Module::fixSubIdDocMap(ParseNode pn) {
     updateSubIdToken(main_text->code_model_cache.entries.back().index, pn, sel);
     updateSubIdToken(subscript->code_model_cache.index, pn, sel);
     updateSubIdToken(subscript_text->code_model_cache.entries[0].index, pn, sel);
+
+    sel.format(SEM_ID);
 }
 
 void Module::updateSubIdToken(

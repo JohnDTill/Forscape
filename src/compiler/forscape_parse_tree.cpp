@@ -247,7 +247,7 @@ size_t ParseTree::getNumSpacesForNewline(const Typeset::Marker& m) const noexcep
         ParseNode found_node = NONE;
         for(size_t i = nargs; i-->0;){
             ParseNode child = arg(node, i);
-            if(!getSelection(child).containsInclusive(m)) continue;
+            if(child == NONE || !getSelection(child).containsInclusive(m)) continue;
             found_node = child;
             break;
         }

@@ -21,6 +21,7 @@ namespace Code {
 
 enum ResolutionStatus {
     RS_NotStarted,
+    RS_Queued,
     RS_InProgress,
     RS_Done,
 };

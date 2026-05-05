@@ -1140,7 +1140,7 @@ ParseNode Parser::leftUnary() alloc_except {
 }
 
 ParseNode Parser::implicitMult() alloc_except {
-    ParseNode n = rightUnary();
+    ParseNode n = rightUnaryLowPrec();
 
     switch (currentType()) {
         FORSCAPE_IMPLICIT_MULT_TOKENS
@@ -1170,7 +1170,7 @@ ParseNode Parser::collectImplicitMult(ParseNode n) alloc_except {
 
         switch (currentType()) {
             FORSCAPE_IMPLICIT_MULT_TOKENS
-                parse_tree->addNaryChild(rightUnary());
+                parse_tree->addNaryChild(rightUnaryLowPrec());
                 break;
             case LEFTPAREN:
                 parse_tree->addNaryChild( call_or_mult(parse_tree->popNaryChild()) );
@@ -1240,11 +1240,9 @@ ParseNode Parser::call_or_mult(ParseNode n) alloc_except {
     return parse_tree->finishNary(OP_CALL, Typeset::Selection(parse_tree->getLeft(n), right));
 }
 
-ParseNode Parser::rightUnary() alloc_except {
-    return rightUnary(primary());
-}
+ParseNode Parser::rightUnaryLowPrec() noexcept {
+    ParseNode n = rightUnary();
 
-ParseNode Parser::rightUnary(ParseNode n) alloc_except {
     for(;;){
         switch (currentType()) {
             case EXCLAM:{
@@ -1255,9 +1253,6 @@ ParseNode Parser::rightUnary(ParseNode n) alloc_except {
                 return pn;
             }
             case CARET: return binary<OP_POWER, CARET, &Parser::implicitMult>(n);
-            case TOKEN_SUPERSCRIPT: n = superscript(n, parse_tree->getLeft(n)); break;
-            case TOKEN_SUBSCRIPT: n = subscript(n, rMark()); break;
-            case TOKEN_DUALSCRIPT: n = dualscript(n); break;
             case PERIOD: {
                 const size_t dot_index = index;
                 advance();
@@ -1266,8 +1261,8 @@ ParseNode Parser::rightUnary(ParseNode n) alloc_except {
                     ParseNode blank = parse_tree->addError(Typeset::Selection(m, m));
                     n = parse_tree->addNode<2>(OP_SCOPE_ACCESS, {n, blank});
                 }else{
-                    ParseNode field = primary();
-                    code_model.liftSource(field);  // DO THIS: make robust to phrases
+                    ParseNode field = rightUnary();
+                    code_model.liftSourcePhrase(field);  // DO THIS: make robust to phrases
                     parse_tree->setOp(field, OP_ACCESSED_VAR);
                     parse_tree->setFlag(field, 0);
                     n = parse_tree->addNode<2>(OP_SCOPE_ACCESS, {n, field});
@@ -1275,6 +1270,21 @@ ParseNode Parser::rightUnary(ParseNode n) alloc_except {
                 tokens[dot_index].pn = n;
                 break;
             }
+            default: return n;
+        }
+    }
+}
+
+ParseNode Parser::rightUnary() alloc_except {
+    return rightUnary(primary());
+}
+
+ParseNode Parser::rightUnary(ParseNode n) alloc_except {
+    for(;;){
+        switch (currentType()) {
+            case TOKEN_SUPERSCRIPT: n = superscript(n, parse_tree->getLeft(n)); break;
+            case TOKEN_SUBSCRIPT: n = subscript(n, rMark()); break;
+            case TOKEN_DUALSCRIPT: n = dualscript(n); break;
             default: return n;
         }
     }

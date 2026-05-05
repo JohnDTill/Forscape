@@ -139,8 +139,10 @@ void Compiler::typeStmt(ParseNode pn) {
         case Code::OP_BLOCK: typeBlockStmt(pn); break;
         case Code::OP_CLASS: typeClassDeclaration(pn); break;
         case Code::OP_EQUAL: typeConstDeclaration(pn); break;
+        case Code::OP_FROM_IMPORT: typeFromImport(pn); break;
         case Code::OP_IF: typeIfStmt(pn); break;
         case Code::OP_IF_ELSE: typeIfElseStmt(pn); break;
+        case Code::OP_IMPORT: break;
         case Code::OP_LET: typeLetDeclaration(pn); break;
         case Code::OP_PRINT: typePrintStmt(pn); break;
         case Code::OP_REASSIGN: typeReassignment(pn); break;
@@ -291,6 +293,24 @@ void Compiler::typeConstDeclaration(ParseNode pn) {
     }
     ast.setInferredType(lhs, type);
     if(value != ValueSystem::UNKNOWN) ast.setSimplification(lhs, ast.getSimplification(rhs));
+}
+
+void Compiler::typeFromImport(ParseNode pn) {
+    assert(ast.getOp(pn) == Code::OP_FROM_IMPORT);
+
+    const size_t nargs = ast.getNumArgs(pn);
+    for(size_t i = 1; i < nargs; i += 2){
+        ParseNode var = ast.arg(pn, i);
+        ast.setInferredType(var, TypeSystem::UNKNOWN);
+        ParseNode alias = ast.arg(pn, i+1);
+        if(alias != NONE){
+            ast.setInferredType(alias, TypeSystem::UNKNOWN);
+            var = alias;
+        }
+
+        const size_t sym_index = ast.getFlag(var);
+        rsc.symbol_table.symbols[sym_index].type = TypeSystem::UNKNOWN;
+    }
 }
 
 void Compiler::typeIfStmt(ParseNode pn) {
@@ -1284,6 +1304,7 @@ void Compiler::refineMatrixLiteral(ParseNode pn, ValueIndex rows, ValueIndex col
 ValueIndex Compiler::getValue(ParseNode pn) const noexcept {
     assert(pn != NONE);
     ParseNode simplified = ast.getSimplification(pn);
+    if(simplified == NONE) return ValueSystem::UNKNOWN;
     assert(simplified != NONE);
     if(ast.getOp(simplified) != Code::OP_VALUE) return ValueSystem::UNKNOWN;
     else return ast.getFlag(simplified);

@@ -102,6 +102,8 @@ private:
     // Do module reference resolution
     void runExternalReferenceResolution();
 
+    void runCompilerParallelStage();
+
     // Use the "imports" list to remove this module from other modules' "imported_by" list
     // This is done prior to scanning.
     void breakImportLinks();

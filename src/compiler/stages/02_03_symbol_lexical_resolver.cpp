@@ -167,6 +167,11 @@ void SymbolLexicalResolver::resolveExternalAccessors() noexcept {
             Symbol* sym = reinterpret_cast<Symbol*>(it->second);
             usage.linkToSymbol(sym);
 
+            // TODO: this doesn't update well
+            if(!parse_tree->getSelection(rhs).isTextSelection()){
+                code_model.fixSubIdDocMap(rhs);
+            }
+
             // Cache the variable in case there is another lookup
             parse_tree->setSimplification(access, rhs);
             parse_tree->setOp(rhs, OP_ACCESSED_VAR);
@@ -1445,7 +1450,7 @@ void SymbolLexicalResolver::resolveScopeAccess(ParseNode pn) alloc_except {
     const Typeset::Selection& sel = parse_tree->getSelection(rhs);
     symbol_table->scope_lookups.push_back(SymbolExternalUsage(sel, rhs, pn));
 
-    code_model.liftSource(rhs);
+    code_model.liftSourcePhrase(rhs);
     parse_tree->setFlag(pn, symbol_table->keyword_args.size());
     symbol_table->keyword_args.push_back(SymbolLocalUsage(NONE, NONE, sel, pn));
 }

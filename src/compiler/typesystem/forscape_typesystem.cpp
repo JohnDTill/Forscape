@@ -388,6 +388,7 @@ void TypeSystem::writeType(TypeIndex type_index, std::string& out) const {
         case TKI_Class: out += "Class"; break;  // EVENTUALLY: write specific class - necessarily coupled with AST
         case TKI_DenseMatrix: writeMatrix(type_index, out); break;
         case TKI_List: out += "List<"; writeType(listElementType(type_index), out); out += '>'; break;
+        case TKI_Module: out += "Module"; break;
         case TKI_Object: out += "Object"; break;  // EVENTUALLY: write specific class - necessarily coupled with AST
         case TKI_Scalar: writeScalarKind(getScalarKindMask(type_index), out); break;
         case TKI_SparseMatrix: out += "Sparse<"; writeMatrix(type_index, out); out += '>'; break;

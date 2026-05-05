@@ -115,9 +115,15 @@ void Project::reparse(const std::vector<Module*>& edited_modules) {
     for(size_t i = discovered_before_reparse; i < discovered_files.size(); i++)
         discovered_files[i]->runCompilerLocalStages();
     dependent_modules.insert(dependent_modules.end(), discovered_files.cbegin(), discovered_files.cend());
+    dependent_modules.insert(dependent_modules.end(), discovered_files.cbegin(), discovered_files.cend());
 
     // Repeat module reference resolution
     for(Module* affected_module : dependent_modules) affected_module->runExternalReferenceResolution();
+
+    // Kick off module resolution
+    for(Module* edited_module : edited_modules) edited_module->runCompilerParallelStage();
+    for(size_t i = discovered_before_reparse; i < discovered_files.size(); i++)
+        discovered_files[i]->runCompilerParallelStage();
 
     // Start threads for each altered module, to run in parallel with the GUI thread
     std::vector<RefCountedModuleSharedResources> resources;
