@@ -145,11 +145,10 @@ void SymbolTable::formatMatrix(const Symbol& sym) {
     // SemanticType sem_type = sym.is_const ? SEM_ID_MAT : SEM_ID_MAT_IMPURE;
     SemanticType sem_type = SEM_PREDEFINEDMAT;
 
-    size_t usage_index = sym.last_local_usage;
-    while(usage_index != NONE){
-        const SymbolLocalUsage& usage = symbol_usages[usage_index];
-        usage.sel.format(sem_type);
-        usage_index = usage.prev_usage_index;
+    SymbolLocalUsage* usage = sym.lastUsage();
+    while(usage){
+        usage->sel.format(sem_type);
+        usage = usage->prevUsage();
     }
 }
 
@@ -305,6 +304,7 @@ void SymbolTable::reset() noexcept {
     aliased_from_imports.clear();
     scope_lookups.clear();
     module_references.clear();
+    keyword_args.clear();
 
     class_members.clear();
     class_member_map.clear();
@@ -390,7 +390,7 @@ void SymbolTable::resolveReference(ParseNode pn, size_t sym_id, size_t closure_d
     sym.last_local_usage = symbol_usages.size()-1;
 }
 
-void SymbolTable::resolveMemberReference(ParseNode pn, size_t sym_id) {
+void SymbolTable::resolveMemberReference(ParseNode pn, size_t sym_id, size_t ref_id) {
     assert(sym_id != NONE);
     assert(parse_tree.getOp(pn) == OP_ACCESSED_VAR);
     parse_tree.setFlag(pn, reinterpret_cast<size_t>(symbols.data() + sym_id));
@@ -398,11 +398,14 @@ void SymbolTable::resolveMemberReference(ParseNode pn, size_t sym_id) {
     Symbol& sym = symbols[sym_id];
     sym.is_used = true;
 
-    symbol_usages.push_back(SymbolLocalUsage(sym.last_local_usage, sym_id, parse_tree.getSelection(pn), pn));
-    sym.last_local_usage = symbol_usages.size()-1;
+    SymbolLocalUsage& usage = keyword_args[ref_id];
+    usage.prev_usage_index = sym.last_local_usage;
+    sym.last_local_usage = reinterpret_cast<size_t>(&usage);
+
+    usage.symbol_index = reinterpret_cast<size_t>(&sym);
 }
 
-void SymbolTable::resolveKeywordReference(ParseNode pn, size_t sym_id) {
+void SymbolTable::resolveKeywordReference(ParseNode pn, size_t sym_id, size_t ref_id) {
     assert(sym_id != NONE);
     assert(parse_tree.getOp(pn) == OP_KEYWORD_ARG);
 
@@ -410,8 +413,11 @@ void SymbolTable::resolveKeywordReference(ParseNode pn, size_t sym_id) {
     parse_tree.setFlag(pn, sym_id);
 
     Symbol& sym = symbols[sym_id];
-    symbol_usages.push_back(SymbolLocalUsage(sym.last_local_usage, sym_id, parse_tree.getSelection(pn), pn));
-    sym.last_local_usage = symbol_usages.size()-1;
+    SymbolLocalUsage& usage = keyword_args[ref_id];
+    usage.prev_usage_index = sym.last_local_usage;
+    sym.last_local_usage = reinterpret_cast<size_t>(&usage);
+
+    usage.symbol_index = reinterpret_cast<size_t>(&sym);
 }
 
 SymbolExternalUsage::SymbolExternalUsage(

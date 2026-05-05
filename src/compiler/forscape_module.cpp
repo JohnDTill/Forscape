@@ -794,13 +794,13 @@ void Module::runCompilerLocalStages() {
     parser.parse(shared_resources->parse_tree);
     symbol_lexical_resolver.resolveLocal(shared_resources->parse_tree, shared_resources->symbol_table);
 
-    // TODO: this should come later
-    shared_resources->compiler.compile();
-
     // Alter data structures to use pointers rather than indices
     shared_resources->updateParseTreeAndSymbolTableToUsePtrs();
 
     if(!errors.empty()) shared_resources->first_error = &errors.front();
+
+    // TODO: this should be in a separate thread
+    shared_resources->compiler.compile();
 
     // Spawning a thread for each source file edit generally creates a reasonable number of threads.
     // It can be excessive, but it's nice to avoid synchronisation issues.

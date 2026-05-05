@@ -129,7 +129,7 @@ void SymbolLexicalResolver::resolveExternalAccessors() noexcept {
     for(Code::SymbolExternalUsage& usage : symbol_table->scope_lookups){
         ParseNode access = usage.access_pn;
         ParseNode rhs = parse_tree->arg<1>(access);
-        parse_tree->setOp(rhs, OP_DECIMAL_LITERAL);  // DO THIS: for lack of a better substitute
+        parse_tree->setOp(rhs, OP_KEYWORD_ARG);  // DO THIS: for lack of a better substitute
         parse_tree->setFlag(access, NONE);  // Initialise cached scope var to none
         usage.module = nullptr;
 
@@ -1002,6 +1002,8 @@ void Forscape::SymbolLexicalResolver::resolveCall(ParseNode pn) alloc_except {
 
             // DO THIS: keyword args must be linked in the whole-program stage in general
             parse_tree->setOp(lhs, OP_KEYWORD_ARG);
+            parse_tree->setFlag(arg, symbol_table->keyword_args.size());
+            symbol_table->keyword_args.push_back(SymbolLocalUsage(NONE, NONE, parse_tree->getSelection(lhs), lhs));
 
             code_model.liftSource(lhs);
             resolveExpr(parse_tree->rhs(arg));
@@ -1443,6 +1445,10 @@ void SymbolLexicalResolver::resolveScopeAccess(ParseNode pn) alloc_except {
     ParseNode rhs = parse_tree->arg<1>(pn);
     const Typeset::Selection& sel = parse_tree->getSelection(rhs);
     symbol_table->scope_lookups.push_back(SymbolExternalUsage(sel, rhs, pn));
+
+    code_model.liftSource(rhs);
+    parse_tree->setFlag(pn, symbol_table->keyword_args.size());
+    symbol_table->keyword_args.push_back(SymbolLocalUsage(NONE, NONE, sel, pn));
 }
 
 bool SymbolLexicalResolver::defineLocalScope(ParseNode pn, bool immutable, bool warn_on_shadow) alloc_except {

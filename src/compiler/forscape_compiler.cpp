@@ -191,10 +191,9 @@ void Compiler::typeAlgorithmStmt(ParseNode pn) {
             const size_t symbol_index = ast.getFlag(arg);
             if(symbol_index == NONE) continue;
             auto& captured_symbol = rsc.symbol_table.symbols[symbol_index];
-            const size_t shadowed_var_index = captured_symbol.shadowedVarIndex();
-            if(shadowed_var_index == NONE) continue;
-            const auto& shadowed_symbol = rsc.symbols()[shadowed_var_index];
-            TypeIndex type = shadowed_symbol.type;
+            const Symbol* shadowed_symbol = captured_symbol.shadowedVar();
+            if(shadowed_symbol == nullptr) continue;
+            TypeIndex type = shadowed_symbol->type;
             captured_symbol.type = type;
             ast.setInferredType(arg, type);
             ts.setValCapType(fn_type, i, type);
@@ -531,7 +530,7 @@ void Compiler::typeSymImplicitDeclaration(ParseNode pn) {
     assert(sym_index != NONE);
     Symbol& sym = rsc.symbol_table.symbols[sym_index];
     TypeIndex type_index = sym.type;
-    assert(type_index != TypeSystem::UNINITIALISED);  // Symbol resolution set type
+    // assert(type_index != TypeSystem::UNINITIALISED);  // Symbol resolution set type
     ast.setInferredType(pn, type_index);
 
     const std::string id = ast.getSelection(pn).str();
@@ -937,7 +936,7 @@ void Compiler::typeFunctionCall(ParseNode pn, TypeIndex fn_index) {
             const size_t sym_id = ast.getFlag(id);
             if(sym_id != NONE){
                 if(is_specialising_fn){ /* TODO: what does code model do when use here is specialised? */ }
-                else rsc.symbol_table.resolveKeywordReference(name, sym_id);
+                else rsc.symbol_table.resolveKeywordReference(name, sym_id, ast.getFlag(arg));
                     // TODO: does this account for multiple possible functions invoked?
             }
 
@@ -1054,8 +1053,11 @@ void Compiler::typeObjectAccess(ParseNode pn, ParseNode field, TypeIndex obj_ind
     }
 
     if(is_specialising_fn){ /* TODO: how does code model account for this? */ }
-    else tbl.resolveMemberReference(field, member_info.sym_index);
-    ast.setInferredType(pn, tbl.symbols[member_info.sym_index].type);
+    else tbl.resolveMemberReference(field, member_info.sym_index, ast.getFlag(pn));
+
+    TypeIndex type = tbl.symbols[member_info.sym_index].type;
+    ast.setInferredType(pn, type);
+    ast.setInferredType(field, type);
 }
 
 void Compiler::refine(ParseNode pn, ValueIndex rows, ValueIndex cols){

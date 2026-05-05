@@ -147,6 +147,7 @@ public:
     std::vector<SymbolExternalUsage> scope_lookups;
     Symbol file_entry;
     std::vector<SymbolExternalUsage> module_references;
+    std::vector<SymbolLocalUsage> keyword_args;
 
     #ifndef NDEBUG
     static std::unordered_set<const Symbol*> all_symbols;
@@ -206,8 +207,8 @@ public:
     };
 
     void resolveReference(ParseNode pn, size_t sym_id, size_t closure_depth) alloc_except;
-    void resolveMemberReference(ParseNode pn, size_t sym_id);
-    void resolveKeywordReference(ParseNode pn, size_t sym_id);
+    void resolveMemberReference(ParseNode pn, size_t sym_id, size_t ref_id);
+    void resolveKeywordReference(ParseNode pn, size_t sym_id, size_t ref_id);
     void populateVariablesInScope(std::vector<std::string>& names, const Typeset::Marker& loc) const;
 
     void backupTypes(ParseNode pn);
