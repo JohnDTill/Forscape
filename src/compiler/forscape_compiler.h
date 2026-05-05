@@ -70,6 +70,7 @@ private:
     void typeFunctionCall(ParseNode pn, TypeIndex fn_index);
 
     void typeAccess(ParseNode pn);
+    void typeModuleAccess(ParseNode pn);
     void typeObjectAccess(ParseNode pn, ParseNode field, TypeIndex obj_index);
 
     void refine(ParseNode pn, ValueIndex rows, ValueIndex cols);

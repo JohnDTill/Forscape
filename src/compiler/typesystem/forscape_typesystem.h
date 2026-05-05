@@ -52,6 +52,7 @@ public:
     TypeIndex blockCols(TypeIndex index) const noexcept;
     TypeIndex list(TypeIndex child_index);
     TypeIndex listElementType(TypeIndex list_index) const noexcept;
+    bool isClass(TypeIndex index) const noexcept;
     TypeIndex createClass(size_t class_ptr);
     size_t getClassPtr(TypeIndex class_index) const noexcept;
     TypeIndex createObject(TypeIndex class_index);
@@ -102,7 +103,8 @@ public:
     static constexpr TypeIndex BOOLEAN = STRING + 1;
     static constexpr TypeIndex UNKNOWN = BOOLEAN + 1;
     static constexpr TypeIndex UNINITIALISED = UNKNOWN + 1;
-    static constexpr TypeIndex VOID = UNINITIALISED + 1;
+    static constexpr TypeIndex MODULE = UNINITIALISED + 1;
+    static constexpr TypeIndex VOID = MODULE + 1;
 
     static constexpr TypeIndex SYMBOLIC_BOOL = VOID + 1;
 
@@ -138,6 +140,7 @@ private:
         TKM_Bool,
         TKM_Unknown,
         TKM_Unknown,
+        TKM_Module,
         TKM_Void,
         TKM_SymBool,
     };
@@ -168,6 +171,7 @@ private:
         BOOLEAN,
         UNKNOWN,
         UNINITIALISED,
+        MODULE,
         VOID,
         SYMBOLIC_BOOL,
     };

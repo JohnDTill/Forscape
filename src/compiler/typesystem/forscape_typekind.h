@@ -23,6 +23,7 @@ constexpr uint8_t LIST_BIT_INDEX = LOCAL_COUNTER;
 constexpr uint8_t STRING_BIT_INDEX = LOCAL_COUNTER;
 constexpr uint8_t FUNCTION_BIT_INDEX = LOCAL_COUNTER;
 constexpr uint8_t CLASS_BIT_INDEX = LOCAL_COUNTER;
+constexpr uint8_t MODULE_BIT_INDEX = LOCAL_COUNTER;
 constexpr uint8_t VOID_BIT_INDEX = LOCAL_COUNTER;
 
 constexpr uint8_t NOT_OBJECT_BIT_INDEX = LOCAL_COUNTER;
@@ -45,6 +46,7 @@ constexpr TypeKindInt LIST_BIT_MASK = (TypeKindInt(1) << LIST_BIT_INDEX);
 constexpr TypeKindInt STRING_BIT_MASK = (TypeKindInt(1) << STRING_BIT_INDEX);
 constexpr TypeKindInt FUNCTION_BIT_MASK = (TypeKindInt(1) << FUNCTION_BIT_INDEX);
 constexpr TypeKindInt CLASS_BIT_MASK = (TypeKindInt(1) << CLASS_BIT_INDEX);
+constexpr TypeKindInt MODULE_BIT_MASK = (TypeKindInt(1) << MODULE_BIT_INDEX);
 constexpr TypeKindInt VOID_BIT_MASK = (TypeKindInt(1) << VOID_BIT_INDEX);
 constexpr TypeKindInt NOT_OBJECT_BIT_MASK = (TypeKindInt(1) << NOT_OBJECT_BIT_INDEX);
 constexpr TypeKindInt KNOWN_BIT_MASK = (TypeKindInt(1) << KNOWN_BIT_INDEX);
@@ -63,6 +65,7 @@ enum TypeKindIndex : uint8_t {
     TKI_String,
     TKI_Function,
     TKI_Class,
+    TKI_Module,
     TKI_Void,
 
     TKI_TypeError,
@@ -89,6 +92,7 @@ enum TypeKindMask : TypeKindInt {
     TKM_String = (STRING_BIT_MASK|KNOWN_BIT_MASK|NOT_OBJECT_BIT_MASK),
     TKM_Function = (FUNCTION_BIT_MASK|KNOWN_BIT_MASK|NOT_OBJECT_BIT_MASK),
     TKM_Class = (CLASS_BIT_MASK|KNOWN_BIT_MASK|NOT_OBJECT_BIT_MASK),
+    TKM_Module = (MODULE_BIT_MASK|KNOWN_BIT_MASK|NOT_OBJECT_BIT_MASK),
     TKM_Void = (VOID_BIT_MASK|KNOWN_BIT_MASK|NOT_OBJECT_BIT_MASK),
 };
 
@@ -117,12 +121,12 @@ constexpr TypeKindMask mask(TypeKindIndex index) noexcept {
         TKM_String,
         TKM_Function,
         TKM_Class,
+        TKM_Module,
         TKM_Void,
         TKM_TypeError,
         TKM_Object,
 
         // Invalid range
-        TKM_TypeError,
         TKM_TypeError,
         TKM_TypeError,
         TKM_TypeError,

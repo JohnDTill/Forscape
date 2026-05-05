@@ -293,6 +293,10 @@ TypeIndex TypeSystem::listElementType(TypeIndex list_index) const noexcept {
     return data[list_index+1];
 }
 
+bool TypeSystem::isClass(TypeIndex index) const noexcept {
+    return getTypeKindMask(index) == TKM_Class;
+}
+
 TypeIndex TypeSystem::createClass(size_t class_ptr) {
     assert(class_ptr <= std::numeric_limits<TypeIndex>::max());
 

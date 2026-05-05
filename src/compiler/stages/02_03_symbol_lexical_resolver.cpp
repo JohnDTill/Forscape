@@ -78,7 +78,7 @@ size_t SymbolLexicalResolver::getModuleId(ParseNode pn) const noexcept {
         default: return NONE;
     }
 
-    return (sym->type == ValueType_Module) ? sym->module_id : NONE;
+    return (sym->type == TypeSystem::MODULE) ? sym->module_id : NONE;
 }
 
 void SymbolLexicalResolver::resolveExternalFromImports() noexcept {
@@ -124,8 +124,6 @@ void SymbolLexicalResolver::resolveExternalFromAliases() noexcept {
 }
 
 void SymbolLexicalResolver::resolveExternalAccessors() noexcept {
-    return;  // TODO: re-enable while working with type system member resolution
-
     for(Code::SymbolExternalUsage& usage : symbol_table->scope_lookups){
         ParseNode access = usage.access_pn;
         ParseNode rhs = parse_tree->arg<1>(access);
@@ -145,9 +143,9 @@ void SymbolLexicalResolver::resolveExternalAccessors() noexcept {
             }
             case OP_SCOPE_ACCESS: {
                 // Check if a cached scope var exists from a previous lookup
-                const size_t lhs_flag = parse_tree->getFlag(lhs);
-                if(lhs_flag == NONE) continue;
-                sym = reinterpret_cast<Symbol*>(lhs_flag);
+                const size_t lhs_simplification = parse_tree->getSimplification(lhs);
+                if(lhs_simplification == NONE || parse_tree->getOp(lhs_simplification) != OP_ACCESSED_VAR) continue;
+                sym = reinterpret_cast<Symbol*>(parse_tree->getFlag(lhs_simplification));
                 break;
             }
             default:
@@ -157,19 +155,20 @@ void SymbolLexicalResolver::resolveExternalAccessors() noexcept {
 
         // Non-module types are not an error, as this lookup likely depends on later type-system
         // passes, e.g. a class field. Wait for typing pass to evaluate errors.
-        if(sym->type != ValueType_Module) continue;
+        if(sym->type != TypeSystem::MODULE) continue;
 
         usage.module = code_model.getModule(sym->module_id);
         const auto& ext_sym_table = usage.module->symbol_lexical_resolver.symbol_table->lexical_map;
         const auto it = ext_sym_table.find(usage.sel);
         if(it == ext_sym_table.cend()){
+            parse_tree->setSimplification(access, NONE);
             error(usage.sel, Code::MODULE_FIELD_NOT_FOUND);
         }else{
             Symbol* sym = reinterpret_cast<Symbol*>(it->second);
             usage.linkToSymbol(sym);
 
             // Cache the variable in case there is another lookup
-            parse_tree->setFlag(access, it->second);
+            parse_tree->setSimplification(access, rhs);
             parse_tree->setOp(rhs, OP_ACCESSED_VAR);
         }
 
@@ -1047,7 +1046,7 @@ void SymbolLexicalResolver::resolveClass(ParseNode pn) alloc_except {
     size_t index = lookup->second;
     Symbol& sym = (*symbols)[index];
     assert(sym.declaration_lexical_depth == lexical_depth);
-    sym.type = ValueType_Class;
+    sym.type = code_model.shared_resources->ts.createClass(index);
     sym.flag = symbol_table->class_frames.size() - 1;
     parse_tree->setFlag(pn, symbol_table->scope_segments.size());
 
@@ -1148,7 +1147,7 @@ void SymbolLexicalResolver::resolveClass(ParseNode pn) alloc_except {
             if(resolved_index == NONE) continue;
 
             const Symbol& sym = symbol_table->symbols[resolved_index];
-            if(sym.type != ValueType_Class){
+            if(!code_model.shared_resources->ts.isClass(sym.type)){
                 // A parent is inherited from another module
                 definition_depends_on_external_module = true;
                 break;
@@ -1405,7 +1404,7 @@ void SymbolLexicalResolver::resolveImport(ParseNode pn) alloc_except {
     if(!successfully_defined_module || !is_file_valid) return;
 
     Symbol& module = symbols->back();
-    module.type = ValueType_Module;
+    module.type = TypeSystem::MODULE;
     module.module_id = parse_tree->getFlag(file);  // Symbol value set to ModuleSharedResources*
 }
 

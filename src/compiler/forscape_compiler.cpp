@@ -1005,6 +1005,7 @@ void Compiler::typeAccess(ParseNode pn) {
     TypeIndex lhs_type = ast.getInferredType(lhs);
 
     switch(ts.getTypeKindIndex(lhs_type)){
+        case TKI_Module: typeModuleAccess(pn); break;
         case TKI_Object: typeObjectAccess(pn, rhs, lhs_type); break;
         case TKI_Class:  // Static member lookup
 
@@ -1015,6 +1016,13 @@ void Compiler::typeAccess(ParseNode pn) {
             error(ast.getSelection(lhs), err_msg);
             // TODO: this should use lifted source for selection
     }
+}
+
+void Compiler::typeModuleAccess(ParseNode pn) {
+    assert(ts.getTypeKindIndex(ast.getInferredType(ast.lhs(pn))) == TKI_Module);
+
+    ast.setInferredType(pn, TypeSystem::UNKNOWN);
+    ast.setInferredType(ast.rhs(pn), TypeSystem::UNKNOWN);
 }
 
 void Compiler::typeObjectAccess(ParseNode pn, ParseNode field, TypeIndex obj_index) {

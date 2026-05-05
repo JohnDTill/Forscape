@@ -7,11 +7,6 @@
 
 namespace Forscape {
 
-enum HackType {
-    ValueType_Module,  // DO THIS: consolidate with values
-    ValueType_Class,
-};
-
 class Module;
 struct ModuleSharedResources;
 typedef Module CodeModel;

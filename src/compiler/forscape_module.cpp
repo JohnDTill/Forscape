@@ -798,18 +798,18 @@ void Module::runCompilerLocalStages() {
     shared_resources->updateParseTreeAndSymbolTableToUsePtrs();
 
     if(!errors.empty()) shared_resources->first_error = &errors.front();
+}
+
+void Module::runExternalReferenceResolution() {
+    symbol_lexical_resolver.resolveGlobal();
 
     // TODO: this should be in a separate thread
     shared_resources->compiler.compile();
 
     // Spawning a thread for each source file edit generally creates a reasonable number of threads.
     // It can be excessive, but it's nice to avoid synchronisation issues.
-     std::thread local_compile_thread(LocalStaticEvaluator::compile, shared_resources);
-     local_compile_thread.detach();
-}
-
-void Module::runExternalReferenceResolution() {
-    symbol_lexical_resolver.resolveGlobal();
+    std::thread local_compile_thread(LocalStaticEvaluator::compile, shared_resources);
+    local_compile_thread.detach();
 }
 
 void Module::breakImportLinks() {
