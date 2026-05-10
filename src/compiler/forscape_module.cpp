@@ -194,15 +194,20 @@ void Module::resolveTooltip(QPoint pt, size_t index, Typeset::Editor* w) {
             case TokenTypes::NOTAPPROX:
             case TokenTypes::NOTEQUAL:
             case TokenTypes::NOTIN:
-            case TokenTypes::PERCENT:{
+            case TokenTypes::PERCENT:
+            case TokenTypes::PERIOD:{
                 ParseNode pn = token.pn;
                 if(pn == NONE) return;
                 w->hovered_words.push_back(parseTree().getSelection(pn));
                 // EVENTUALLY: do something better here to show the parse node
                 w->hovered_words.push_back(token.sel);
 
-                // EVENTUALLY: get the value
-                Typeset::Tooltip::showText(pt, "Binary Op", w, bounds);
+                TypeIndex type_index = shared_resources->parse_tree.getInferredType(pn);
+                std::string out = "Type: ";
+                shared_resources->ts.writeType(type_index, out);
+                shared_resources->writeValue(pn, out);
+                Typeset::Tooltip::showText(pt, out, w, bounds);
+
                 w->update();
 
                 return;
@@ -943,12 +948,9 @@ const Symbol* Module::getSymbol(size_t index) const noexcept {
     switch(parseTree().getOp(pn)){
         case Code::OP_IDENTIFIER:
         case Code::OP_SYMBOLIC_VAR:
-        case Code::OP_MAYBE_MEMBER:{
-            const size_t symbol_index = parseTree().getFlag(pn);
-            if(symbol_index == NONE) return nullptr;
-            const Symbol& symbol = symbols()[symbol_index];
-            return &symbol;
-        }
+        case Code::OP_MAYBE_MEMBER:
+            return parseTree().getSym(pn);
+
         case Code::OP_ACCESSED_VAR: return reinterpret_cast<Symbol*>(parseTree().getFlag(pn));
         default: return nullptr;
     }

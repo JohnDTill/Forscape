@@ -148,8 +148,7 @@ void Project::reparse(const std::vector<Module*>& edited_modules) {
 
     std::vector<ModuleSharedResources*> rsc_mut_map;
     for(Module* module : modules_list)
-        if(module)
-            rsc_mut_map.push_back(module->shared_resources.get());
+        rsc_mut_map.push_back(module ? module->shared_resources.get() : nullptr);
 
     delete linker;
     linker = new Linker(rsc_mut_map);

@@ -366,6 +366,7 @@ void SymbolTable::finalize() noexcept {
 
         assert(usage.symbol_index != NONE);
         usage.symbol_index = reinterpret_cast<SymbolIndex>(symbol_offset + usage.symbol_index);
+        parse_tree.setFlag(usage.parse_node, usage.symbol_index);
 
         if(usage.symbol()->is_closure_nested) usage.sel.format(SEM_LINK);
     }

@@ -288,11 +288,9 @@ void Compiler::typeConstDeclaration(ParseNode pn) {
 
     TypeIndex type = ast.getInferredType(rhs);
     ParseNode lhs = ast.lhs(pn);
-    size_t symbol_index = ast.getFlag(lhs);
-    if(symbol_index != NONE){
-        Symbol& sym = rsc->symbol_table.symbols[symbol_index];
-        sym.type = type;
-        sym.value = value;
+    if(Symbol* sym = ast.getSym(lhs)){
+        sym->type = type;
+        sym->value = value;
     }
     ast.setInferredType(lhs, type);
     if(value != ValueSystem::UNKNOWN) ast.setSimplification(lhs, ast.getSimplification(rhs));
@@ -311,8 +309,8 @@ void Compiler::typeFromImport(ParseNode pn) {
             var = alias;
         }
 
-        const size_t sym_index = ast.getFlag(var);
-        rsc->symbol_table.symbols[sym_index].type = TypeSystem::UNKNOWN;
+        if(Symbol* sym = ast.getSym(var))
+            sym->type = TypeSystem::UNKNOWN;
     }
 }
 
@@ -525,18 +523,17 @@ void Compiler::typeDecimal(ParseNode pn) {
 void Compiler::typeIdentifier(ParseNode pn) {
     assert(ast.getOp(pn) == Code::OP_IDENTIFIER || ast.getOp(pn) == Code::OP_SYMBOLIC_VAR);
 
-    const size_t sym_index = ast.getFlag(pn);
-    if(sym_index == NONE) return;
-    Symbol& sym = rsc->symbol_table.symbols[sym_index];
-    TypeIndex type_index = sym.type;
+    Symbol* sym = ast.getSym(pn);
+    if(sym == nullptr) return;
+    TypeIndex type_index = sym->type;
     if(type_index == TypeSystem::UNINITIALISED){
         error(ast.getSelection(pn), "Variable referenced before assignment");
-        sym.type = type_index = TypeSystem::UNKNOWN;
+        sym->type = type_index = TypeSystem::UNKNOWN;
     }
     ast.setInferredType(pn, type_index);
 
-    if(sym.value != ValueSystem::UNKNOWN)
-        makeValue(pn, sym.value);
+    if(sym->value != ValueSystem::UNKNOWN)
+        makeValue(pn, sym->value);
 }
 
 void Compiler::typeIdentity(ParseNode pn) {

@@ -126,6 +126,17 @@ ValueIndex ValueSystem::createFloat(KiCAS2::FloatingPoint val) {
     return index;
 }
 
+template<bool is_positive>
+ValueIndex ValueSystem::createExactFloat(KiCAS2::NativeRational rat) {
+    const ValueIndex index = data.size();
+    DEBUG_ONLY( valid_types.insert(index); )
+    data.push_back(is_positive ? VT_PosWordRat : VT_NegWordRat);
+    data.push_back(natrat.size());
+    natrat.push_back(rat);
+
+    return index;
+}
+
 KiCAS2::NativeRational ValueSystem::readNatRat(ValueIndex index) const noexcept {
     assert(getType(index) == VT_PosWordRat || getType(index) == VT_NegWordRat);
     const size_t val_index = data[index+1];
@@ -508,6 +519,24 @@ ValueIndex ValueSystem::sub(ValueIndex a, ValueIndex b) {
             return wrapCasExpr(KiCAS2::SUB(cas_context, readCasIndex(a), cas_val));
         }
 
+        default: assert(false);
+    }
+}
+
+ValueIndex ValueSystem::clone(const ValueSystem& other_vs, ValueIndex other_val) {
+    switch(other_vs.getType(other_val)){
+        case VT_Unknown: return UNKNOWN;
+        case VT_Int:{
+            fmpz other_int = other_vs.readInteger(other_val);
+            fmpz this_int;
+            fmpz_init_set(&this_int, &other_int);  // Copy any big-num alloc
+            return createInteger(this_int);
+
+            // EVENTUALLY: if the smart pointers guarantee the lifetime, you can create the node
+            // without tracking for garbage collection here, no big-num copy.
+        }
+        case VT_PosWordRat: return createExactFloat<true>(other_vs.readNatRat(other_val));
+        case VT_NegWordRat: return createExactFloat<false>(other_vs.readNatRat(other_val));
         default: assert(false);
     }
 }

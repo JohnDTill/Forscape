@@ -132,9 +132,16 @@ size_t ParseTree::getSymId(ParseNode pn) const noexcept {
     return getFlag(pn);
 }
 
+void ParseTree::setSym(ParseNode pn, Symbol* sym) noexcept {
+    assert(getOp(pn) == OP_IDENTIFIER || getOp(pn) == OP_ACCESSED_VAR ||
+           getOp(pn) == OP_SYMBOLIC_VAR || getOp(pn) == OP_MAYBE_MEMBER);
+    setFlag(pn, reinterpret_cast<size_t>(sym));
+}
+
 Symbol* ParseTree::getSym(ParseNode pn) const noexcept {
+    if(pn == NONE) return nullptr;
     const Op op = getOp(pn);
-    if(op != OP_IDENTIFIER && op != OP_MAYBE_MEMBER) return nullptr;
+    if(op != OP_IDENTIFIER && op != OP_ACCESSED_VAR && op != OP_SYMBOLIC_VAR && op != OP_MAYBE_MEMBER) return nullptr;
 
     size_t flag = getFlag(pn);
     if(flag == NONE) return nullptr;

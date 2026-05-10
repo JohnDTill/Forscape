@@ -63,9 +63,8 @@ size_t SymbolLexicalResolver::getModuleId(ParseNode pn) const noexcept {
     const Symbol* sym = nullptr;
     switch (parse_tree->getOp(lhs)) {
         case OP_IDENTIFIER: {
-            const size_t sym_index = parse_tree->getFlag(lhs);
-            if(sym_index == NONE) return NONE;
-            sym = &(*symbols)[sym_index];
+            sym = parse_tree->getSym(lhs);
+            if(sym == nullptr) return NONE;
             break;
         }
         case OP_SCOPE_ACCESS: {
@@ -135,12 +134,10 @@ void SymbolLexicalResolver::resolveExternalAccessors() noexcept {
         ParseNode lhs = parse_tree->arg<0>(access);
         const Symbol* sym = nullptr;
         switch (parse_tree->getOp(lhs)) {
-            case OP_IDENTIFIER: {
-                const size_t sym_index = parse_tree->getFlag(lhs);
-                if(sym_index == NONE) continue;
-                sym = &(*symbols)[sym_index];
+            case OP_IDENTIFIER:
+                sym = parse_tree->getSym(lhs);
+                if(sym == nullptr) continue;
                 break;
-            }
             case OP_SCOPE_ACCESS: {
                 // Check if a cached scope var exists from a previous lookup
                 const size_t lhs_simplification = parse_tree->getSimplification(lhs);

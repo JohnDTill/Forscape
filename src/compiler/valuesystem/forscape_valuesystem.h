@@ -58,6 +58,7 @@ public:
     ValueIndex createFloatFromDecimal(std::string_view str);
     ValueIndex createFloatFromScientificDecimal(std::string_view str);
     ValueIndex createFloat(KiCAS2::FloatingPoint val);
+    template<bool is_positive = true> ValueIndex createExactFloat(KiCAS2::NativeRational rat);
     KiCAS2::NativeRational readNatRat(ValueIndex index) const noexcept;
     KiCAS2::FloatingPoint readFloat(ValueIndex index) const noexcept;
 
@@ -87,6 +88,8 @@ public:
 
     ValueIndex add(ValueIndex a, ValueIndex b);
     ValueIndex sub(ValueIndex a, ValueIndex b);
+
+    ValueIndex clone(const ValueSystem& other_vs, ValueIndex other_val);
 
     static constexpr ValueIndex UNKNOWN = 0;
     static constexpr ValueIndex FALSE = UNKNOWN + 1;

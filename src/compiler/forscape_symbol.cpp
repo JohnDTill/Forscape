@@ -17,6 +17,12 @@ const Symbol* Symbol::getOriginalSymbol() const noexcept {
     return original;
 }
 
+Symbol* Symbol::getOriginalSymbol() noexcept {
+    Symbol* original = this;
+    while(Symbol* prev = original->prev_from_import_including_alias) original = prev;
+    return original;
+}
+
 void Symbol::invalidateLink() noexcept {
     // Remove from list by attaching adjacent entries
     if(prev_from_import) prev_from_import->next_from_import = next_from_import;

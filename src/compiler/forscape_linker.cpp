@@ -11,12 +11,23 @@ Linker::Linker(const std::vector<ModuleSharedResources*>& module_resources) noex
         rsc->resolution_status = RS_NotStarted;
         for(Symbol& sym : rsc->symbol_table.symbols) sym.resolution_status = RS_NotStarted;
     }
+
+    std::cout << "Linker created with " << module_resources.size() << " modules" << std::endl;
 }
 
 void Linker::link(ModuleSharedResources& entry_point) {
+    // Initialise local_symbol => global_symbol map
+    size_t sym_offset = 0;
+    for(ModuleSharedResources* rsc : module_resources){
+        module_symbol_offset.push_back(sym_offset);
+        if(rsc) sym_offset += rsc->symbols().size();
+    }
+    symbol_info.resize(sym_offset);
+
+    // Clone
     ast.prepareNary();
     linkModule(entry_point);
-    ast.root = ast.finishNary(Code::OP_BLOCK);
+    ast.root = ast.finishNary(Code::OP_BLOCK, entry_point.parse_tree.getSelection(entry_point.parse_tree.root));
 }
 
 void Linker::linkModule(ModuleSharedResources& module) {
@@ -47,7 +58,7 @@ void Linker::activateModule(ModuleSharedResources& module) {
 
 void Linker::linkGlobalStmt(ParseNode pn) {
     switch(m_ast->getOp(pn)){
-        case Code::OP_ALGORITHM: linkGlobalAlgorithm(pn); break;
+        // case Code::OP_ALGORITHM: linkGlobalAlgorithm(pn); break;
         case Code::OP_EQUAL: linkGlobalAssignment(pn); break;
         default: global_stmt_stack.push_back(clone(pn)); break;
     }
@@ -71,21 +82,29 @@ void Linker::linkGlobalAssignment(ParseNode pn) {
     assert(m_ast->getOp(pn) == Code::OP_EQUAL);
 
     ParseNode lhs = m_ast->arg<0>(pn);
-    if(m_ast->getOp(lhs) != Code::OP_IDENTIFIER) return;
-    SymbolIndex sym_index = m_ast->getSymId(lhs);
-    Symbol& sym = m->symbol_table.symbols[sym_index];
+    Symbol* sym = m_ast->getSym(lhs);
+    if(sym == nullptr){
+        // Still resolve
+        global_stmt_stack.push_back(clone(pn));
+        return;
+    }
 
-    if(sym.resolution_status >= RS_InProgress){
-        if(sym.resolution_status == RS_Done) return;
+    if(sym->resolution_status >= RS_InProgress){
+        if(sym->resolution_status == RS_Done) return;
 
         // Cycle detected
         // TODO: error
         return;
     }
 
-    // TODO: do this
+    SymbolGlobalInfo& info = getBucket<true>(sym);
 
-    sym.resolution_status = RS_Done;
+    // Clone types and values, which may have children from different arenas
+    info.type = cloneType(*m_ts, sym->type);
+    info.value = vs.clone(*m_vs, sym->value);
+    global_stmt_stack.push_back(clone(pn));
+
+    sym->resolution_status = RS_Done;
 }
 
 ParseNode Linker::clone(ParseNode pn) {
@@ -93,6 +112,9 @@ ParseNode Linker::clone(ParseNode pn) {
 
     switch(m_ast->getOp(pn)){
         case Code::OP_IDENTIFIER: return cloneSymbol(pn);
+        case Code::OP_SCOPE_ACCESS: return resolveScopeAccess(pn);
+        case Code::OP_FROM_IMPORT: resolveFromImport(pn); return NONE;
+        case Code::OP_IMPORT: resolveImport(pn); return NONE;
         default: return cloneDefault(pn);
     }
 }
@@ -110,7 +132,106 @@ ParseNode Linker::cloneDefault(ParseNode pn) {
 }
 
 ParseNode Linker::cloneSymbol(ParseNode pn) {
-    return NONE;
+    Symbol* sym = m_ast->getSym(pn);
+    if(sym == nullptr) return NONE;
+
+    ParseNode clone = ast.addTerminal(Code::OP_IDENTIFIER, m_ast->getSelection(pn));
+    Symbol* original_sym = sym->getOriginalSymbol();
+    ast.setSym(clone, original_sym);
+
+    const SymbolGlobalInfo& info = getBucket<true>(original_sym);
+    ast.setInferredType(clone, info.type);
+    setSimplification(clone, info.value);
+
+    // TODO: for demonstration only, delete this
+    m_ast->setInferredType(pn, info.type);
+    ParseNode p = m_ast->addTerminal(Code::OP_VALUE, Typeset::Selection(m_ast->getSelection(pn)));
+    m_ast->setFlag(p, m_vs->clone(vs, info.value));
+    m_ast->setSimplification(pn, p);
+
+    return clone;
+}
+
+ParseNode Linker::resolveScopeAccess(ParseNode pn) {
+    assert(m_ast->getOp(pn) == Code::OP_SCOPE_ACCESS);
+
+    ParseNode lhs = m_ast->lhs(pn);
+    if(m_ast->getInferredType(lhs) == TypeSystem::MODULE){
+        ParseNode clone = cloneSymbol(m_ast->rhs(pn));
+
+        // TODO: for demonstration only, delete this
+        if(Symbol* sym = ast.getSym(clone)){
+            m_ast->setInferredType(pn, sym->type);
+        }
+
+        return clone;
+    }else{
+        return cloneDefault(pn);
+    }
+}
+
+void Linker::setSimplification(ParseNode pn, ValueIndex v) {
+    if(v == ValueSystem::UNKNOWN) return;
+
+    ParseNode v_node = ast.addTerminal(Code::OP_VALUE, Typeset::Selection(ast.getSelection(pn)));
+    ast.setFlag(v_node, v);
+    ast.setSimplification(pn, v_node);
+}
+
+TypeIndex Linker::cloneType(const TypeSystem& src_ts, TypeIndex src_type) {
+    switch(src_ts.getTypeKindIndex(src_type)){
+        case TKI_Unknown: return TypeSystem::UNKNOWN;
+        case TKI_Scalar: return src_type;
+        default: assert(false);
+    }
+}
+
+void Linker::resolveImport(ParseNode pn) {
+    assert(m_ast->getOp(pn) == Code::OP_IMPORT || m_ast->getOp(pn) == Code::OP_FROM_IMPORT);
+
+    ParseNode file_ref = m_ast->arg<0>(pn);
+    const size_t module_index = m_ast->getFlag(file_ref);
+    if(module_index == NONE) return;
+
+    ModuleSharedResources* imported = module_resources[module_index];
+    linkModule(*imported);
+}
+
+void Linker::resolveFromImport(ParseNode pn) {
+    resolveImport(pn);
+
+    const size_t nargs = m_ast->getNumArgs(pn);
+    for(size_t i = 1; i < nargs; i+=2){
+        ParseNode orig = m_ast->arg(pn, i);
+        Symbol* sym = m_ast->getSym(orig);
+        if(!sym) continue;
+        const SymbolGlobalInfo& info = getBucket(sym);
+
+        // TODO: for demonstration only, delete this
+        // But how do you annotate the old parse tree, particularly for no-ops like this?
+        m_ast->setInferredType(orig, info.type);
+        ParseNode p = m_ast->addTerminal(Code::OP_VALUE, Typeset::Selection(m_ast->getSelection(pn)));
+        m_ast->setFlag(p, m_vs->clone(vs, info.value));
+        m_ast->setSimplification(orig, p);
+
+        ParseNode alias = m_ast->arg(pn, i+1);
+        if(alias == NONE) continue;
+        m_ast->setInferredType(orig, info.type);
+        m_ast->setFlag(p, m_vs->clone(vs, info.value));
+        m_ast->setSimplification(orig, p);
+    }
+}
+
+template<bool known_local> Linker::SymbolGlobalInfo& Linker::getBucket(Symbol* sym) noexcept {
+    if(known_local) assert(sym->getOriginalSymbol() == sym);
+    else sym = sym->getOriginalSymbol();
+
+    const size_t module_id = sym->module_id;
+    const size_t local_index = module_resources[module_id]->symbol_table.getIndex(sym);
+    const size_t offset = module_symbol_offset[module_id];
+    const size_t global_index = offset + local_index;
+
+    return symbol_info[global_index];
 }
 
 }  // namespace Forscape

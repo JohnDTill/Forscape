@@ -53,6 +53,7 @@ public:
     ParseNode refCapList(ParseNode pn) const noexcept;
     void setSymId(ParseNode pn, size_t sym_id) noexcept;
     size_t getSymId(ParseNode pn) const noexcept;
+    void setSym(ParseNode pn, Symbol* sym) noexcept;
     Symbol* getSym(ParseNode pn) const noexcept;
     void setRefList(ParseNode fn, ParseNode list) noexcept;
     ParseNode paramList(ParseNode pn) const noexcept;

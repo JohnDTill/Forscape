@@ -25,6 +25,15 @@ private:
     TypeSystem* m_ts;
     ValueSystem* m_vs;
 
+    struct SymbolGlobalInfo {
+        TypeIndex type = TypeSystem::INVALID;
+        ValueIndex value = NONE;
+    };
+    std::vector<size_t> module_symbol_offset;
+    std::vector<SymbolGlobalInfo> symbol_info;
+
+    template<bool known_local=false> SymbolGlobalInfo& getBucket(Symbol* sym) noexcept;
+
 public:
     Linker(const std::vector<ModuleSharedResources*>& module_resources) noexcept;
     void link(ModuleSharedResources& entry_point);
@@ -43,6 +52,15 @@ private:
     ParseNode clone(ParseNode pn);
     ParseNode cloneDefault(ParseNode pn);
     ParseNode cloneSymbol(ParseNode pn);
+
+    ParseNode resolveScopeAccess(ParseNode pn);
+
+    void setSimplification(ParseNode pn, ValueIndex v);
+
+    TypeIndex cloneType(const TypeSystem& src_ts, TypeIndex src_type);
+
+    void resolveImport(ParseNode pn);
+    void resolveFromImport(ParseNode pn);
 };
 
 }  // namespace Forscape

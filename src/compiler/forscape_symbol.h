@@ -95,6 +95,7 @@ public:
     void respondToFileAffectedByEdit() noexcept;
 
     const Symbol* getOriginalSymbol() const noexcept;
+    Symbol* getOriginalSymbol() noexcept;
 
 private:
     void invalidateLink() noexcept;
