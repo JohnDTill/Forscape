@@ -20,6 +20,8 @@ struct Marker;
 class Model;
 }
 
+struct Symbol;
+
 using Typeset::Selection; //EVENTUALLY: Selection may depend on environment, e.g. string_view
 
 namespace Code {
@@ -51,6 +53,7 @@ public:
     ParseNode refCapList(ParseNode pn) const noexcept;
     void setSymId(ParseNode pn, size_t sym_id) noexcept;
     size_t getSymId(ParseNode pn) const noexcept;
+    Symbol* getSym(ParseNode pn) const noexcept;
     void setRefList(ParseNode fn, ParseNode list) noexcept;
     ParseNode paramList(ParseNode pn) const noexcept;
     ParseNode body(ParseNode pn) const noexcept;

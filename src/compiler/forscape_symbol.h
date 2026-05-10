@@ -19,13 +19,6 @@ namespace Code {
     struct SymbolExternalUsage;
 }
 
-enum ResolutionStatus {
-    RS_NotStarted,
-    RS_Queued,
-    RS_InProgress,
-    RS_Done,
-};
-
 struct Symbol {
     // The contexts act as a single-linked list. The list will be traversed to find appropriate
     // info based on the scope's active context.

@@ -292,6 +292,8 @@ set(COMPILER_FILES
     ${COMPILER_DIR}/forscape_compiler.h
     ${COMPILER_DIR}/forscape_error.cpp
     ${COMPILER_DIR}/forscape_error.h
+    ${COMPILER_DIR}/forscape_linker.cpp
+    ${COMPILER_DIR}/forscape_linker.h
     ${COMPILER_DIR}/forscape_module.cpp
     ${COMPILER_DIR}/forscape_module.h
     ${COMPILER_DIR}/forscape_parse_tree.cpp

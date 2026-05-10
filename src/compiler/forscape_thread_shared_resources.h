@@ -100,6 +100,8 @@ public:
     TypeSystem ts;
     KiCAS2::Context* getCasContext();
 
+    ResolutionStatus resolution_status = RS_NotStarted;
+
 private:
     std::vector<size_t> settings_buffer;
     KiCAS2::Context* cas_context = nullptr;

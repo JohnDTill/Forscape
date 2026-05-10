@@ -12,12 +12,13 @@ class ValueSystem;
 
 class Compiler {
 private:
-    ModuleSharedResources& rsc;
+    ModuleSharedResources* rsc;
     Code::ParseTree& ast;
     TypeSystem& ts;
     ValueSystem& vs;
 
 public:
+    Compiler(Code::ParseTree& ast, TypeSystem& ts, ValueSystem& vs) noexcept;
     Compiler(ModuleSharedResources& rsc) noexcept;
     void compile();
 

@@ -72,6 +72,13 @@ class Model;
 class Selection;
 }
 
+enum ResolutionStatus {
+    RS_NotStarted,
+    RS_Queued,
+    RS_InProgress,
+    RS_Done,
+};
+
 enum AutocompleteCategory {
     AutocompleteDefault,
     AutocompleteTypeset,

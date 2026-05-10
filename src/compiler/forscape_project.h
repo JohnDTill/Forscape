@@ -12,6 +12,8 @@
 
 namespace Forscape {
 
+class Linker;
+
 enum ImportResult {
     Success,
     FileNotFound,
@@ -49,6 +51,8 @@ private:
     size_t parse_counter = 0;
 
     std::shared_ptr<ProgramData> program_data;
+
+    Linker* linker = nullptr;
 
 public:
     Project();

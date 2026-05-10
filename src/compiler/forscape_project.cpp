@@ -1,5 +1,6 @@
 #include "forscape_project.h"
 
+#include "forscape_linker.h"
 #include "forscape_message.h"
 #include "forscape_serial.h"
 #include "typeset_model.h"
@@ -144,6 +145,15 @@ void Project::reparse(const std::vector<Module*>& edited_modules) {
     std::thread global_compile_thread(GlobalStaticEvaluator::compile,
         &parse_counter, program_data, project_entry_point->shared_resources.get(), resources);
     global_compile_thread.detach();
+
+    std::vector<ModuleSharedResources*> rsc_mut_map;
+    for(Module* module : modules_list)
+        if(module)
+            rsc_mut_map.push_back(module->shared_resources.get());
+
+    delete linker;
+    linker = new Linker(rsc_mut_map);
+    linker->link(*project_entry_point->shared_resources.get());
 }
 
 void Project::run() {
