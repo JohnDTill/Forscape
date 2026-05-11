@@ -368,6 +368,11 @@ void ParseTree::addNaryChild(ParseNode pn) alloc_except {
     nary_construction_stack.push_back(pn);
 }
 
+void ParseTree::addNaryChildIfNotNone(ParseNode pn) noexcept {
+    if(pn == NONE) return;
+    addNaryChild(pn);
+}
+
 ParseNode ParseTree::popNaryChild() noexcept {
     ParseNode pn = nary_construction_stack.back();
     nary_construction_stack.pop_back();

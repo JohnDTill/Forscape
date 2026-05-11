@@ -10,10 +10,23 @@
 
 namespace Forscape {
 
+struct SymbolGlobalInfo {
+    TypeIndex type = TypeSystem::INVALID;
+    ValueIndex value = NONE;
+};
+
+struct GlobalInfo {
+    const std::vector<ModuleSharedResources*>& module_resources;
+    std::vector<size_t> module_symbol_offset;
+    std::vector<SymbolGlobalInfo> symbol_info;
+
+    template<bool known_local=false> SymbolGlobalInfo& getBucket(Symbol* sym) noexcept;
+
+    GlobalInfo(const std::vector<ModuleSharedResources*>& module_resources);
+};
+
 class Linker {
 private:
-    const std::vector<ModuleSharedResources*>& module_resources;
-
     Code::ParseTree ast;
     TypeSystem ts;
     ValueSystem vs;
@@ -25,14 +38,7 @@ private:
     TypeSystem* m_ts;
     ValueSystem* m_vs;
 
-    struct SymbolGlobalInfo {
-        TypeIndex type = TypeSystem::INVALID;
-        ValueIndex value = NONE;
-    };
-    std::vector<size_t> module_symbol_offset;
-    std::vector<SymbolGlobalInfo> symbol_info;
-
-    template<bool known_local=false> SymbolGlobalInfo& getBucket(Symbol* sym) noexcept;
+    GlobalInfo global_info;
 
 public:
     Linker(const std::vector<ModuleSharedResources*>& module_resources) noexcept;
@@ -52,6 +58,7 @@ private:
     ParseNode clone(ParseNode pn);
     ParseNode cloneDefault(ParseNode pn);
     ParseNode cloneSymbol(ParseNode pn);
+    ParseNode cloneValue(ParseNode pn);
 
     ParseNode resolveScopeAccess(ParseNode pn);
 

@@ -4,37 +4,39 @@
 #include "forscape_typesystem.h"
 
 #include "forscape_module.h"
+#include "forscape_linker.h"
 #include "ki_cas_native_integer.h"
 #include "typeset_settings.h"
 
 namespace Forscape {
 
-Compiler::Compiler(Code::ParseTree& ast, TypeSystem& ts, ValueSystem& vs) noexcept
-    : rsc(nullptr), ast(ast), ts(ts), vs(vs) {}
+Compiler::Compiler(Code::ParseTree& ast, TypeSystem& ts, ValueSystem& vs, GlobalInfo& info) noexcept
+    : sym_info{.global_info=&info}, ast(ast), ts(ts), vs(vs), is_module(false) {}
 
 Compiler::Compiler(ModuleSharedResources& rsc) noexcept
-    : rsc(&rsc), ast(rsc.parse_tree), ts(rsc.ts), vs(rsc.vs) {}
+    : sym_info{&rsc}, ast(rsc.parse_tree), ts(rsc.ts), vs(rsc.vs), is_module(true) {}
 
 void Compiler::compile() {
     ret_type = TypeSystem::UNKNOWN;
     typeStmt(ast.root);
 
-    for(const Symbol& sym : rsc->symbols()){
+    if(is_module)
+    for(const Symbol& sym : rsc().symbols()){
         if(!ts.isMatrix(sym.type)) continue;
-        rsc->symbol_table.formatMatrix(sym);
+        rsc().symbol_table.formatMatrix(sym);
     }
 }
 
 void Compiler::error(const Typeset::Selection& selection, const std::string& msg) {
-    rsc->addThreadsafeError(Error(selection, msg));
+    rsc().addThreadsafeError(Error(selection, msg));
 }
 
 void Compiler::increaseLexicalDepth() {
-    rsc->settings.enterScope();
+    if(is_module) rsc().settings.enterScope();
 }
 
 void Compiler::decreaseLexicalDepth() {
-    rsc->settings.leaveScope();
+    if(is_module) rsc().settings.leaveScope();
 }
 
 TypeIndex Compiler::typeTypeSpec(ParseNode pn) {
@@ -153,7 +155,7 @@ void Compiler::typeStmt(ParseNode pn) {
         case Code::OP_RETURN_EMPTY: typeReturnStmtEmpty(pn); break;
         case Code::OP_SETTINGS_UPDATE: typeSettingsStmt(pn); break;
         case Code::OP_SYM: typeSymDeclaration(pn); break;
-        default: error(ast.getSelection(pn), "type checking not implemented for this stmt");
+        default: error(ast.getSelection(pn), "type checking not implemented for this stmt " + std::to_string(ast.getOp(pn)));
             // TODO: this should use lifted source for selection
     }
 }
@@ -168,7 +170,7 @@ void Compiler::typeAlgorithmStmt(ParseNode pn) {
 
     ParseNode ref_cap = ast.refCapList(pn);
     const size_t ref_cap_frame = ast.getFlag(ref_cap);
-    const size_t nrefcap = rsc->symbol_table.numRefCap(ref_cap_frame);
+    const size_t nrefcap = rsc().symbol_table.numRefCap(ref_cap_frame);
 
     ParseNode params = ast.paramList(pn);
     const size_t nparams = ast.getNumArgs(params);
@@ -179,7 +181,7 @@ void Compiler::typeAlgorithmStmt(ParseNode pn) {
     if(ast.getOp(id) == Code::OP_IDENTIFIER){
         ast.setInferredType(id, fn_type);
         const size_t symbol_index = ast.getFlag(id);
-        if(symbol_index != NONE) rsc->symbol_table.symbols[symbol_index].type = fn_type;
+        if(symbol_index != NONE) rsc().symbol_table.symbols[symbol_index].type = fn_type;
     }
     ast.setInferredType(pn, fn_type);
 
@@ -195,7 +197,7 @@ void Compiler::typeAlgorithmStmt(ParseNode pn) {
             if(ast.getOp(arg) != Code::OP_IDENTIFIER) continue;
             const size_t symbol_index = ast.getFlag(arg);
             if(symbol_index == NONE) continue;
-            auto& captured_symbol = rsc->symbol_table.symbols[symbol_index];
+            auto& captured_symbol = rsc().symbol_table.symbols[symbol_index];
             const Symbol* shadowed_symbol = captured_symbol.shadowedVar();
             if(shadowed_symbol == nullptr) continue;
             TypeIndex type = shadowed_symbol->type;
@@ -204,21 +206,21 @@ void Compiler::typeAlgorithmStmt(ParseNode pn) {
             ts.setValCapType(fn_type, i, type);
             fn_invocation_arg_types[invocation.arg_start + nparams + i] = type;
 
-            std::cout << "Set value capture of " << rsc->symbol_table.getSel(symbol_index).str() <<
+            std::cout << "Set value capture of " << rsc().symbol_table.getSel(symbol_index).str() <<
                 " to type " << ts.toString(captured_symbol.type) << " in alg declaration of " <<
-                rsc->symbol_table.getSel(ast.getFlag(id)).str() << std::endl;
+                rsc().symbol_table.getSel(ast.getFlag(id)).str() << std::endl;
         }
     }
 
     for(size_t i = 0; i < nrefcap; i++){
-        const size_t symbol_index = rsc->symbol_table.refCapSymIndex(ref_cap_frame, i);
-        TypeIndex type = rsc->symbols()[symbol_index].type;
+        const size_t symbol_index = rsc().symbol_table.refCapSymIndex(ref_cap_frame, i);
+        TypeIndex type = rsc().symbols()[symbol_index].type;
         ts.setRefCapType(fn_type, i, type);
         fn_invocation_arg_types[invocation.arg_start + nparams + nvalcap + i] = type;
 
-        std::cout << "Set reference capture of " << rsc->symbol_table.getSel(symbol_index).str() <<
-            " to type " << ts.toString(rsc->symbols()[symbol_index].type) << " in alg declaration of " <<
-            rsc->symbol_table.getSel(ast.getFlag(id)).str() << std::endl;
+        std::cout << "Set reference capture of " << rsc().symbol_table.getSel(symbol_index).str() <<
+            " to type " << ts.toString(rsc().symbols()[symbol_index].type) << " in alg declaration of " <<
+            rsc().symbol_table.getSel(ast.getFlag(id)).str() << std::endl;
     }
 
     for(size_t i = 0; i < nparams; i++){
@@ -278,7 +280,7 @@ void Compiler::typeClassDeclaration(ParseNode pn) {
 
     const size_t class_index = ast.getFlag(name);
     if(class_index != NONE)
-        rsc->symbol_table.symbols[class_index].type = ts.createClass(ast.getFlag(name));
+        rsc().symbol_table.symbols[class_index].type = ts.createClass(ast.getFlag(name));
 }
 
 void Compiler::typeConstDeclaration(ParseNode pn) {
@@ -293,7 +295,12 @@ void Compiler::typeConstDeclaration(ParseNode pn) {
         sym->value = value;
     }
     ast.setInferredType(lhs, type);
-    if(value != ValueSystem::UNKNOWN) ast.setSimplification(lhs, ast.getSimplification(rhs));
+    ast.setInferredType(pn, type);
+    if(value != ValueSystem::UNKNOWN){
+        ParseNode value_pn = ast.getSimplification(rhs);
+        ast.setSimplification(lhs, value_pn);
+        // ast.setSimplification(pn, value_pn);  // TODO: this doesn't work with value simplification currently
+    }
 }
 
 void Compiler::typeFromImport(ParseNode pn) {
@@ -350,8 +357,10 @@ void Compiler::typeLetDeclaration(ParseNode pn) {
         type_index = ast.getInferredType(initialiser);
     }
 
-    rsc->symbol_table.symbols[ast.getFlag(id)].type = type_index;
+    rsc().symbol_table.symbols[ast.getFlag(id)].type = type_index;
     ast.setInferredType(id, type_index);
+    ast.setInferredType(pn, type_index);
+    ast.setSimplification(pn, ast.getSimplification(initialiser));
 }
 
 void Compiler::typePrintStmt(ParseNode pn) {
@@ -396,8 +405,8 @@ void Compiler::typeReturnStmtEmpty(ParseNode pn) {
 void Compiler::typeSettingsStmt(ParseNode pn) {
     assert(ast.getOp(pn) == Code::OP_SETTINGS_UPDATE);
 
-    ScopedSettings& s = rsc->settings;
-    const auto settings_construct = rsc->getSettingsConstruct(pn);
+    ScopedSettings& s = rsc().settings;
+    const auto settings_construct = rsc().getSettingsConstruct(pn);
     s.applyDiff(settings_construct->updates);
 }
 
@@ -414,7 +423,7 @@ void Compiler::typeSymDeclaration(ParseNode pn) {
 
     size_t symbol_index = ast.getFlag(lhs);
     if(symbol_index != NONE){
-        Symbol& sym = rsc->symbol_table.symbols[symbol_index];
+        Symbol& sym = rsc().symbol_table.symbols[symbol_index];
         sym.type = type;
         sym.value = value;
     }
@@ -435,7 +444,7 @@ void Compiler::typeExprTop(ParseNode pn) {
 
 void Compiler::typeExpr(ParseNode pn) {
     switch (ast.getOp(pn)) {
-        case Code::OP_SCOPE_ACCESS: typeAccess(pn); break;
+        case Code::OP_ACCESSED_VAR: assert(!is_module); typeIdentifier(pn); break;
         case Code::OP_ADDITION: typeAddition(pn); break;
         case Code::OP_CALL: typeCall(pn); break;
         case Code::OP_DECIMAL_LITERAL: typeDecimal(pn); break;
@@ -449,10 +458,15 @@ void Compiler::typeExpr(ParseNode pn) {
         case Code::OP_MATRIX: typeMatrix(pn); break;
         case Code::OP_PI: typeIrrationalValue<Code::OP_PI>(pn, M_PI); break;
         case Code::OP_RATIONAL_SCIENTIFIC_LITERAL: typeRationalScientificLiteral(pn); break;
+        case Code::OP_SCOPE_ACCESS: typeAccess(pn); break;
         case Code::OP_STRING: typeString(pn); break;
         case Code::OP_SYMBOLIC_VAR: typeSymImplicitDeclaration(pn); break;
         case Code::OP_TRUE: ast.setInferredType(pn, TypeSystem::BOOLEAN); makeValue(pn, ValueSystem::TRUE); break;
         case Code::OP_UNIT_VECTOR_AUTOSIZE: typeUnitVector(pn); break;
+        case Code::OP_VALUE:
+            assert(ast.getFlag(pn) != ValueSystem::UNKNOWN);
+            assert(ts.getTypeKindIndex(ast.getInferredType(pn)) != TKI_Unknown);
+            break;
         default: error(ast.getSelection(pn),
                   "type checking not implemented for this expr " + std::to_string(ast.getOp(pn)));
             // TODO: this should use lifted source for selection
@@ -499,41 +513,54 @@ void Compiler::typeAddition(ParseNode pn) {
 
 void Compiler::typeDecimal(ParseNode pn) {
     assert(ast.getOp(pn) == Code::OP_DECIMAL_LITERAL);
-    const bool exact = (rsc->settings.getRationalConversionOption()
+    const bool exact = (rsc().settings.getRationalConversionOption()
                         == RationalConversionOption::ARBITRARY_PRECISION);
     if(exact){
         ast.setInferredType(pn, TypeSystem::RATIONAL);
 
         Typeset::Selection sel = ast.getSelection(pn);
-        ParseNode val_node = ast.addTerminal(Code::OP_VALUE, sel);
-        ValueIndex val = vs.createRationalFromDecimal(sel.strView());
-        ast.setFlag(val_node, val);
-        ast.setSimplification(pn, val_node);
+        makeValue(pn, vs.createRationalFromDecimal(sel.strView()));
     }else{
         ast.setInferredType(pn, TypeSystem::FLOAT);
 
         Typeset::Selection sel = ast.getSelection(pn);
-        ParseNode val_node = ast.addTerminal(Code::OP_VALUE, sel);
-        ValueIndex val = vs.createFloatFromDecimal(sel.strView());
-        ast.setFlag(val_node, val);
-        ast.setSimplification(pn, val_node);
+        makeValue(pn, vs.createFloatFromDecimal(sel.strView()));
     }
 }
 
 void Compiler::typeIdentifier(ParseNode pn) {
-    assert(ast.getOp(pn) == Code::OP_IDENTIFIER || ast.getOp(pn) == Code::OP_SYMBOLIC_VAR);
+    assert(ast.getOp(pn) == Code::OP_IDENTIFIER ||
+           ast.getOp(pn) == Code::OP_SYMBOLIC_VAR ||
+           ast.getOp(pn) == Code::OP_ACCESSED_VAR);
 
     Symbol* sym = ast.getSym(pn);
     if(sym == nullptr) return;
-    TypeIndex type_index = sym->type;
-    if(type_index == TypeSystem::UNINITIALISED){
-        error(ast.getSelection(pn), "Variable referenced before assignment");
-        sym->type = type_index = TypeSystem::UNKNOWN;
+
+    TypeIndex type_index;
+    ValueIndex value_index;
+    if(is_module){
+        type_index = sym->type;
+        value_index = sym->value;
+
+        if(type_index == TypeSystem::UNINITIALISED){
+            error(ast.getSelection(pn), "Variable referenced before assignment");
+            sym->type = type_index = TypeSystem::UNKNOWN;
+        }
+    }else{
+        SymbolGlobalInfo& sgi = info().getBucket(sym);
+        type_index = sgi.type;
+        value_index = sgi.value;
+
+        if(type_index == TypeSystem::UNINITIALISED){
+            error(ast.getSelection(pn), "Variable referenced before assignment");
+            sgi.type = type_index = TypeSystem::UNKNOWN;
+        }
     }
+
     ast.setInferredType(pn, type_index);
 
-    if(sym->value != ValueSystem::UNKNOWN)
-        makeValue(pn, sym->value);
+    if(value_index != ValueSystem::UNKNOWN)
+        makeValue(pn, value_index);
 }
 
 void Compiler::typeIdentity(ParseNode pn) {
@@ -548,7 +575,7 @@ void Compiler::typeSymImplicitDeclaration(ParseNode pn) {
 
     const size_t sym_index = ast.getFlag(pn);
     assert(sym_index != NONE);
-    Symbol& sym = rsc->symbol_table.symbols[sym_index];
+    Symbol& sym = rsc().symbol_table.symbols[sym_index];
     TypeIndex type_index = sym.type;
     // assert(type_index != TypeSystem::UNINITIALISED);  // Symbol resolution set type
     ast.setInferredType(pn, type_index);
@@ -569,10 +596,7 @@ void Compiler::typeInt(ParseNode pn) {
     ast.setInferredType(pn, TypeSystem::INT);
 
     Typeset::Selection sel = ast.getSelection(pn);
-    ParseNode val_node = ast.addTerminal(Code::OP_VALUE, sel);
-    ValueIndex val = vs.createInteger(sel.strView());
-    ast.setFlag(val_node, val);
-    ast.setSimplification(pn, val_node);
+    makeValue(pn, vs.createInteger(sel.strView()));
 }
 
 void Compiler::typeIntegerScientificLiteral(ParseNode pn) {
@@ -580,10 +604,7 @@ void Compiler::typeIntegerScientificLiteral(ParseNode pn) {
     ast.setInferredType(pn, TypeSystem::INT);
 
     Typeset::Selection sel = ast.getSelection(pn);
-    ParseNode val_node = ast.addTerminal(Code::OP_VALUE, sel);
-    ValueIndex val = vs.createIntegerScientific(sel.strView());
-    ast.setFlag(val_node, val);
-    ast.setSimplification(pn, val_node);
+    makeValue(pn, vs.createIntegerScientific(sel.strView()));
 }
 
 void Compiler::typeMatrix(ParseNode pn) {
@@ -685,49 +706,33 @@ template<Code::Op op>
 void Compiler::typeIrrationalValue(ParseNode pn, KiCAS2::FloatingPoint approx) {
     assert(ast.getOp(pn) == op);
 
-    const bool exact = (rsc->settings.getIrrationalConversionOption()
+    const bool exact = (rsc().settings.getIrrationalConversionOption()
                         == IrrationalConversionOption::FULL_SYMBOLIC);
 
     if(exact){
         ast.setInferredType(pn, TypeSystem::REAL);
-
-        Typeset::Selection sel = ast.getSelection(pn);
-        ParseNode val_node = ast.addTerminal(Code::OP_VALUE, sel);
-        ValueIndex val = vs.createIrrationalNumber<op>();
-        ast.setFlag(val_node, val);
-        ast.setSimplification(pn, val_node);
+        makeValue(pn, vs.createIrrationalNumber<op>());
     }else{
         ast.setInferredType(pn, TypeSystem::FLOAT);
-
-        Typeset::Selection sel = ast.getSelection(pn);
-        ParseNode val_node = ast.addTerminal(Code::OP_VALUE, sel);
-        ValueIndex val = vs.createFloat(approx);
-        ast.setFlag(val_node, val);
-        ast.setSimplification(pn, val_node);
+        makeValue(pn, vs.createFloat(approx));
     }
 }
 
 void Compiler::typeRationalScientificLiteral(ParseNode pn) {
     assert(ast.getOp(pn) == Code::OP_RATIONAL_SCIENTIFIC_LITERAL);
-    const bool exact = (rsc->settings.getRationalConversionOption()
+    const bool exact = (rsc().settings.getRationalConversionOption()
                         == RationalConversionOption::ARBITRARY_PRECISION);
 
     if(exact){
         ast.setInferredType(pn, TypeSystem::RATIONAL);
 
         Typeset::Selection sel = ast.getSelection(pn);
-        ParseNode val_node = ast.addTerminal(Code::OP_VALUE, sel);
-        ValueIndex val = vs.createRationalFromScientificDecimal(sel.strView());
-        ast.setFlag(val_node, val);
-        ast.setSimplification(pn, val_node);
+        makeValue(pn, vs.createRationalFromScientificDecimal(sel.strView()));
     }else{
         ast.setInferredType(pn, TypeSystem::FLOAT);
 
         Typeset::Selection sel = ast.getSelection(pn);
-        ParseNode val_node = ast.addTerminal(Code::OP_VALUE, sel);
-        ValueIndex val = vs.createFloatFromScientificDecimal(sel.strView());
-        ast.setFlag(val_node, val);
-        ast.setSimplification(pn, val_node);
+        makeValue(pn, vs.createFloatFromScientificDecimal(sel.strView()));
     }
 }
 
@@ -736,7 +741,7 @@ void Compiler::typeReassignment(ParseNode pn) {
 
     ParseNode id = ast.lhs(pn);
     size_t sym_index = ast.getFlag(id);
-    TypeIndex expected = rsc->symbols()[sym_index].type;
+    TypeIndex expected = rsc().symbols()[sym_index].type;
     typeCheck(ast.rhs(pn), expected);
 }
 
@@ -745,8 +750,6 @@ void Compiler::typeString(ParseNode pn) {
     ast.setInferredType(pn, TypeSystem::STRING);
 
     Typeset::Selection sel = ast.getSelection(pn);
-    ParseNode val_node = ast.addTerminal(Code::OP_VALUE, sel);
-    const std::string str = sel.str();
     ValueIndex val;
     if(sel.isTextSelection()){
         const std::string_view strview = sel.strView();
@@ -757,8 +760,8 @@ void Compiler::typeString(ParseNode pn) {
         const std::string_view woutquotes(&str[1], str.size()-2);
         val = vs.createString(woutquotes);
     }
-    ast.setFlag(val_node, val);
-    ast.setSimplification(pn, val_node);
+
+    makeValue(pn, val);
 }
 
 void Compiler::typeUnitVector(ParseNode pn) {
@@ -774,7 +777,7 @@ TypeIndex Compiler::typeTypeSpecifier(ParseNode pn) {
     if(ast.getOp(id) != Code::OP_IDENTIFIER) return type;
     size_t symbol_index = ast.getFlag(id);
     if(symbol_index == NONE) return type;
-    rsc->symbol_table.symbols[symbol_index].type = type;
+    rsc().symbol_table.symbols[symbol_index].type = type;
     ast.setInferredType(id, type);
     ast.setInferredType(pn, type);  // Set type specifier as well for convenience
 
@@ -956,7 +959,7 @@ void Compiler::typeFunctionCall(ParseNode pn, TypeIndex fn_index) {
             const size_t sym_id = ast.getFlag(id);
             if(sym_id != NONE){
                 if(is_specialising_fn){ /* TODO: what does code model do when use here is specialised? */ }
-                else rsc->symbol_table.resolveKeywordReference(name, sym_id, ast.getFlag(arg));
+                else rsc().symbol_table.resolveKeywordReference(name, sym_id, ast.getFlag(arg));
                     // TODO: does this account for multiple possible functions invoked?
             }
 
@@ -1052,7 +1055,7 @@ void Compiler::typeObjectAccess(ParseNode pn, ParseNode field, TypeIndex obj_ind
     assert(ts.getTypeKindIndex(obj_index) == TKI_Object);
 
     size_t class_ptr = ts.getObjectClassPtr(obj_index);
-    auto& tbl = rsc->symbol_table;
+    auto& tbl = rsc().symbol_table;
     const auto& map = tbl.class_member_map;
 
     const Typeset::Selection& sel = ast.getSelection(field);
@@ -1314,6 +1317,7 @@ void Compiler::makeValue(ParseNode pn, ValueIndex val) {
     Typeset::Selection sel = ast.getSelection(pn);
     ParseNode val_node = ast.addTerminal(Code::OP_VALUE, sel);
     ast.setFlag(val_node, val);
+    ast.setInferredType(val_node, ast.getInferredType(pn));
     ast.setSimplification(pn, val_node);
 }
 
@@ -1395,7 +1399,7 @@ ParseNode Compiler::invoke(const FuncInvocation& invocation, bool is_declaration
         }
         it->second = invoked_fn;
 
-        rsc->symbol_table.backupTypes(fn);
+        rsc().symbol_table.backupTypes(fn);
 
         // Set value captures
         for(size_t i = 0; i < nval; i++){
@@ -1405,7 +1409,7 @@ ParseNode Compiler::invoke(const FuncInvocation& invocation, bool is_declaration
             ParseNode valcap = ast.arg(val_caps, i);
             size_t symbol_index = ast.getFlag(valcap);
             if(symbol_index == NONE || ast.getOp(valcap) != Code::OP_IDENTIFIER) continue;
-            rsc->symbol_table.symbols[symbol_index].type = valtype;
+            rsc().symbol_table.symbols[symbol_index].type = valtype;
         }
 
         // Set reference captures
@@ -1413,7 +1417,7 @@ ParseNode Compiler::invoke(const FuncInvocation& invocation, bool is_declaration
         for(size_t i = 0; i < nref; i++){
             TypeIndex reftype = fn_invocation_arg_types[invocation.arg_start+nparams+nval+i];
             ts.setRefCapType(fn_index, i, reftype);
-            rsc->symbol_table.symbols[rsc->symbol_table.refCapSymIndex(ref_cap_frame, i)].type = reftype;
+            rsc().symbol_table.symbols[rsc().symbol_table.refCapSymIndex(ref_cap_frame, i)].type = reftype;
         }
 
         ParseNode invoked_params = ast.paramList(invoked_fn);
@@ -1427,7 +1431,7 @@ ParseNode Compiler::invoke(const FuncInvocation& invocation, bool is_declaration
 
             size_t symbol_index = ast.getFlag(param);
             if(symbol_index == NONE || ast.getOp(param) != Code::OP_IDENTIFIER) continue;
-            rsc->symbol_table.symbols[symbol_index].type = param_type;
+            rsc().symbol_table.symbols[symbol_index].type = param_type;
         }
 
         const bool was_specialising_fn = is_specialising_fn;
@@ -1443,7 +1447,7 @@ ParseNode Compiler::invoke(const FuncInvocation& invocation, bool is_declaration
             error(ast.getSelection(fn), "Inferred return type does not match specificier");
         }
 
-        rsc->symbol_table.restoreTypes(DEBUG_ONLY(fn));
+        rsc().symbol_table.restoreTypes(DEBUG_ONLY(fn));
 
         { // DEBUG
             debug_depth--;

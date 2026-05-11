@@ -10,15 +10,32 @@ namespace Forscape {
 class TypeSystem;
 class ValueSystem;
 
+struct GlobalInfo;
+
 class Compiler {
 private:
-    ModuleSharedResources* rsc;
+    union {
+        ModuleSharedResources* rsc;
+        GlobalInfo* global_info;
+    } sym_info;
+
     Code::ParseTree& ast;
     TypeSystem& ts;
     ValueSystem& vs;
+    const bool is_module;
+
+    ModuleSharedResources& rsc() noexcept {
+        assert(is_module);
+        return *sym_info.rsc;
+    }
+
+    GlobalInfo& info() noexcept {
+        assert(!is_module);
+        return *sym_info.global_info;
+    }
 
 public:
-    Compiler(Code::ParseTree& ast, TypeSystem& ts, ValueSystem& vs) noexcept;
+    Compiler(Code::ParseTree& ast, TypeSystem& ts, ValueSystem& vs, GlobalInfo& info) noexcept;
     Compiler(ModuleSharedResources& rsc) noexcept;
     void compile();
 
