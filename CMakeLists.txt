@@ -88,29 +88,14 @@ set(STAGES ${COMPILER_DIR}/stages)
 include_directories(${COMPILER_DIR})
 include_directories(${STAGES})
 
-set(AST_DIR ${COMPILER_DIR}/ast)
-include_directories(${AST_DIR})
-
 set(TYPESYSTEM_DIR ${COMPILER_DIR}/typesystem)
 include_directories(${TYPESYSTEM_DIR})
 
 set(VALUESYSTEM_DIR ${COMPILER_DIR}/valuesystem)
 include_directories(${VALUESYSTEM_DIR})
 
-set(EXPR_DIR ${AST_DIR}/expressions)
-include_directories(${EXPR_DIR})
-
-set(STMT_DIR ${AST_DIR}/statements)
-include_directories(${STMT_DIR})
-
-set(TYPE_DIR ${AST_DIR}/types)
-include_directories(${TYPE_DIR})
-
-set(VALUE_DIR ${AST_DIR}/values)
-include_directories(${VALUE_DIR})
-
-set(NUMBERS_DIR ${VALUE_DIR}/numbers)
-include_directories(${NUMBERS_DIR})
+set(VM_DIR ${SRC}/virtualmachine)
+include_directories(${VM_DIR})
 
 set(MESSAGES_DIR ${SRC}/messages)
 include_directories(${MESSAGES_DIR})
@@ -314,6 +299,15 @@ set(COMPILER_FILES
     ${COMPILER_DIR}/typeset_code_model_cache.h
 )
 
+SET(VM_FILES
+    ${VM_DIR}/forscape_bytecode_generator.cpp
+    ${VM_DIR}/forscape_bytecode_generator.h
+    ${VM_DIR}/forscape_vm.cpp
+    ${VM_DIR}/forscape_vm.h
+    ${VM_DIR}/forscape_vm_value.cpp
+    ${VM_DIR}/forscape_vm_value.h
+)
+
 SET(MESSAGE_FILES
     ${MESSAGES_DIR}/forscape_message.h
 )
@@ -382,6 +376,7 @@ set(PROJECT_SOURCES
     ${EMBEDDED_RESOURCES}
     ${APP_FILES}
     ${COMPILER_FILES}
+    ${VM_FILES}
     ${GEN_FILES}
     ${TYPESET_FILES}
     ${UTILITY_FILES}
