@@ -16,7 +16,7 @@
 namespace Forscape {
 
 Project::Project()
-    : program_data(new ProgramData({}, {}, 0)) {}
+    : program_data(new ProgramData()) {}
 
 void Project::clear() noexcept {
     // No need for cleanup - we can dump everything and start over
@@ -135,17 +135,6 @@ void Project::reparse(const std::vector<Module*>& edited_modules) {
         max_module_id = std::max(max_module_id, module->module_id);
     }
 
-    std::vector<const ModuleSharedResources*> rsc_map;
-    for(const Module* module : modules_list)
-        rsc_map.push_back(module ? module->shared_resources.get() : nullptr);
-
-    // Start a thread for the whole program, to run in parallel with the GUI thread
-    program_data = std::make_shared<ProgramData>(resources, rsc_map, max_module_id);
-
-    std::thread global_compile_thread(GlobalStaticEvaluator::compile,
-        &parse_counter, program_data, project_entry_point->shared_resources.get(), resources);
-    global_compile_thread.detach();
-
     std::vector<ModuleSharedResources*> rsc_mut_map;
     for(Module* module : modules_list)
         rsc_mut_map.push_back(module ? module->shared_resources.get() : nullptr);
@@ -153,6 +142,13 @@ void Project::reparse(const std::vector<Module*>& edited_modules) {
     delete linker;
     linker = new Linker(rsc_mut_map);
     linker->link(*project_entry_point->shared_resources.get());
+
+    // Start a thread for the whole program, to run in parallel with the GUI thread
+    program_data = std::make_shared<ProgramData>(resources, max_module_id, linker->ast, linker->ts, linker->vs);
+
+    std::thread global_compile_thread(GlobalStaticEvaluator::compile,
+                                      &parse_counter, program_data, project_entry_point->shared_resources.get(), resources);
+    global_compile_thread.detach();
 }
 
 void Project::run() {

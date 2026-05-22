@@ -188,7 +188,7 @@ private:
     void focusSearchResults();
     void reparse(Forscape::Module* module);
     void onProgramFinish();
-    void printToConsole(std::string_view str);
+    void printToConsole(const std::string* str);
     void updateCompilerTab();
 
     FORSCAPE_UNORDERED_SET<Forscape::Typeset::Model*> modified_files;

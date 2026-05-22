@@ -13,6 +13,7 @@ namespace Forscape {
 struct SymbolGlobalInfo {
     TypeIndex type = TypeSystem::INVALID;
     ValueIndex value = NONE;
+    size_t offset = NONE;
 };
 
 struct GlobalInfo {
@@ -20,17 +21,22 @@ struct GlobalInfo {
     std::vector<size_t> module_symbol_offset;
     std::vector<SymbolGlobalInfo> symbol_info;
 
-    template<bool known_local=false> SymbolGlobalInfo& getBucket(Symbol* sym) noexcept;
+    template<bool known_local=false> size_t getBucketIndex(Symbol* sym) const noexcept;
+
+    template<bool known_local=false> ModuleSharedResources& getBucket(Symbol* sym) noexcept{
+        return module_resources[getBucketIndex<known_local>(sym)];
+    }
 
     GlobalInfo(const std::vector<ModuleSharedResources*>& module_resources);
 };
 
 class Linker {
-private:
+public:
     Code::ParseTree ast;
     TypeSystem ts;
     ValueSystem vs;
 
+private:
     Compiler compiler;
 
     ModuleSharedResources* m;
@@ -68,6 +74,10 @@ private:
 
     void resolveImport(ParseNode pn);
     void resolveFromImport(ParseNode pn);
+
+    void assignOffsets(ParseNode pn) noexcept;
+
+    size_t stack_offset = 1;
 };
 
 }  // namespace Forscape

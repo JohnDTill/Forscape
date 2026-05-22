@@ -15,7 +15,7 @@ enum MessageType {
 
 union MessagePayload {
     void* nothing_to_allow_default_construction;
-    std::string_view str;
+    std::string* str;
     Error* error;
 };
 

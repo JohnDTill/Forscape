@@ -2,13 +2,17 @@
 
 #include "forscape_message.h"
 #include "forscape_program_data.h"
+#include "forscape_vm.h"
 
 namespace Forscape {
 
 namespace Interpreter {
 
-void run(std::shared_ptr<ProgramData> program_data) {    
+void run(std::shared_ptr<ProgramData> program_data) {
     try {
+        VirtualMachine vm(program_data->ast, program_data->ts, program_data->vs, *program_data);
+        vm.run();
+
         program_data->msg_queue.enqueue(Message(MT_ProgramFinished));
     }catch(const RuntimeError&){
         // DO NOTHING

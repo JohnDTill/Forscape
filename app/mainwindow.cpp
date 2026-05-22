@@ -1683,11 +1683,10 @@ void MainWindow::onProgramFinish() {
     is_running = false;
 }
 
-void MainWindow::printToConsole(std::string_view str) {
-    const std::string full_str(str);
-    // DO THIS: this should use string_view all the way
-    console->appendSerial(full_str);
+void MainWindow::printToConsole(const std::string* str) {
+    console->appendSerial(*str);
     console->updateWithoutSignal();
+    delete str;
 
     const auto console_index = tab_widget->indexOf(console);
     if(tab_widget->currentIndex() == console_index) return;

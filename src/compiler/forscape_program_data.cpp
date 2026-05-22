@@ -6,30 +6,16 @@
 
 namespace Forscape {
 
+ProgramData::ProgramData() noexcept
+    : ts(vs) {}
+
 ProgramData::ProgramData(
-        const std::vector<RefCountedModuleSharedResources>& modules,
-        const std::vector<const ModuleSharedResources*>& rsc_map,
-        size_t max_module_id)
-        : module_resources(rsc_map) {
-    is_module_initialised.resize(max_module_id + 1, false);
-}
-
-bool ProgramData::isModuleInitialised(size_t module_id) const noexcept {
-    assert(module_id < is_module_initialised.size());
-    return is_module_initialised[module_id];
-}
-
-void ProgramData::setModuleInitialised(size_t module_id) noexcept {
-    assert(module_id < is_module_initialised.size());
-    is_module_initialised[module_id] = true;
-}
-
-const ModuleSharedResources* ProgramData::getModuleResources(size_t module_id) noexcept {
-    assert(module_id < module_resources.size());
-    assert(module_resources[module_id] != nullptr);
-
-    return module_resources[module_id];
-}
+    const std::vector<RefCountedModuleSharedResources>& modules,
+    size_t max_module_id,
+    const Code::ParseTree& ast,
+    const TypeSystem& ts,
+    const ValueSystem& vs)
+    : ast(ast), ts(ts), vs(vs) {}
 
 // void ProgramData::pushCallFrame(ParseNodePtr origin, ParseNodePtr destination){
 //     stack_trace.push_back(CallFrame(

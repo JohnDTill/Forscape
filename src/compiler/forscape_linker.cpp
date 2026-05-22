@@ -35,6 +35,9 @@ void Linker::link(ModuleSharedResources& entry_point) {
 
     // Compile
     compiler.compile();
+
+    // Resolve stack/heap offsets
+    assignOffsets(ast.root);
 }
 
 void Linker::linkModule(ModuleSharedResources& module) {
@@ -105,12 +108,15 @@ void Linker::linkGlobalAssignment(ParseNode pn) {
         return;
     }
 
-    SymbolGlobalInfo& info = global_info.getBucket<true>(sym);
+    size_t global_index = global_info.getBucketIndex<true>(sym);
+    SymbolGlobalInfo& info = global_info.symbol_info[global_index];
 
     // Clone types and values, which may have children from different arenas
     info.type = cloneType(*m_ts, sym->type);
     info.value = vs.clone(*m_vs, sym->value);
-    global_stmt_stack.push_back(clone(pn));
+    ParseNode c = clone(pn);
+    ast.setFlag(c, global_index);
+    global_stmt_stack.push_back(c);
 
     sym->resolution_status = RS_Done;
 }
@@ -150,9 +156,11 @@ ParseNode Linker::cloneSymbol(ParseNode pn) {
     Symbol* original_sym = sym->getOriginalSymbol();
     ast.setSym(clone, original_sym);
 
-    const SymbolGlobalInfo& info = global_info.getBucket<true>(original_sym);
+    size_t global_index = global_info.getBucketIndex<true>(original_sym);
+    const SymbolGlobalInfo& info = global_info.symbol_info[global_index];
     ast.setInferredType(clone, info.type);
     setSimplification(clone, info.value);
+    ast.setFlag(clone, global_index);
 
     // TODO: for demonstration only, delete this
     m_ast->setInferredType(pn, info.type);
@@ -230,7 +238,8 @@ void Linker::resolveFromImport(ParseNode pn) {
         ParseNode orig = m_ast->arg(pn, i);
         Symbol* sym = m_ast->getSym(orig);
         if(!sym) continue;
-        const SymbolGlobalInfo& info = global_info.getBucket(sym);
+        size_t global_index = global_info.getBucketIndex(sym);
+        const SymbolGlobalInfo& info = global_info.symbol_info[global_index];
 
         // TODO: for demonstration only, delete this
         // But how do you annotate the old parse tree, particularly for no-ops like this?
@@ -247,7 +256,28 @@ void Linker::resolveFromImport(ParseNode pn) {
     }
 }
 
-template<bool known_local> SymbolGlobalInfo& GlobalInfo::getBucket(Symbol* sym) noexcept {
+void Linker::assignOffsets(ParseNode pn) noexcept {
+    switch(ast.getOp(pn)){
+        case Code::OP_EQUAL:
+        case Code::OP_LET:{
+            ParseNode lhs = ast.arg<0>(pn);
+            std::cout << "Set " << ast.getFlag(pn) << " to offset " << stack_offset << std::endl;
+            global_info.symbol_info[ast.getFlag(pn)].offset = stack_offset++;
+            assignOffsets(ast.arg<1>(pn));
+            break;
+        }
+
+        case Code::OP_IDENTIFIER:
+            std::cout << "Used " << ast.getFlag(pn) << " with offset " << stack_offset << std::endl;
+            assert(global_info.symbol_info[ast.getFlag(pn)].offset != NONE);
+            ast.setFlag(pn, global_info.symbol_info[ast.getFlag(pn)].offset);
+            break;
+
+        default: for(size_t i = 0; i < ast.getNumArgs(pn); i++) assignOffsets(ast.arg(pn, i));
+    }
+}
+
+template<bool known_local> size_t GlobalInfo::getBucketIndex(Symbol* sym) const noexcept {
     if(known_local) assert(sym->getOriginalSymbol() == sym);
     else sym = sym->getOriginalSymbol();
 
@@ -256,7 +286,7 @@ template<bool known_local> SymbolGlobalInfo& GlobalInfo::getBucket(Symbol* sym) 
     const size_t offset = module_symbol_offset[module_id];
     const size_t global_index = offset + local_index;
 
-    return symbol_info[global_index];
+    return global_index;
 }
 
 }  // namespace Forscape

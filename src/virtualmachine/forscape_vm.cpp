@@ -1,11 +1,65 @@
 #include "forscape_vm.h"
+#include "forscape_parse_tree.h"
+#include "forscape_valuesystem.h"
 
 namespace Forscape {
 
-void VirtualMachine::advance() {
-    switch(*ip){
-        // DO THIS
+VirtualMachine::VirtualMachine(Code::ParseTree& ast, TypeSystem& ts, ValueSystem& vs, ProgramData& data) noexcept
+    : ast(ast), ts(ts), vs(vs), data(data) {}
+
+void VirtualMachine::run() {
+    execute(ast.root);
+    std::cout << "VM ran" << std::endl;
+}
+
+void VirtualMachine::execute(ParseNode pn) {
+    switch(ast.getOp(pn)){
+        case Code::OP_BLOCK: for(size_t i = 0; i < ast.getNumArgs(pn); i++) execute(ast.arg(pn, i)); break;
+        case Code::OP_EQUAL: execute(ast.rhs(pn)); break;
+        case Code::OP_IDENTIFIER: readStack(pn); break;
+        case Code::OP_PRINT: print(pn); break;
+        case Code::OP_VALUE: stack.push_back(ast.getFlag(pn)); break;
+        default: error(ast.getSelection(pn), "Interpretation not implemented for " + std::to_string(ast.getOp(pn)));
     }
+}
+
+void VirtualMachine::error(const Typeset::Selection& sel, std::string str) {
+    Error err(sel, str);
+    data.terminateWithRuntimeError(err);
+}
+
+void VirtualMachine::print(ParseNode pn) {
+    assert(ast.getOp(pn) == ast.getOp(pn));
+
+    const size_t nargs = ast.getNumArgs(pn);
+    std::string* str = new std::string();
+
+    for(size_t i = 0; i < nargs; i++){
+        execute(ast.arg(pn, i));
+
+        ValueIndex value = pop();
+        vs.writeValue(value, *str);
+    }
+
+    Message msg;
+    msg.type = MT_Print;
+    msg.payload.str = str;
+    data.msg_queue.enqueue(msg);
+}
+
+void VirtualMachine::readStack(ParseNode pn) {
+    assert(ast.getOp(pn) == Code::OP_IDENTIFIER);
+    const size_t offset = ast.getFlag(pn);
+    assert(offset != NONE);
+    assert(offset <= stack.size());
+
+    stack.push_back(stack[stack.size()-offset]);
+}
+
+ValueIndex VirtualMachine::pop() noexcept {
+    ValueIndex value = stack.back();
+    stack.pop_back();
+    return value;
 }
 
 }

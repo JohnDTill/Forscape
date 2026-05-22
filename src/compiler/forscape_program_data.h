@@ -23,9 +23,10 @@ struct CallFrame {
 struct RuntimeError {};
 
 struct ProgramData {
-private:
-    std::vector<bool> is_module_initialised;
-    const std::vector<const ModuleSharedResources*> module_resources;
+public:
+    Code::ParseTree ast;
+    TypeSystem ts;
+    ValueSystem vs;
 
     /// The stack trace is not used by the runtime, but is constructed
     /// for error reporting in the main thread
@@ -36,13 +37,14 @@ private:
 public:
     moodycamel::ReaderWriterQueue<Message> msg_queue;
 
+    ProgramData() noexcept;
+
     ProgramData(
         const std::vector<RefCountedModuleSharedResources>& modules,
-        const std::vector<const ModuleSharedResources*>& rsc_map,
-        size_t max_module_id);
-    bool isModuleInitialised(size_t module_id) const noexcept;
-    void setModuleInitialised(size_t module_id) noexcept;
-    const ModuleSharedResources* getModuleResources(size_t module_id) noexcept;
+        size_t max_module_id,
+        const Code::ParseTree& ast,
+        const TypeSystem& ts,
+        const ValueSystem& vs);
     // void pushCallFrame(ParseNode origin, ParseNode destination);
     // void popCallFrame(DEBUG_ONLY(ParseNode origin)  DEBUG_ARG(ParseNode destination)) noexcept;
     void pushObject(Ast::Object& obj);

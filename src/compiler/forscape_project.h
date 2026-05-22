@@ -13,6 +13,7 @@
 namespace Forscape {
 
 class Linker;
+class BytecodeGenerator;
 
 enum ImportResult {
     Success,

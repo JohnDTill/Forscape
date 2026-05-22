@@ -290,9 +290,15 @@ void Compiler::typeConstDeclaration(ParseNode pn) {
 
     TypeIndex type = ast.getInferredType(rhs);
     ParseNode lhs = ast.lhs(pn);
-    if(Symbol* sym = ast.getSym(lhs)){
-        sym->type = type;
-        sym->value = value;
+    if(is_module){
+        if(Symbol* sym = ast.getSym(lhs)){
+            sym->type = type;
+            sym->value = value;
+        }
+    }else{
+        auto& bucket = info().symbol_info[ast.getFlag(lhs)];
+        bucket.type = type;
+        bucket.value = value;
     }
     ast.setInferredType(lhs, type);
     ast.setInferredType(pn, type);
@@ -547,7 +553,7 @@ void Compiler::typeIdentifier(ParseNode pn) {
             sym->type = type_index = TypeSystem::UNKNOWN;
         }
     }else{
-        SymbolGlobalInfo& sgi = info().getBucket(sym);
+        SymbolGlobalInfo& sgi = info().symbol_info[ast.getFlag(pn)];
         type_index = sgi.type;
         value_index = sgi.value;
 

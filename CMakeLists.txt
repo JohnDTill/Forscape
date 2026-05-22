@@ -300,8 +300,6 @@ set(COMPILER_FILES
 )
 
 SET(VM_FILES
-    ${VM_DIR}/forscape_bytecode_generator.cpp
-    ${VM_DIR}/forscape_bytecode_generator.h
     ${VM_DIR}/forscape_vm.cpp
     ${VM_DIR}/forscape_vm.h
     ${VM_DIR}/forscape_vm_value.cpp

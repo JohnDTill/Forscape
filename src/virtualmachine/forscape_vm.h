@@ -2,23 +2,36 @@
 #define FORSCAPE_VM_H
 
 #include "forscape_message.h"
+#include "forscape_program_data.h"
 #include "forscape_vm_value.h"
 #include "readerwriterqueue/readerwriterqueue.h"
-#include <cstddef>
 
 namespace Forscape {
 
-inline constexpr std::byte BOP_PRINT {0};
-inline constexpr std::byte BOP_ADD {1};
-inline constexpr std::byte BOP_LITERAL {2};
+namespace Code { class ParseTree; }
+class TypeSystem;
+class ValueSystem;
 
 class VirtualMachine {
 private:
-    std::byte* ip;  // Instruction pointer
-    std::vector<VmValue> stack;
-    moodycamel::ReaderWriterQueue<Message>* msg_queue;  // Asynchronous communication to IDE
+    Code::ParseTree& ast;
+    TypeSystem& ts;
+    ValueSystem& vs;
+    ProgramData& data;
 
-    void advance();
+    std::vector<ValueIndex> stack;
+
+public:
+    VirtualMachine(Code::ParseTree& ast, TypeSystem& ts, ValueSystem& vs, ProgramData& data) noexcept;
+    void run();
+
+private:
+    void execute(ParseNode pn);
+    void error(const Selection& sel, std::string str);
+    void print(ParseNode pn);
+    void readStack(ParseNode pn);
+
+    ValueIndex pop() noexcept;
 };
 
 }  // namespace Forscape
