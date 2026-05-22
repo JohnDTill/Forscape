@@ -130,6 +130,13 @@ ParseNode Linker::clone(ParseNode pn) {
         case Code::OP_FROM_IMPORT: resolveFromImport(pn); return NONE;
         case Code::OP_IMPORT: resolveImport(pn); return NONE;
         case Code::OP_VALUE: return cloneValue(pn);
+
+        case Code::OP_DECIMAL_LITERAL:
+        case Code::OP_INTEGER_LITERAL:
+        case Code::OP_INTEGER_SCIENTIFIC_LITERAL:
+        case Code::OP_RATIONAL_SCIENTIFIC_LITERAL:
+            return cloneValue(m_ast->getSimplification(pn));
+
         default: return cloneDefault(pn);
     }
 }
@@ -175,6 +182,10 @@ ParseNode Linker::cloneValue(ParseNode pn) {
     ParseNode clone = ast.addTerminal(Code::OP_VALUE, m_ast->getSelection(pn));
     ast.setInferredType(clone, cloneType(*m_ts, m_ast->getInferredType(pn)));
     ast.setFlag(clone, vs.clone(*m_vs, m_ast->getFlag(pn)));
+
+    std::string str;
+    vs.writeValue(ast.getFlag(clone), str);
+    std::cout << "Cloned value " << str << " to " << m_ast->getSelection(pn).str() << std::endl;
 
     return clone;
 }
@@ -261,16 +272,16 @@ void Linker::assignOffsets(ParseNode pn) noexcept {
         case Code::OP_EQUAL:
         case Code::OP_LET:{
             ParseNode lhs = ast.arg<0>(pn);
-            std::cout << "Set " << ast.getFlag(pn) << " to offset " << stack_offset << std::endl;
-            global_info.symbol_info[ast.getFlag(pn)].offset = stack_offset++;
+            std::cout << "Set " << ast.getFlag(pn) << " to offset " << stack_size << std::endl;
+            global_info.symbol_info[ast.getFlag(pn)].stack_index = stack_size++;
             assignOffsets(ast.arg<1>(pn));
             break;
         }
 
         case Code::OP_IDENTIFIER:
-            std::cout << "Used " << ast.getFlag(pn) << " with offset " << stack_offset << std::endl;
-            assert(global_info.symbol_info[ast.getFlag(pn)].offset != NONE);
-            ast.setFlag(pn, global_info.symbol_info[ast.getFlag(pn)].offset);
+            std::cout << "Used " << ast.getFlag(pn) << " with offset " << stack_size << std::endl;
+            assert(global_info.symbol_info[ast.getFlag(pn)].stack_index != NONE);
+            ast.setFlag(pn, stack_size - global_info.symbol_info[ast.getFlag(pn)].stack_index);
             break;
 
         default: for(size_t i = 0; i < ast.getNumArgs(pn); i++) assignOffsets(ast.arg(pn, i));

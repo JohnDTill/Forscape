@@ -13,12 +13,20 @@ void VirtualMachine::run() {
 }
 
 void VirtualMachine::execute(ParseNode pn) {
+    assert(pn != NONE);
+
     switch(ast.getOp(pn)){
         case Code::OP_BLOCK: for(size_t i = 0; i < ast.getNumArgs(pn); i++) execute(ast.arg(pn, i)); break;
         case Code::OP_EQUAL: execute(ast.rhs(pn)); break;
         case Code::OP_IDENTIFIER: readStack(pn); break;
         case Code::OP_PRINT: print(pn); break;
-        case Code::OP_VALUE: stack.push_back(ast.getFlag(pn)); break;
+        case Code::OP_VALUE: stack.push_back(ast.getFlag(pn));
+            {
+                std::string str;
+                vs.writeValue(ast.getFlag(pn), str);
+                std::cout << "Push " << str << " on slot " << stack.size()-1 << " from " << ast.getSelection(pn).str() << std::endl;
+            }
+            break;
         default: error(ast.getSelection(pn), "Interpretation not implemented for " + std::to_string(ast.getOp(pn)));
     }
 }
@@ -45,6 +53,8 @@ void VirtualMachine::print(ParseNode pn) {
     msg.type = MT_Print;
     msg.payload.str = str;
     data.msg_queue.enqueue(msg);
+
+    std::cout << "Printing " << *str << std::endl;
 }
 
 void VirtualMachine::readStack(ParseNode pn) {
@@ -52,6 +62,8 @@ void VirtualMachine::readStack(ParseNode pn) {
     const size_t offset = ast.getFlag(pn);
     assert(offset != NONE);
     assert(offset <= stack.size());
+
+    std::cout << "Read stack slot " << stack.size()-offset << std::endl;
 
     stack.push_back(stack[stack.size()-offset]);
 }

@@ -13,7 +13,7 @@ namespace Forscape {
 struct SymbolGlobalInfo {
     TypeIndex type = TypeSystem::INVALID;
     ValueIndex value = NONE;
-    size_t offset = NONE;
+    size_t stack_index = NONE;
 };
 
 struct GlobalInfo {
@@ -77,7 +77,7 @@ private:
 
     void assignOffsets(ParseNode pn) noexcept;
 
-    size_t stack_offset = 1;
+    size_t stack_size = 0;
 };
 
 }  // namespace Forscape
