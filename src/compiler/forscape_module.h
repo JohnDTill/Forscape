@@ -16,6 +16,8 @@ namespace Forscape {
 struct Symbol;
 class Project;
 
+class DotGenerator;
+
 class Module {
 public:
     Typeset::Model& source_file_document;
@@ -78,13 +80,6 @@ public:
     void showDot();
 
 private:
-    void buildDot(
-        ParseNode pn,
-        std::string& dot_str,
-        std::string& conn_tr,
-        std::unordered_map<ParseNode, size_t>& parse_node_to_dot_node_map,
-        size_t& num_nodes);
-
     void populateHighlightWords(std::vector<Typeset::Selection>& highlighted, size_t index);
     void populateGroupings(
         size_t index,
@@ -153,6 +148,8 @@ private:
 
     friend Project;
     friend Symbol;
+
+    friend DotGenerator;
 
     RefCountedModuleSharedResources shared_resources;
 

@@ -73,7 +73,7 @@ public:
     bool hasEntryPoint() const noexcept;
     Module* getModule(const std::filesystem::path& path) const noexcept;
     Module* getModule(const Typeset::Model* model) const noexcept;
-    Module* getModule(size_t module_id) noexcept;
+    Module* getModule(size_t module_id) const noexcept;
     bool doesModuleExist(Module* module) const noexcept;
     const FORSCAPE_UNORDERED_SET<Module*>& allModules() const noexcept;
     void rename(const std::filesystem::path& before, const std::filesystem::path& after);

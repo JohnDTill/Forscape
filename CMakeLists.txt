@@ -275,6 +275,8 @@ set(COMPILER_FILES
     ${COMPILER_DIR}/forscape_code_model.h
     ${COMPILER_DIR}/forscape_compiler.cpp
     ${COMPILER_DIR}/forscape_compiler.h
+    ${COMPILER_DIR}/forscape_dot_generator.cpp
+    ${COMPILER_DIR}/forscape_dot_generator.h
     ${COMPILER_DIR}/forscape_error.cpp
     ${COMPILER_DIR}/forscape_error.h
     ${COMPILER_DIR}/forscape_linker.cpp

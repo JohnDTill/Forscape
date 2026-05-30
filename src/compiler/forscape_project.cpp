@@ -3,11 +3,15 @@
 #include "forscape_linker.h"
 #include "forscape_message.h"
 #include "forscape_serial.h"
+#include "qgraphvizcall.h"
+#include "qt_compatability.h"
 #include "typeset_model.h"
 #include <fstream>
 
 #include "05_global_static_eval.h"
 #include "06_interpreter.h"
+
+#include "forscape_dot_generator.h"
 
 #ifndef NDEBUG
 #include <iostream>
@@ -246,7 +250,7 @@ Module* Project::getModule(const Typeset::Model* model) const noexcept {
     return modules_not_on_disk.find(model)->second;
 }
 
-Module* Project::getModule(size_t module_id) noexcept {
+Module* Project::getModule(size_t module_id) const noexcept {
     assert(module_id < modules_list.size());
     assert(all_modules.find(modules_list[module_id]) != all_modules.end());  // Cannot request a deleted module
 
@@ -304,7 +308,12 @@ const std::vector<CallFrame>& Project::getStackTrace() const noexcept {
 }
 
 void Project::showDot() {
-    // TODO
+    std::string dot_str;
+    DotGenerator(*this, *program_data.get(), dot_str).write();
+
+    QGraphvizCall::GraphVizView* view = new QGraphvizCall::GraphVizView();
+    view->update(toQString(dot_str));
+    view->show();
 }
 
 void Project::registerModule(Module* module) noexcept {
