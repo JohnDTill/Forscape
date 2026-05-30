@@ -75,7 +75,16 @@ public:
     const ModuleError* getModuleErrors() const noexcept;
     const Symbol& fileSymbol() const noexcept;
 
+    void showDot();
+
 private:
+    void buildDot(
+        ParseNode pn,
+        std::string& dot_str,
+        std::string& conn_tr,
+        std::unordered_map<ParseNode, size_t>& parse_node_to_dot_node_map,
+        size_t& num_nodes);
+
     void populateHighlightWords(std::vector<Typeset::Selection>& highlighted, size_t index);
     void populateGroupings(
         size_t index,

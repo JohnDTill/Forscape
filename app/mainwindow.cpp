@@ -326,6 +326,11 @@ MainWindow::MainWindow(QWidget* parent)
     connect(&CodeAction::actionGoToShadowingVar(), SIGNAL(triggered(bool)),
             this, SLOT(onCodeModelShadowingVarGoto()));
 
+    connect(&CodeAction::actionModuleDotView(), SIGNAL(triggered(bool)),
+            this, SLOT(onModuleDotView()));
+    connect(&CodeAction::actionProgramDotView(), SIGNAL(triggered(bool)),
+            this, SLOT(onProgramDotView()));
+
     connect(project, SIGNAL(filenameChange(Forscape::Module&)),
             this, SLOT(onFileNameChange()));
 }
@@ -681,6 +686,14 @@ void MainWindow::onCodeModelShadowingVarGoto() {
     viewModel(editor->getModel(), shadowing.left.getLine()->id);
     editor->getController() = shadowing;
     editor->update();
+}
+
+void MainWindow::onModuleDotView() {
+    CodeAction::showModuleDotView();
+}
+
+void MainWindow::onProgramDotView() {
+    CodeAction::showProgramDotView();
 }
 
 void MainWindow::onFileNameChange() {

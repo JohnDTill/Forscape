@@ -61,6 +61,8 @@ public slots:
     void onCodeModelFixitLeadingDecimal();
     void onCodeModelShadowedVarGoto();
     void onCodeModelShadowingVarGoto();
+    void onModuleDotView();
+    void onProgramDotView();
     void onFileNameChange();
     void onModuleAboutToBeDeleted(Forscape::Module& module);
 

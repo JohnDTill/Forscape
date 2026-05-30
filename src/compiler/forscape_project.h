@@ -81,6 +81,8 @@ public:
     bool getThreadMessage(Message& msg_out) noexcept;
     const std::vector<CallFrame>& getStackTrace() const noexcept;
 
+    void showDot();
+
     // DO THIS: handle overwrite by replacing source without changing Model*/Module*, reparsing
 
 private:

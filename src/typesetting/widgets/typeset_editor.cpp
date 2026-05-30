@@ -55,7 +55,6 @@ void Editor::populateContextMenuFromModel(QMenu& menu, double x, double y) {
     }
 
     const size_t index = model->cacheAt(x, y);
-    if(index == NONE) return;
     project.getModule(model)->populateContextMenu(menu, index);
 }
 

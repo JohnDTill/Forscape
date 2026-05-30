@@ -4,6 +4,7 @@
 #include "forscape_code_model.h"
 #include "forscape_project.h"
 #include "forscape_symbol.h"
+#include "qt_compatability.h"
 #include "typeset_construct.h"
 #include "typeset_editor.h"
 #include "typeset_model.h"
@@ -12,6 +13,8 @@
 #include "typeset_tooltip.h"
 
 #include "04_local_static_eval.h"
+
+#include "qgraphvizcall.h"
 
 namespace Forscape {
 
@@ -42,7 +45,10 @@ Project& Module::getProject() const noexcept {
 }
 
 void Module::populateContextMenu(QMenu& menu, size_t index) {
-    assert(index != NONE);
+    CodeAction::setupModuleDotView(menu, *this);
+    CodeAction::setupProgramDotView(menu, getProject());
+
+    if(index == NONE) return;
 
     const auto& token = tokens[index];
 
@@ -660,6 +666,65 @@ const ModuleError* Module::getModuleErrors() const noexcept {
 
 const Symbol& Module::fileSymbol() const noexcept {
     return symTable().file_entry;
+}
+
+void Module::showDot() {
+    std::string dot_str = "digraph {\n    rankdir=TB\n\n";
+    std::string conn_str;
+    std::unordered_map<ParseNode, size_t> parse_node_to_dot_node_map;
+    size_t num_nodes = 0;
+
+    buildDot(shared_resources->parse_tree.root, dot_str, conn_str, parse_node_to_dot_node_map, num_nodes);
+
+    for(const Token& token : tokens){
+        ParseNode pn = token.pn;
+        buildDot(pn, dot_str, conn_str, parse_node_to_dot_node_map, num_nodes);
+    }
+
+    dot_str += conn_str;
+
+    dot_str += "}\n";
+
+    std::cout << "Visualising dot string:\n" << dot_str << std::endl;
+
+    QGraphvizCall::GraphVizView* view = new QGraphvizCall::GraphVizView();
+    view->update(toQString(dot_str));
+    view->show();
+
+    // TODO: visualise types
+    // TODO: visualise values, including CAS tree values, and simplifications
+    // TODO: visualise original tokens
+}
+
+void Module::buildDot(
+    ParseNode pn,
+    std::string& dot_str,
+    std::string& conn_str,
+    std::unordered_map<ParseNode, size_t>& parse_node_to_dot_node_map,
+    size_t& num_nodes){
+    if(pn == NONE) return;
+    const auto [it, inserted] = parse_node_to_dot_node_map.insert({pn, num_nodes});
+    if(!inserted) return;
+    num_nodes++;
+
+    const Code::ParseTree& parse_tree = shared_resources->parse_tree;
+    std::string id = std::to_string(parse_node_to_dot_node_map[pn]);
+    dot_str += "    n" + id + " [label=";
+    parse_tree.writeType(dot_str, pn);
+    dot_str += "]\n";
+
+    for(size_t i = 0; i < parse_tree.getNumArgs(pn); i++){
+        size_t child = parse_tree.arg(pn, i);
+        std::string child_id;
+        if(child != NONE){
+            buildDot(child, dot_str, conn_str, parse_node_to_dot_node_map, num_nodes);
+            child_id = std::to_string(parse_node_to_dot_node_map[child]);
+        }else{
+            child_id = std::to_string(num_nodes++);
+            dot_str += "    n" + child_id + " [label=\"NONE\", fillcolor=orange, style=filled]\n";
+        }
+        conn_str += "    n" + id + "->n" + child_id + "\n";
+    }
 }
 
 void Module::populateHighlightWords(std::vector<Typeset::Selection>& highlighted, size_t index) {

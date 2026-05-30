@@ -117,6 +117,8 @@ public:
     /// Functions which read properties of a single node using the index approach will still
     /// work.
 
+    void writeType(std::string& src, ParseNode n) const;
+
 private:
     ParseNode cloneSubtreeHelper(ParseNode pn);
     std::vector<ParseNode> clone_heads;
@@ -137,7 +139,6 @@ private:
 
     #ifndef NDEBUG
     void graphvizHelper(std::string& src, ParseNode n, size_t& size) const;
-    void writeType(std::string& src, ParseNode n) const;
     #endif
 };
 

@@ -303,6 +303,10 @@ const std::vector<CallFrame>& Project::getStackTrace() const noexcept {
     return program_data->getStackTrace();
 }
 
+void Project::showDot() {
+    // TODO
+}
+
 void Project::registerModule(Module* module) noexcept {
     module->module_id = modules_list.size();
     module->shared_resources->module_id = module->module_id;

@@ -44,6 +44,14 @@ QAction& actionGoToShadowingVar() noexcept;
 void setupShadowingGoto(QMenu& menu, const Forscape::Selection& shadowing);
 const Forscape::Typeset::Selection& shadowingVar() noexcept;
 
+void setupModuleDotView(QMenu& menu, Forscape::Module& module);
+void showModuleDotView();
+QAction& actionModuleDotView() noexcept;
+
+void setupProgramDotView(QMenu& menu, Forscape::Project& project);
+void showProgramDotView();
+QAction& actionProgramDotView() noexcept;
+
 };
 
 #endif  // FORSCAPE_CODE_MODEL_H

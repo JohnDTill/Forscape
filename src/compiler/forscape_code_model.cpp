@@ -8,6 +8,7 @@
 static QAction* action_go_to_file = nullptr;
 static QAction* action_find_file_usages = nullptr;
 static QAction* action_rename_file = nullptr;
+static QAction* action_module_dot_view = nullptr;
 static Forscape::Module* module_action_module;
 
 static QAction* action_rename_var = nullptr;
@@ -23,6 +24,9 @@ static QAction* action_shadowed_var_goto = nullptr;
 static const Forscape::Selection* shadowed_var;
 static QAction* action_shadowing_var_goto = nullptr;
 static const Forscape::Selection* shadowing_var;
+
+static Forscape::Project* action_project;
+static QAction* action_program_dot_view = nullptr;
 
 void CodeAction::init() {
     action_go_to_file = new QAction("Go to file");
@@ -53,6 +57,12 @@ void CodeAction::init() {
     action_fixit_leading_decimal = new QAction("Fix: prefix decimal number with '0'");
     action_shadowed_var_goto = new QAction("Go to previously declared variable in outer scope");
     action_shadowing_var_goto = new QAction("Go to shadowing variable in inner scope");
+
+    action_module_dot_view = new QAction("Module tree view");
+    action_module_dot_view->setToolTip("Visualise the module as a tree");
+
+    action_program_dot_view = new QAction("Program tree view");
+    action_program_dot_view->setToolTip("Visualise the program as a tree");
 }
 
 QAction& CodeAction::actionGoToFile() noexcept {
@@ -199,4 +209,30 @@ void CodeAction::setupShadowingGoto(QMenu& menu, const Forscape::Typeset::Select
 
 const Forscape::Selection& CodeAction::shadowingVar() noexcept {
     return *shadowing_var;
+}
+
+void CodeAction::setupModuleDotView(QMenu& menu, Forscape::Module& module) {
+    module_action_module = &module;
+    menu.addAction(action_module_dot_view);
+}
+
+void CodeAction::showModuleDotView() {
+    module_action_module->showDot();
+}
+
+QAction& CodeAction::actionModuleDotView() noexcept {
+    return *action_module_dot_view;
+}
+
+void CodeAction::setupProgramDotView(QMenu& menu, Forscape::Project& project) {
+    action_project = &project;
+    menu.addAction(action_program_dot_view);
+}
+
+void CodeAction::showProgramDotView() {
+    action_project->showDot();
+}
+
+QAction& CodeAction::actionProgramDotView() noexcept {
+    return *action_program_dot_view;
 }
