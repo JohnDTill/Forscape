@@ -27,6 +27,9 @@ void VirtualMachine::execute(ParseNode pn) {
                 std::cout << "Push " << str << " on slot " << stack.size()-1 << " from " << ast.getSelection(pn).str() << std::endl;
             }
             break;
+
+        case Code::OP_SETTINGS_UPDATE: break;  // EVENTUALLY: assert(false);
+
         default: error(ast.getSelection(pn), "Interpretation not implemented for " + std::to_string(ast.getOp(pn)));
     }
 }
@@ -43,10 +46,11 @@ void VirtualMachine::print(ParseNode pn) {
     std::string* str = new std::string();
 
     for(size_t i = 0; i < nargs; i++){
+        std::cout << "PRINTING " << ast.str(ast.arg(pn, i)) << std::endl;
         execute(ast.arg(pn, i));
 
         ValueIndex value = pop();
-        vs.writeValue(value, *str);
+        vs.writeValue(value, *str, ContextPrint);
     }
 
     Message msg;
@@ -59,7 +63,7 @@ void VirtualMachine::print(ParseNode pn) {
 
 void VirtualMachine::readStack(ParseNode pn) {
     assert(ast.getOp(pn) == Code::OP_IDENTIFIER);
-    const size_t offset = ast.getFlag(pn);
+    const size_t offset = ast.getNumArgs(pn);
     assert(offset != NONE);
     assert(offset <= stack.size());
 

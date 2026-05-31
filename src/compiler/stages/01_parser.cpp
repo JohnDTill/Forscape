@@ -98,6 +98,9 @@ ParseNode Parser::expectError(TokenTypes::TokenType type) noexcept {
 #define CONSUME(type) \
     if(!match(type)) return expectError(type);
 
+#define CONSUME_NO_RETURN(type) \
+    if(!match(type)) expectError(type);
+
 void Parser::skipNewlines() noexcept {
     if(inErrorState()) return;
     while(currentType() == NEWLINE || currentType() == COMMENT) advance();
@@ -519,7 +522,7 @@ ParseNode Parser::printStatement() alloc_except {
 
     Typeset::Marker right = rMark();
     Typeset::Selection sel(left, right);
-    CONSUME(RIGHTPAREN);
+    CONSUME_NO_RETURN(RIGHTPAREN);
 
     // Link grouping
     tokens[open_index].flag = index-1;

@@ -94,7 +94,7 @@ SettingsDiffView ModuleSharedResources::getSettingsDiff(ParseNode pn) const noex
     return SettingsDiffView::fromBuffer(&settings_buffer[parse_tree.getFlag(pn)+1]);
 }
 
-void ModuleSharedResources::writeValue(ParseNode pn, std::string& out) const {
+void ModuleSharedResources::writeValueTooltip(ParseNode pn, std::string& out) const {
     assert(pn != NONE);
     ParseNode simplification = parse_tree.getSimplification(pn);
     if(simplification == NONE) return;
@@ -102,7 +102,7 @@ void ModuleSharedResources::writeValue(ParseNode pn, std::string& out) const {
     if(parse_tree.getOp(simplification) != Code::OP_VALUE) return;
 
     out += "\n = ";
-    vs.writeValue(parse_tree.getFlag(simplification), out);
+    vs.writeValue(parse_tree.getFlag(simplification), out, ContextTooltip);
 }
 
 KiCAS2::Context* ModuleSharedResources::getCasContext() {

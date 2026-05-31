@@ -131,6 +131,27 @@ inline void typesetEscape(std::string& out, const std::string_view in) noexcept 
     }
 }
 
+inline void removeEscapes(const std::string_view in, std::string& out) noexcept {
+    size_t i = 0;
+    while(i < in.size()-1){
+        const char ch = in[i++];
+        if(ch == '\\'){
+            const char ch = in[i++];
+            switch(ch){
+                case 'n': out.push_back('\n'); break;
+                case '"': out.push_back('"'); break;
+                case '\\': out.push_back('\\'); break;
+                default: out.push_back('\\'); out.push_back(ch); break;
+                //EVENTUALLY: maybe warn here
+                //It's a scientific language- don't be overbearing and demand "\\" be used
+            }
+        }else{
+            out.push_back(ch);
+        }
+    }
+    if(i < in.size()) out.push_back(in[i]);
+}
+
 }
 
 #endif // FORSCAPE_SERIAL_H

@@ -3,6 +3,7 @@
 
 #include "forscape_compiler.h"
 
+#include "forscape_error.h"
 #include "forscape_parse_tree.h"
 #include "forscape_symbol.h"
 #include "forscape_typesystem.h"
@@ -21,13 +22,23 @@ struct GlobalInfo {
     std::vector<size_t> module_symbol_offset;
     std::vector<SymbolGlobalInfo> symbol_info;
 
+    std::vector<Error> errors;
+
     template<bool known_local=false> size_t getBucketIndex(Symbol* sym) const noexcept;
 
     template<bool known_local=false> ModuleSharedResources& getBucket(Symbol* sym) noexcept{
         return module_resources[getBucketIndex<known_local>(sym)];
     }
 
+    size_t getModuleIndex(size_t symbol_index) const noexcept {
+        for(size_t module_index = module_symbol_offset.size(); module_index-->0;)
+            if(module_symbol_offset[module_index] <= symbol_index)
+                return module_index;
+        assert(false);
+    }
+
     GlobalInfo(const std::vector<ModuleSharedResources*>& module_resources);
+    void addError(const Error& error);
 };
 
 class Linker {
@@ -35,6 +46,7 @@ public:
     Code::ParseTree ast;
     TypeSystem ts;
     ValueSystem vs;
+    GlobalInfo global_info;
 
 private:
     Compiler compiler;
@@ -43,8 +55,6 @@ private:
     Code::ParseTree* m_ast;
     TypeSystem* m_ts;
     ValueSystem* m_vs;
-
-    GlobalInfo global_info;
 
 public:
     Linker(const std::vector<ModuleSharedResources*>& module_resources) noexcept;

@@ -1,5 +1,6 @@
 #include "forscape_dot_generator.h"
 
+#include "forscape_linker.h"
 #include "forscape_module.h"
 #include "forscape_thread_shared_resources.h"
 #include "forscape_token.h"
@@ -11,13 +12,17 @@ DotGenerator::DotGenerator(const ModuleSharedResources& rsc, std::string& dot_st
     ast(rsc.parse_tree),
     ts(rsc.ts),
     vs(rsc.vs),
+    sym_info{.sym_table = &rsc.symbol_table},
+    is_module(true),
     dot_str(dot_str),
     project(rsc.module->project){}
 
-DotGenerator::DotGenerator(const Project& project, const ProgramData& data, std::string& dot_str) noexcept
+DotGenerator::DotGenerator(const Project& project, const ProgramData& data, const GlobalInfo& info, std::string& dot_str) noexcept
     : ast(data.ast),
     ts(data.ts),
     vs(data.vs),
+    sym_info{.global_info = &info},
+    is_module(false),
     dot_str(dot_str),
     project(project){}
 
@@ -64,8 +69,10 @@ void DotGenerator::buildDot(ParseNode pn) {
         vs.writeValue(ast.getFlag(simplification), dot_str);
         dot_str += "</FONT>";
     }
+
     dot_str += ">]\n";
 
+    if(ast.getOp(pn) != Code::OP_IDENTIFIER)
     for(size_t i = 0; i < ast.getNumArgs(pn); i++){
         size_t child = ast.arg(pn, i);
         std::string child_id;
@@ -78,6 +85,11 @@ void DotGenerator::buildDot(ParseNode pn) {
         }
         dot_str += "    n" + id + "->n" + child_id + "\n";
     }
+
+    // for(const auto& ref : sym_refs){
+    //     dot_str += "    n" + std::to_string(ref.first) + "->n" + std::to_string(ref.second)
+    //                + "[constraint=false; style=dotted] \n";
+    // }
 }
 
 void DotGenerator::writeType(ParseNode pn) {
@@ -201,7 +213,11 @@ void DotGenerator::writeType(ParseNode pn) {
         case Code::OP_SET_BUILDER: dot_str += "{ | }"; break;
         case Code::OP_SET_ENUMERATED: dot_str += "{,,,}"; break;
         case Code::OP_UNION: dot_str += "∪"; break;
-        case Code::OP_STRING: dot_str += "\\"; dot_str += ast.str(pn).substr(1, ast.str(pn).size()-2); dot_str += "\\"; break;
+        case Code::OP_STRING:
+            dot_str += "<FONT COLOR=\"green\">\"";
+            dot_str += ast.str(pn).substr(1, ast.str(pn).size()-2);
+            dot_str += "\"</FONT>";
+            break;
         case Code::OP_ALEPH: dot_str += "ℵ"; break;
         case Code::OP_BACKSLASH: dot_str += "\\\\"; break;
         case Code::OP_BETH: dot_str += "ℶ"; break;
@@ -215,7 +231,30 @@ void DotGenerator::writeType(ParseNode pn) {
         case Code::OP_FUN_SIGNATURE: dot_str += "f:×→"; break;
         case Code::OP_GROUP_BRACKET: dot_str += "[ ]"; break;
         case Code::OP_GROUP_PAREN: dot_str += "( )"; break;
-        case Code::OP_IDENTIFIER: dot_str += ast.str(pn); break;
+        case Code::OP_IDENTIFIER:{
+            size_t symbol_index = ast.getFlag(pn);
+            if(symbol_index == NONE){
+                dot_str += ast.str(pn);
+                dot_str += "<BR/><FONT POINT-SIZE=\"8\" COLOR=\"red\">LOOKUP FAIL</FONT>";
+            }else if(is_module){
+                dot_str += ast.str(pn);
+            }else{
+                const size_t module_index = sym_info.global_info->getModuleIndex(symbol_index);
+                const Module& module = *project.getModule(module_index);
+                const size_t local_index = symbol_index - sym_info.global_info->module_symbol_offset[module_index];
+                std::cout << "Symbol global index: " << symbol_index
+                          << ", local index: " << local_index
+                          << ", module index: " << module_index << std::endl;
+                const Symbol& sym = module.symbols()[local_index];
+                if(sym.declaration_closure_depth == 0){
+                    // Prefix global vars
+                    dot_str += module.path().stem().u8string();
+                    dot_str += '.';
+                }
+                dot_str += ast.str(pn);
+            }
+            break;
+        }
         case Code::OP_IN: dot_str += "∈"; break;
         case Code::OP_MINUS_PLUS_BINARY: dot_str += "∓"; break;
         case Code::OP_MINUS_PLUS_UNARY: dot_str += "∓"; break;
@@ -263,7 +302,7 @@ void DotGenerator::writeType(ParseNode pn) {
         case Code::OP_ALGORITHM: dot_str += "alg"; break;
         case Code::OP_ASSIGN: dot_str += "←"; break;
         case Code::OP_REASSIGN: dot_str += "←"; break;
-        case Code::OP_BLOCK: dot_str += "block"; break;
+        case Code::OP_BLOCK: if(pn == ast.root) dot_str += "root"; else dot_str += "block"; break;
         case Code::OP_DEFINE_EQUALS: dot_str += "≔"; break;
         case Code::OP_EXPR_STMT: dot_str += "expr\\nstmt"; break;
         case Code::OP_FUN_DEF: dot_str += "f:()↦"; break;
@@ -331,7 +370,7 @@ void DotGenerator::writeType(ParseNode pn) {
         case Code::OP_IMPORT: dot_str += "import"; break;
         case Code::OP_FROM_IMPORT: dot_str += "import_from"; break;
         case Code::OP_FILE_REF:{
-            dot_str += "file_ref";
+            dot_str += ast.str(pn);
             dot_str += "<FONT POINT-SIZE=\"5\" COLOR=\"green\"><BR/><BR/>";
             const size_t module_id = ast.getFlag(pn);
             if(module_id != NONE){
@@ -359,7 +398,11 @@ void DotGenerator::writeType(ParseNode pn) {
         case Code::OP_LET: dot_str += ast.str(pn); break;
         case Code::OP_SYMBOLIC_VAR: dot_str += ast.str(pn); break;
         case Code::OP_KEYWORD_ARG: dot_str += ast.str(pn); break;
-        case Code::OP_VALUE: dot_str += ast.str(pn); break;
+        case Code::OP_VALUE:
+            dot_str += "<FONT COLOR=\"orange\">";
+            vs.writeValue(ast.getFlag(pn), dot_str);
+            dot_str += "</FONT>";
+            break;
     }
 }
 

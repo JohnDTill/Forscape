@@ -1,6 +1,7 @@
 #include "forscape_valuesystem.h"
 
 #include "forscape_common.h"
+#include "forscape_serial.h"
 #include "ki_cas_native_float.h"
 #include "ki_cas_native_integer.h"
 #include "ki_cas_native_rational.h"
@@ -52,20 +53,14 @@ fmpz ValueSystem::readInteger(ValueIndex index) const noexcept {
 }
 
 ValueIndex ValueSystem::createRationalFromDecimal(std::string_view str) {
-    fmpq big_rat = KiCAS2::fmpq_from_decimal_str(str);
-
-    const ValueIndex index = data.size();
-    DEBUG_ONLY( valid_types.insert(index); )
-    data.push_back(VT_Rational);
-    data.push_back(big_rats.size());
-    big_rats.push_back(big_rat);
-
-    return index;
+    return createRational(KiCAS2::fmpq_from_decimal_str(str));
 }
 
 ValueIndex ValueSystem::createRationalFromScientificDecimal(std::string_view str) {
-    fmpq big_rat = KiCAS2::fmpq_from_scientific_str(str);
+    return createRational(KiCAS2::fmpq_from_scientific_str(str));
+}
 
+ValueIndex ValueSystem::createRational(fmpq big_rat) {
     const ValueIndex index = data.size();
     DEBUG_ONLY( valid_types.insert(index); )
     data.push_back(VT_Rational);
@@ -242,7 +237,7 @@ ValueIndex ValueSystem::dimDefaultValue(ValueIndex default_index) const noexcept
     return data[default_index+1];
 }
 
-void ValueSystem::writeValue(ValueIndex index, std::string& out) const {
+void ValueSystem::writeValue(ValueIndex index, std::string& out, ValStringContext context) const {
     switch (getType(index)) {
         case VT_AutoDim: out += "AutoDim"; break;
         case VT_DefaultDim: out += "Default<"; writeValue(dimDefaultValue(index), out); out += '>'; break;
@@ -251,10 +246,16 @@ void ValueSystem::writeValue(ValueIndex index, std::string& out) const {
         case VT_Int: writeInt(index, out); break;
         case VT_KiCAS_Expr: KiCAS2::writeString(cas_context, out, readCasIndex(index)); break;  // TODO: probably sanitise
         case VT_KiCAS_Number: KiCAS2::writeString(cas_context, out, readCasIndex(index)); break;
-        case VT_NegWordRat: writeWordRat<true>(index, out); break;
-        case VT_PosWordRat: writeWordRat(index, out); break;
-        case VT_Rational: writeRational(index, out); break;
-        case VT_String: out += '"'; out += readString(index); out += '"'; break;
+        case VT_NegWordRat: writeWordRat<true>(index, out, context); break;
+        case VT_PosWordRat: writeWordRat(index, out, context); break;
+        case VT_Rational: writeRational(index, out, context); break;
+        case VT_String:
+            if(context == ContextPrint){
+                removeEscapes(readString(index), out);
+            }else{
+                out += '"'; out += readString(index); out += '"';
+            }
+            break;
         case VT_True: out += "true"; break;
         default: assert(false);
     }
@@ -285,7 +286,7 @@ void ValueSystem::writeInt(ValueIndex index, std::string& out) const {
     }
 }
 
-void ValueSystem::writeRational(ValueIndex index, std::string& out) const {
+void ValueSystem::writeRational(ValueIndex index, std::string& out, ValStringContext context) const {
     assert(getType(index) == VT_Rational);
 
     fmpq rat = readRational(index);
@@ -317,29 +318,35 @@ void ValueSystem::writeRational(ValueIndex index, std::string& out) const {
     }
 
     KiCAS2::write_big_rational(out, &rat);
+
+    if(context != ContextTooltip) return;
     out += "\n ≈ ";
     const auto fval = fmpq_get_d(&rat);
     KiCAS2::write_float(out, fval);
 }
 
 template<bool is_negative>
-void ValueSystem::writeWordRat(ValueIndex index, std::string& out) const {
+void ValueSystem::writeWordRat(ValueIndex index, std::string& out, ValStringContext context) const {
     if(is_negative) assert(getType(index) == VT_NegWordRat);
     else assert(getType(index) == VT_PosWordRat);
 
     KiCAS2::NativeRational rat = readNatRat(index);
-    writeWordRat<is_negative>(rat, out);
+    writeWordRat<is_negative>(rat, out, context);
 }
 
 template<bool is_negative>
-void ValueSystem::writeWordRat(KiCAS2::NativeRational rat, std::string& out) const {
+void ValueSystem::writeWordRat(KiCAS2::NativeRational rat, std::string& out, ValStringContext context) const {
     rat.reduceInPlace();
     if(rat.den == 1){
         if(is_negative) out += '-';
         KiCAS2::write_native_int(out, rat.num);
+    }else if(context == ContextPrint){
+        if(is_negative) out += '-';
+        KiCAS2::write_float(out, static_cast<KiCAS2::FloatingPoint>(rat));
     }else{
         if(is_negative) out += '-';
         KiCAS2::write_native_rational(out, rat);
+        if(context != ContextTooltip) return;
         out += "\n ";
         std::string decimal_str;
         if(KiCAS2::write_native_rational_in_decimal_fmt(decimal_str, rat)){
@@ -537,6 +544,17 @@ ValueIndex ValueSystem::clone(const ValueSystem& other_vs, ValueIndex other_val)
         }
         case VT_PosWordRat: return createExactFloat<true>(other_vs.readNatRat(other_val));
         case VT_NegWordRat: return createExactFloat<false>(other_vs.readNatRat(other_val));
+        case VT_Rational:{
+            fmpq other_rat = other_vs.readRational(other_val);
+            fmpq this_rat;
+            fmpq_init(&this_rat);
+            fmpq_set(&this_rat, &other_rat);  // Copy any big-num alloc
+            return createRational(this_rat);
+
+            // EVENTUALLY: if the smart pointers guarantee the lifetime, you can create the node
+            // without tracking for garbage collection here, no big-num copy.
+        }
+        case VT_String: return createString(other_vs.readString(other_val));
         default: assert(false);
     }
 }

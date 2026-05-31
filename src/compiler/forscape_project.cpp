@@ -309,7 +309,7 @@ const std::vector<CallFrame>& Project::getStackTrace() const noexcept {
 
 void Project::showDot() {
     std::string dot_str;
-    DotGenerator(*this, *program_data.get(), dot_str).write();
+    DotGenerator(*this, *program_data.get(), linker->global_info, dot_str).write();
 
     QGraphvizCall::GraphVizView* view = new QGraphvizCall::GraphVizView();
     view->update(toQString(dot_str));

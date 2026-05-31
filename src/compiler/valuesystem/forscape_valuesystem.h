@@ -40,6 +40,12 @@ enum ValueType {
     VT_DynamicDim,  // The dimension can vary at runtime, so is represented by a symbolic variable
 };
 
+enum ValStringContext {
+    ContextTooltip,
+    ContextPrint,
+    ContextOther,
+};
+
 class ValueSystem {
 public:
     ~ValueSystem() noexcept;
@@ -53,6 +59,7 @@ public:
 
     ValueIndex createRationalFromDecimal(std::string_view str);
     ValueIndex createRationalFromScientificDecimal(std::string_view str);
+    ValueIndex createRational(fmpq big_rat);
     fmpq readRational(ValueIndex index) const noexcept;
 
     ValueIndex createFloatFromDecimal(std::string_view str);
@@ -74,11 +81,11 @@ public:
     ValueIndex createDefaultDim(ValueIndex default_value);
     ValueIndex dimDefaultValue(ValueIndex default_index) const noexcept;
 
-    void writeValue(ValueIndex index, std::string& out) const;
+    void writeValue(ValueIndex index, std::string& out, ValStringContext context = ContextOther) const;
     void writeInt(ValueIndex index, std::string& out) const;
-    void writeRational(ValueIndex index, std::string& out) const;
-    template<bool is_negative=false> void writeWordRat(ValueIndex index, std::string& out) const;
-    template<bool is_negative=false> void writeWordRat(KiCAS2::NativeRational rat, std::string& out) const;
+    void writeRational(ValueIndex index, std::string& out, ValStringContext context = ContextOther) const;
+    template<bool is_negative=false> void writeWordRat(ValueIndex index, std::string& out, ValStringContext context = ContextOther) const;
+    template<bool is_negative=false> void writeWordRat(KiCAS2::NativeRational rat, std::string& out, ValStringContext context = ContextOther) const;
     static void writeCommas(size_t start, std::string& out);
 
     bool isEqual(ValueIndex a, ValueIndex b) const noexcept;

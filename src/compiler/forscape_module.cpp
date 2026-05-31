@@ -46,10 +46,11 @@ Project& Module::getProject() const noexcept {
 }
 
 void Module::populateContextMenu(QMenu& menu, size_t index) {
-    CodeAction::setupModuleDotView(menu, *this);
-    CodeAction::setupProgramDotView(menu, getProject());
-
-    if(index == NONE) return;
+    if(index == NONE){
+        CodeAction::setupModuleDotView(menu, *this);
+        CodeAction::setupProgramDotView(menu, getProject());
+        return;
+    }
 
     const auto& token = tokens[index];
 
@@ -137,7 +138,7 @@ void Module::resolveTooltip(QPoint pt, size_t index, Typeset::Editor* w) {
                 TypeIndex type_index = shared_resources->parse_tree.getInferredType(pn);
                 std::string out = "Type: ";
                 shared_resources->ts.writeType(type_index, out);
-                shared_resources->writeValue(pn, out);
+                shared_resources->writeValueTooltip(pn, out);
                 Typeset::Tooltip::showText(pt, out, w, bounds);
 
                 // EVENTUALLY: get the value
@@ -159,7 +160,7 @@ void Module::resolveTooltip(QPoint pt, size_t index, Typeset::Editor* w) {
                 TypeIndex type_index = shared_resources->parse_tree.getInferredType(pn);
                 std::string out = "Type: ";
                 shared_resources->ts.writeType(type_index, out);
-                shared_resources->writeValue(pn, out);
+                shared_resources->writeValueTooltip(pn, out);
                 Typeset::Tooltip::showText(pt, out, w, bounds);
 
                 // EVENTUALLY: get the value
@@ -183,7 +184,7 @@ void Module::resolveTooltip(QPoint pt, size_t index, Typeset::Editor* w) {
                     TypeIndex type_index = shared_resources->parse_tree.getInferredType(pn);
                     std::string out = "Type: ";
                     shared_resources->ts.writeType(type_index, out);
-                    shared_resources->writeValue(pn, out);
+                    shared_resources->writeValueTooltip(pn, out);
                     Typeset::Tooltip::showText(pt, out, w, bounds);
 
                     // EVENTUALLY: get the value
@@ -212,7 +213,7 @@ void Module::resolveTooltip(QPoint pt, size_t index, Typeset::Editor* w) {
                 TypeIndex type_index = shared_resources->parse_tree.getInferredType(pn);
                 std::string out = "Type: ";
                 shared_resources->ts.writeType(type_index, out);
-                shared_resources->writeValue(pn, out);
+                shared_resources->writeValueTooltip(pn, out);
                 Typeset::Tooltip::showText(pt, out, w, bounds);
 
                 w->update();
@@ -302,7 +303,7 @@ void Module::resolveTooltipSymbol(QPoint pt, size_t index, Typeset::Editor* w, c
             TypeIndex type_index = shared_resources->parse_tree.getInferredType(pn);
             std::string out = "Type: ";
             shared_resources->ts.writeType(type_index, out);
-            shared_resources->writeValue(pn, out);
+            shared_resources->writeValueTooltip(pn, out);
             Typeset::Tooltip::showText(pt, out, w, bounds);
 
             // EVENTUALLY: get the value
@@ -438,7 +439,7 @@ void Module::resolveTooltipSymbol(
     // DO THIS: what gets shown here?
     std::string text = sym->sel().str();
     if(!type_str.empty()) text += ": " + type_str;
-    shared_resources->writeValue(pn, text);
+    shared_resources->writeValueTooltip(pn, text);
     Typeset::Tooltip::showText(pt, text, w, bounds, comment);
 
     symTable().getLocalUsages(sym, w->hovered_words);

@@ -93,7 +93,7 @@ public:
     Typeset::SettingsConstruct* getSettingsConstruct(ParseNode pn) const noexcept;
     SettingsDiffView getSettingsDiff(ParseNode pn) const noexcept;
 
-    void writeValue(ParseNode pn, std::string& out) const;
+    void writeValueTooltip(ParseNode pn, std::string& out) const;
 
     Compiler compiler;
     ValueSystem vs;

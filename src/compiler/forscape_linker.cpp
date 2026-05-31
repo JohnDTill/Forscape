@@ -16,6 +16,10 @@ GlobalInfo::GlobalInfo(const std::vector<ModuleSharedResources*>& module_resourc
     symbol_info.resize(sym_offset);
 }
 
+void GlobalInfo::addError(const Error& error) {
+    errors.push_back(error);
+}
+
 Linker::Linker(const std::vector<ModuleSharedResources*>& module_resources) noexcept
     : global_info(module_resources), ts(vs), compiler(ast, ts, vs, global_info) {
 
@@ -99,6 +103,7 @@ void Linker::linkGlobalAssignment(ParseNode pn) {
         global_stmt_stack.push_back(clone(pn));
         return;
     }
+    sym = sym->getOriginalSymbol();
 
     if(sym->resolution_status >= RS_InProgress){
         if(sym->resolution_status == RS_Done) return;
@@ -134,6 +139,7 @@ ParseNode Linker::clone(ParseNode pn) {
         case Code::OP_DECIMAL_LITERAL:
         case Code::OP_INTEGER_LITERAL:
         case Code::OP_INTEGER_SCIENTIFIC_LITERAL:
+        case Code::OP_STRING:
         case Code::OP_RATIONAL_SCIENTIFIC_LITERAL:
             return cloneValue(m_ast->getSimplification(pn));
 
@@ -156,11 +162,13 @@ ParseNode Linker::cloneDefault(ParseNode pn) {
 }
 
 ParseNode Linker::cloneSymbol(ParseNode pn) {
+    if(m_ast->getInferredType(pn) == TypeSystem::MODULE) return NONE;
     Symbol* sym = m_ast->getSym(pn);
     if(sym == nullptr) return NONE;
 
     ParseNode clone = ast.addTerminal(Code::OP_IDENTIFIER, m_ast->getSelection(pn));
     Symbol* original_sym = sym->getOriginalSymbol();
+    std::cout << "ORIGINAL SYMBOL FROM " << sym->module_id << " TO " << original_sym->module_id << std::endl;
     ast.setSym(clone, original_sym);
 
     size_t global_index = global_info.getBucketIndex<true>(original_sym);
@@ -168,6 +176,7 @@ ParseNode Linker::cloneSymbol(ParseNode pn) {
     ast.setInferredType(clone, info.type);
     setSimplification(clone, info.value);
     ast.setFlag(clone, global_index);
+    std::cout << "SET BUCKET TO " << global_index << std::endl;
 
     // TODO: for demonstration only, delete this
     m_ast->setInferredType(pn, info.type);
@@ -196,6 +205,7 @@ ParseNode Linker::resolveScopeAccess(ParseNode pn) {
     ParseNode lhs = m_ast->lhs(pn);
     if(m_ast->getInferredType(lhs) == TypeSystem::MODULE){
         ParseNode clone = cloneSymbol(m_ast->rhs(pn));
+        if(clone == NONE) return NONE;
 
         // TODO: for demonstration only, delete this
         ParseNode rhs = m_ast->rhs(pn);
@@ -224,8 +234,9 @@ void Linker::setSimplification(ParseNode pn, ValueIndex v) {
 
 TypeIndex Linker::cloneType(const TypeSystem& src_ts, TypeIndex src_type) {
     switch(src_ts.getTypeKindIndex(src_type)){
-        case TKI_Unknown: return TypeSystem::UNKNOWN;
         case TKI_Scalar: return src_type;
+        case TKI_String: return TypeSystem::STRING;
+        case TKI_Unknown: return TypeSystem::UNKNOWN;
         default: assert(false);
     }
 }
@@ -249,6 +260,7 @@ void Linker::resolveFromImport(ParseNode pn) {
         ParseNode orig = m_ast->arg(pn, i);
         Symbol* sym = m_ast->getSym(orig);
         if(!sym) continue;
+        sym = sym->getOriginalSymbol();
         size_t global_index = global_info.getBucketIndex(sym);
         const SymbolGlobalInfo& info = global_info.symbol_info[global_index];
 
@@ -268,6 +280,8 @@ void Linker::resolveFromImport(ParseNode pn) {
 }
 
 void Linker::assignOffsets(ParseNode pn) noexcept {
+    if(pn == NONE) return;
+
     switch(ast.getOp(pn)){
         case Code::OP_EQUAL:
         case Code::OP_LET:{
@@ -281,7 +295,7 @@ void Linker::assignOffsets(ParseNode pn) noexcept {
         case Code::OP_IDENTIFIER:
             std::cout << "Used " << ast.getFlag(pn) << " with offset " << stack_size << std::endl;
             assert(global_info.symbol_info[ast.getFlag(pn)].stack_index != NONE);
-            ast.setFlag(pn, stack_size - global_info.symbol_info[ast.getFlag(pn)].stack_index);
+            ast.setNumArgs(pn, stack_size - global_info.symbol_info[ast.getFlag(pn)].stack_index);
             break;
 
         default: for(size_t i = 0; i < ast.getNumArgs(pn); i++) assignOffsets(ast.arg(pn, i));
@@ -296,6 +310,8 @@ template<bool known_local> size_t GlobalInfo::getBucketIndex(Symbol* sym) const 
     const size_t local_index = module_resources[module_id]->symbol_table.getIndex(sym);
     const size_t offset = module_symbol_offset[module_id];
     const size_t global_index = offset + local_index;
+
+    std::cout << "Got bucket " << global_index << std::endl;
 
     return global_index;
 }

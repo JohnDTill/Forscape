@@ -28,7 +28,8 @@ void Compiler::compile() {
 }
 
 void Compiler::error(const Typeset::Selection& selection, const std::string& msg) {
-    rsc().addThreadsafeError(Error(selection, msg));
+    if(is_module) rsc().addThreadsafeError(Error(selection, msg));
+    else info().addError(Error(selection, msg));
 }
 
 void Compiler::increaseLexicalDepth() {
@@ -410,6 +411,7 @@ void Compiler::typeReturnStmtEmpty(ParseNode pn) {
 
 void Compiler::typeSettingsStmt(ParseNode pn) {
     assert(ast.getOp(pn) == Code::OP_SETTINGS_UPDATE);
+    if(!is_module) return;
 
     ScopedSettings& s = rsc().settings;
     const auto settings_construct = rsc().getSettingsConstruct(pn);
@@ -449,6 +451,14 @@ void Compiler::typeExprTop(ParseNode pn) {
 }
 
 void Compiler::typeExpr(ParseNode pn) {
+    if(pn == NONE) return;
+
+    if(!is_module) for(size_t i = 0; i < ast.getNumArgs(pn); i++){
+        ParseNode child = ast.arg(pn, i);
+        ParseNode simplification = ast.getSimplification(pn);
+        if(simplification != NONE) ast.setArg(pn, i, simplification);
+    }
+
     switch (ast.getOp(pn)) {
         case Code::OP_ACCESSED_VAR: assert(!is_module); typeIdentifier(pn); break;
         case Code::OP_ADDITION: typeAddition(pn); break;
@@ -476,6 +486,12 @@ void Compiler::typeExpr(ParseNode pn) {
         default: error(ast.getSelection(pn),
                   "type checking not implemented for this expr " + std::to_string(ast.getOp(pn)));
             // TODO: this should use lifted source for selection
+    }
+
+    if(!is_module) for(size_t i = 0; i < ast.getNumArgs(pn); i++){
+        ParseNode child = ast.arg(pn, i);
+        ParseNode simplification = ast.getSimplification(pn);
+        if(simplification != NONE) ast.setArg(pn, i, simplification);
     }
 }
 
