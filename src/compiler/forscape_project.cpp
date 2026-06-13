@@ -58,7 +58,7 @@ void Project::addFiles(const std::vector<Typeset::Model*>& files) {
     std::vector<Module*> new_modules;
     for(Typeset::Model* model : files){
         assert(!model->path.empty());
-        assert(std::filesystem::canonical(model->path) == model->path);
+        assert(std::filesystem::weakly_canonical(model->path) == model->path);
         auto [it, was_inserted] = loaded_modules.insert({model->path, nullptr});
         if(!was_inserted) continue;
         auto& module_map_entry = it->second;  // Do a one map operation, and use entry for the remainder of function

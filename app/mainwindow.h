@@ -182,6 +182,8 @@ private:
     bool savePrompt();
     bool saveAs(QString name);
     bool saveAs(QString path, Forscape::Typeset::Model* model);
+    bool saveAsDisk(QString path, Forscape::Typeset::Model* model);
+    void saveAsUpdate(QString path, Forscape::Typeset::Model* model);
     QString getLastDir();
     void setEditorToModelAndLine(Forscape::Typeset::Model* model, size_t line);
     void loadRecentProjects();

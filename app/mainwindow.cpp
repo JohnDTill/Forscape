@@ -888,7 +888,7 @@ bool MainWindow::savePrompt(){
 
     bool anchor_file = active_file_path == project_path;
 
-    const std::filesystem::path path = toCppPath(file_name);
+    const std::filesystem::path path = std::filesystem::weakly_canonical(toCppPath(file_name));
     if(path.stem() == ".π"){
         QMessageBox messageBox;
         messageBox.critical(nullptr, "Error", "File must have a name.");
@@ -898,7 +898,9 @@ bool MainWindow::savePrompt(){
 
     Typeset::Model* saved_model = editor->getModel();
     const bool was_saved = saved_model->isSavedToDisk();
-    if(Module* overwritten_module = project->getModule(path.filename())){
+
+    bool success;
+    if(Module* overwritten_module = project->getModule(path)){
         const std::string src = saved_model->toSerial();
         if(!was_saved) project_browser->deleteCurrentlyViewed();
         Typeset::Model& overwritten_model = overwritten_module->source_file_document;
@@ -906,15 +908,24 @@ bool MainWindow::savePrompt(){
         editor->setModel(&overwritten_model);
         editor->getController().selectAll();
         editor->getController().insertSerial(src);
+        overwritten_model.undo_stack.clear();
         reparse(overwritten_module);
         viewModel(&overwritten_model);
+        success = true;
+        on_actionSave_triggered();
     }else if(was_saved){
-        // DO THIS: this path is broken
         Typeset::Model* new_model = Typeset::Model::fromSerial(editor->toSerial());
+        success = saveAsDisk(file_name, new_model);
+        if(!success) return false;
+        editor->setModel(new_model);
+        new_model->path = path;
         project->addFiles({new_model});
-        viewModel(new_model);
+        project_browser->addFiles({project->getModule(new_model)});
+        saveAsUpdate(file_name, new_model);
+        success = true;
+    }else{
+        success = saveAs(file_name);
     }
-    bool success = saveAs(file_name);
 
     if(success && anchor_file){
         project_path = file_name;
@@ -929,6 +940,12 @@ bool MainWindow::saveAs(QString path){
 }
 
 bool MainWindow::saveAs(QString path, Forscape::Typeset::Model* saved_model) {
+    if(!saveAsDisk(path, saved_model)) return false;
+    saveAsUpdate(path, saved_model);
+    return true;
+}
+
+bool MainWindow::saveAsDisk(QString path, Forscape::Typeset::Model* model) {
     if(!editor->isEnabled()) return false;
 
     QFile file(path);
@@ -945,7 +962,13 @@ bool MainWindow::saveAs(QString path, Forscape::Typeset::Model* saved_model) {
     #ifdef QT5
     out.setCodec("UTF-8");
     #endif
-    out << QByteArray::fromStdString(saved_model->toSerial());
+    out << QByteArray::fromStdString(model->toSerial());
+
+    return true;
+}
+
+void MainWindow::saveAsUpdate(QString path, Forscape::Typeset::Model* model) {
+    QFile file(path);
 
     setWindowTitle(file.fileName() + WINDOW_TITLE_SUFFIX);
     if(project_path.isEmpty()){
@@ -953,22 +976,19 @@ bool MainWindow::saveAs(QString path, Forscape::Typeset::Model* saved_model) {
         project_path = path;
     }
     active_file_path = path;
-    out.flush();
     settings.setValue(LAST_DIRECTORY, QFileInfo(path).absoluteDir().absolutePath());
 
     // Re-jig the project browser
     std::filesystem::path std_path = std::filesystem::canonical(toCppPath(active_file_path));
-    saved_model->write_time = std::filesystem::file_time_type::clock::now();
-    if(saved_model->notOnDisk()){
-        saved_model->path = std_path;
-        project->processSavedModel(saved_model);
+    model->write_time = std::filesystem::file_time_type::clock::now();
+    if(model->notOnDisk()){
+        model->path = std_path;
+        project->processSavedModel(model);
     }
 
     updateRecentProjectsFromCurrent();
 
     onTextChanged();
-
-    return true;
 }
 
 void MainWindow::openProject(QString path){
