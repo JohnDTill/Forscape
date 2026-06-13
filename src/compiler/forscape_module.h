@@ -76,6 +76,7 @@ public:
     const std::vector<Error>& getWarnings() const noexcept;
     const ModuleError* getModuleErrors() const noexcept;
     const Symbol& fileSymbol() const noexcept;
+    std::filesystem::path autocompleteDir() const;
 
     void showDot();
 

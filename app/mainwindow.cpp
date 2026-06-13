@@ -888,17 +888,26 @@ bool MainWindow::savePrompt(){
 
     bool anchor_file = active_file_path == project_path;
 
-    const std::string name = toCppString(file_name);
+    const std::filesystem::path path = toCppPath(file_name);
+    if(path.stem() == ".π"){
+        QMessageBox messageBox;
+        messageBox.critical(nullptr, "Error", "File must have a name.");
+        messageBox.setFixedSize(500,200);
+        return false;
+    }
+
     Typeset::Model* saved_model = editor->getModel();
     const bool was_saved = saved_model->isSavedToDisk();
-    if(Module* overwritten_module = project->getModule(name)){
+    if(Module* overwritten_module = project->getModule(path.filename())){
         const std::string src = saved_model->toSerial();
         if(!was_saved) project_browser->deleteCurrentlyViewed();
         Typeset::Model& overwritten_model = overwritten_module->source_file_document;
         overwritten_model.clear();
-        viewModel(&overwritten_model);
+        editor->setModel(&overwritten_model);
+        editor->getController().selectAll();
         editor->getController().insertSerial(src);
         reparse(overwritten_module);
+        viewModel(&overwritten_model);
     }else if(was_saved){
         // DO THIS: this path is broken
         Typeset::Model* new_model = Typeset::Model::fromSerial(editor->toSerial());
@@ -1024,7 +1033,7 @@ void MainWindow::openProject(QString path){
 
     search_report->clear();
 
-    onTextChanged();
+    onTextChanged(false);
 }
 
 void MainWindow::removeModule(Forscape::Module* module) noexcept {

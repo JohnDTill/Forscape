@@ -634,7 +634,7 @@ void Module::getAutocompletePaths(std::vector<std::string>& candidate_pool, Type
     while(right.notAtTextEnd() && right.charRight() != ' ') right.index++;
 
     const std::filesystem::path phrase_path = std::filesystem::u8path(search_phrase.str());
-    std::filesystem::path dir = path().parent_path() / phrase_path;
+    std::filesystem::path dir = autocompleteDir() / phrase_path;
     if(phrase_path.has_filename()) dir = dir.parent_path();
 
     if(!std::filesystem::exists(dir)) return;
@@ -667,6 +667,10 @@ const ModuleError* Module::getModuleErrors() const noexcept {
 
 const Symbol& Module::fileSymbol() const noexcept {
     return symTable().file_entry;
+}
+
+std::filesystem::path Module::autocompleteDir() const {
+    return (path().empty() ? project.entryPoint().path() : path()).parent_path();
 }
 
 void Module::showDot() {
@@ -850,7 +854,7 @@ Module* Module::import(const Typeset::Selection& sel) {
         return nullptr;
     }
 
-    auto [result, module] = project.getImport(source_file_document.path.parent_path(), path);
+    auto [result, module] = project.getImport(autocompleteDir(), path);
     switch (result) {
         case Success:
             module->imported_by.insert(this);
