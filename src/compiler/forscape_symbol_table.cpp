@@ -116,14 +116,10 @@ void SymbolTable::finishClosure(ParseNode fn, size_t closure_depth) {
     const size_t usage_begin = scope_segments[open_segment_index].usage_begin;
     const size_t usage_end = symbol_usages.size();
 
-    std::cout << "RESOLVING " << usage_begin << " to " << usage_end << std::endl;
-
     for(size_t i = usage_begin; i < usage_end; i++){
         size_t sym_index = symbol_usages[i].symbol_index;
         if(sym_index == NONE) continue;
         auto& sym = symbols[sym_index];
-        std::cout << "Considering sym " << getSel(sym_index).str() << " nested " << sym.is_closure_nested
-                  << ", depth " << size_t(sym.declaration_closure_depth) << " against current depth " << closure_depth << std::endl;
         if(sym.is_closure_nested && (sym.declaration_closure_depth < closure_depth)){
             sym.is_closure_nested = false;
             closed_vars.push_back(sym_index);

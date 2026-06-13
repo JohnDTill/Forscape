@@ -27,8 +27,6 @@ Linker::Linker(const std::vector<ModuleSharedResources*>& module_resources) noex
         rsc->resolution_status = RS_NotStarted;
         for(Symbol& sym : rsc->symbol_table.symbols) sym.resolution_status = RS_NotStarted;
     }
-
-    std::cout << "Linker created with " << module_resources.size() << " modules" << std::endl;
 }
 
 void Linker::link(ModuleSharedResources& entry_point) {
@@ -168,7 +166,6 @@ ParseNode Linker::cloneSymbol(ParseNode pn) {
 
     ParseNode clone = ast.addTerminal(Code::OP_IDENTIFIER, m_ast->getSelection(pn));
     Symbol* original_sym = sym->getOriginalSymbol();
-    std::cout << "ORIGINAL SYMBOL FROM " << sym->module_id << " TO " << original_sym->module_id << std::endl;
     ast.setSym(clone, original_sym);
 
     size_t global_index = global_info.getBucketIndex<true>(original_sym);
@@ -176,7 +173,6 @@ ParseNode Linker::cloneSymbol(ParseNode pn) {
     ast.setInferredType(clone, info.type);
     setSimplification(clone, info.value);
     ast.setFlag(clone, global_index);
-    std::cout << "SET BUCKET TO " << global_index << std::endl;
 
     // TODO: for demonstration only, delete this
     m_ast->setInferredType(pn, info.type);
@@ -194,7 +190,6 @@ ParseNode Linker::cloneValue(ParseNode pn) {
 
     std::string str;
     vs.writeValue(ast.getFlag(clone), str);
-    std::cout << "Cloned value " << str << " to " << m_ast->getSelection(pn).str() << std::endl;
 
     return clone;
 }
@@ -286,14 +281,12 @@ void Linker::assignOffsets(ParseNode pn) noexcept {
         case Code::OP_EQUAL:
         case Code::OP_LET:{
             ParseNode lhs = ast.arg<0>(pn);
-            std::cout << "Set " << ast.getFlag(pn) << " to offset " << stack_size << std::endl;
             global_info.symbol_info[ast.getFlag(pn)].stack_index = stack_size++;
             assignOffsets(ast.arg<1>(pn));
             break;
         }
 
         case Code::OP_IDENTIFIER:
-            std::cout << "Used " << ast.getFlag(pn) << " with offset " << stack_size << std::endl;
             assert(global_info.symbol_info[ast.getFlag(pn)].stack_index != NONE);
             ast.setNumArgs(pn, stack_size - global_info.symbol_info[ast.getFlag(pn)].stack_index);
             break;
@@ -310,8 +303,6 @@ template<bool known_local> size_t GlobalInfo::getBucketIndex(Symbol* sym) const 
     const size_t local_index = module_resources[module_id]->symbol_table.getIndex(sym);
     const size_t offset = module_symbol_offset[module_id];
     const size_t global_index = offset + local_index;
-
-    std::cout << "Got bucket " << global_index << std::endl;
 
     return global_index;
 }

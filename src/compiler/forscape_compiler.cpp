@@ -206,10 +206,6 @@ void Compiler::typeAlgorithmStmt(ParseNode pn) {
             ast.setInferredType(arg, type);
             ts.setValCapType(fn_type, i, type);
             fn_invocation_arg_types[invocation.arg_start + nparams + i] = type;
-
-            std::cout << "Set value capture of " << rsc().symbol_table.getSel(symbol_index).str() <<
-                " to type " << ts.toString(captured_symbol.type) << " in alg declaration of " <<
-                rsc().symbol_table.getSel(ast.getFlag(id)).str() << std::endl;
         }
     }
 
@@ -218,10 +214,6 @@ void Compiler::typeAlgorithmStmt(ParseNode pn) {
         TypeIndex type = rsc().symbols()[symbol_index].type;
         ts.setRefCapType(fn_type, i, type);
         fn_invocation_arg_types[invocation.arg_start + nparams + nvalcap + i] = type;
-
-        std::cout << "Set reference capture of " << rsc().symbol_table.getSel(symbol_index).str() <<
-            " to type " << ts.toString(rsc().symbols()[symbol_index].type) << " in alg declaration of " <<
-            rsc().symbol_table.getSel(ast.getFlag(id)).str() << std::endl;
     }
 
     for(size_t i = 0; i < nparams; i++){
@@ -383,7 +375,6 @@ void Compiler::typeReturnStmt(ParseNode pn) {
     typeExprTop(ret_expr);
     if(ret_type == TypeSystem::INVALID){
         ret_type = ast.getInferredType(ret_expr);
-        std::cout << "Set return type to " << ts.toString(ret_type) << std::endl;
     }else if(ret_type == TypeSystem::VOID){
         error(ast.getSelection(pn), "Cannot return value in void function");
         ret_type = TypeSystem::UNKNOWN;
@@ -688,24 +679,6 @@ void Compiler::typeMatrix(ParseNode pn) {
 
         col_dims[i] = col_count;
     }
-
-    std::cout << "Parsed matrix where rows had row counts: [";
-    for(size_t i = row_frame_start; i < row_dims.size(); i++){
-        if(i != row_frame_start) std::cout << ", ";
-        std::string dim;
-        vs.writeValue(row_dims[i], dim);
-        std::cout << dim;
-    }
-    std::cout << ']' << std::endl;
-
-    std::cout << "    and cols had col counts: [";
-    for(size_t i = col_frame_start; i < col_dims.size(); i++){
-        if(i != col_frame_start) std::cout << ", ";
-        std::string dim;
-        vs.writeValue(col_dims[i], dim);
-        std::cout << dim;
-    }
-    std::cout << ']' << std::endl;
 
     // Result rows is sum of row count over rows
     ValueIndex row_sum = row_dims[row_frame_start];
@@ -1180,8 +1153,6 @@ void Compiler::refineMatrixLiteral(ParseNode pn, ValueIndex rows, ValueIndex col
             }
         }
     }else if(vs.getType(previous_rows) == VT_DefaultDim){
-        std::cout << "At least it was here" << std::endl;
-
         if(rows != ValueSystem::AUTODIM && !vs.isEqual(vs.dimDefaultValue(previous_rows), rows)){
             // A default value needs to be adjusted
             for(size_t i = 0; i < nrows; i++){
@@ -1284,24 +1255,6 @@ void Compiler::refineMatrixLiteral(ParseNode pn, ValueIndex rows, ValueIndex col
         ts.setMatRows(propogated_type, cols);
     }
 
-    std::cout << "Refined matrix where rows had row counts: [";
-    for(size_t i = 0; i < nrows; i++){
-        if(i != 0) std::cout << ", ";
-        std::string dim;
-        vs.writeValue(row_frame[i], dim);
-        std::cout << dim;
-    }
-    std::cout << ']' << std::endl;
-
-    std::cout << "    and cols had col counts: [";
-    for(size_t i = 0; i < ncols; i++){
-        if(i != 0) std::cout << ", ";
-        std::string dim;
-        vs.writeValue(col_frame[i], dim);
-        std::cout << dim;
-    }
-    std::cout << ']' << std::endl;
-
     // Visit child nodes
     for(size_t i = 0; i < nrows; i++){
         for(size_t j = 0; j < ncols; j++){
@@ -1378,29 +1331,6 @@ ParseNode Compiler::invoke(const FuncInvocation& invocation, bool is_declaration
     const size_t nval = ts.getNumValCap(fn_index);
     const size_t nref = ts.getNumRefCap(fn_index);
 
-    static size_t debug_depth = 0;
-    { // DEBUG
-        for(size_t i = 0; i < debug_depth; i++) std::cout << "    ";
-
-        std::cout << "Invoking " << ast.getSelection(ast.algName(fn)).str() << '(';
-        const size_t ntypes = nparams + nval + nref;
-        if(ntypes){
-            std::cout << ts.toString(fn_invocation_arg_types[invocation.arg_start]);
-            for(size_t i = 1; i < ntypes; i++){
-                std::cout << " × ";
-                std::cout << ts.toString(fn_invocation_arg_types[invocation.arg_start + i]);
-            }
-        }else{
-            std::cout << "Void";
-        }
-        std::cout << ") ";
-        if(ast.algRetType(fn) != NONE) std::cout << "-> " << ts.toString(ast.getInferredType(ast.algRetType(fn)));
-        else std::cout << "-> Inferred";
-        std::cout << " for parse node " << fn << std::endl;
-
-        debug_depth++;
-    }
-
     // Instantiate the generic function
     const auto& result = invoked_functions.insert({invocation, NONE});
     auto it = result.first;
@@ -1462,21 +1392,12 @@ ParseNode Compiler::invoke(const FuncInvocation& invocation, bool is_declaration
         is_specialising_fn = was_specialising_fn;
 
         if(return_constraint == TypeSystem::UNINITIALISED){
-            std::cout << "Inferred type " << ts.toString(inferred_type) << std::endl;
             ts.setReturnType(fn_index, inferred_type);
         }else if(!ts.isSubtype(inferred_type, return_constraint)){
-            std::cout << "Checking type " << ts.toString(inferred_type) << std::endl;
             error(ast.getSelection(fn), "Inferred return type does not match specificier");
         }
 
         rsc().symbol_table.restoreTypes(DEBUG_ONLY(fn));
-
-        { // DEBUG
-            debug_depth--;
-            for(size_t i = 0; i < debug_depth; i++) std::cout << "    ";
-
-            std::cout << "Created with result type " << ts.toString(ts.getReturnType(fn_index) ) << std::endl;
-        }
     }else{
         fn_invocation_arg_types.resize(invocation.arg_start);
         invoked_fn = it->second;
@@ -1485,14 +1406,6 @@ ParseNode Compiler::invoke(const FuncInvocation& invocation, bool is_declaration
         if(ts.getReturnType(fn_index) == TypeSystem::UNINITIALISED){
             error(ast.getSelection(fn), "Recursive function requires return type specifier");
             ts.setReturnType(fn_index, TypeSystem::UNKNOWN);
-        }
-
-        { // DEBUG
-            debug_depth--;
-            for(size_t i = 0; i < debug_depth; i++) std::cout << "    ";
-
-            std::cout << "Found with result type " <<
-                ts.toString(ts.getReturnType(ast.getInferredType(invoked_fn))) << std::endl;
         }
     }
 
@@ -1538,13 +1451,6 @@ size_t Compiler::invocationHash(const FuncInvocation& invocation) const noexcept
     TypeIndex fn = invocation.fn;
     ParseNode fn_pn = ts.getFuncNode(fn);
     const size_t sze = getNumInputTypes(fn);
-
-    // {  // DEBUG
-    //     const size_t nparams = ast.getNumArgs(ast.paramList(fn_pn));
-    //     const size_t nref = ast.getNumArgs(ast.refCapList(fn_pn));
-    //     const size_t nval = ast.valListSize(ast.valCapList(fn_pn));
-    //     std::cout << ast.getSelection(ast.algName(fn_pn)).str() << ", " << nparams << ", " << nref << ", " << nval << std::endl;
-    // }
 
     size_t hash = std::hash<size_t>{}(ast.getFlag(fn_pn));
     for(size_t i = 0; i < sze; i++)

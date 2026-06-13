@@ -289,7 +289,6 @@ void Module::resolveTooltipSymbol(QPoint pt, size_t index, Typeset::Editor* w, c
     switch (parseTree().getOp(pn)) {
         case Code::OP_IDENTIFIER:
         case Code::OP_SYMBOLIC_VAR:
-            std::cout << "Resolving symbol for parse node " << pn << std::endl;
             resolveTooltipSymbol(pt, getSymbol(index), pn, w, bounds);
             return;
 
