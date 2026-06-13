@@ -90,8 +90,13 @@ void SymbolLexicalResolver::resolveExternalFromImports() noexcept {
         }else{
             Symbol* external_symbol = reinterpret_cast<Symbol*>(it->second);
             Symbol* local_symbol = &(*symbols)[usage.symbol_index];
+            assert(external_symbol != local_symbol);
+            for(Symbol* next = external_symbol->next_from_import; next != nullptr; next = next->next_from_import)
+                if(next == local_symbol) return;
+
             // To insert this symbol in the double-linked list, first adopt the next item
             Symbol* next = external_symbol->next_from_import;
+            assert(next != local_symbol);
             local_symbol->next_from_import = next;
             if(next) next->prev_from_import = local_symbol;
             // Now link the earlier symbol to this alias
