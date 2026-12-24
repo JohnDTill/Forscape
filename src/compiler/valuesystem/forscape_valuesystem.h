@@ -8,6 +8,9 @@
 #include "code_parsenode_ops.h"
 #include "ki_cas_2.h"
 #include "ki_cas_big_num_wrapper.h"
+#undef ulong
+#undef slong
+// TODO: better fix for Flint / Qt collision
 #include "ki_cas_native_float.h"
 #include "ki_cas_native_rational.h"
 
