@@ -29,8 +29,8 @@ FetchContent_MakeAvailable(KiCAS2)
 FetchContent_Declare(
     ForscapeSettings
     # GIT_REPOSITORY https://github.com/JohnDTill/Forscape-settings.git
-    GIT_REPOSITORY ${CMAKE_CURRENT_SOURCE_DIR}/../Forscape-settings/.git
-    GIT_TAG main
+    GIT_REPOSITORY C:/Users/johnd/Documents/GitHub/Forscape-settings/.git
+    GIT_TAG the_long_branch
 )
 FetchContent_MakeAvailable(ForscapeSettings)
 

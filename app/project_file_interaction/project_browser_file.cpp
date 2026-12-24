@@ -54,8 +54,8 @@ void ProjectBrowserFile::showInExplorer() const noexcept {
     // First try to open the directory with the file highlighted
     #ifdef Q_OS_LINUX
     const bool running = QProcess::startDetached("nautilus", {"--select", path});
-    #elif def(Q_OS_WIN)
-    const bool running = QProcess::startDetached("explorer.exe", {"/select", path}});
+    #elif defined(Q_OS_WIN)
+    const bool running = QProcess::startDetached("explorer.exe", {"/select", path});
     #else
     const bool running = false;
     #endif
@@ -65,7 +65,7 @@ void ProjectBrowserFile::showInExplorer() const noexcept {
 }
 
 void ProjectBrowserFile::respondToTooltip(const QPoint& point) const {
-    const std::string title = isOnDisk() ? getPath() : "Not saved";
+    const std::string title = isOnDisk() ? getPath().u8string() : "Not saved";
     Forscape::Typeset::Tooltip::showText(
         point, title, treeWidget(), treeWidget()->visualItemRect(this), module.docstring);
 }

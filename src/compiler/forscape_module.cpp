@@ -105,7 +105,7 @@ void Module::resolveTooltip(QPoint pt, size_t index, Typeset::Editor* w) {
 
             case TokenTypes::FILEPATH:{
                 Module& module = *reinterpret_cast<Module*>(token.flag);
-                const std::string title = module.path().empty() ? "Not saved" : module.path();
+                const std::string title = module.path().empty() ? "Not saved" : module.path().u8string();
                 Typeset::Tooltip::showText(pt, title, w, bounds, module.docstring);
                 return;
             }

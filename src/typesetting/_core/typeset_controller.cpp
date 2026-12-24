@@ -475,8 +475,8 @@ void Controller::comment() {
         if(active.atFirstTextInPhrase()) active.index += 2;
         if(anchor.atFirstTextInPhrase()) anchor.index += 2;
     }else{
-        if(active.atFirstTextInPhrase()) active.index -= std::min(2uL, active.index);
-        if(anchor.atFirstTextInPhrase()) anchor.index -= std::min(2uL, anchor.index);
+        if(active.atFirstTextInPhrase()) active.index -= std::min(2uLL, active.index);
+        if(anchor.atFirstTextInPhrase()) anchor.index -= std::min(2uLL, anchor.index);
     }
 }
 

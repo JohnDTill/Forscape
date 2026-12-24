@@ -24,7 +24,7 @@ void Console::appendSerial(const std::string& src){
 
 static void insertFileLink(
         const Model& out, const Project& project, Editor& editor, Model& model){
-    const std::string filename = model.path.empty() ? "Untitled" : model.path;
+    const std::string filename = model.path.empty() ? "Untitled" : model.path.u8string();
     static constexpr size_t line_number = 0;
     out.lastLine()->appendConstruct(new MarkerLink(
         filename, line_number, editor, *project.getModule(&model)));

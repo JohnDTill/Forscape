@@ -3,6 +3,7 @@
 
 #include "forscape_common.h"
 #include "forscape_error.h"
+#include "forscape_settings.h"
 #include "forscape_thread_shared_resources.h"
 #include "forscape_token.h"
 #include "00_scanner.h"

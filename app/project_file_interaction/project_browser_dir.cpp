@@ -45,7 +45,7 @@ void ProjectBrowserDirectory::showInExplorer() const noexcept {
 
 void ProjectBrowserDirectory::respondToTooltip(const QPoint& point) const {
     Forscape::Typeset::Tooltip::showText(
-        point, path, treeWidget(), treeWidget()->visualItemRect(this));
+        point, path.u8string(), treeWidget(), treeWidget()->visualItemRect(this));
 }
 
 void ProjectBrowserDirectory::onConstruction() {
