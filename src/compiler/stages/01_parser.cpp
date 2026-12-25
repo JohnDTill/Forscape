@@ -540,9 +540,8 @@ ParseNode Parser::printStatement() alloc_except {
         parse_tree->addNaryChild(disjunction());
     } while(noErrors() && match(COMMA));
 
-    Typeset::Marker right = rMark();
-    Typeset::Selection sel(left, right);
-    CONSUME_NO_RETURN(RIGHTPAREN);
+    CONSUME_NARY(RIGHTPAREN);
+    Typeset::Selection sel(left, rMarkPrev());
 
     // Link grouping
     tokens[open_index].flag = index-1;
@@ -1704,7 +1703,7 @@ ParseNode Parser::set() alloc_except {
         parse_tree->addNaryChild(first_element);
 
         while(!match(RIGHTBRACKET) && noErrors()){
-            CONSUME(COMMA);
+            CONSUME_NARY(COMMA);
             parse_tree->addNaryChild(expression());
         }
 
@@ -1713,6 +1712,11 @@ ParseNode Parser::set() alloc_except {
             // DO THIS: include the separator?
             tokens[open_index].flag = index-1;
             tokens[index-1].flag = open_index;
+        }
+
+        if(inErrorState()){
+            parse_tree->cancelNary();
+            return error_pending;
         }
 
         Typeset::Selection sel(left, rMarkPrev());
