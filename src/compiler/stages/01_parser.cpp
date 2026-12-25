@@ -354,9 +354,11 @@ ParseNode Parser::forStatement() alloc_except {
 }
 
 ParseNode Parser::rangedFor(Typeset::Marker stmt_left, size_t open_index, ParseNode initialiser) alloc_except {
-    if(parse_tree->getOp(initialiser) != OP_EXPR_STMT) return error(BAD_RANGED_FOR_VAR, parse_tree->getSelection(initialiser));
+    if(parse_tree->getOp(initialiser) != OP_EXPR_STMT)
+        return error(BAD_RANGED_FOR_VAR, Typeset::Selection(parse_tree->getSelection(initialiser)));
     initialiser = parse_tree->child(initialiser);
-    if(parse_tree->getOp(initialiser) != OP_IDENTIFIER) return error(BAD_RANGED_FOR_VAR, parse_tree->getSelection(initialiser));
+    if(parse_tree->getOp(initialiser) != OP_IDENTIFIER)
+        return error(BAD_RANGED_FOR_VAR, Typeset::Selection(parse_tree->getSelection(initialiser)));
 
     ParseNode collection = expression();
     CONSUME(RIGHTPAREN);
@@ -2366,11 +2368,10 @@ ParseNode Parser::oneDim(Op type) alloc_except {
     Typeset::Selection c(lMarkPrev(), rMark());
     advance();
     parsing_dims = true;
-    ParseNode pn = parse_tree->addUnary(type, c, expression());
-    CONSUME(ARGCLOSE);
+    ParseNode child = expression();
     parsing_dims = false;
-
-    return pn;
+    CONSUME_CONSTRUCT(ARGCLOSE, c);
+    return parse_tree->addUnary(type, c, child);
 }
 
 ParseNode Parser::twoDims(Op type) alloc_except {
@@ -2378,12 +2379,19 @@ ParseNode Parser::twoDims(Op type) alloc_except {
     advance();
     parsing_dims = true;
     ParseNode lhs = expression();
-    if(!match(TIMES)) return error(ErrorCode::INVALID_ARGS, Typeset::Selection(rMarkPrev(), rMarkPrev()));
-    ParseNode pn = parse_tree->addNode<2>(type, c, {lhs, expression()});
-    if(!match(ARGCLOSE)) return error(ErrorCode::INVALID_ARGS, Typeset::Selection(rMarkPrev(), rMarkPrev()));
+    if(!match(TIMES)){
+        parsing_dims = false;
+        error(ErrorCode::INVALID_ARGS, Typeset::Selection(rMarkPrev(), rMarkPrev()));
+        return promoteError(c);
+    }
+    ParseNode rhs = expression();
     parsing_dims = false;
+    if(!match(ARGCLOSE)){
+        error(ErrorCode::INVALID_ARGS, Typeset::Selection(rMarkPrev(), rMarkPrev()));
+        return promoteError(c);
+    }
 
-    return pn;
+    return parse_tree->addNode<2>(type, c, {lhs, rhs});
 }
 
 ParseNode Parser::trig(Op type) alloc_except {

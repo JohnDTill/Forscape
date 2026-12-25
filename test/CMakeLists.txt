@@ -21,6 +21,11 @@ add_executable(ForscapeUnitTests
     unit/test_typekind.cpp
     unit/test_typesystem.cpp
     unit/test_valuesystem.cpp
+    unit/test_unicode.cpp
+    unit/test_serial.cpp
+)
+target_compile_definitions(ForscapeUnitTests PRIVATE
+    BASE_TEST_DIR="${CMAKE_CURRENT_SOURCE_DIR}"
 )
 target_link_libraries(ForscapeUnitTests PRIVATE
     Forscape::Semantics
@@ -36,7 +41,7 @@ if(_TEST_RUNTIME_ENV)
 endif()
 
 # ------------------------------------------------------------------------------
-# IDE / Compiler / Typesetting integration smoke tests (Qt offscreen)
+# IDE / Compiler / Typesetting tests (Qt offscreen)
 # ------------------------------------------------------------------------------
 if(${QT_VERSION_MAJOR} GREATER_EQUAL 6)
     qt6_add_resources(IDE_TEST_RESOURCES ${CMAKE_SOURCE_DIR}/app/resources.qrc)
@@ -46,7 +51,12 @@ endif()
 
 add_executable(ForscapeIdeTests
     ide/test_ide_smoke.cpp
+    ide/test_typeset.cpp
+    ide/test_scanner_parser.cpp
     ${IDE_TEST_RESOURCES}
+)
+target_compile_definitions(ForscapeIdeTests PRIVATE
+    BASE_TEST_DIR="${CMAKE_CURRENT_SOURCE_DIR}"
 )
 target_link_libraries(ForscapeIdeTests PRIVATE
     Forscape::Core
@@ -66,6 +76,32 @@ set_tests_properties(ForscapeIdeTests PROPERTIES
 )
 if(_IDE_TEST_ENV_MOD)
     set_tests_properties(ForscapeIdeTests PROPERTIES
+        ENVIRONMENT_MODIFICATION "${_IDE_TEST_ENV_MOD}"
+    )
+endif()
+
+# ------------------------------------------------------------------------------
+# Interpreter script integration tests (Qt offscreen)
+# ------------------------------------------------------------------------------
+add_executable(ForscapeScriptTests
+    scripts/test_interpreter_scripts.cpp
+    ${IDE_TEST_RESOURCES}
+)
+target_compile_definitions(ForscapeScriptTests PRIVATE
+    BASE_TEST_DIR="${CMAKE_CURRENT_SOURCE_DIR}"
+)
+target_link_libraries(ForscapeScriptTests PRIVATE
+    Forscape::Core
+    Catch2::Catch2
+)
+forscape_apply_compiler_options(ForscapeScriptTests)
+
+add_test(NAME ForscapeScriptTests COMMAND ForscapeScriptTests)
+set_tests_properties(ForscapeScriptTests PROPERTIES
+    ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
+)
+if(_IDE_TEST_ENV_MOD)
+    set_tests_properties(ForscapeScriptTests PROPERTIES
         ENVIRONMENT_MODIFICATION "${_IDE_TEST_ENV_MOD}"
     )
 endif()

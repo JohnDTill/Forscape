@@ -76,6 +76,8 @@ public:
     const std::vector<Error>& getErrors() const noexcept;
     const std::vector<Error>& getWarnings() const noexcept;
     const ModuleError* getModuleErrors() const noexcept;
+    const std::vector<Token>& getTokens() const noexcept { return tokens; }
+    const Code::ParseTree& getParseTree() const noexcept { return parseTree(); }
     const Symbol& fileSymbol() const noexcept;
     std::filesystem::path autocompleteDir() const;
 
