@@ -306,7 +306,7 @@ template<typename T> ParseNode ParseTree::addNode(Op type, const Selection& sel,
     assert(type != OP_ERROR); //There is a specific method to create errors, not the general ones
     assert(notAccessingDataWhileModifying(sel));
     assert(notAccessingDataWhileModifying(children));
-    assert(sel.inValidState(false));
+    assert(sel.inValidState());
 
     ParseNode pn = data.size();
     #ifndef NDEBUG

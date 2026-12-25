@@ -13,7 +13,7 @@ namespace Forscape {
 
 struct SymbolGlobalInfo {
     TypeIndex type = TypeSystem::INVALID;
-    ValueIndex value = NONE;
+    ValueIndex value = ValueSystem::UNKNOWN;
     size_t stack_index = NONE;
 };
 
@@ -44,8 +44,8 @@ struct GlobalInfo {
 class Linker {
 public:
     Code::ParseTree ast;
-    TypeSystem ts;
     ValueSystem vs;
+    TypeSystem ts;
     GlobalInfo global_info;
 
 private:

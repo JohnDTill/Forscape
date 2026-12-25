@@ -163,6 +163,7 @@ void Compiler::typeStmt(ParseNode pn) {
 
 void Compiler::typeAlgorithmStmt(ParseNode pn) {
     assert(ast.getOp(pn) == Code::OP_ALGORITHM);
+    if(!is_module) return;
 
     TypeIndex fn_type = ast.getInferredType(pn);
 
@@ -181,8 +182,7 @@ void Compiler::typeAlgorithmStmt(ParseNode pn) {
     ParseNode id = ast.algName(pn);
     if(ast.getOp(id) == Code::OP_IDENTIFIER){
         ast.setInferredType(id, fn_type);
-        const size_t symbol_index = ast.getFlag(id);
-        if(symbol_index != NONE) rsc().symbol_table.symbols[symbol_index].type = fn_type;
+        if(Symbol* sym = ast.getSym(id)) sym->type = fn_type;
     }
     ast.setInferredType(pn, fn_type);
 
@@ -196,13 +196,12 @@ void Compiler::typeAlgorithmStmt(ParseNode pn) {
         for(size_t i = 0; i < nvalcap; i++){
             ParseNode arg = ast.arg(val_cap, i);
             if(ast.getOp(arg) != Code::OP_IDENTIFIER) continue;
-            const size_t symbol_index = ast.getFlag(arg);
-            if(symbol_index == NONE) continue;
-            auto& captured_symbol = rsc().symbol_table.symbols[symbol_index];
-            const Symbol* shadowed_symbol = captured_symbol.shadowedVar();
+            Symbol* captured_symbol = ast.getSym(arg);
+            if(captured_symbol == nullptr) continue;
+            const Symbol* shadowed_symbol = captured_symbol->shadowedVar();
             if(shadowed_symbol == nullptr) continue;
             TypeIndex type = shadowed_symbol->type;
-            captured_symbol.type = type;
+            captured_symbol->type = type;
             ast.setInferredType(arg, type);
             ts.setValCapType(fn_type, i, type);
             fn_invocation_arg_types[invocation.arg_start + nparams + i] = type;
@@ -262,6 +261,7 @@ void Compiler::typeBlockStmt(ParseNode pn) {
 
 void Compiler::typeClassDeclaration(ParseNode pn) {
     assert(ast.getOp(pn) == Code::OP_CLASS);
+    if(!is_module) return;
 
     ParseNode name = ast.className(pn);
     ParseNode parents = ast.parentList(pn);
@@ -271,9 +271,10 @@ void Compiler::typeClassDeclaration(ParseNode pn) {
     for(size_t i = 0; i < num_members; i++)
         typeStmt(ast.arg(members, i));
 
-    const size_t class_index = ast.getFlag(name);
-    if(class_index != NONE)
-        rsc().symbol_table.symbols[class_index].type = ts.createClass(ast.getFlag(name));
+    if(Symbol* sym = ast.getSym(name)){
+        const size_t class_index = static_cast<size_t>(sym - rsc().symbol_table.symbols.data());
+        sym->type = ts.createClass(class_index);
+    }
 }
 
 void Compiler::typeConstDeclaration(ParseNode pn) {
@@ -283,21 +284,26 @@ void Compiler::typeConstDeclaration(ParseNode pn) {
 
     TypeIndex type = ast.getInferredType(rhs);
     ParseNode lhs = ast.lhs(pn);
-    if(is_module){
-        if(Symbol* sym = ast.getSym(lhs)){
-            sym->type = type;
-            sym->value = value;
+    if(lhs != NONE){
+        if(is_module){
+            if(Symbol* sym = ast.getSym(lhs)){
+                sym->type = type;
+                sym->value = value;
+            }
+        }else{
+            const size_t idx = ast.getFlag(lhs);
+            if(idx < info().symbol_info.size()){
+                auto& bucket = info().symbol_info[idx];
+                bucket.type = type;
+                bucket.value = value;
+            }
         }
-    }else{
-        auto& bucket = info().symbol_info[ast.getFlag(lhs)];
-        bucket.type = type;
-        bucket.value = value;
+        ast.setInferredType(lhs, type);
     }
-    ast.setInferredType(lhs, type);
     ast.setInferredType(pn, type);
     if(value != ValueSystem::UNKNOWN){
         ParseNode value_pn = ast.getSimplification(rhs);
-        ast.setSimplification(lhs, value_pn);
+        if(lhs != NONE) ast.setSimplification(lhs, value_pn);
         // ast.setSimplification(pn, value_pn);  // TODO: this doesn't work with value simplification currently
     }
 }
@@ -356,7 +362,7 @@ void Compiler::typeLetDeclaration(ParseNode pn) {
         type_index = ast.getInferredType(initialiser);
     }
 
-    rsc().symbol_table.symbols[ast.getFlag(id)].type = type_index;
+    if(Symbol* sym = ast.getSym(id)) sym->type = type_index;
     ast.setInferredType(id, type_index);
     ast.setInferredType(pn, type_index);
     ast.setSimplification(pn, ast.getSimplification(initialiser));
@@ -420,11 +426,9 @@ void Compiler::typeSymDeclaration(ParseNode pn) {
     const std::string id = ast.getSelection(lhs).str();
     ValueIndex value = vs.createSymbol(id);
 
-    size_t symbol_index = ast.getFlag(lhs);
-    if(symbol_index != NONE){
-        Symbol& sym = rsc().symbol_table.symbols[symbol_index];
-        sym.type = type;
-        sym.value = value;
+    if(Symbol* sym = ast.getSym(lhs)){
+        sym->type = type;
+        sym->value = value;
     }
     ast.setInferredType(lhs, type);
 
@@ -446,7 +450,8 @@ void Compiler::typeExpr(ParseNode pn) {
 
     if(!is_module) for(size_t i = 0; i < ast.getNumArgs(pn); i++){
         ParseNode child = ast.arg(pn, i);
-        ParseNode simplification = ast.getSimplification(pn);
+        if(child == NONE) continue;
+        ParseNode simplification = ast.getSimplification(child);
         if(simplification != NONE) ast.setArg(pn, i, simplification);
     }
 
@@ -481,7 +486,8 @@ void Compiler::typeExpr(ParseNode pn) {
 
     if(!is_module) for(size_t i = 0; i < ast.getNumArgs(pn); i++){
         ParseNode child = ast.arg(pn, i);
-        ParseNode simplification = ast.getSimplification(pn);
+        if(child == NONE) continue;
+        ParseNode simplification = ast.getSimplification(child);
         if(simplification != NONE) ast.setArg(pn, i, simplification);
     }
 }
@@ -493,6 +499,7 @@ void Compiler::typeAddition(ParseNode pn) {
     bool had_error = false;
     for(size_t i = 0; i < nargs; i++){
         ParseNode child_node = ast.arg(pn, i);
+        if(child_node == NONE){ had_error = true; continue; }
         typeExpr(child_node);
         if(ts.supportsAddOperator(ast.getInferredType(child_node))) continue;
         had_error = true;
@@ -586,16 +593,15 @@ void Compiler::typeIdentity(ParseNode pn) {
 void Compiler::typeSymImplicitDeclaration(ParseNode pn) {
     assert(ast.getOp(pn) == Code::OP_IDENTIFIER || ast.getOp(pn) == Code::OP_SYMBOLIC_VAR);
 
-    const size_t sym_index = ast.getFlag(pn);
-    assert(sym_index != NONE);
-    Symbol& sym = rsc().symbol_table.symbols[sym_index];
-    TypeIndex type_index = sym.type;
+    Symbol* sym = ast.getSym(pn);
+    if(sym == nullptr) return;
+    TypeIndex type_index = sym->type;
     // assert(type_index != TypeSystem::UNINITIALISED);  // Symbol resolution set type
     ast.setInferredType(pn, type_index);
 
     const std::string id = ast.getSelection(pn).str();
     ValueIndex value = vs.createSymbol(id);
-    sym.value = value;
+    sym->value = value;
     makeValue(pn, value);
 }
 
@@ -733,10 +739,12 @@ void Compiler::typeRationalScientificLiteral(ParseNode pn) {
 
 void Compiler::typeReassignment(ParseNode pn) {
     assert(ast.getOp(pn) == Code::OP_REASSIGN);
+    if(!is_module) return;
 
     ParseNode id = ast.lhs(pn);
-    size_t sym_index = ast.getFlag(id);
-    TypeIndex expected = rsc().symbols()[sym_index].type;
+    Symbol* sym = ast.getSym(id);
+    if(sym == nullptr) return;
+    TypeIndex expected = sym->type;
     typeCheck(ast.rhs(pn), expected);
 }
 
@@ -770,9 +778,7 @@ TypeIndex Compiler::typeTypeSpecifier(ParseNode pn) {
     TypeIndex type = typeTypeSpec(ast.rhs(pn));
     ParseNode id = ast.lhs(pn);
     if(ast.getOp(id) != Code::OP_IDENTIFIER) return type;
-    size_t symbol_index = ast.getFlag(id);
-    if(symbol_index == NONE) return type;
-    rsc().symbol_table.symbols[symbol_index].type = type;
+    if(Symbol* sym = ast.getSym(id)) sym->type = type;
     ast.setInferredType(id, type);
     ast.setInferredType(pn, type);  // Set type specifier as well for convenience
 
@@ -1359,9 +1365,8 @@ ParseNode Compiler::invoke(const FuncInvocation& invocation, bool is_declaration
             ts.setValCapType(fn_index, i, valtype);
 
             ParseNode valcap = ast.arg(val_caps, i);
-            size_t symbol_index = ast.getFlag(valcap);
-            if(symbol_index == NONE || ast.getOp(valcap) != Code::OP_IDENTIFIER) continue;
-            rsc().symbol_table.symbols[symbol_index].type = valtype;
+            if(ast.getOp(valcap) != Code::OP_IDENTIFIER) continue;
+            if(Symbol* sym = ast.getSym(valcap)) sym->type = valtype;
         }
 
         // Set reference captures
@@ -1381,9 +1386,8 @@ ParseNode Compiler::invoke(const FuncInvocation& invocation, bool is_declaration
             const TypeIndex param_type = fn_invocation_arg_types[invocation.arg_start + i];
             ast.setInferredType(param, param_type);
 
-            size_t symbol_index = ast.getFlag(param);
-            if(symbol_index == NONE || ast.getOp(param) != Code::OP_IDENTIFIER) continue;
-            rsc().symbol_table.symbols[symbol_index].type = param_type;
+            if(ast.getOp(param) != Code::OP_IDENTIFIER) continue;
+            if(Symbol* sym = ast.getSym(param)) sym->type = param_type;
         }
 
         const bool was_specialising_fn = is_specialising_fn;

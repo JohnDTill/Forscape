@@ -60,8 +60,10 @@ void SymbolTable::backupTypes(ParseNode pn) {
     backup_frames.push_back(pn);
 
     // Backup function type
-    if(parse_tree.getOp(pn) == OP_ALGORITHM)
-        scope_backup.push_back(symbols[parse_tree.getFlag(parse_tree.algName(pn))].type);
+    if(parse_tree.getOp(pn) == OP_ALGORITHM){
+        Symbol* sym = parse_tree.getSym(parse_tree.algName(pn));
+        scope_backup.push_back(sym ? sym->type : TypeSystem::UNKNOWN);
+    }
 
     // Backup types in scope
     for(auto it = begin; it < end; it++){
@@ -103,7 +105,8 @@ void SymbolTable::restoreTypes(DEBUG_ONLY(ParseNode debug_pn)) {
 
     // Restore function type
     if(parse_tree.getOp(pn) == OP_ALGORITHM){
-        symbols[parse_tree.getFlag(parse_tree.algName(pn))].type = scope_backup.back();
+        if(Symbol* sym = parse_tree.getSym(parse_tree.algName(pn)))
+            sym->type = scope_backup.back();
         scope_backup.pop_back();
     }
 }

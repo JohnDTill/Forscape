@@ -84,3 +84,111 @@ TEST_CASE("Typeset::Label paints visible content over its QFrame") {
     }
     REQUIRE(interior_colours.size() > 2);
 }
+
+TEST_CASE("Malformed inputs and nested constructs produce valid Selections and paint errors without crashing") {
+    const std::vector<std::string> cases = {
+        // Incomplete expressions & statements
+        "",
+        "=",
+        "x =",
+        "x = 1 +",
+        "x = (1 + 2",
+        "x = (1 + ",
+        "x = )",
+        "x = [1, 2",
+        "x = \"unterminated",
+        "x = 1 + * 2",
+        "if",
+        "if x",
+        "if (x",
+        "if x {",
+        "for",
+        "for i",
+        "for (i = 0;",
+        "while",
+        "while (",
+        "switch",
+        "switch x {",
+        "switch x { case }",
+        "alg f(",
+        "alg f(x",
+        "alg f(x) =",
+        "alg f(x) {",
+        "return",
+        "break",
+        "continue",
+        "import",
+        "from",
+        "from a import",
+        "enum",
+        "enum E {",
+        "sym",
+        "sym x:",
+        // Nested constructs with malformed/empty/incomplete contents
+        "⁜f⏴⏵⏴⏵",
+        "⁜f⏴1 +⏵⏴2⏵",
+        "⁜f⏴1⏵⏴2 +⏵",
+        "x = ⁜f⏴1 +⏵⏴2⏵ + 3",
+        "x = ⁜f⏴(1 + 2⏵⏴3⏵",
+        "x = 2⁜^⏴⏵",
+        "x = 2⁜^⏴1 +⏵",
+        "x = 2⁜^⏴1 +⏵ + 3",
+        "x = a⁜_⏴⏵",
+        "x = a⁜_⏴1 +⏵",
+        "x = ⁜sqrt⏴⏵",
+        "x = ⁜sqrt⏴1 +⏵",
+        "x = ⁜[2x2]⏴1⏵⏴2 +⏵⏴3⏵⏴⏵",
+        "x = ⁜[1x1]⏴1⏵",
+        "x = ⁜{2⏴1 +⏵⏴x > 0⏵⏴2⏵⏴⏵",
+        "x = ⁜sum2⏴i = 1⏵⏴n⏵",
+        "x = ⁜sum2⏴i =⏵⏴n⏵ i",
+        "x = ⁜sum2⏴i = 1⏵⏴n +⏵ i",
+        "x = ⁜int2⏴0⏵⏴1⏵",
+        "x = ⁜int2⏴0 +⏵⏴1⏵ x",
+        "x = ⁜binom⏴n +⏵⏴k⏵",
+        "x = ⁜nrt⏴⏵⏴x⏵",
+        "x = ⁜lim⏴x⏵⏴x⏵",
+        // Multi-line errors with constructs
+        "x = ⁜f⏴1 +⏵⏴2⏵\ny = 3",
+        "x = (1 +\n⁜f⏴2 +⏵⏴3⏵",
+        "alg f(x) {\n  y = ⁜f⏴x +⏵⏴2⏵\n",
+        // Deeply nested constructs with errors
+        "x = ⁜f⏴⁜f⏴1 +⏵⏴2⏵⏵⏴⁜sqrt⏴3 +⏵⏵",
+        // Shadowing / bad read / type errors
+        "x = y + 1",
+        "x = 1\nx = 2",
+        "x = 1\ny = x.foo",
+        "x = 1(2)",
+    };
+
+    for(const std::string& src : cases){
+        CAPTURE(src);
+        Typeset::Model* model = Typeset::Model::fromSerial(src);
+        model->updateLayout();
+        Project project;
+        project.openProject(*model);
+        waitForCompilation(project);
+        Module* mod = project.getModule(model);
+        REQUIRE(mod != nullptr);
+
+        // Exercise every error's Selection: validity, geometry, hit-test, string, and painting
+        QImage img(200, 100, QImage::Format_ARGB32_Premultiplied);
+        img.fill(Qt::white);
+        QPainter qp(&img);
+        Typeset::Painter painter(qp, 0, 0, 200, 100);
+
+        for(const Error& err : mod->getErrors()){
+            #ifndef NDEBUG
+            REQUIRE(err.sel.inValidState());
+            #endif
+            (void)err.sel.yTop();
+            (void)err.sel.yBot();
+            (void)err.sel.containsWithEmptyMargin(0, 0);
+            (void)err.sel.str();
+            err.sel.paintError(painter);
+        }
+
+        project.clear();
+        delete model;
+    }
+}

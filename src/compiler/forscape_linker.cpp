@@ -21,7 +21,7 @@ void GlobalInfo::addError(const Error& error) {
 }
 
 Linker::Linker(const std::vector<ModuleSharedResources*>& module_resources) noexcept
-    : global_info(module_resources), ts(vs), compiler(ast, ts, vs, global_info) {
+    : ts(vs), global_info(module_resources), compiler(ast, ts, vs, global_info) {
 
     for(ModuleSharedResources* rsc : module_resources){
         rsc->resolution_status = RS_NotStarted;
@@ -138,8 +138,11 @@ ParseNode Linker::clone(ParseNode pn) {
         case Code::OP_INTEGER_LITERAL:
         case Code::OP_INTEGER_SCIENTIFIC_LITERAL:
         case Code::OP_STRING:
-        case Code::OP_RATIONAL_SCIENTIFIC_LITERAL:
-            return cloneValue(m_ast->getSimplification(pn));
+        case Code::OP_RATIONAL_SCIENTIFIC_LITERAL: {
+            ParseNode simp = m_ast->getSimplification(pn);
+            if(simp != NONE && m_ast->getOp(simp) == Code::OP_VALUE) return cloneValue(simp);
+            return cloneDefault(pn);
+        }
 
         default: return cloneDefault(pn);
     }
@@ -176,9 +179,11 @@ ParseNode Linker::cloneSymbol(ParseNode pn) {
 
     // TODO: for demonstration only, delete this
     m_ast->setInferredType(pn, info.type);
-    ParseNode p = m_ast->addTerminal(Code::OP_VALUE, Typeset::Selection(m_ast->getSelection(pn)));
-    m_ast->setFlag(p, m_vs->clone(vs, info.value));
-    m_ast->setSimplification(pn, p);
+    if(info.value != ValueSystem::UNKNOWN){
+        ParseNode p = m_ast->addTerminal(Code::OP_VALUE, Typeset::Selection(m_ast->getSelection(pn)));
+        m_ast->setFlag(p, m_vs->clone(vs, info.value));
+        m_ast->setSimplification(pn, p);
+    }
 
     return clone;
 }
@@ -224,6 +229,7 @@ void Linker::setSimplification(ParseNode pn, ValueIndex v) {
 
     ParseNode v_node = ast.addTerminal(Code::OP_VALUE, Typeset::Selection(ast.getSelection(pn)));
     ast.setFlag(v_node, v);
+    ast.setInferredType(v_node, ast.getInferredType(pn));
     ast.setSimplification(pn, v_node);
 }
 
@@ -232,7 +238,7 @@ TypeIndex Linker::cloneType(const TypeSystem& src_ts, TypeIndex src_type) {
         case TKI_Scalar: return src_type;
         case TKI_String: return TypeSystem::STRING;
         case TKI_Unknown: return TypeSystem::UNKNOWN;
-        default: assert(false);
+        default: return TypeSystem::UNKNOWN;
     }
 }
 
@@ -262,15 +268,17 @@ void Linker::resolveFromImport(ParseNode pn) {
         // TODO: for demonstration only, delete this
         // But how do you annotate the old parse tree, particularly for no-ops like this?
         m_ast->setInferredType(orig, info.type);
-        ParseNode p = m_ast->addTerminal(Code::OP_VALUE, Typeset::Selection(m_ast->getSelection(pn)));
-        m_ast->setFlag(p, m_vs->clone(vs, info.value));
-        m_ast->setSimplification(orig, p);
+        if(info.value != ValueSystem::UNKNOWN){
+            ParseNode p = m_ast->addTerminal(Code::OP_VALUE, Typeset::Selection(m_ast->getSelection(pn)));
+            m_ast->setFlag(p, m_vs->clone(vs, info.value));
+            m_ast->setSimplification(orig, p);
 
-        ParseNode alias = m_ast->arg(pn, i+1);
-        if(alias == NONE) continue;
-        m_ast->setInferredType(orig, info.type);
-        m_ast->setFlag(p, m_vs->clone(vs, info.value));
-        m_ast->setSimplification(orig, p);
+            ParseNode alias = m_ast->arg(pn, i+1);
+            if(alias != NONE){
+                m_ast->setInferredType(alias, info.type);
+                m_ast->setSimplification(alias, p);
+            }
+        }
     }
 }
 
@@ -281,15 +289,21 @@ void Linker::assignOffsets(ParseNode pn) noexcept {
         case Code::OP_EQUAL:
         case Code::OP_LET:{
             ParseNode lhs = ast.arg<0>(pn);
-            global_info.symbol_info[ast.getFlag(pn)].stack_index = stack_size++;
-            assignOffsets(ast.arg<1>(pn));
+            if(lhs != NONE && ast.getOp(lhs) == Code::OP_IDENTIFIER){
+                const size_t idx = ast.getFlag(lhs);
+                if(idx < global_info.symbol_info.size())
+                    global_info.symbol_info[idx].stack_index = stack_size++;
+            }
+            if(ast.getNumArgs(pn) > 1) assignOffsets(ast.arg<1>(pn));
             break;
         }
 
-        case Code::OP_IDENTIFIER:
-            assert(global_info.symbol_info[ast.getFlag(pn)].stack_index != NONE);
-            ast.setNumArgs(pn, stack_size - global_info.symbol_info[ast.getFlag(pn)].stack_index);
+        case Code::OP_IDENTIFIER:{
+            const size_t idx = ast.getFlag(pn);
+            if(idx < global_info.symbol_info.size() && global_info.symbol_info[idx].stack_index != NONE)
+                ast.setNumArgs(pn, stack_size - global_info.symbol_info[idx].stack_index);
             break;
+        }
 
         default: for(size_t i = 0; i < ast.getNumArgs(pn); i++) assignOffsets(ast.arg(pn, i));
     }

@@ -61,6 +61,7 @@ private:
     void recover() noexcept;
     ParseNode error(Code::ErrorCode error_code, const Typeset::Selection& sel, bool propogate=true);
     ParseNode error(Code::ErrorCode error_code, bool propogate=true);
+    ParseNode promoteError(const Typeset::Selection& sel);
     ParseNode makeTerminalNode(Code::Op type);
     ParseNode terminalAndAdvance(Code::Op type);
     ParseNode leadingComment();

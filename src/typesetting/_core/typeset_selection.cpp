@@ -35,10 +35,7 @@ Selection::Selection() noexcept {}
 
 Selection::Selection(const Marker& left, const Marker& right) noexcept
     : right(right), left(left) {
-    //assert(inValidState()); //EVENTUALLY: re-enable this
-    #ifndef NDEBUG
-    //if(!inValidState()) std::cout << "INVALID SELECTION" << std::endl; //EVENTUALLY: eliminate invalid markers
-    #endif
+    assert(inValidState());
 }
 
 Selection::Selection(const std::pair<const Marker&, const Marker&>& pair) noexcept
