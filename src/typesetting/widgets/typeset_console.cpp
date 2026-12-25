@@ -90,8 +90,8 @@ void Console::reportRuntimeError(
 }
 
 void Console::paintEvent(QPaintEvent* event){
-    View::paintEvent(event);
     QFrame::paintEvent(event);
+    View::paintEvent(event);
 }
 
 }

@@ -233,12 +233,12 @@ void SymbolTable::getLocalUsagesWithoutAlias(
 }
 
 bool SymbolTable::isLocal(const Symbol* const sym) const noexcept {
-    return sym >= symbols.data() && sym < &*symbols.cend();
+    return sym >= symbols.data() && sym < symbols.data() + symbols.size();
 }
 
 bool SymbolTable::isLocal(const SymbolExternalUsage* const usage) const noexcept {
-    return (usage >= aliased_from_imports.data() && usage < &*aliased_from_imports.cend())
-            || (usage >= scope_lookups.data() && usage < &*scope_lookups.cend());
+    return (usage >= aliased_from_imports.data() && usage < aliased_from_imports.data() + aliased_from_imports.size())
+            || (usage >= scope_lookups.data() && usage < scope_lookups.data() + scope_lookups.size());
 }
 
 size_t SymbolTable::getIndex(const Symbol* const sym) const noexcept {

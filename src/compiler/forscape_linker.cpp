@@ -46,7 +46,7 @@ void Linker::linkModule(ModuleSharedResources& module) {
     if(module.resolution_status != RS_NotStarted) return;
     module.resolution_status = RS_InProgress;
 
-    ModuleSharedResources& previous_module = *m;
+    ModuleSharedResources* previous_module = m;
     activateModule(module);
 
     ParseNode root = m->parse_tree.root;
@@ -58,7 +58,7 @@ void Linker::linkModule(ModuleSharedResources& module) {
     }
 
     module.resolution_status = RS_Done;
-    activateModule(previous_module);
+    if(previous_module) activateModule(*previous_module);
 }
 
 void Linker::activateModule(ModuleSharedResources& module) {

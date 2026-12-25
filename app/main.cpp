@@ -25,7 +25,9 @@ int main(int argc, char* argv[]){
 
     #ifdef _MSC_VER
     std::vector<std::string> args_str;
+    args_str.reserve(argc);
     std::vector<char*> args;
+    args.reserve(argc);
     for(size_t i = 0; i < argc; i++){
         args_str.push_back(QString::fromWCharArray(argv[i]).toStdString());
         args.push_back(args_str.back().data());

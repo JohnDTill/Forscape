@@ -85,11 +85,11 @@ void Label::mousePressEvent(QMouseEvent* e) {
 }
 
 void Label::paintEvent(QPaintEvent* event){
+    QFrame::paintEvent(event);
     auto bg = getColour(COLOUR_BACKGROUND);
     setColour(COLOUR_BACKGROUND, palette().color(QPalette::ToolTipBase));
     View::paintEvent(event);
     setColour(COLOUR_BACKGROUND, bg);
-    QFrame::paintEvent(event);
 }
 
 void Label::wheelEvent(QWheelEvent* event) {

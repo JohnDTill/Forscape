@@ -51,10 +51,10 @@ public:
 private:
     Compiler compiler;
 
-    ModuleSharedResources* m;
-    Code::ParseTree* m_ast;
-    TypeSystem* m_ts;
-    ValueSystem* m_vs;
+    ModuleSharedResources* m = nullptr;
+    Code::ParseTree* m_ast = nullptr;
+    TypeSystem* m_ts = nullptr;
+    ValueSystem* m_vs = nullptr;
 
 public:
     Linker(const std::vector<ModuleSharedResources*>& module_resources) noexcept;

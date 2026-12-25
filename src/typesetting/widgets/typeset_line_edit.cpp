@@ -46,8 +46,8 @@ void LineEdit::paintEvent(QPaintEvent* event){
     v_scroll->setVisible(false);
     h_scroll->setVisible(false);
 
-    View::paintEvent(event);
     QFrame::paintEvent(event);
+    View::paintEvent(event);
 
     setColours(backup);
 }

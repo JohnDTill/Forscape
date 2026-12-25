@@ -294,6 +294,7 @@ ParseNode ParseTree::addError(const Typeset::Selection& sel) alloc_except {
     setSelection(pn, sel);
     setFlag(pn, pn);
     setInferredType(pn, TypeSystem::UNKNOWN);
+    setSimplification(pn, pn);
     setNumArgs(pn, 0);
     setArg<0>(pn, pn);
     setArg<1>(pn, pn);
@@ -519,7 +520,7 @@ bool ParseTree::inFinalState() const noexcept {
 template<typename T> bool ParseTree::notAccessingDataWhileModifying(const T& obj) const noexcept {
     if(data.empty()) return true;
 
-    const auto potential_index = reinterpret_cast<const size_t*>(&obj) - &data[0];
+    const auto potential_index = reinterpret_cast<const size_t*>(&obj) - data.data();
     return potential_index < 0 || static_cast<size_t>(potential_index) >= data.size();
 }
 
