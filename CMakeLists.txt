@@ -19,6 +19,8 @@ find_package(PkgConfig REQUIRED)
 pkg_check_modules(gmp REQUIRED IMPORTED_TARGET gmp mpfr)
 find_package(Threads REQUIRED)
 
+include(CTest)
+
 include(FetchContent)
 FetchContent_Declare(
     KiCAS2
@@ -26,13 +28,7 @@ FetchContent_Declare(
     GIT_TAG main)
 FetchContent_MakeAvailable(KiCAS2)
 
-FetchContent_Declare(
-    ForscapeSettings
-    # GIT_REPOSITORY https://github.com/JohnDTill/Forscape-settings.git
-    GIT_REPOSITORY C:/Users/johnd/Documents/GitHub/Forscape-settings/.git
-    GIT_TAG the_long_branch
-)
-FetchContent_MakeAvailable(ForscapeSettings)
+add_subdirectory(src/settings)
 
 set(CMAKE_INCLUDE_CURRENT_DIR ON)
 

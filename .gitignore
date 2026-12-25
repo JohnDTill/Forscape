@@ -1,5 +1,16 @@
 #Generated files
 src/generated/*
+# TODO: any settings generated files should be in a special directory which is ignored. The enumeration of file names here is not good.
+src/settings/src/forscape_settings.cpp
+src/settings/include/forscape_settings.h
+src/settings/src/forscape_settings_diff.cpp
+src/settings/include/forscape_settings_diff.h
+src/settings/src/forscape_settings_colour_palette.cpp
+src/settings/include/forscape_settings_colour_palette.h
+src/settings/src/forscape_settings_diff_dialog.ui
+src/settings/src/forscape_settings_diff_dialog_codegen.cpp
+src/settings/include/forscape_settings_diff_dialog_codegen.h
+src/settings/src/forscape_settings_info.hpp
 */out/*
 */CMakeCache.txt
 *.exe
