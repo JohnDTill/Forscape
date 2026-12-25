@@ -2,11 +2,12 @@
 #define FORSCAPE_TYPEKIND_H
 
 #include <array>
+#include <bit>
+#include <cassert>
 #include <cstdint>
+#include <limits>
 #include <stddef.h>
 #include <string>
-
-#include <qalgorithms.h>  // Using Qt here since switching to C++20 for <bit> is hard
 
 namespace Forscape {
 
@@ -102,7 +103,7 @@ constexpr TypeKindIndex index(TypeKindMask mask) noexcept {
     assert(mask != std::numeric_limits<TypeKindInt>::max());  // Don't try to get index of ANY type
 
     // Convention requires that supertypes bits are more significant (left) of subtype bits.
-    return static_cast<TypeKindIndex>(qCountTrailingZeroBits(mask));
+    return static_cast<TypeKindIndex>(std::countr_zero(static_cast<TypeKindInt>(mask)));
 }
 
 /// Get mask used for type checking

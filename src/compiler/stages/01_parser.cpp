@@ -148,15 +148,15 @@ bool Parser::noErrors() const noexcept {
 }
 
 void Parser::recover() noexcept {
-    TokenType type;
-    do {
+    while(index + 1 < tokens.size()){
+        const TokenType type = tokens[index].type;
+        if(type == NEWLINE || type == COMMENT || type == ENDOFFILE) break;
         index++;
-        type = tokens[index].type;
-    } while(type != NEWLINE && type != COMMENT && type != ENDOFFILE);
+    }
 
-    prev = tokens[index-1];
+    prev = (index > 0) ? tokens[index-1] : Token();
     current = tokens[index];
-    next = tokens[index+1];
+    next = (index + 1 < tokens.size()) ? tokens[index+1] : tokens.back();
 
     error_pending = NONE;
 }

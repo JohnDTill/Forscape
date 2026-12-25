@@ -20,20 +20,24 @@ struct TypeKindEntry {
     TypeKindEntry(TypeKindIndex index, TypeKindMask mask) noexcept : index(index), mask(mask) {}
 };
 
-static const std::array<TypeKindEntry, NUM_TYPEKINDS> tks {
+static const std::array<TypeKindEntry, 16> tks {
     TypeKindEntry(TKI_Unknown, TKM_Unknown),
 
     TypeKindEntry(TKI_Scalar, TKM_Scalar),
-    TypeKindEntry(TKI_Matrix, TKM_Matrix),
+    TypeKindEntry(TKI_SparseMatrix, TKM_SparseMatrix),
+    TypeKindEntry(TKI_DenseMatrix, TKM_DenseMatrix),
+    TypeKindEntry(TKI_SymMatrix, TKM_SymMatrix),
     TypeKindEntry(TKI_Numeric, TKM_Numeric),
     TypeKindEntry(TKI_Bool, TKM_Bool),
+    TypeKindEntry(TKI_SymBool, TKM_SymBool),
     TypeKindEntry(TKI_Set, TKM_Set),
     TypeKindEntry(TKI_List, TKM_List),
     TypeKindEntry(TKI_String, TKM_String),
     TypeKindEntry(TKI_Function, TKM_Function),
     TypeKindEntry(TKI_Class, TKM_Class),
-    TypeKindEntry(TKI_Object, TKM_Object),
+    TypeKindEntry(TKI_Module, TKM_Module),
     TypeKindEntry(TKI_Void, TKM_Void),
+    TypeKindEntry(TKI_Object, TKM_Object),
 };
 
 TEST_CASE("tks_populated") { for(auto tk:tks) REQUIRE(tk.mask + tk.index != 0); }
@@ -42,7 +46,11 @@ TEST_CASE("mask") { for(auto tk:tks) REQUIRE(mask(tk.index) == tk.mask); }
 TEST_CASE("lca_self") { for(auto tk:tks) REQUIRE(lca(tk.mask, tk.mask) == tk.mask); }
 TEST_CASE("lca_unknown_rhs") { for(auto tk:tks) REQUIRE(lca(tk.mask, TKM_Unknown) == TKM_Unknown); }
 TEST_CASE("lca_unknown_lhs") { for(auto tk:tks) REQUIRE(lca(TKM_Unknown, tk.mask) == TKM_Unknown); }
-TEST_CASE( "lca_matrix" ) { REQUIRE(lca(TKM_Scalar, TKM_Matrix) == TKM_Numeric); }
+TEST_CASE("lca_matrix") {
+    REQUIRE(lca(TKM_Scalar, TKM_DenseMatrix) == TKM_Numeric);
+    REQUIRE(lca(TKM_SparseMatrix, TKM_DenseMatrix) == TKM_DenseMatrix);
+    REQUIRE(lca(TKM_DenseMatrix, TKM_SymMatrix) == TKM_SymMatrix);
+}
 
 TEST_CASE("lca_object_rhs") {
     for(auto tk:tks) REQUIRE(lca(tk.mask, TKM_Object) == (tk.mask==TKM_Unknown ? TKM_Unknown : TKM_Object));
