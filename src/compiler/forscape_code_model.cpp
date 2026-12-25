@@ -102,7 +102,7 @@ void CodeAction::fileOccurences(std::vector<Forscape::Typeset::Selection>& occur
 }
 
 std::string CodeAction::fileName() {
-    return module_action_module->source_file_document.path.u8string();
+    return Forscape::pathToUtf8(module_action_module->source_file_document.path);
 }
 
 const std::filesystem::path& CodeAction::filePath() noexcept {

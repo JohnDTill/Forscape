@@ -248,7 +248,7 @@ void DotGenerator::writeType(ParseNode pn) {
                 const Symbol& sym = module.symbols()[local_index];
                 if(sym.declaration_closure_depth == 0){
                     // Prefix global vars
-                    dot_str += module.path().stem().u8string();
+                    dot_str += pathToUtf8(module.path().stem());
                     dot_str += '.';
                 }
                 dot_str += ast.str(pn);
@@ -374,7 +374,7 @@ void DotGenerator::writeType(ParseNode pn) {
             dot_str += "<FONT POINT-SIZE=\"5\" COLOR=\"green\"><BR/><BR/>";
             const size_t module_id = ast.getFlag(pn);
             if(module_id != NONE){
-                dot_str += project.getModule(module_id)->path().u8string();
+                dot_str += pathToUtf8(project.getModule(module_id)->path());
             }else{
                 dot_str += "File not found";
             }

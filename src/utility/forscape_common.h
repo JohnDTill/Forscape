@@ -2,8 +2,11 @@
 #define FORSCAPE_COMMON_H
 
 #include <cstddef>
+#include <filesystem>
 #include <limits>
 #include <parallel_hashmap/phmap.h>
+#include <string>
+#include <string_view>
 #include <unordered_set>
 
 #ifndef NDEBUG
@@ -78,6 +81,15 @@ enum ResolutionStatus {
     RS_InProgress,
     RS_Done,
 };
+
+inline std::string pathToUtf8(const std::filesystem::path& p) {
+    const auto u8 = p.u8string();
+    return std::string(reinterpret_cast<const char*>(u8.data()), u8.size());
+}
+
+inline std::filesystem::path utf8ToPath(std::string_view s) {
+    return std::filesystem::path(std::u8string_view(reinterpret_cast<const char8_t*>(s.data()), s.size()));
+}
 
 enum AutocompleteCategory {
     AutocompleteDefault,

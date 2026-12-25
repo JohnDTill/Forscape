@@ -1,32 +1,29 @@
-cmake_minimum_required(VERSION 3.5)
+cmake_minimum_required(VERSION 3.21)
 
 project(Forscape VERSION 0.0.3 LANGUAGES CXX)
 set(EXE_NAME "Forscape")
 
-set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
-
-set(FLINT_ROOT "${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}")
-include_directories("${FLINT_ROOT}/include")
-link_directories("${FLINT_ROOT}/lib")
 
 find_path(PARALLEL_HASHMAP_INCLUDE_DIRS "parallel_hashmap/btree.h")
 include_directories(${PARALLEL_HASHMAP_INCLUDE_DIRS})
 find_package(Eigen3 CONFIG REQUIRED)
 find_package(readerwriterqueue CONFIG REQUIRED)
 find_package(rapidfuzz CONFIG REQUIRED)
-find_package(PkgConfig REQUIRED)
-pkg_check_modules(gmp REQUIRED IMPORTED_TARGET gmp mpfr)
 find_package(Threads REQUIRED)
 
 include(CTest)
 
 include(FetchContent)
 FetchContent_Declare(
-    KiCAS2
-    GIT_REPOSITORY ${CMAKE_CURRENT_SOURCE_DIR}/../KiCAS2/.git
-    GIT_TAG main)
-FetchContent_MakeAvailable(KiCAS2)
+    KiCAS
+    GIT_REPOSITORY https://github.com/JohnDTill/KiCAS.git
+    GIT_TAG main
+    # Local version to modify KiCAS offline (or pass -DFETCHCONTENT_SOURCE_DIR_KICAS=...):
+    # SOURCE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../KiCAS-Number
+)
+FetchContent_MakeAvailable(KiCAS)
 
 add_subdirectory(src/settings)
 
@@ -70,14 +67,11 @@ set(TYPE_CORE ${TYPESETTING}/_core)
 set(CONSTRUCT ${TYPESETTING}/constructs)
 set(COMMAND ${TYPESETTING}/commands)
 set(WIDGETS ${TYPESETTING}/widgets)
-SET(KICAS2 ${BASE}/../KiCAS2/src)
 include_directories(${TYPESETTING})
 include_directories(${TYPE_CORE})
 include_directories(${CONSTRUCT})
 include_directories(${COMMAND})
 include_directories(${WIDGETS})
-include_directories(${KICAS2})
-include_directories(${KICAS2}/generated)
 
 set(COMPILER_DIR ${SRC}/compiler)
 set(STAGES ${COMPILER_DIR}/stages)
@@ -399,9 +393,6 @@ target_link_libraries(Forscape PRIVATE
     Qt${QT_VERSION_MAJOR}::Widgets
     Qt${QT_VERSION_MAJOR}::Svg
     Threads::Threads
-    PkgConfig::gmp
-    flint
-    KiCAS2::KiCAS2
     KiCAS2::Numeric
     Forscape::QtSettings
 )
@@ -420,7 +411,7 @@ add_compile_definitions($<$<CONFIG:Release>:EIGEN_NO_DEBUG>)
 
 if(MSVC)
     target_compile_options(Forscape PRIVATE
-        /Ob3 /W3 #/WX #EVENTUALLY: address warnings
+        /utf-8 /Ob3 /W3 #/WX #EVENTUALLY: address warnings
         $<$<CONFIG:Release>:/Oi /Oy /GL>
         $<$<CONFIG:Debug>:/bigobj> #Often needed to make Eigen unsupported compile
     )
@@ -445,9 +436,11 @@ endif()
 
 set_target_properties(Forscape PROPERTIES OUTPUT_NAME ${EXE_NAME})
 
+set_source_files_properties(${GEN_FILES} PROPERTIES SKIP_AUTOGEN ON)
+
 add_custom_target(
     Forscape_codegen ALL
-    COMMAND python3 all.py
+    COMMAND ${Python3_EXECUTABLE} all.py
     WORKING_DIRECTORY ${META}
     BYPRODUCTS ${GEN_FILES}
     COMMENT "Performing codegen"

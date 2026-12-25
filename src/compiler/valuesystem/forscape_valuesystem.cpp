@@ -2,6 +2,7 @@
 
 #include "forscape_common.h"
 #include "forscape_serial.h"
+#include "ki_cas.h"
 #include "ki_cas_native_float.h"
 #include "ki_cas_native_integer.h"
 #include "ki_cas_native_rational.h"
@@ -13,11 +14,53 @@ static constexpr ValueTypePair VT_PAIR(ValueType a, ValueType b) noexcept {
     return a | (b << 4u);
 }
 
+ValueSystem::ValueSystem() noexcept = default;
+
+ValueSystem::ValueSystem(const ValueSystem& other)
+    : data(other.data),
+      natrat(other.natrat),
+      fp(other.fp),
+      str_buffer(other.str_buffer),
+      #ifndef NDEBUG
+      valid_types(other.valid_types),
+      #endif
+      cas_pool(other.cas_pool) {
+    big_rats.reserve(other.big_rats.size());
+    for(const fmpq& r : other.big_rats){
+        fmpq copy;
+        fmpq_init(&copy);
+        fmpq_set(&copy, &r);
+        big_rats.push_back(copy);
+    }
+    for(size_t i = 0; i < data.size(); ){
+        switch(static_cast<ValueType>(data[i])){
+            case VT_Int: {
+                fmpz orig = data[i+1];
+                if(!fmpz_fits_si(&orig)){
+                    fmpz copy;
+                    fmpz_init_set(&copy, &orig);
+                    big_ints.push_back(copy);
+                    data[i+1] = copy;
+                }
+                i += 2;
+                break;
+            }
+            case VT_String: i += 3; break;
+            case VT_Rational:
+            case VT_Float:
+            case VT_PosWordRat:
+            case VT_NegWordRat:
+            case VT_KiCAS_Number:
+            case VT_KiCAS_Expr:
+            case VT_DefaultDim: i += 2; break;
+            default: i += 1; break;
+        }
+    }
+}
+
 ValueSystem::~ValueSystem() noexcept {
     for(fmpz to_free : big_ints) fmpz_clear(&to_free);
     for(fmpq to_free : big_rats) fmpq_clear(&to_free);
-
-    if(cas_context) KiCAS2::freeContext(cas_context);
 }
 
 ValueType ValueSystem::getType(ValueIndex index) const noexcept {
@@ -87,8 +130,11 @@ ValueIndex ValueSystem::createFloatFromDecimal(std::string_view str) {
         data.push_back(natrat.size());
         natrat.push_back(rat);
     }else{
+        data.push_back(VT_Float);
         data.push_back(fp.size());
-        fp.push_back(KiCAS2::strdecimal2floatingpoint(str));
+        auto parsed = KiCAS2::strdecimal2floatingpoint(str);
+        assert(parsed.has_value());
+        fp.push_back(*parsed);
     }
 
     return index;
@@ -104,8 +150,11 @@ ValueIndex ValueSystem::createFloatFromScientificDecimal(std::string_view str) {
         data.push_back(natrat.size());
         natrat.push_back(rat);
     }else{
+        data.push_back(VT_Float);
         data.push_back(fp.size());
-        fp.push_back(KiCAS2::strdecimal2floatingpoint(str));
+        auto parsed = KiCAS2::strdecimal2floatingpoint(str);
+        assert(parsed.has_value());
+        fp.push_back(*parsed);
     }
 
     return index;
@@ -177,21 +226,17 @@ std::string_view ValueSystem::readString(ValueIndex index) const noexcept {
 
 template<Code::Op op>
 ValueIndex ValueSystem::createIrrationalNumber() {
-    // TODO: this could all be handled before compile time
-
-    KiCAS2::Context* ctx = getCasContext();
-
-    KiCAS2::NodeIndex cas_index;
+    const KiCAS2::Node::Metadata* cas_node = nullptr;
     switch (op) {
-        case Code::OP_EULERS_NUMBER: cas_index = KiCAS2::getEulersNumberE(ctx); break;
-        case Code::OP_PI: cas_index = KiCAS2::getPi(ctx); break;
+        case Code::OP_EULERS_NUMBER: cas_node = &KiCAS2::Node::E; break;
+        case Code::OP_PI: cas_node = &KiCAS2::Node::PI; break;
         default: assert(false);
     }
 
     const ValueIndex index = data.size();
     DEBUG_ONLY( valid_types.insert(index); )
     data.push_back(VT_KiCAS_Number);
-    data.push_back(cas_index);
+    data.push_back(reinterpret_cast<size_t>(cas_node));
 
     return index;
 }
@@ -199,28 +244,28 @@ template ValueIndex ValueSystem::createIrrationalNumber<Code::OP_EULERS_NUMBER>(
 template ValueIndex ValueSystem::createIrrationalNumber<Code::OP_PI>();
 
 ValueIndex ValueSystem::createSymbol(const std::string_view id) {
-    KiCAS2::Context* ctx = getCasContext();
+    const KiCAS2::Node::Metadata* cas_node = &KiCAS2::Node::Symbol::createSymbol(id, getCasPool()).metadata;
 
     const ValueIndex index = data.size();
     DEBUG_ONLY( valid_types.insert(index); )
     data.push_back(VT_KiCAS_Expr);
-    data.push_back( KiCAS2::createSymbol(ctx, id) );
+    data.push_back(reinterpret_cast<size_t>(cas_node));
 
     return index;
 }
 
-ValueIndex ValueSystem::wrapCasExpr(KiCAS2::NodeIndex cas_index) {
+ValueIndex ValueSystem::wrapCasExpr(const KiCAS2::Node::Metadata* cas_node) {
     const ValueIndex index = data.size();
     DEBUG_ONLY( valid_types.insert(index); )
     data.push_back(VT_KiCAS_Expr);
-    data.push_back(cas_index);
+    data.push_back(reinterpret_cast<size_t>(cas_node));
 
     return index;
 }
 
-KiCAS2::NodeIndex ValueSystem::readCasIndex(ValueIndex index) const noexcept {
+const KiCAS2::Node::Metadata* ValueSystem::readCasNode(ValueIndex index) const noexcept {
     assert(getType(index) == VT_KiCAS_Number || getType(index) == VT_KiCAS_Expr);
-    return data[index+1];
+    return reinterpret_cast<const KiCAS2::Node::Metadata*>(data[index+1]);
 }
 
 ValueIndex ValueSystem::createDefaultDim(ValueIndex default_value) {
@@ -244,8 +289,8 @@ void ValueSystem::writeValue(ValueIndex index, std::string& out, ValStringContex
         case VT_False: out += "false"; break;
         case VT_Float: KiCAS2::write_float(out, readFloat(index)); break;
         case VT_Int: writeInt(index, out); break;
-        case VT_KiCAS_Expr: KiCAS2::writeString(cas_context, out, readCasIndex(index)); break;  // TODO: probably sanitise
-        case VT_KiCAS_Number: KiCAS2::writeString(cas_context, out, readCasIndex(index)); break;
+        case VT_KiCAS_Expr: KiCAS2::appendStringTypeset(out, *readCasNode(index)); break;  // TODO: probably sanitise
+        case VT_KiCAS_Number: KiCAS2::appendStringTypeset(out, *readCasNode(index)); break;
         case VT_NegWordRat: writeWordRat<true>(index, out, context); break;
         case VT_PosWordRat: writeWordRat(index, out, context); break;
         case VT_Rational: writeRational(index, out, context); break;
@@ -391,8 +436,8 @@ bool ValueSystem::isEqual(ValueIndex a, ValueIndex b) const noexcept {
             const fmpz val_b = readInteger(b);
             return fmpz_equal(&val_a, &val_b);
         }
-        case VT_KiCAS_Expr: return readCasIndex(a) == readCasIndex(b);
-        case VT_KiCAS_Number: return readCasIndex(a) == readCasIndex(b);
+        case VT_KiCAS_Expr: return readCasNode(a) == readCasNode(b);
+        case VT_KiCAS_Number: return readCasNode(a) == readCasNode(b);
         case VT_NegWordRat: return readNatRat(a) == readNatRat(b);
         case VT_PosWordRat: return readNatRat(a) == readNatRat(b);
         case VT_Rational: {
@@ -414,8 +459,8 @@ size_t ValueSystem::hash(ValueIndex a) const noexcept {
         case VT_False: return std::hash<size_t>{}(VT_False);
         case VT_Float: return std::hash<KiCAS2::FloatingPoint>{}(readFloat(a));
         case VT_Int: return std::hash<size_t>{}(readInteger(a));
-        case VT_KiCAS_Expr: return readCasIndex(a);
-        case VT_KiCAS_Number: return readCasIndex(a);
+        case VT_KiCAS_Expr: return std::hash<const KiCAS2::Node::Metadata*>{}(readCasNode(a));
+        case VT_KiCAS_Number: return std::hash<const KiCAS2::Node::Metadata*>{}(readCasNode(a));
         case VT_NegWordRat: {
             const KiCAS2::NativeRational natrat = readNatRat(a);
             return std::hash<size_t>{}(natrat.num) ^ (std::hash<size_t>{}(natrat.den << 8u));
@@ -467,22 +512,16 @@ ValueIndex ValueSystem::add(ValueIndex a, ValueIndex b) {
         }
 
         case VT_PAIR(VT_KiCAS_Expr, VT_KiCAS_Expr):
-            return wrapCasExpr(KiCAS2::ADD(cas_context, readCasIndex(a), readCasIndex(b)));
+            return wrapCasExpr(&KiCAS2::Node::scalarAdd(*readCasNode(a), *readCasNode(b), getCasStack(), getCasPool()));
 
         case VT_PAIR(VT_Int, VT_KiCAS_Expr):{
-            fmpz val = readInteger(a);
-            assert(fmpz_fits_si(&val));  // TODO: reckoning with big num handling
-            assert(fmpz_sgn(&val) >= 0);
-            KiCAS2::NodeIndex cas_val = KiCAS2::memoiseInt(cas_context, val);
-            return wrapCasExpr(KiCAS2::ADD(cas_context, cas_val, readCasIndex(b)));
+            const KiCAS2::Node::Metadata& cas_val = fmpzToCasNode(readInteger(a));
+            return wrapCasExpr(&KiCAS2::Node::scalarAdd(cas_val, *readCasNode(b), getCasStack(), getCasPool()));
         }
 
         case VT_PAIR(VT_KiCAS_Expr, VT_Int):{
-            fmpz val = readInteger(b);
-            assert(fmpz_fits_si(&val));  // TODO: reckoning with big num handling
-            assert(fmpz_sgn(&val) >= 0);
-            KiCAS2::NodeIndex cas_val = KiCAS2::memoiseInt(cas_context, val);
-            return wrapCasExpr(KiCAS2::ADD(cas_context, readCasIndex(a), cas_val));
+            const KiCAS2::Node::Metadata& cas_val = fmpzToCasNode(readInteger(b));
+            return wrapCasExpr(&KiCAS2::Node::scalarAdd(*readCasNode(a), cas_val, getCasStack(), getCasPool()));
         }
 
         default: assert(false);
@@ -508,22 +547,16 @@ ValueIndex ValueSystem::sub(ValueIndex a, ValueIndex b) {
         }
 
         case VT_PAIR(VT_KiCAS_Expr, VT_KiCAS_Expr):
-            return wrapCasExpr(KiCAS2::SUB(cas_context, readCasIndex(a), readCasIndex(b)));
+            return wrapCasExpr(&KiCAS2::Node::scalarSub(*readCasNode(a), *readCasNode(b), getCasStack(), getCasPool()));
 
         case VT_PAIR(VT_Int, VT_KiCAS_Expr):{
-            fmpz val = readInteger(a);
-            assert(fmpz_fits_si(&val));  // TODO: reckoning with big num handling
-            assert(fmpz_sgn(&val) >= 0);
-            KiCAS2::NodeIndex cas_val = KiCAS2::memoiseInt(cas_context, val);
-            return wrapCasExpr(KiCAS2::SUB(cas_context, cas_val, readCasIndex(b)));
+            const KiCAS2::Node::Metadata& cas_val = fmpzToCasNode(readInteger(a));
+            return wrapCasExpr(&KiCAS2::Node::scalarSub(cas_val, *readCasNode(b), getCasStack(), getCasPool()));
         }
 
         case VT_PAIR(VT_KiCAS_Expr, VT_Int):{
-            fmpz val = readInteger(b);
-            assert(fmpz_fits_si(&val));  // TODO: reckoning with big num handling
-            assert(fmpz_sgn(&val) >= 0);
-            KiCAS2::NodeIndex cas_val = KiCAS2::memoiseInt(cas_context, val);
-            return wrapCasExpr(KiCAS2::SUB(cas_context, readCasIndex(a), cas_val));
+            const KiCAS2::Node::Metadata& cas_val = fmpzToCasNode(readInteger(b));
+            return wrapCasExpr(&KiCAS2::Node::scalarSub(*readCasNode(a), cas_val, getCasStack(), getCasPool()));
         }
 
         default: assert(false);
@@ -559,10 +592,29 @@ ValueIndex ValueSystem::clone(const ValueSystem& other_vs, ValueIndex other_val)
     }
 }
 
-KiCAS2::Context* ValueSystem::getCasContext() {
-    if(cas_context == nullptr) cas_context = KiCAS2::createContext();
+KiCAS2::Node::NodePool& ValueSystem::getCasPool() {
+    if(!cas_pool) cas_pool = std::make_shared<KiCAS2::Node::NodePool>();
+    return *cas_pool;
+}
 
-    return cas_context;
+KiCAS2::Node::NodeStack& ValueSystem::getCasStack() {
+    if(!cas_stack) cas_stack = std::make_unique<KiCAS2::Node::NodeStack>();
+    return *cas_stack;
+}
+
+const KiCAS2::Node::Metadata& ValueSystem::fmpzToCasNode(fmpz val) {
+    KiCAS2::Node::NodePool& pool = getCasPool();
+    if(fmpz_fits_si(&val)){
+        const auto s = fmpz_get_si(&val);
+        if(s >= 0) return KiCAS2::Node::Integer::memoiseIntPositive(static_cast<uint64_t>(s), pool).metadata;
+        return KiCAS2::Node::Integer::memoiseIntNegative(static_cast<uint64_t>(-(s + 1)) + 1u, pool).metadata;
+    }
+    mpz_t tmp;
+    mpz_init(tmp);
+    fmpz_get_mpz(tmp, &val);
+    const KiCAS2::Node::Metadata& node = KiCAS2::Node::Integer::memoiseIntWithCopy(*tmp, pool);
+    mpz_clear(tmp);
+    return node;
 }
 
 }  // namespace Forscape

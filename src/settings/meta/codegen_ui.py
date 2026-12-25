@@ -325,6 +325,7 @@ def write_palette_source(settings, options):
 
 def write_info(settings, options, colour_roles, setting_typedef, options_typedef):
     src = (
+        "#include <array>\n"
         "#include <QString>\n"
         "\n"
         "#include \"forscape_settings_colour_palette.h\"\n"

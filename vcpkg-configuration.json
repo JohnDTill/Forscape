@@ -4,9 +4,6 @@
     "baseline": "0cb95c860ea83aafc1b24350510b30dec535989a",
     "repository": "https://github.com/microsoft/vcpkg"
   },
-  "default": {
-    "buildType": "release"
-  },
   "registries": [
     {
       "kind": "artifact",

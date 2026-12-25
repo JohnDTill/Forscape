@@ -95,8 +95,8 @@ bool ProjectBrowserLayout::isSpanningMultipleDrives() const noexcept {
 }
 
 static std::filesystem::path getCommonAncestor(const std::filesystem::path& A, const std::filesystem::path& B) {
-    const auto A_str = A.u8string();
-    const auto B_str = B.u8string();
+    const auto A_str = Forscape::pathToUtf8(A);
+    const auto B_str = Forscape::pathToUtf8(B);
 
     size_t differing_index = 0;
     while(differing_index < std::min(A_str.size(), B_str.size())){
@@ -104,7 +104,7 @@ static std::filesystem::path getCommonAncestor(const std::filesystem::path& A, c
         else differing_index++;
     }
 
-    return std::filesystem::weakly_canonical(std::string_view(A_str.data(), differing_index));
+    return std::filesystem::weakly_canonical(Forscape::utf8ToPath(std::string_view(A_str.data(), differing_index)));
 }
 
 void ProjectBrowserLayout::discoverAncestry(const std::filesystem::path& dir_path) {

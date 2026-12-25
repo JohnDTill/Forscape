@@ -1,6 +1,7 @@
 #ifndef FORSCAPE_TYPEKIND_H
 #define FORSCAPE_TYPEKIND_H
 
+#include <array>
 #include <cstdint>
 #include <stddef.h>
 #include <string>

@@ -323,7 +323,7 @@ void Project::registerModule(Module* module) noexcept {
     const auto [it, success] = all_modules.insert(module);
     assert(success);
 
-    std::cout << "Registered " << module->path().u8string() << std::endl;
+    std::cout << "Registered " << pathToUtf8(module->path()) << std::endl;
 }
 
 std::vector<Module*> Project::identifyDependentModules(const std::vector<Module*>& edited_modules) const {
@@ -337,7 +337,7 @@ std::vector<Module*> Project::identifyDependentModules(const std::vector<Module*
 std::pair<ImportResult, Module*> Project::getImport(
         const std::filesystem::path& callee_path, std::string_view import_str) {
     // Absolute path
-    std::filesystem::path path = (callee_path / std::filesystem::u8path(import_str)).lexically_normal();
+    std::filesystem::path path = (callee_path / utf8ToPath(import_str)).lexically_normal();
     if(!path.has_extension()) path.replace_extension(".π");
 
     auto [it, was_inserted] = loaded_modules.insert({path, nullptr});

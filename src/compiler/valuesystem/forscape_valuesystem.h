@@ -1,18 +1,23 @@
 #ifndef FORSCAPE_VALUESYSTEM_H
 #define FORSCAPE_VALUESYSTEM_H
 
+#include <memory>
 #include <stddef.h>
 #include <string_view>
 #include <vector>
 
 #include "code_parsenode_ops.h"
-#include "ki_cas_2.h"
 #include "ki_cas_big_num_wrapper.h"
 #undef ulong
 #undef slong
-// TODO: better fix for Flint / Qt collision
 #include "ki_cas_native_float.h"
 #include "ki_cas_native_rational.h"
+
+namespace KiCAS2::Node {
+struct Metadata;
+class NodePool;
+class NodeStack;
+}
 
 #ifndef NDEBUG
 #include <unordered_set>
@@ -51,6 +56,8 @@ enum ValStringContext {
 
 class ValueSystem {
 public:
+    ValueSystem() noexcept;
+    ValueSystem(const ValueSystem& other);
     ~ValueSystem() noexcept;
 
     ValueType getType(ValueIndex index) const noexcept;
@@ -78,8 +85,8 @@ public:
 
     template<Code::Op op> ValueIndex createIrrationalNumber();
     ValueIndex createSymbol(const std::string_view id);
-    ValueIndex wrapCasExpr(KiCAS2::NodeIndex cas_index);
-    KiCAS2::NodeIndex readCasIndex(ValueIndex index) const noexcept;
+    ValueIndex wrapCasExpr(const KiCAS2::Node::Metadata* cas_node);
+    const KiCAS2::Node::Metadata* readCasNode(ValueIndex index) const noexcept;
 
     ValueIndex createDefaultDim(ValueIndex default_value);
     ValueIndex dimDefaultValue(ValueIndex default_index) const noexcept;
@@ -136,9 +143,12 @@ private:
     bool isValidType(ValueIndex index) const noexcept { return valid_types.find(index) != valid_types.cend(); }
     #endif
 
-    KiCAS2::Context* cas_context = nullptr;
+    std::shared_ptr<KiCAS2::Node::NodePool> cas_pool;
+    std::unique_ptr<KiCAS2::Node::NodeStack> cas_stack;
 
-    KiCAS2::Context* getCasContext();
+    KiCAS2::Node::NodePool& getCasPool();
+    KiCAS2::Node::NodeStack& getCasStack();
+    const KiCAS2::Node::Metadata& fmpzToCasNode(fmpz val);
 };
 
 }  // namespace Forscape

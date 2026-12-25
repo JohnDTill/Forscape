@@ -1,6 +1,6 @@
 {
   "$schema": "https://raw.githubusercontent.com/microsoft/vcpkg-tool/main/docs/vcpkg.schema.json",
-  "name": "kicas-number-dependencies",
+  "name": "forscape-dependencies",
   "version-string": "0.1.0",
   "dependencies": [
     "parallel-hashmap",
@@ -11,9 +11,14 @@
     {
       "name": "gmp",
       "features": ["fat"],
-      "platform": "!windows | mingw"
+      "platform": "!windows",
+      "$comment": "EVENTUALLY: use enable-fat on mingw and Windows when upstream GMP supports it"
     },
     "flint",
+    {
+      "name": "mimalloc",
+      "default-features": false
+    },
     "catch2"
   ]
 }

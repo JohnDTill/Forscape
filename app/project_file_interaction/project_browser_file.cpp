@@ -65,7 +65,7 @@ void ProjectBrowserFile::showInExplorer() const noexcept {
 }
 
 void ProjectBrowserFile::respondToTooltip(const QPoint& point) const {
-    const std::string title = isOnDisk() ? getPath().u8string() : "Not saved";
+    const std::string title = isOnDisk() ? Forscape::pathToUtf8(getPath()) : "Not saved";
     Forscape::Typeset::Tooltip::showText(
         point, title, treeWidget(), treeWidget()->visualItemRect(this), module.docstring);
 }

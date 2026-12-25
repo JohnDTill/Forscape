@@ -105,7 +105,7 @@ void Module::resolveTooltip(QPoint pt, size_t index, Typeset::Editor* w) {
 
             case TokenTypes::FILEPATH:{
                 Module& module = *reinterpret_cast<Module*>(token.flag);
-                const std::string title = module.path().empty() ? "Not saved" : module.path().u8string();
+                const std::string title = module.path().empty() ? "Not saved" : pathToUtf8(module.path());
                 Typeset::Tooltip::showText(pt, title, w, bounds, module.docstring);
                 return;
             }
@@ -633,14 +633,14 @@ void Module::getAutocompletePaths(std::vector<std::string>& candidate_pool, Type
     Typeset::Marker& right = search_phrase.right;
     while(right.notAtTextEnd() && right.charRight() != ' ') right.index++;
 
-    const std::filesystem::path phrase_path = std::filesystem::u8path(search_phrase.str());
+    const std::filesystem::path phrase_path = utf8ToPath(search_phrase.str());
     std::filesystem::path dir = autocompleteDir() / phrase_path;
     if(phrase_path.has_filename()) dir = dir.parent_path();
 
     if(!std::filesystem::exists(dir)) return;
 
     for(auto const& dir_entry : std::filesystem::directory_iterator{dir}){
-        const std::string candidate = dir_entry.path().filename().u8string();
+        const std::string candidate = pathToUtf8(dir_entry.path().filename());
         const bool is_candidate_dir = dir_entry.is_directory();
         if((notPiFile(candidate) && !is_candidate_dir)) continue;
         candidate_pool.push_back(candidate + (is_candidate_dir ? "/" : ""));

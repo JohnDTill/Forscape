@@ -563,6 +563,7 @@ void Model::registerCommaSeparatedNumber(const Selection& sel) alloc_except {
 std::string Model::parseTreeDot() const {
     // DO THIS
     //return parser.parse_tree.toGraphviz();
+    return {};
 }
 #endif
 
@@ -624,12 +625,12 @@ Command* Model::getRename(
         Controller c(*it);
 
         // Have to retain the parts of path not pertaining to filename
-        std::filesystem::path new_path = std::filesystem::u8path(it->strView());
+        std::filesystem::path new_path = utf8ToPath(it->strView());
         new_path.replace_filename(name);
 
         lst->cmds.push_back( c.deleteSelection() );
         c.consolidateLeft();
-        lst->cmds.push_back( c.insertFirstChar(new_path.u8string()) );
+        lst->cmds.push_back( c.insertFirstChar(pathToUtf8(new_path)) );
     }
     return lst;
 }

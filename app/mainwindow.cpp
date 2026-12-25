@@ -512,7 +512,7 @@ void MainWindow::onCodeModelRenameFile() noexcept {
     const std::filesystem::path filename_with_ext = path.filename();
     std::filesystem::path filename_without_ext = filename_with_ext;
     filename_without_ext.replace_extension();
-    const std::string filename = path.filename().u8string();
+    const std::string filename = Forscape::pathToUtf8(path.filename());
 
     std::vector<Typeset::Selection> usages;
     CodeAction::fileOccurences(usages);

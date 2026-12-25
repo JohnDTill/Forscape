@@ -7,9 +7,7 @@ namespace Forscape {
 ModuleSharedResources::ModuleSharedResources() noexcept
     : symbol_table(*this, parse_tree), compiler(*this), ts(vs) {}
 
-ModuleSharedResources::~ModuleSharedResources() noexcept {
-    if(cas_context) KiCAS2::freeContext(cas_context);
-}
+ModuleSharedResources::~ModuleSharedResources() noexcept = default;
 
 void ModuleSharedResources::updateParseTreeAndSymbolTableToUsePtrs() noexcept {
     symbol_table.finalize();
@@ -103,12 +101,6 @@ void ModuleSharedResources::writeValueTooltip(ParseNode pn, std::string& out) co
 
     out += "\n = ";
     vs.writeValue(parse_tree.getFlag(simplification), out, ContextTooltip);
-}
-
-KiCAS2::Context* ModuleSharedResources::getCasContext() {
-    if(cas_context == nullptr) cas_context = KiCAS2::createContext();
-
-    return cas_context;
 }
 
 }

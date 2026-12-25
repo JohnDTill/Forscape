@@ -3,6 +3,7 @@
 
 #include <filesystem>
 #include <QString>
+#include "forscape_common.h"
 
 inline std::string toCppString(const QString& q_str) {
     auto utf8_str= q_str.toUtf8();
@@ -10,7 +11,7 @@ inline std::string toCppString(const QString& q_str) {
 }
 
 inline std::filesystem::path toCppPath(const QString& q_str) {
-    return std::filesystem::u8path(toCppString(q_str));
+    return Forscape::utf8ToPath(toCppString(q_str));
 }
 
 inline QString toQString(const std::string& str) {
@@ -18,7 +19,7 @@ inline QString toQString(const std::string& str) {
 }
 
 inline QString toQString(const std::filesystem::path& path){
-    return toQString(path.u8string());
+    return toQString(Forscape::pathToUtf8(path));
 }
 
 #endif // QT_COMPATABILITY_H

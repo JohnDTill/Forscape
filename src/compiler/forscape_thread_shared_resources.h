@@ -14,7 +14,6 @@
 #include "forscape_threadsafe_module_errors.h"
 #include "forscape_typesystem.h"
 #include "forscape_valuesystem.h"
-#include <ki_cas_2.h>
 
 namespace Forscape {
 
@@ -98,13 +97,11 @@ public:
     Compiler compiler;
     ValueSystem vs;
     TypeSystem ts;
-    KiCAS2::Context* getCasContext();
 
     ResolutionStatus resolution_status = RS_NotStarted;
 
 private:
     std::vector<size_t> settings_buffer;
-    KiCAS2::Context* cas_context = nullptr;
 };
 
 typedef std::shared_ptr<ModuleSharedResources> RefCountedModuleSharedResources;
