@@ -983,6 +983,18 @@ void SymbolLexicalResolver::resolveAlgorithm(ParseNode pn) alloc_except {
     }
 
     decreaseClosureDepth(parse_tree->getRight(body));
+
+    const size_t nvalcap = parse_tree->valListSize(val_cap);
+    const size_t nrefcap = symbol_table->numRefCap(parse_tree->getFlag(parse_tree->refCapList(pn)));
+    if(is_lambda || nvalcap > 0 || nrefcap > 0){
+        TypeIndex fn_type = code_model.shared_resources->ts.createFunction(pn, nvalcap, nrefcap);
+        code_model.shared_resources->ts.setReturnType(fn_type, TypeSystem::ALG_NOT_COMPILED);
+        parse_tree->setInferredType(pn, fn_type);
+        if(!is_lambda){
+            const size_t sym_index = parse_tree->getFlag(parse_tree->algName(pn));
+            if(sym_index != NONE) (*symbols)[sym_index].type = fn_type;
+        }
+    }
 }
 
 void Forscape::SymbolLexicalResolver::resolveCall(ParseNode pn) alloc_except {

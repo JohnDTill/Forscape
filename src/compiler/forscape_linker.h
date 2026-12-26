@@ -12,7 +12,7 @@
 namespace Forscape {
 
 struct SymbolGlobalInfo {
-    TypeIndex type = TypeSystem::INVALID;
+    TypeIndex type = TypeSystem::UNKNOWN;
     ValueIndex value = ValueSystem::UNKNOWN;
     size_t stack_index = NONE;
 };

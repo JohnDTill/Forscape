@@ -638,7 +638,7 @@ def main():
         "    const size_t num_setting_words = num_setting_bytes / sizeof(size_t) + (num_setting_bytes % sizeof(size_t) != 0);\n"
         "    buffer.resize(start + 1 + num_setting_words);\n"
         "    buffer[start] = num_setting_updates;\n"
-        "    std::memcpy(&buffer[start+1], updates.data(), num_setting_bytes);\n"
+        "    if(num_setting_bytes) std::memcpy(&buffer[start+1], updates.data(), num_setting_bytes);\n"
         "}\n"
         "\n"
     )

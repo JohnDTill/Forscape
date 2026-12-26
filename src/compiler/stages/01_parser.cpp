@@ -2117,6 +2117,9 @@ ParseNode Parser::superscript(ParseNode lhs, Typeset::Marker left) alloc_except 
                 //Due to typesetting the precedence of adjacent scripts x^{a}^{b} would parse incorrectly
                 //as (x^{a})^{b}, except that we patch it here
                 index--;
+                current = tokens[index];
+                next = tokens[index+1];
+                prev = (index > 0) ? tokens[index-1] : Token();
                 ParseNode new_power = superscript(parse_tree->rhs(lhs), parse_tree->getRight(parse_tree->lhs(lhs)));
                 parse_tree->setArg<1>(lhs, new_power);
                 parse_tree->setRight(lhs, right);

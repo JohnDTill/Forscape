@@ -355,7 +355,8 @@ void SymbolTable::finalize() noexcept {
     const SymbolLocalUsage* const usage_offset = symbol_usages.data();
     for(Symbol& sym : symbols){
         sym.last_local_usage = reinterpret_cast<SymbolUsageIndex>(usage_offset + sym.last_local_usage);
-        sym.index_of_shadowed_var = reinterpret_cast<SymbolIndex>(symbol_offset + sym.index_of_shadowed_var);
+        sym.index_of_shadowed_var = reinterpret_cast<SymbolIndex>(
+            (sym.index_of_shadowed_var != NONE) ? (symbol_offset + sym.index_of_shadowed_var) : nullptr);
         sym.comment = reinterpret_cast<ParseNode>(
             (sym.comment != NONE) ? &parse_tree.getSelection(sym.comment) : nullptr);
     }

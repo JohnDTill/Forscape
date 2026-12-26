@@ -152,12 +152,19 @@ bool TypeSystem::isEqual(TypeIndex a, TypeIndex b) const noexcept {
         case TKM_Bool: return true;
         case TKM_SymBool: return true;
         case TKM_DenseMatrix: return isEqualMatrix(a, b);
-        case TKM_Scalar: return getScalarKindMask(ma) == getScalarKindMask(mb);
+        case TKM_Scalar: return getScalarKindMask(a) == getScalarKindMask(b);
         case TKM_SparseMatrix: return isEqualMatrix(a, b);
         case TKM_String: return true;
         case TKM_SymMatrix: return isEqualMatrix(a, b);
         case TKM_Unknown: assert(a == UNKNOWN); assert(b == UNKNOWN); return true;
-        default: assert(false);
+        case TKM_Function: return a == b;
+        case TKM_List: return isEqual(listElementType(a), listElementType(b));
+        case TKM_Class:
+        case TKM_Object:
+        case TKM_Module: return data[a+1] == data[b+1];
+        case TKM_Void:
+        case TKM_TypeError: return true;
+        default: assert(false); return false;
     }
 }
 
@@ -178,7 +185,14 @@ size_t TypeSystem::hash(TypeIndex a) const noexcept {
         case TKM_String: return 857146721714uLL;
         case TKM_SymMatrix: return 9874379243873u ^ hashMatrix(a);
         case TKM_Unknown: assert(a == UNKNOWN); return 998437368752uLL;
-        default: assert(false);
+        case TKM_Function: return 0x9e3779b97f4a7c15uLL ^ static_cast<size_t>(a);
+        case TKM_List: return 0x517cc1b727220a95uLL ^ hash(listElementType(a));
+        case TKM_Class:
+        case TKM_Object:
+        case TKM_Module: return static_cast<size_t>(ma) ^ (static_cast<size_t>(data[a+1]) << 8u);
+        case TKM_Void: return 0x243f6a8885a308d3uLL;
+        case TKM_TypeError: return 0x13198a2e03707344uLL;
+        default: assert(false); return 0;
     }
 }
 

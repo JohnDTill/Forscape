@@ -201,6 +201,7 @@ void Compiler::typeAlgorithmStmt(ParseNode pn) {
             const Symbol* shadowed_symbol = captured_symbol->shadowedVar();
             if(shadowed_symbol == nullptr) continue;
             TypeIndex type = shadowed_symbol->type;
+            if(type == TypeSystem::UNINITIALISED || type == TypeSystem::INVALID) type = TypeSystem::UNKNOWN;
             captured_symbol->type = type;
             ast.setInferredType(arg, type);
             ts.setValCapType(fn_type, i, type);
@@ -211,6 +212,7 @@ void Compiler::typeAlgorithmStmt(ParseNode pn) {
     for(size_t i = 0; i < nrefcap; i++){
         const size_t symbol_index = rsc().symbol_table.refCapSymIndex(ref_cap_frame, i);
         TypeIndex type = rsc().symbols()[symbol_index].type;
+        if(type == TypeSystem::UNINITIALISED || type == TypeSystem::INVALID) type = TypeSystem::UNKNOWN;
         ts.setRefCapType(fn_type, i, type);
         fn_invocation_arg_types[invocation.arg_start + nparams + nvalcap + i] = type;
     }
@@ -282,7 +284,7 @@ void Compiler::typeConstDeclaration(ParseNode pn) {
     typeExprTop(rhs);
     ValueIndex value = getValue(rhs);
 
-    TypeIndex type = ast.getInferredType(rhs);
+    TypeIndex type = (rhs != NONE) ? ast.getInferredType(rhs) : TypeSystem::UNKNOWN;
     ParseNode lhs = ast.lhs(pn);
     if(lhs != NONE){
         if(is_module){
@@ -330,13 +332,15 @@ void Compiler::typeIfStmt(ParseNode pn) {
     assert(ast.getOp(pn) == Code::OP_IF || ast.getOp(pn) == Code::OP_IF_ELSE);
 
     ParseNode condition = ast.arg<0>(pn);
-    typeExpr(condition);
-    TypeIndex condition_type = ast.getInferredType(condition);
-    if(condition_type != TypeSystem::BOOLEAN && condition_type != TypeSystem::UNKNOWN){
-        std::string error_msg = "IF statement requires Boolean condition, not type \"";
-        ts.writeType(condition_type, error_msg);
-        error_msg += '"';
-        error(ast.getSelection(condition), error_msg);
+    if(condition != NONE){
+        typeExpr(condition);
+        TypeIndex condition_type = ast.getInferredType(condition);
+        if(condition_type != TypeSystem::BOOLEAN && condition_type != TypeSystem::UNKNOWN){
+            std::string error_msg = "IF statement requires Boolean condition, not type \"";
+            ts.writeType(condition_type, error_msg);
+            error_msg += '"';
+            error(ast.getSelection(condition), error_msg);
+        }
     }
 
     ParseNode body = ast.arg<1>(pn);
@@ -353,19 +357,26 @@ void Compiler::typeLetDeclaration(ParseNode pn) {
     ParseNode type_node = ast.arg<1>(pn);
     ParseNode initialiser = ast.arg<2>(pn);
 
-    TypeIndex type_index;
+    TypeIndex type_index = TypeSystem::UNKNOWN;
     if(type_node != NONE){
         type_index = typeTypeSpec(type_node);
-        typeCheck(initialiser, type_index);
-    }else{
+        if(initialiser != NONE) typeCheck(initialiser, type_index);
+    }else if(initialiser != NONE){
         typeExpr(initialiser);
         type_index = ast.getInferredType(initialiser);
     }
 
-    if(Symbol* sym = ast.getSym(id)) sym->type = type_index;
-    ast.setInferredType(id, type_index);
+    if(id != NONE){
+        if(is_module){
+            if(Symbol* sym = ast.getSym(id)) sym->type = type_index;
+        }else{
+            const size_t idx = ast.getFlag(id);
+            if(idx < info().symbol_info.size()) info().symbol_info[idx].type = type_index;
+        }
+        ast.setInferredType(id, type_index);
+    }
     ast.setInferredType(pn, type_index);
-    ast.setSimplification(pn, ast.getSimplification(initialiser));
+    if(initialiser != NONE) ast.setSimplification(pn, ast.getSimplification(initialiser));
 }
 
 void Compiler::typePrintStmt(ParseNode pn) {
@@ -378,6 +389,7 @@ void Compiler::typeReturnStmt(ParseNode pn) {
     assert(ast.getOp(pn) == Code::OP_RETURN);
 
     ParseNode ret_expr = ast.child(pn);
+    if(ret_expr == NONE) return;
     typeExprTop(ret_expr);
     if(ret_type == TypeSystem::INVALID){
         ret_type = ast.getInferredType(ret_expr);
@@ -565,6 +577,8 @@ void Compiler::typeIdentifier(ParseNode pn) {
         if(type_index == TypeSystem::UNINITIALISED){
             error(ast.getSelection(pn), "Variable referenced before assignment");
             sym->type = type_index = TypeSystem::UNKNOWN;
+        }else if(type_index == TypeSystem::INVALID){
+            sym->type = type_index = TypeSystem::UNKNOWN;
         }
     }else{
         SymbolGlobalInfo& sgi = info().symbol_info[ast.getFlag(pn)];
@@ -573,6 +587,8 @@ void Compiler::typeIdentifier(ParseNode pn) {
 
         if(type_index == TypeSystem::UNINITIALISED){
             error(ast.getSelection(pn), "Variable referenced before assignment");
+            sgi.type = type_index = TypeSystem::UNKNOWN;
+        }else if(type_index == TypeSystem::INVALID){
             sgi.type = type_index = TypeSystem::UNKNOWN;
         }
     }
@@ -745,6 +761,11 @@ void Compiler::typeReassignment(ParseNode pn) {
     Symbol* sym = ast.getSym(id);
     if(sym == nullptr) return;
     TypeIndex expected = sym->type;
+    if(expected == TypeSystem::UNINITIALISED || expected == TypeSystem::INVALID){
+        typeExpr(ast.rhs(pn));
+        sym->type = ast.getInferredType(ast.rhs(pn));
+        return;
+    }
     typeCheck(ast.rhs(pn), expected);
 }
 
@@ -789,6 +810,7 @@ void Compiler::typeCall(ParseNode pn) {
     assert(ast.getOp(pn) == Code::OP_CALL);
 
     ParseNode called = ast.arg<0>(pn);
+    if(called == NONE) return;
 
     typeExpr(called);
     const TypeIndex called_type = ast.getInferredType(called);
@@ -830,11 +852,11 @@ void Compiler::typeFunctionCall(ParseNode pn, TypeIndex fn_index) {
     bool had_error = false;
 
     ParseNode fn = ts.getFuncNode(fn_index);
-    ParseNode fn_id = ast.algName(fn);
+    ParseNode fn_id = (ast.getOp(fn) == Code::OP_ALGORITHM) ? ast.algName(fn) : fn;
     ParseNode params = ast.paramList(fn);
 
     const bool invoked_before_definition = (ts.getReturnType(fn_index) == TypeSystem::ALG_NOT_COMPILED);
-    if(invoked_before_definition) typeAlgorithmStmt(fn);
+    if(invoked_before_definition && ast.getOp(fn) == Code::OP_ALGORITHM) typeAlgorithmStmt(fn);
 
     const size_t nref = ts.getNumRefCap(fn_index);
     const size_t nval = ts.getNumValCap(fn_index);
@@ -1022,10 +1044,11 @@ void Compiler::typeAccess(ParseNode pn) {
     assert(ast.getOp(pn) == Code::OP_SCOPE_ACCESS);
 
     ParseNode lhs = ast.lhs(pn);
+    if(lhs == NONE) return;
     typeExpr(lhs);
 
     ParseNode rhs = ast.rhs(pn);
-    if(ast.getOp(rhs) != Code::OP_ACCESSED_VAR) return;
+    if(rhs == NONE || ast.getOp(rhs) != Code::OP_ACCESSED_VAR) return;
     TypeIndex lhs_type = ast.getInferredType(lhs);
 
     switch(ts.getTypeKindIndex(lhs_type)){
@@ -1286,7 +1309,7 @@ void Compiler::refineMatrixLiteral(ParseNode pn, ValueIndex rows, ValueIndex col
 }
 
 ValueIndex Compiler::getValue(ParseNode pn) const noexcept {
-    assert(pn != NONE);
+    if(pn == NONE) return ValueSystem::UNKNOWN;
     ParseNode simplified = ast.getSimplification(pn);
     if(simplified == NONE) return ValueSystem::UNKNOWN;
     assert(simplified != NONE);
@@ -1344,7 +1367,7 @@ ParseNode Compiler::invoke(const FuncInvocation& invocation, bool is_declaration
 
     ParseNode invoked_fn;
     if(was_inserted || is_declaration){
-        ParseNode ret_node = ast.algRetType(fn);
+        ParseNode ret_node = (ast.getOp(fn) == Code::OP_ALGORITHM) ? ast.algRetType(fn) : NONE;
         const TypeIndex return_constraint = (ret_node == NONE) ? TypeSystem::UNINITIALISED : ast.getInferredType(ret_node);
 
         if(is_declaration){
@@ -1432,7 +1455,7 @@ TypeIndex Compiler::typeAlgBody(ParseNode fn, TypeIndex ret_constraint) {
 
 size_t Compiler::getNumInputTypes(TypeIndex fn) const noexcept {
     ParseNode pn = ts.getFuncNode(fn);
-    return ast.getNumArgs(ast.paramList(pn)) + ast.getNumArgs(ast.refCapList(pn)) + ast.valListSize(ast.valCapList(pn));
+    return ast.getNumArgs(ast.paramList(pn)) + ts.getNumRefCap(fn) + ts.getNumValCap(fn);
 }
 
 bool Compiler::invocationEquality(const FuncInvocation& a, const FuncInvocation& b) const noexcept {

@@ -155,6 +155,8 @@ ParseNode Linker::cloneDefault(ParseNode pn) {
     ast.prepareNary();
     for(size_t i = 0; i < m_ast->getNumArgs(pn); i++)
         ast.addNaryChild(clone(m_ast->arg(pn, i)));
+    if(m_ast->getOp(pn) == Code::OP_MATRIX)
+        ast.pushMatrixDims(m_ast->matrixRows(pn), m_ast->matrixCols(pn));
     ParseNode clone = ast.finishNary(m_ast->getOp(pn), Typeset::Selection(m_ast->getSelection(pn)));
     ast.setFlag(clone, m_ast->getFlag(pn));
     ast.setInferredType(clone, cloneType(*m_ts, m_ast->getInferredType(pn)));
@@ -165,10 +167,14 @@ ParseNode Linker::cloneDefault(ParseNode pn) {
 ParseNode Linker::cloneSymbol(ParseNode pn) {
     if(m_ast->getInferredType(pn) == TypeSystem::MODULE) return NONE;
     Symbol* sym = m_ast->getSym(pn);
-    if(sym == nullptr) return NONE;
+    if(sym == nullptr || !m->symbol_table.isLocal(sym)) return NONE;
+    Symbol* original_sym = sym->getOriginalSymbol();
+    if(original_sym->type == TypeSystem::MODULE) return NONE;
+    if(original_sym->module_id >= global_info.module_resources.size()) return NONE;
+    ModuleSharedResources* orig_rsc = global_info.module_resources[original_sym->module_id];
+    if(!orig_rsc || !orig_rsc->symbol_table.isLocal(original_sym)) return NONE;
 
     ParseNode clone = ast.addTerminal(Code::OP_IDENTIFIER, m_ast->getSelection(pn));
-    Symbol* original_sym = sym->getOriginalSymbol();
     ast.setSym(clone, original_sym);
 
     size_t global_index = global_info.getBucketIndex<true>(original_sym);
