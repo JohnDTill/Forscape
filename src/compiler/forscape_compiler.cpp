@@ -171,7 +171,7 @@ void Compiler::typeAlgorithmStmt(ParseNode pn) {
     const size_t nvalcap = ast.valListSize(val_cap);
 
     ParseNode ref_cap = ast.refCapList(pn);
-    const size_t ref_cap_frame = ast.getFlag(ref_cap);
+    const size_t ref_cap_frame = ast.getRefCapFrame(ref_cap);
     const size_t nrefcap = rsc().symbol_table.numRefCap(ref_cap_frame);
 
     ParseNode params = ast.paramList(pn);
@@ -292,8 +292,8 @@ void Compiler::typeConstDeclaration(ParseNode pn) {
                 sym->type = type;
                 sym->value = value;
             }
-        }else{
-            const size_t idx = ast.getFlag(lhs);
+        }else if(ast.getOp(lhs) == Code::OP_IDENTIFIER){
+            const size_t idx = ast.getGlobalSymbolIndex(lhs);
             if(idx < info().symbol_info.size()){
                 auto& bucket = info().symbol_info[idx];
                 bucket.type = type;
@@ -369,8 +369,8 @@ void Compiler::typeLetDeclaration(ParseNode pn) {
     if(id != NONE){
         if(is_module){
             if(Symbol* sym = ast.getSym(id)) sym->type = type_index;
-        }else{
-            const size_t idx = ast.getFlag(id);
+        }else if(ast.getOp(id) == Code::OP_IDENTIFIER){
+            const size_t idx = ast.getGlobalSymbolIndex(id);
             if(idx < info().symbol_info.size()) info().symbol_info[idx].type = type_index;
         }
         ast.setInferredType(id, type_index);
@@ -438,9 +438,17 @@ void Compiler::typeSymDeclaration(ParseNode pn) {
     const std::string id = ast.getSelection(lhs).str();
     ValueIndex value = vs.createSymbol(id);
 
-    if(Symbol* sym = ast.getSym(lhs)){
-        sym->type = type;
-        sym->value = value;
+    if(is_module){
+        if(Symbol* sym = ast.getSym(lhs)){
+            sym->type = type;
+            sym->value = value;
+        }
+    }else if(ast.getOp(lhs) == Code::OP_IDENTIFIER){
+        const size_t idx = ast.getGlobalSymbolIndex(lhs);
+        if(idx < info().symbol_info.size()){
+            info().symbol_info[idx].type = type;
+            info().symbol_info[idx].value = value;
+        }
     }
     ast.setInferredType(lhs, type);
 
@@ -488,7 +496,7 @@ void Compiler::typeExpr(ParseNode pn) {
         case Code::OP_TRUE: ast.setInferredType(pn, TypeSystem::BOOLEAN); makeValue(pn, ValueSystem::TRUE); break;
         case Code::OP_UNIT_VECTOR_AUTOSIZE: typeUnitVector(pn); break;
         case Code::OP_VALUE:
-            assert(ast.getFlag(pn) != ValueSystem::UNKNOWN);
+            assert(ast.getValueIndex(pn) != ValueSystem::UNKNOWN);
             assert(ts.getTypeKindIndex(ast.getInferredType(pn)) != TKI_Unknown);
             break;
         default: error(ast.getSelection(pn),
@@ -565,12 +573,12 @@ void Compiler::typeIdentifier(ParseNode pn) {
            ast.getOp(pn) == Code::OP_SYMBOLIC_VAR ||
            ast.getOp(pn) == Code::OP_ACCESSED_VAR);
 
-    Symbol* sym = ast.getSym(pn);
-    if(sym == nullptr) return;
-
     TypeIndex type_index;
     ValueIndex value_index;
     if(is_module){
+        Symbol* sym = ast.getSym(pn);
+        if(sym == nullptr) return;
+
         type_index = sym->type;
         value_index = sym->value;
 
@@ -581,7 +589,9 @@ void Compiler::typeIdentifier(ParseNode pn) {
             sym->type = type_index = TypeSystem::UNKNOWN;
         }
     }else{
-        SymbolGlobalInfo& sgi = info().symbol_info[ast.getFlag(pn)];
+        const size_t global_idx = ast.getGlobalSymbolIndex(pn);
+        if(global_idx == NONE) return;
+        SymbolGlobalInfo& sgi = info().symbol_info[global_idx];
         type_index = sgi.type;
         value_index = sgi.value;
 
@@ -609,6 +619,7 @@ void Compiler::typeIdentity(ParseNode pn) {
 void Compiler::typeSymImplicitDeclaration(ParseNode pn) {
     assert(ast.getOp(pn) == Code::OP_IDENTIFIER || ast.getOp(pn) == Code::OP_SYMBOLIC_VAR);
 
+    if(!is_module) return;
     Symbol* sym = ast.getSym(pn);
     if(sym == nullptr) return;
     TypeIndex type_index = sym->type;
@@ -864,7 +875,7 @@ void Compiler::typeFunctionCall(ParseNode pn, TypeIndex fn_index) {
     const size_t ntypes = nref + nval + nparams;  // Total number of types used to invoke the function
 
     const size_t nargs = ast.getNumArgs(pn) - 1;
-    const size_t nposargs = ast.getFlag(pn);  // Positional arguments
+    const size_t nposargs = ast.getNumPositionalArgs(pn);  // Positional arguments
     const size_t nkeyargs = nargs - nposargs;  // Keyword arguments
 
     if(nargs > nparams){
@@ -981,7 +992,7 @@ void Compiler::typeFunctionCall(ParseNode pn, TypeIndex fn_index) {
 
             if(Symbol* sym = ast.getSym(id)){
                 if(is_specialising_fn){ /* TODO: what does code model do when use here is specialised? */ }
-                else rsc().symbol_table.resolveKeywordReference(name, sym, ast.getFlag(arg));
+                else rsc().symbol_table.resolveKeywordReference(name, sym, ast.getKeywordArgIndex(arg));
                     // TODO: does this account for multiple possible functions invoked?
             }
 
@@ -1108,7 +1119,7 @@ void Compiler::typeObjectAccess(ParseNode pn, ParseNode field, TypeIndex obj_ind
 
     Symbol* member_sym = tbl.symbols[member_info.sym_index];
     if(is_specialising_fn){ /* TODO: how does code model account for this? */ }
-    else tbl.resolveMemberReference(field, member_sym, ast.getFlag(pn));
+    else tbl.resolveMemberReference(field, member_sym, ast.getKeywordArgIndex(pn));
 
     TypeIndex type = member_sym->type;
     ast.setInferredType(pn, type);
@@ -1314,13 +1325,13 @@ ValueIndex Compiler::getValue(ParseNode pn) const noexcept {
     if(simplified == NONE) return ValueSystem::UNKNOWN;
     assert(simplified != NONE);
     if(ast.getOp(simplified) != Code::OP_VALUE) return ValueSystem::UNKNOWN;
-    else return ast.getFlag(simplified);
+    else return ast.getValueIndex(simplified);
 }
 
 void Compiler::makeValue(ParseNode pn, ValueIndex val) {
     Typeset::Selection sel = ast.getSelection(pn);
     ParseNode val_node = ast.addTerminal(Code::OP_VALUE, sel);
-    ast.setFlag(val_node, val);
+    ast.setValueIndex(val_node, val);
     ast.setInferredType(val_node, ast.getInferredType(pn));
     ast.setSimplification(pn, val_node);
 }
@@ -1393,7 +1404,7 @@ ParseNode Compiler::invoke(const FuncInvocation& invocation, bool is_declaration
         }
 
         // Set reference captures
-        const size_t ref_cap_frame = ast.getFlag(ref_caps);
+        const size_t ref_cap_frame = ast.getRefCapFrame(ref_caps);
         for(size_t i = 0; i < nref; i++){
             TypeIndex reftype = fn_invocation_arg_types[invocation.arg_start+nparams+nval+i];
             ts.setRefCapType(fn_index, i, reftype);
@@ -1464,7 +1475,7 @@ bool Compiler::invocationEquality(const FuncInvocation& a, const FuncInvocation&
     // EVENTUALLY: would you be better off memoising types to directly compare indices here,
     //             e.g. like KiCAS?
 
-    if(ast.getFlag(ts.getFuncNode(a.fn)) != ast.getFlag(ts.getFuncNode(b.fn))) return false;
+    if(ast.getScopeSegment(ts.getFuncNode(a.fn)) != ast.getScopeSegment(ts.getFuncNode(b.fn))) return false;
     const size_t num_input_types = getNumInputTypes(a.fn);
     for(size_t i = 0; i < num_input_types; i++)
         if(!ts.isEqual(fn_invocation_arg_types[a.arg_start + i], fn_invocation_arg_types[b.arg_start + i]))
@@ -1479,7 +1490,7 @@ size_t Compiler::invocationHash(const FuncInvocation& invocation) const noexcept
     ParseNode fn_pn = ts.getFuncNode(fn);
     const size_t sze = getNumInputTypes(fn);
 
-    size_t hash = std::hash<size_t>{}(ast.getFlag(fn_pn));
+    size_t hash = std::hash<size_t>{}(ast.getScopeSegment(fn_pn));
     for(size_t i = 0; i < sze; i++)
         hash ^= (hash << 5) ^ (hash >> 2) ^ ts.hash(fn_invocation_arg_types[invocation.arg_start + i]);
 

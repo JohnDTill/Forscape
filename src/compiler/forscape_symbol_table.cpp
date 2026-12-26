@@ -49,7 +49,7 @@ void SymbolTable::populateVariablesInScope(std::vector<std::string>& names, cons
 
 void SymbolTable::backupTypes(ParseNode pn) {
     assert(parse_tree.getOp(pn) == OP_ALGORITHM || parse_tree.getOp(pn) == OP_LAMBDA);
-    size_t last_scope_index = parse_tree.getFlag(pn);
+    size_t last_scope_index = parse_tree.getScopeSegment(pn);
     const auto end = (last_scope_index+1 == scope_segments.size())
         ? symbols.cend()
         : symbols.cbegin() + scope_segments[last_scope_index+1].first_sym_index;
@@ -71,7 +71,7 @@ void SymbolTable::backupTypes(ParseNode pn) {
     }
 
     // Back ref cap types
-    const size_t ref_cap_frame = parse_tree.getFlag(parse_tree.refCapList(pn));
+    const size_t ref_cap_frame = parse_tree.getRefCapFrame(parse_tree.refCapList(pn));
     for(size_t i = closed_var_frames[ref_cap_frame-1]; i < closed_var_frames[ref_cap_frame]; i++)
         scope_backup.push_back(symbols[closed_vars[i]]->type);
 }
@@ -82,14 +82,14 @@ void SymbolTable::restoreTypes(DEBUG_ONLY(ParseNode debug_pn)) {
     backup_frames.pop_back();
 
     // Restore ref cap types
-    const size_t ref_cap_frame = parse_tree.getFlag(parse_tree.refCapList(pn));
+    const size_t ref_cap_frame = parse_tree.getRefCapFrame(parse_tree.refCapList(pn));
     for(size_t i = closed_var_frames[ref_cap_frame]; i-->closed_var_frames[ref_cap_frame-1];){
         symbols[closed_vars[i]]->type = scope_backup.back();
         scope_backup.pop_back();
     }
 
     // Restore types in scope
-    size_t last_scope_index = parse_tree.getFlag(pn);
+    size_t last_scope_index = parse_tree.getScopeSegment(pn);
     const size_t end = (last_scope_index+1 == scope_segments.size())
                          ? symbols.size()
                          : scope_segments[last_scope_index+1].first_sym_index;
@@ -114,7 +114,7 @@ void SymbolTable::restoreTypes(DEBUG_ONLY(ParseNode debug_pn)) {
 void SymbolTable::beginClosure(ParseNode fn) {}
 
 void SymbolTable::finishClosure(ParseNode fn, size_t closure_depth) {
-    const size_t closing_segment_index = parse_tree.getFlag(fn);
+    const size_t closing_segment_index = parse_tree.getScopeSegment(fn);
     const size_t open_segment_index = lexicalScopeHeadIndexNonglobal(closing_segment_index);
     const size_t usage_begin = scope_segments[open_segment_index].usage_begin;
     const size_t usage_end = symbol_usages.size();
@@ -135,7 +135,7 @@ void SymbolTable::finishClosure(ParseNode fn, size_t closure_depth) {
     // I think the fact that there is one closure definition is adequate.
     // std::sort(closed_vars.cbegin() + closed_var_frames.back(), closed_vars.cend());
 
-    parse_tree.setFlag(parse_tree.refCapList(fn), closed_var_frames.size());
+    parse_tree.setRefCapFrame(parse_tree.refCapList(fn), closed_var_frames.size());
     closed_var_frames.push_back(closed_vars.size());
 }
 
@@ -172,14 +172,12 @@ bool ScopeSegment::isStartOfScope() const noexcept {
 }
 
 Symbol* SymbolTable::addSymbol(size_t pn, size_t lexical_depth, size_t closure_depth, Symbol* shadowed, bool is_const) alloc_except {
-    const ParseNode comment_pn = parse_tree.getFlag(pn);
+    const ParseNode comment_pn = parse_tree.getCommentNode(pn);
     const size_t local_index = symbols.size();
     Symbol* sym = arena.emplace<Symbol>(rsc.module_id, local_index, pn, lexical_depth, closure_depth, shadowed, is_const);
     symbols.push_back(sym);
     parse_tree.setSym(pn, sym);
-    sym->comment = (comment_pn != NONE && parse_tree.owns(comment_pn))
-        ? &parse_tree.getSelection(comment_pn)
-        : nullptr;
+    sym->comment = (comment_pn != NONE) ? &parse_tree.getSelection(comment_pn) : nullptr;
 
     SymbolLocalUsage* usage = arena.emplace<SymbolLocalUsage>(nullptr, sym, parse_tree.getSelection(pn), pn);
     symbol_usages.push_back(usage);
@@ -281,7 +279,7 @@ size_t SymbolTable::getIndex(const Symbol* const sym) const noexcept {
 
 void SymbolTable::getScopeSymbols(ParseNode closure_pn, std::vector<const Symbol*>& scope_vars) const {
     assert(parse_tree.getOp(closure_pn) == OP_LAMBDA || parse_tree.getOp(closure_pn) == OP_ALGORITHM);
-    size_t scope_segment_index = parse_tree.getFlag(closure_pn);
+    size_t scope_segment_index = parse_tree.getScopeSegment(closure_pn);
 
     do {
         const ScopeSegment& segment = scope_segments[scope_segment_index];
@@ -439,7 +437,7 @@ SymbolExternalUsage::SymbolExternalUsage(
     : sel(sel), module(module), field(field), access_pn(access_pn) {}
 
 void SymbolExternalUsage::linkToParseNode(ParseTree& parse_tree) noexcept {
-    parse_tree.setFlag(field, reinterpret_cast<size_t>(symbol));
+    parse_tree.setSym(field, symbol);
 }
 
 }

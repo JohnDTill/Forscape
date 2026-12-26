@@ -27,6 +27,26 @@ using Typeset::Selection; //EVENTUALLY: Selection may depend on environment, e.g
 
 namespace Code {
 
+/// Debug-only discriminator for AstNode::flag (fits in existing 4-byte padding after inferred_type).
+enum class FlagTag : uint8_t {
+    None,
+    SymbolPtr,
+    ValueIndex,
+    CommentNode,
+    ParseNodeRef,
+    ScopeSegment,
+    RefCapFrame,
+    ModuleId,
+    LiftedSourceIndex,
+    SettingsOffset,
+    KeywordArgIndex,
+    NumPositionalArgs,
+    GlobalSymbolIndex,
+    LocalSymbolIndex,
+    ParserFlag,
+    ErrorSelf,
+};
+
 /// Flat arena-allocated AST node with trailing ParseNode children immediately following `this + 1`.
 /// Trivially destructible; uses no virtual functions or dynamic polymorphism.
 /// Hot fields sit in the first 32 bytes (`op` at offset 0); `selection` sits in the second 32 bytes.
@@ -36,6 +56,9 @@ struct AstNode {
     size_t flag;
     ParseNode simplification;
     TypeIndex inferred_type;
+    #ifndef NDEBUG
+    FlagTag flag_tag;
+    #endif
     Typeset::Selection selection;
 
     ParseNode* args() noexcept {
@@ -173,8 +196,69 @@ public:
         assert(op <= std::numeric_limits<uint32_t>::max());
         node(pn)->op = static_cast<uint32_t>(op);
     }
-    size_t getFlag(ParseNode pn) const noexcept { return node(pn)->flag; }
-    void setFlag(ParseNode pn, size_t flag) noexcept { node(pn)->flag = flag; }
+
+    // Typed payload accessors for AstNode::flag (tag-checked in Debug, zero-cost in Release)
+    void clearFlag(ParseNode pn) noexcept { setTaggedFlag(pn, NONE, FlagTag::None); }
+    void copyFlag(ParseNode dst, const ParseTree& src_tree, ParseNode src) noexcept {
+        AstNode* d = node(dst);
+        const AstNode* s = src_tree.node(src);
+        d->flag = s->flag;
+        #ifndef NDEBUG
+        d->flag_tag = s->flag_tag;
+        #endif
+    }
+    void copyFlag(ParseNode dst, ParseNode src) noexcept { copyFlag(dst, *this, src); }
+
+    ValueIndex getValueIndex(ParseNode pn) const noexcept { return getTaggedFlag(pn, FlagTag::ValueIndex); }
+    void setValueIndex(ParseNode pn, ValueIndex v) noexcept { setTaggedFlag(pn, v, FlagTag::ValueIndex); }
+
+    ParseNode getCommentNode(ParseNode pn) const noexcept {
+        const AstNode* n = node(pn);
+        #ifndef NDEBUG
+        if(n->flag_tag != FlagTag::CommentNode) return NONE;
+        return n->flag;
+        #else
+        return (n->flag != NONE && owns(n->flag)) ? n->flag : NONE;
+        #endif
+    }
+    void setCommentNode(ParseNode pn, ParseNode comment_pn) noexcept {
+        if(comment_pn == NONE) clearFlag(pn);
+        else setTaggedFlag(pn, comment_pn, FlagTag::CommentNode);
+    }
+
+    ParseNode getNodeRef(ParseNode pn) const noexcept { return getTaggedFlagOrNone(pn, FlagTag::ParseNodeRef); }
+    void setNodeRef(ParseNode pn, ParseNode ref) noexcept { setTaggedFlag(pn, ref, FlagTag::ParseNodeRef); }
+
+    size_t getScopeSegment(ParseNode pn) const noexcept { return getTaggedFlag(pn, FlagTag::ScopeSegment); }
+    void setScopeSegment(ParseNode pn, size_t seg) noexcept { setTaggedFlag(pn, seg, FlagTag::ScopeSegment); }
+
+    size_t getRefCapFrame(ParseNode pn) const noexcept { return getTaggedFlag(pn, FlagTag::RefCapFrame); }
+    void setRefCapFrame(ParseNode pn, size_t frame) noexcept { setTaggedFlag(pn, frame, FlagTag::RefCapFrame); }
+
+    size_t getModuleId(ParseNode pn) const noexcept { return getTaggedFlagOrNone(pn, FlagTag::ModuleId); }
+    void setModuleId(ParseNode pn, size_t module_id) noexcept { setTaggedFlag(pn, module_id, FlagTag::ModuleId); }
+
+    size_t getLiftedSourceIndex(ParseNode pn) const noexcept { return getTaggedFlag(pn, FlagTag::LiftedSourceIndex); }
+    void setLiftedSourceIndex(ParseNode pn, size_t idx) noexcept { setTaggedFlag(pn, idx, FlagTag::LiftedSourceIndex); }
+
+    size_t getSettingsOffset(ParseNode pn) const noexcept { return getTaggedFlag(pn, FlagTag::SettingsOffset); }
+    void setSettingsOffset(ParseNode pn, size_t offset) noexcept { setTaggedFlag(pn, offset, FlagTag::SettingsOffset); }
+
+    size_t getKeywordArgIndex(ParseNode pn) const noexcept { return getTaggedFlag(pn, FlagTag::KeywordArgIndex); }
+    void setKeywordArgIndex(ParseNode pn, size_t idx) noexcept { setTaggedFlag(pn, idx, FlagTag::KeywordArgIndex); }
+
+    size_t getNumPositionalArgs(ParseNode pn) const noexcept { return getTaggedFlag(pn, FlagTag::NumPositionalArgs); }
+    void setNumPositionalArgs(ParseNode pn, size_t count) noexcept { setTaggedFlag(pn, count, FlagTag::NumPositionalArgs); }
+
+    size_t getGlobalSymbolIndex(ParseNode pn) const noexcept { return getTaggedFlagOrNone(pn, FlagTag::GlobalSymbolIndex); }
+    void setGlobalSymbolIndex(ParseNode pn, size_t idx) noexcept { setTaggedFlag(pn, idx, FlagTag::GlobalSymbolIndex); }
+
+    size_t getLocalSymbolIndex(ParseNode pn) const noexcept { return getTaggedFlag(pn, FlagTag::LocalSymbolIndex); }
+    void setLocalSymbolIndex(ParseNode pn, size_t idx) noexcept { setTaggedFlag(pn, idx, FlagTag::LocalSymbolIndex); }
+
+    size_t getParserFlag(ParseNode pn) const noexcept { return getTaggedFlagOrNone(pn, FlagTag::ParserFlag); }
+    void setParserFlag(ParseNode pn, size_t val) noexcept { setTaggedFlag(pn, val, FlagTag::ParserFlag); }
+
     const Typeset::Selection& getSelection(ParseNode pn) const noexcept {
         const Typeset::Selection& sel = node(pn)->selection;
         assert(sel.inValidState());
@@ -269,6 +353,34 @@ public:
     void writeType(std::string& src, ParseNode n) const;
 
 private:
+    void setTaggedFlag(ParseNode pn, size_t value, FlagTag tag) noexcept {
+        AstNode* n = node(pn);
+        n->flag = value;
+        #ifndef NDEBUG
+        n->flag_tag = tag;
+        #else
+        (void)tag;
+        #endif
+    }
+    size_t getTaggedFlag(ParseNode pn, FlagTag expected) const noexcept {
+        const AstNode* n = node(pn);
+        #ifndef NDEBUG
+        assert(n->flag_tag == expected);
+        #else
+        (void)expected;
+        #endif
+        return n->flag;
+    }
+    size_t getTaggedFlagOrNone(ParseNode pn, FlagTag expected) const noexcept {
+        const AstNode* n = node(pn);
+        #ifndef NDEBUG
+        assert(n->flag_tag == expected || n->flag_tag == FlagTag::None);
+        #else
+        (void)expected;
+        #endif
+        return n->flag;
+    }
+
     AstNode* allocateNode(size_t num_args, size_t prefix_bytes = 0);
 
     ParseNode cloneSubtreeHelper(ParseNode pn);

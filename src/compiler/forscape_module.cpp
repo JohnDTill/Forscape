@@ -291,7 +291,7 @@ void Module::resolveTooltipSymbol(QPoint pt, size_t index, Typeset::Editor* w, c
             return;
 
         case Code::OP_ACCESSED_VAR:
-            resolveTooltipSymbol(pt, reinterpret_cast<Symbol*>(parseTree().getFlag(pn)), pn, w, bounds);
+            resolveTooltipSymbol(pt, parseTree().getSym(pn), pn, w, bounds);
             return;
 
         case Code::OP_IDENTITY_AUTOSIZE:{
@@ -541,7 +541,7 @@ AutocompleteCategory Module::getAutocompletePool(
                     case Code::OP_FROM_IMPORT: {
                         ParseNode file = parseTree().arg<0>(pn);
                         if(parseTree().getOp(file) != Code::OP_FILE_REF) return AutocompleteDefault;
-                        const size_t module_id = parseTree().getFlag(file);
+                        const size_t module_id = parseTree().getModuleId(file);
                         Module* module = project.getModule(module_id);
                         assert(module);
                         module->getGlobalVariables(candidate_pool);
@@ -558,7 +558,7 @@ AutocompleteCategory Module::getAutocompletePool(
                 if(pn == NONE || parseTree().getOp(pn) != Code::OP_FROM_IMPORT) break;
                 ParseNode file = parseTree().arg<0>(pn);
                 if(parseTree().getOp(file) != Code::OP_FILE_REF) return AutocompleteDefault;
-                const size_t module_id = parseTree().getFlag(file);
+                const size_t module_id = parseTree().getModuleId(file);
                 Module* module = project.getModule(module_id);
                 assert(module);
                 module->getGlobalVariables(candidate_pool);
@@ -964,7 +964,7 @@ const Symbol* Module::getSymbol(size_t index) const noexcept {
         case Code::OP_MAYBE_MEMBER:
             return parseTree().getSym(pn);
 
-        case Code::OP_ACCESSED_VAR: return reinterpret_cast<Symbol*>(parseTree().getFlag(pn));
+        case Code::OP_ACCESSED_VAR: return parseTree().getSym(pn);
         default: return nullptr;
     }
 }

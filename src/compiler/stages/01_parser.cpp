@@ -387,7 +387,7 @@ ParseNode Parser::letStatement() noexcept {
 
     ParseNode pn = parse_tree->addNode<3>(OP_LET, {id, t, expression()});
     if(match(COMMENT)) comment = parse_tree->addTerminal(OP_COMMENT, selectionPrev());
-    parse_tree->setFlag(id, comment);
+    parse_tree->setCommentNode(id, comment);
     return pn;
 }
 
@@ -401,7 +401,7 @@ ParseNode Parser::symbolStatement() alloc_except {
 
     ParseNode pn = parse_tree->addNode<2>(OP_SYM, Typeset::Selection(start, rMarkPrev()), {id, t});
     if(match(COMMENT)) comment = parse_tree->addTerminal(OP_COMMENT, selectionPrev());
-    parse_tree->setFlag(id, comment);
+    parse_tree->setCommentNode(id, comment);
     return pn;
 }
 
@@ -643,7 +643,7 @@ ParseNode Parser::algStatement() alloc_except {
     if(comment == NONE && match(COMMENT)){
         // DO THIS: update comment
     }
-    parse_tree->setFlag(id, comment);
+    parse_tree->setCommentNode(id, comment);
 
     ParseNode val_captures = match(LEFTBRACE) ? captureList() : NONE;
 
@@ -705,7 +705,7 @@ ParseNode Parser::importStatement() alloc_except {
     tokens[index-1].pn = file;
     ParseNode alias = match(AS) ? isolatedIdentifier() : NONE;
     ParseNode import_stmt = parse_tree->addUnary(OP_IMPORT, Typeset::Selection(left, rMarkPrev()), file);
-    parse_tree->setFlag(import_stmt, alias);
+    parse_tree->setNodeRef(import_stmt, alias);
     tokens[import_index].pn = import_stmt;
 
     return import_stmt;
@@ -737,7 +737,7 @@ ParseNode Parser::fromStatement() alloc_except {
         if(match(AS)){
             alias = isolatedIdentifier();
             parse_tree->setOp(component, OP_ACCESSED_VAR);
-            parse_tree->setFlag(component, 0);
+            parse_tree->setSym(component, nullptr);
         }
         parse_tree->addNaryChild(component);
         parse_tree->addNaryChild(alias);
@@ -759,7 +759,7 @@ ParseNode Parser::filename() alloc_except {
     ParseNode file = terminalAndAdvance(OP_FILE_REF);
 
     // Parse node flag set to ModuleSharedResources*
-    parse_tree->setFlag(file, module->module_id);
+    parse_tree->setModuleId(file, module->module_id);
 
     return file;
 }
@@ -777,7 +777,7 @@ ParseNode Parser::unknownsStatement() alloc_except {
     ParseNode unknown_list = parse_tree->finishNary(OP_UNKNOWN_LIST, Typeset::Selection(left, rMarkPrev()));
 
     if(match(MEMBER)){
-        parse_tree->setFlag(unknown_list, expression());
+        parse_tree->setNodeRef(unknown_list, expression());
         parse_tree->setRight(unknown_list, rMarkPrev());
     }
 
@@ -800,7 +800,7 @@ ParseNode Parser::classStatement() alloc_except {
             else match(TokenType::PUBLIC);
 
             ParseNode parent = isolatedIdentifier();
-            parse_tree->setFlag(parent, is_private);
+            parse_tree->setParserFlag(parent, is_private);
 
             parse_tree->addNaryChild(parent);
         } while(match(COMMA));
@@ -816,7 +816,7 @@ ParseNode Parser::classStatement() alloc_except {
     if(comment == NONE && match(COMMENT)){
         // DO THIS: update comment
     }
-    parse_tree->setFlag(name, comment);
+    parse_tree->setCommentNode(name, comment);
 
     skipNewlines();
 
@@ -946,7 +946,7 @@ ParseNode Parser::assignment(ParseNode lhs) alloc_except {
     advance();
     ParseNode pn = parse_tree->addNode<2>(OP_ASSIGN, {lhs, expression()});
     if(match(COMMENT)) comment = parse_tree->addTerminal(OP_COMMENT, selectionPrev());
-    parse_tree->setFlag(lhs, comment);
+    parse_tree->setCommentNode(lhs, comment);
     return pn;
 }
 
@@ -997,7 +997,7 @@ ParseNode Parser::nary(ParseNode n) {
 ParseNode Parser::equality(ParseNode lhs) alloc_except {
     ParseNode pn = nary<OP_EQUAL, EQUALS, &Parser::expression>(lhs);
     if(match(COMMENT)) comment = parse_tree->addTerminal(OP_COMMENT, selectionPrev());
-    parse_tree->setFlag(lhs, comment);
+    parse_tree->setCommentNode(lhs, comment);
 
     return pn;
 }
@@ -1059,7 +1059,7 @@ ParseNode Parser::less(ParseNode first, size_t flag) alloc_except {
     }
 
     ParseNode pn = parse_tree->finishNary(OP_LESS);
-    parse_tree->setFlag(pn, flag);
+    parse_tree->setParserFlag(pn, flag);
     tokens[first_token_index].flag = last_token_index;
     tokens[first_token_index].pn = pn;
     for(size_t i = last_token_index; i != first_token_index; i = tokens[i].flag)
@@ -1092,7 +1092,7 @@ ParseNode Parser::greater(ParseNode first, size_t flag) alloc_except {
     }
 
     ParseNode pn = parse_tree->finishNary(OP_GREATER);
-    parse_tree->setFlag(pn, flag);
+    parse_tree->setParserFlag(pn, flag);
     tokens[first_token_index].flag = last_token_index;
     tokens[first_token_index].pn = pn;
     for(size_t i = last_token_index; i != first_token_index; i = tokens[i].flag)
@@ -1303,7 +1303,7 @@ ParseNode Parser::rightUnaryLowPrec() noexcept {
                     ParseNode field = rightUnary();
                     code_model.liftSourcePhrase(field);  // DO THIS: make robust to phrases
                     parse_tree->setOp(field, OP_ACCESSED_VAR);
-                    parse_tree->setFlag(field, 0);
+                    parse_tree->setSym(field, nullptr);
                     n = parse_tree->addNode<2>(OP_SCOPE_ACCESS, {n, field});
                 }
                 tokens[dot_index].pn = n;
@@ -1607,7 +1607,7 @@ ParseNode Parser::paramList() alloc_except {
     while(match(COMMA) && noErrors()){
         if(peek(COMMENT)){
             ParseNode comment = parse_tree->addTerminal(OP_COMMENT, selection());
-            parse_tree->setFlag(p, comment);
+            parse_tree->setCommentNode(p, comment);
             advance();
             CONSUME(NEWLINE);
         }
@@ -1618,7 +1618,7 @@ ParseNode Parser::paramList() alloc_except {
     }
     if(peek(COMMENT)){
         ParseNode comment = parse_tree->addTerminal(OP_COMMENT, selection());
-        parse_tree->setFlag(p, comment);
+        parse_tree->setCommentNode(p, comment);
         advance();
         CONSUME_NARY(NEWLINE);
     }
@@ -2113,7 +2113,7 @@ ParseNode Parser::superscript(ParseNode lhs, Typeset::Marker left) alloc_except 
         }
         default:
             static constexpr size_t TYPESET_RATHER_THAN_CARET = 1;
-            if(parse_tree->getOp(lhs) == OP_POWER && parse_tree->getFlag(lhs) == TYPESET_RATHER_THAN_CARET){
+            if(parse_tree->getOp(lhs) == OP_POWER && parse_tree->getParserFlag(lhs) == TYPESET_RATHER_THAN_CARET){
                 //Due to typesetting the precedence of adjacent scripts x^{a}^{b} would parse incorrectly
                 //as (x^{a})^{b}, except that we patch it here
                 index--;
@@ -2127,7 +2127,7 @@ ParseNode Parser::superscript(ParseNode lhs, Typeset::Marker left) alloc_except 
             }
             ParseNode exponent = expression();
             n = parse_tree->addNode<2>(OP_POWER, Typeset::Selection(left, right), {lhs, exponent});
-            parse_tree->setFlag(n, TYPESET_RATHER_THAN_CARET);
+            parse_tree->setParserFlag(n, TYPESET_RATHER_THAN_CARET);
     }
 
     CONSUME_CONSTRUCT(ARGCLOSE, Typeset::Selection(left, right));

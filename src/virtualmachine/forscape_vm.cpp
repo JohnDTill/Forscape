@@ -31,10 +31,10 @@ void VirtualMachine::execute(ParseNode pn) {
         case Code::OP_EQUAL: execute(ast.rhs(pn)); break;
         case Code::OP_IDENTIFIER: readStack(pn); break;
         case Code::OP_PRINT: print(pn); break;
-        case Code::OP_VALUE: stack.push_back(ast.getFlag(pn));
+        case Code::OP_VALUE: stack.push_back(ast.getValueIndex(pn));
             {
                 std::string str;
-                vs.writeValue(ast.getFlag(pn), str);
+                vs.writeValue(ast.getValueIndex(pn), str);
                 std::cout << "Push " << str << " on slot " << stack.size()-1 << " from " << ast.getSelection(pn).str() << std::endl;
             }
             break;

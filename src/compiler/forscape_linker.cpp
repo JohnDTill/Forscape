@@ -118,7 +118,7 @@ void Linker::linkGlobalAssignment(ParseNode pn) {
     info.type = cloneType(*m_ts, sym->type);
     info.value = vs.clone(*m_vs, sym->value);
     ParseNode c = clone(pn);
-    ast.setFlag(c, global_index);
+    ast.setGlobalSymbolIndex(c, global_index);
     global_stmt_stack.push_back(c);
 
     sym->resolution_status = RS_Done;
@@ -158,7 +158,7 @@ ParseNode Linker::cloneDefault(ParseNode pn) {
     ParseNode clone = (m_ast->getOp(pn) == Code::OP_MATRIX)
         ? ast.finishMatrix(m_ast->matrixRows(pn), m_ast->matrixCols(pn), m_ast->getSelection(pn))
         : ast.finishNary(m_ast->getOp(pn), m_ast->getSelection(pn));
-    ast.setFlag(clone, m_ast->getFlag(pn));
+    ast.copyFlag(clone, *m_ast, pn);
     ast.setInferredType(clone, cloneType(*m_ts, m_ast->getInferredType(pn)));
 
     return clone;
@@ -181,13 +181,13 @@ ParseNode Linker::cloneSymbol(ParseNode pn) {
     const SymbolGlobalInfo& info = global_info.symbol_info[global_index];
     ast.setInferredType(clone, info.type);
     setSimplification(clone, info.value);
-    ast.setFlag(clone, global_index);
+    ast.setGlobalSymbolIndex(clone, global_index);
 
     // TODO: for demonstration only, delete this
     m_ast->setInferredType(pn, info.type);
     if(info.value != ValueSystem::UNKNOWN){
         ParseNode p = m_ast->addTerminal(Code::OP_VALUE, Typeset::Selection(m_ast->getSelection(pn)));
-        m_ast->setFlag(p, m_vs->clone(vs, info.value));
+        m_ast->setValueIndex(p, m_vs->clone(vs, info.value));
         m_ast->setSimplification(pn, p);
     }
 
@@ -197,10 +197,10 @@ ParseNode Linker::cloneSymbol(ParseNode pn) {
 ParseNode Linker::cloneValue(ParseNode pn) {
     ParseNode clone = ast.addTerminal(Code::OP_VALUE, m_ast->getSelection(pn));
     ast.setInferredType(clone, cloneType(*m_ts, m_ast->getInferredType(pn)));
-    ast.setFlag(clone, vs.clone(*m_vs, m_ast->getFlag(pn)));
+    ast.setValueIndex(clone, vs.clone(*m_vs, m_ast->getValueIndex(pn)));
 
     std::string str;
-    vs.writeValue(ast.getFlag(clone), str);
+    vs.writeValue(ast.getValueIndex(clone), str);
 
     return clone;
 }
@@ -220,7 +220,7 @@ ParseNode Linker::resolveScopeAccess(ParseNode pn) {
         ParseNode simplification = ast.getSimplification(clone);
         if(simplification != NONE){
             ParseNode p = m_ast->addTerminal(Code::OP_VALUE, Typeset::Selection(m_ast->getSelection(pn)));
-            m_ast->setFlag(p, m_vs->clone(vs, ast.getFlag(simplification)));
+            m_ast->setValueIndex(p, m_vs->clone(vs, ast.getValueIndex(simplification)));
             m_ast->setSimplification(pn, p);
         }
 
@@ -234,7 +234,7 @@ void Linker::setSimplification(ParseNode pn, ValueIndex v) {
     if(v == ValueSystem::UNKNOWN) return;
 
     ParseNode v_node = ast.addTerminal(Code::OP_VALUE, Typeset::Selection(ast.getSelection(pn)));
-    ast.setFlag(v_node, v);
+    ast.setValueIndex(v_node, v);
     ast.setInferredType(v_node, ast.getInferredType(pn));
     ast.setSimplification(pn, v_node);
 }
@@ -253,7 +253,7 @@ void Linker::resolveImport(ParseNode pn) {
 
     ParseNode file_ref = m_ast->arg<0>(pn);
     if(file_ref == NONE || m_ast->getOp(file_ref) != Code::OP_FILE_REF) return;
-    const size_t module_index = m_ast->getFlag(file_ref);
+    const size_t module_index = m_ast->getModuleId(file_ref);
     if(module_index >= global_info.module_resources.size()) return;
 
     ModuleSharedResources* imported = global_info.module_resources[module_index];
@@ -278,7 +278,7 @@ void Linker::resolveFromImport(ParseNode pn) {
         m_ast->setInferredType(orig, info.type);
         if(info.value != ValueSystem::UNKNOWN){
             ParseNode p = m_ast->addTerminal(Code::OP_VALUE, Typeset::Selection(m_ast->getSelection(pn)));
-            m_ast->setFlag(p, m_vs->clone(vs, info.value));
+            m_ast->setValueIndex(p, m_vs->clone(vs, info.value));
             m_ast->setSimplification(orig, p);
 
             ParseNode alias = m_ast->arg(pn, i+1);
@@ -298,7 +298,7 @@ void Linker::assignOffsets(ParseNode pn) noexcept {
         case Code::OP_LET:{
             ParseNode lhs = ast.arg<0>(pn);
             if(lhs != NONE && ast.getOp(lhs) == Code::OP_IDENTIFIER){
-                const size_t idx = ast.getFlag(lhs);
+                const size_t idx = ast.getGlobalSymbolIndex(lhs);
                 if(idx < global_info.symbol_info.size())
                     global_info.symbol_info[idx].stack_index = stack_size++;
             }
@@ -307,7 +307,7 @@ void Linker::assignOffsets(ParseNode pn) noexcept {
         }
 
         case Code::OP_IDENTIFIER:{
-            const size_t idx = ast.getFlag(pn);
+            const size_t idx = ast.getGlobalSymbolIndex(pn);
             if(idx < global_info.symbol_info.size() && global_info.symbol_info[idx].stack_index != NONE)
                 ast.setNumArgs(pn, stack_size - global_info.symbol_info[idx].stack_index);
             break;

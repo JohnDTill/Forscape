@@ -66,7 +66,7 @@ void DotGenerator::buildDot(ParseNode pn) {
     ParseNode simplification = ast.getSimplification(pn);
     if(simplification != NONE && simplification != pn){
         dot_str += "<BR/><FONT POINT-SIZE=\"8\" COLOR=\"orange\">";
-        vs.writeValue(ast.getFlag(simplification), dot_str);
+        vs.writeValue(ast.getValueIndex(simplification), dot_str);
         dot_str += "</FONT>";
     }
 
@@ -232,26 +232,33 @@ void DotGenerator::writeType(ParseNode pn) {
         case Code::OP_GROUP_BRACKET: dot_str += "[ ]"; break;
         case Code::OP_GROUP_PAREN: dot_str += "( )"; break;
         case Code::OP_IDENTIFIER:{
-            size_t symbol_index = ast.getFlag(pn);
-            if(symbol_index == NONE){
-                dot_str += ast.str(pn);
-                dot_str += "<BR/><FONT POINT-SIZE=\"8\" COLOR=\"red\">LOOKUP FAIL</FONT>";
-            }else if(is_module){
-                dot_str += ast.str(pn);
-            }else{
-                const size_t module_index = sym_info.global_info->getModuleIndex(symbol_index);
-                const Module& module = *project.getModule(module_index);
-                const size_t local_index = symbol_index - sym_info.global_info->module_symbol_offset[module_index];
-                std::cout << "Symbol global index: " << symbol_index
-                          << ", local index: " << local_index
-                          << ", module index: " << module_index << std::endl;
-                const Symbol* sym = module.symbols()[local_index];
-                if(sym->declaration_closure_depth == 0){
-                    // Prefix global vars
-                    dot_str += pathToUtf8(module.path().stem());
-                    dot_str += '.';
+            if(is_module){
+                if(ast.getSym(pn) == nullptr){
+                    dot_str += ast.str(pn);
+                    dot_str += "<BR/><FONT POINT-SIZE=\"8\" COLOR=\"red\">LOOKUP FAIL</FONT>";
+                }else{
+                    dot_str += ast.str(pn);
                 }
-                dot_str += ast.str(pn);
+            }else{
+                size_t symbol_index = ast.getGlobalSymbolIndex(pn);
+                if(symbol_index == NONE){
+                    dot_str += ast.str(pn);
+                    dot_str += "<BR/><FONT POINT-SIZE=\"8\" COLOR=\"red\">LOOKUP FAIL</FONT>";
+                }else{
+                    const size_t module_index = sym_info.global_info->getModuleIndex(symbol_index);
+                    const Module& module = *project.getModule(module_index);
+                    const size_t local_index = symbol_index - sym_info.global_info->module_symbol_offset[module_index];
+                    std::cout << "Symbol global index: " << symbol_index
+                              << ", local index: " << local_index
+                              << ", module index: " << module_index << std::endl;
+                    const Symbol* sym = module.symbols()[local_index];
+                    if(sym->declaration_closure_depth == 0){
+                        // Prefix global vars
+                        dot_str += pathToUtf8(module.path().stem());
+                        dot_str += '.';
+                    }
+                    dot_str += ast.str(pn);
+                }
             }
             break;
         }
@@ -372,7 +379,7 @@ void DotGenerator::writeType(ParseNode pn) {
         case Code::OP_FILE_REF:{
             dot_str += ast.str(pn);
             dot_str += "<FONT POINT-SIZE=\"5\" COLOR=\"green\"><BR/><BR/>";
-            const size_t module_id = ast.getFlag(pn);
+            const size_t module_id = ast.getModuleId(pn);
             if(module_id != NONE){
                 dot_str += pathToUtf8(project.getModule(module_id)->path());
             }else{
@@ -400,7 +407,7 @@ void DotGenerator::writeType(ParseNode pn) {
         case Code::OP_KEYWORD_ARG: dot_str += ast.str(pn); break;
         case Code::OP_VALUE:
             dot_str += "<FONT COLOR=\"orange\">";
-            vs.writeValue(ast.getFlag(pn), dot_str);
+            vs.writeValue(ast.getValueIndex(pn), dot_str);
             dot_str += "</FONT>";
             break;
     }

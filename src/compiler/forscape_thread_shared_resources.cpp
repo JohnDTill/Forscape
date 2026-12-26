@@ -23,7 +23,7 @@ void ModuleSharedResources::addThreadsafeError(const Error& err) {
 }
 
 std::string_view ModuleSharedResources::getSource(ParseNode pn) const noexcept {
-    return lifted_source_views[parse_tree.getFlag(pn)];
+    return lifted_source_views[parse_tree.getLiftedSourceIndex(pn)];
 }
 
 std::string_view ModuleSharedResources::getSource(const Symbol& sym) const noexcept {
@@ -43,12 +43,12 @@ size_t ModuleSharedResources::liftSourceView(std::string_view src) {
 }
 
 void ModuleSharedResources::liftSourceAndLinkPn(ParseNode pn) {
-    parse_tree.setFlag(pn, liftSourceView(parse_tree.strView(pn)));
+    parse_tree.setLiftedSourceIndex(pn, liftSourceView(parse_tree.strView(pn)));
 }
 
 void ModuleSharedResources::liftSourcePhraseAndLinkPn(ParseNode pn) {
     const std::string src = parse_tree.str(pn);
-    parse_tree.setFlag(pn, liftSourceView(src));
+    parse_tree.setLiftedSourceIndex(pn, liftSourceView(src));
 }
 
 size_t ModuleSharedResources::liftSource(const Typeset::Selection& sel) {
@@ -58,17 +58,17 @@ size_t ModuleSharedResources::liftSource(const Typeset::Selection& sel) {
 }
 
 void ModuleSharedResources::writeSettings(const Typeset::SettingsConstruct& construct, ParseNode pn) {
-    parse_tree.setFlag(pn, settings_buffer.size());
+    parse_tree.setSettingsOffset(pn, settings_buffer.size());
     settings_buffer.push_back(reinterpret_cast<size_t>(&construct));
     construct.updates.writeToBuffer(settings_buffer);
 }
 
 Typeset::SettingsConstruct* ModuleSharedResources::getSettingsConstruct(ParseNode pn) const noexcept {
-    return reinterpret_cast<Typeset::SettingsConstruct*>(settings_buffer[parse_tree.getFlag(pn)]);
+    return reinterpret_cast<Typeset::SettingsConstruct*>(settings_buffer[parse_tree.getSettingsOffset(pn)]);
 }
 
 SettingsDiffView ModuleSharedResources::getSettingsDiff(ParseNode pn) const noexcept {
-    return SettingsDiffView::fromBuffer(&settings_buffer[parse_tree.getFlag(pn)+1]);
+    return SettingsDiffView::fromBuffer(&settings_buffer[parse_tree.getSettingsOffset(pn)+1]);
 }
 
 void ModuleSharedResources::writeValueTooltip(ParseNode pn, std::string& out) const {
@@ -79,7 +79,7 @@ void ModuleSharedResources::writeValueTooltip(ParseNode pn, std::string& out) co
     if(parse_tree.getOp(simplification) != Code::OP_VALUE) return;
 
     out += "\n = ";
-    vs.writeValue(parse_tree.getFlag(simplification), out, ContextTooltip);
+    vs.writeValue(parse_tree.getValueIndex(simplification), out, ContextTooltip);
 }
 
 }

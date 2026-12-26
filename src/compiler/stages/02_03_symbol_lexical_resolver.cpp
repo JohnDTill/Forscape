@@ -69,9 +69,10 @@ size_t SymbolLexicalResolver::getModuleId(ParseNode pn) const noexcept {
         }
         case OP_SCOPE_ACCESS: {
             // Check if a cached scope var exists from a previous lookup
-            const size_t lhs_flag = parse_tree->getFlag(lhs);
-            if(lhs_flag == NONE) return NONE;
-            sym = reinterpret_cast<Symbol*>(lhs_flag);
+            const ParseNode lhs_simplification = parse_tree->getSimplification(lhs);
+            if(lhs_simplification == NONE || parse_tree->getOp(lhs_simplification) != OP_ACCESSED_VAR) return NONE;
+            sym = parse_tree->getSym(lhs_simplification);
+            if(sym == nullptr) return NONE;
             break;
         }
         default: return NONE;
@@ -131,7 +132,7 @@ void SymbolLexicalResolver::resolveExternalAccessors() noexcept {
         ParseNode access = usage->access_pn;
         ParseNode rhs = parse_tree->arg<1>(access);
         parse_tree->setOp(rhs, OP_KEYWORD_ARG);  // DO THIS: for lack of a better substitute
-        parse_tree->setFlag(access, NONE);  // Initialise cached scope var to none
+        parse_tree->clearFlag(access);  // Initialise cached scope var to none
         usage->module = nullptr;
 
         // Get the module from the LHS
@@ -146,7 +147,8 @@ void SymbolLexicalResolver::resolveExternalAccessors() noexcept {
                 // Check if a cached scope var exists from a previous lookup
                 const size_t lhs_simplification = parse_tree->getSimplification(lhs);
                 if(lhs_simplification == NONE || parse_tree->getOp(lhs_simplification) != OP_ACCESSED_VAR) continue;
-                sym = reinterpret_cast<Symbol*>(parse_tree->getFlag(lhs_simplification));
+                sym = parse_tree->getSym(lhs_simplification);
+                if(sym == nullptr) continue;
                 break;
             }
             default:
@@ -686,7 +688,7 @@ void SymbolLexicalResolver::resolveIdMult(ParseNode pn, Typeset::Marker left, Ty
 
     ParseNode mult = parse_tree->finishNary(OP_IMPLICIT_MULTIPLY);
 
-    parse_tree->setFlag(pn, mult);
+    parse_tree->setNodeRef(pn, mult);
     parse_tree->setOp(pn, OP_SINGLE_CHAR_MULT_PROXY);
 }
 
@@ -765,7 +767,7 @@ void SymbolLexicalResolver::resolveScriptMult(ParseNode pn, Typeset::Marker left
     parse_tree->addNaryChild(script);
     ParseNode mult = parse_tree->finishNary(OP_IMPLICIT_MULTIPLY);
 
-    parse_tree->setFlag(pn, mult);
+    parse_tree->setNodeRef(pn, mult);
     parse_tree->setOp(pn, OP_SINGLE_CHAR_MULT_PROXY);
 }
 
@@ -934,7 +936,7 @@ void SymbolLexicalResolver::resolveAlgorithm(ParseNode pn) alloc_except {
 
     bool expect_default = false;
     cutoff = symbols->size();
-    parse_tree->setFlag(params, code_model.getNumLiftedPhrases());
+    parse_tree->setLiftedSourceIndex(params, code_model.getNumLiftedPhrases());
     for(size_t i = 0; i < parse_tree->getNumArgs(params); i++){
         ParseNode param = parse_tree->arg(params, i);
 
@@ -980,7 +982,7 @@ void SymbolLexicalResolver::resolveAlgorithm(ParseNode pn) alloc_except {
     decreaseClosureDepth(parse_tree->getRight(body));
 
     const size_t nvalcap = parse_tree->valListSize(val_cap);
-    const size_t nrefcap = symbol_table->numRefCap(parse_tree->getFlag(parse_tree->refCapList(pn)));
+    const size_t nrefcap = symbol_table->numRefCap(parse_tree->getRefCapFrame(parse_tree->refCapList(pn)));
     if(is_lambda || nvalcap > 0 || nrefcap > 0){
         TypeIndex fn_type = code_model.shared_resources->ts.createFunction(pn, nvalcap, nrefcap);
         code_model.shared_resources->ts.setReturnType(fn_type, TypeSystem::ALG_NOT_COMPILED);
@@ -1015,7 +1017,7 @@ void Forscape::SymbolLexicalResolver::resolveCall(ParseNode pn) alloc_except {
 
             // DO THIS: keyword args must be linked in the whole-program stage in general
             parse_tree->setOp(lhs, OP_KEYWORD_ARG);
-            parse_tree->setFlag(arg, symbol_table->keyword_args.size());
+            parse_tree->setKeywordArgIndex(arg, symbol_table->keyword_args.size());
             symbol_table->addKeywordArg(parse_tree->getSelection(lhs), lhs);
 
             code_model.liftSource(lhs);
@@ -1026,7 +1028,7 @@ void Forscape::SymbolLexicalResolver::resolveCall(ParseNode pn) alloc_except {
         }
     }
 
-    parse_tree->setFlag(pn, num_positional_args);
+    parse_tree->setNumPositionalArgs(pn, num_positional_args);
 }
 
 void SymbolLexicalResolver::resolveClass(ParseNode pn) alloc_except {
@@ -1061,7 +1063,7 @@ void SymbolLexicalResolver::resolveClass(ParseNode pn) alloc_except {
     assert(sym->declaration_lexical_depth == lexical_depth);
     sym->type = code_model.shared_resources->ts.createClass(sym->local_index);
     sym->flag = symbol_table->class_frames.size() - 1;
-    parse_tree->setFlag(pn, symbol_table->scope_segments.size());
+    parse_tree->setScopeSegment(pn, symbol_table->scope_segments.size());
 
     #ifndef NDEBUG
     closure_name = sel.str();
@@ -1372,14 +1374,14 @@ void SymbolLexicalResolver::resolveImport(ParseNode pn) alloc_except {
     const bool is_file_valid = parse_tree->getOp(file) == OP_FILE_REF;
     if(is_file_valid){
         const Typeset::Selection sel = parse_tree->getSelection(file);
-        const size_t module_id = parse_tree->getFlag(file);
+        const size_t module_id = parse_tree->getModuleId(file);
         Module* module = code_model.getModule(module_id);
         symbol_table->addModuleReference(sel, module, file);
     }
 
     bool successfully_defined_module;
 
-    ParseNode alias = parse_tree->getFlag(pn);
+    ParseNode alias = parse_tree->getNodeRef(pn);
     if(alias == NONE){
         Typeset::Selection id_sel = parse_tree->getSelection(file);
         std::string_view file_path = id_sel.strView();
@@ -1406,7 +1408,7 @@ void SymbolLexicalResolver::resolveImport(ParseNode pn) alloc_except {
         ParseNode id = parse_tree->addTerminal(OP_IDENTIFIER, id_sel);
         successfully_defined_module = defineLocalScope(id);
 
-        parse_tree->setFlag(pn, id);
+        parse_tree->setNodeRef(pn, id);
     }else{
         successfully_defined_module = defineLocalScope(alias);
     }
@@ -1415,14 +1417,14 @@ void SymbolLexicalResolver::resolveImport(ParseNode pn) alloc_except {
 
     Symbol* module = symbols->back();
     module->type = TypeSystem::MODULE;
-    module->module_id = parse_tree->getFlag(file);  // Symbol value set to ModuleSharedResources*
+    module->module_id = parse_tree->getModuleId(file);  // Symbol value set to ModuleSharedResources*
 }
 
 void SymbolLexicalResolver::resolveFromImport(ParseNode pn) alloc_except {
     ParseNode file = parse_tree->arg<0>(pn);
     assert(parse_tree->getOp(file) == OP_FILE_REF);
     const Typeset::Selection sel = parse_tree->getSelection(file);
-    const size_t module_id = parse_tree->getFlag(file);
+    const size_t module_id = parse_tree->getModuleId(file);
     Module* module = code_model.getModule(module_id);
     symbol_table->addModuleReference(sel, module, file);
 
@@ -1456,7 +1458,7 @@ void SymbolLexicalResolver::resolveScopeAccess(ParseNode pn) alloc_except {
     symbol_table->addScopeLookup(sel, rhs, pn);
 
     code_model.liftSourcePhrase(rhs);
-    parse_tree->setFlag(pn, symbol_table->keyword_args.size());
+    parse_tree->setKeywordArgIndex(pn, symbol_table->keyword_args.size());
     symbol_table->addKeywordArg(sel, pn);
 }
 
@@ -1566,7 +1568,7 @@ void SymbolLexicalResolver::increaseClosureDepth(
 
 void SymbolLexicalResolver::decreaseClosureDepth(const Typeset::Marker& end) alloc_except {
     ParseNode fn = scope_segments->back().fn;
-    parse_tree->setFlag(fn, scope_segments->size()-1);
+    parse_tree->setScopeSegment(fn, scope_segments->size()-1);
 
     decreaseLexicalDepth(end);
     closure_depth--;
@@ -1602,7 +1604,8 @@ void SymbolLexicalResolver::decreaseClosureDepth(const Typeset::Marker& end) all
         assert(sel.left != sel.right);
         ParseNode n = parse_tree->addTerminal(op, sel);
         assert(parse_tree->getSelection(n) == sel);
-        parse_tree->setFlag(n, sym_index);
+        if(op == OP_IDENTIFIER) parse_tree->setSym(n, sym);
+        else parse_tree->setLocalSymbolIndex(n, sym_index);
         parse_tree->addNaryChild(n);
         processed_refs.push_back(n);
 

@@ -157,8 +157,9 @@ ParseNode ParseTree::refCapList(ParseNode pn) const noexcept {
 
 void ParseTree::setSym(ParseNode pn, Symbol* sym) noexcept {
     assert(getOp(pn) == OP_IDENTIFIER || getOp(pn) == OP_ACCESSED_VAR ||
-           getOp(pn) == OP_SYMBOLIC_VAR || getOp(pn) == OP_MAYBE_MEMBER);
-    setFlag(pn, reinterpret_cast<size_t>(sym));
+           getOp(pn) == OP_SYMBOLIC_VAR || getOp(pn) == OP_MAYBE_MEMBER ||
+           getOp(pn) == OP_KEYWORD_ARG);
+    setTaggedFlag(pn, reinterpret_cast<size_t>(sym), FlagTag::SymbolPtr);
 }
 
 Symbol* ParseTree::getSym(ParseNode pn) const noexcept {
@@ -166,9 +167,13 @@ Symbol* ParseTree::getSym(ParseNode pn) const noexcept {
     const Op op = getOp(pn);
     if(op != OP_IDENTIFIER && op != OP_ACCESSED_VAR && op != OP_SYMBOLIC_VAR && op != OP_MAYBE_MEMBER) return nullptr;
 
-    size_t flag = getFlag(pn);
-    if(flag == NONE) return nullptr;
-    else return reinterpret_cast<Symbol*>(flag);
+    const AstNode* n = node(pn);
+    #ifndef NDEBUG
+    if(n->flag_tag == FlagTag::None || n->flag_tag == FlagTag::CommentNode) return nullptr;
+    assert(n->flag_tag == FlagTag::SymbolPtr);
+    #endif
+    if(n->flag == NONE) return nullptr;
+    return reinterpret_cast<Symbol*>(n->flag);
 }
 
 void ParseTree::setRefList(ParseNode pn, ParseNode list) noexcept {
@@ -312,6 +317,9 @@ ParseNode ParseTree::addError(const Typeset::Selection& sel) alloc_except {
     #endif
     n->op = OP_ERROR;
     n->flag = pn;
+    #ifndef NDEBUG
+    n->flag_tag = FlagTag::ErrorSelf;
+    #endif
     assert(sel.inValidState(false));
     n->selection = sel;
     n->inferred_type = TypeSystem::UNKNOWN;
@@ -339,6 +347,9 @@ template<typename T> ParseNode ParseTree::addNode(Op type, const Selection& sel,
     n->op = static_cast<uint32_t>(type);
     n->num_args = static_cast<uint32_t>(children.size());
     n->flag = NONE;
+    #ifndef NDEBUG
+    n->flag_tag = FlagTag::None;
+    #endif
     n->simplification = pn;
     n->inferred_type = TypeSystem::UNKNOWN;
     n->selection = sel;
@@ -415,6 +426,9 @@ ParseNode ParseTree::finishNary(Op type, const Selection& sel) alloc_except {
     n->op = static_cast<uint32_t>(type);
     n->num_args = static_cast<uint32_t>(N);
     n->flag = NONE;
+    #ifndef NDEBUG
+    n->flag_tag = FlagTag::None;
+    #endif
     n->simplification = pn;
     n->inferred_type = TypeSystem::UNKNOWN;
     assert(sel.inValidState(false));
@@ -457,6 +471,9 @@ ParseNode ParseTree::finishMatrix(size_t rows, size_t cols, const Selection& sel
     n->op = OP_MATRIX;
     n->num_args = static_cast<uint32_t>(N);
     n->flag = NONE;
+    #ifndef NDEBUG
+    n->flag_tag = FlagTag::None;
+    #endif
     n->simplification = pn;
     n->inferred_type = TypeSystem::UNKNOWN;
     assert(sel.inValidState(false));
@@ -522,7 +539,7 @@ ParseNode ParseTree::cloneSubtreeHelper(ParseNode pn) {
                 }
             );
 
-            setFlag(clone, getFlag(pn));
+            copyFlag(clone, pn);
 
             return clone;
         }
@@ -532,7 +549,7 @@ ParseNode ParseTree::cloneSubtreeHelper(ParseNode pn) {
             for(size_t i = 0; i < getNumArgs(pn); i++)
                 addNaryChild(cloneSubtreeHelper(arg(pn, i)));
             ParseNode clone = finishMatrix(matrixRows(pn), matrixCols(pn), getSelection(pn));
-            setFlag(clone, getFlag(pn));
+            copyFlag(clone, pn);
             setInferredType(clone, getInferredType(pn));
 
             return clone;
@@ -543,7 +560,7 @@ ParseNode ParseTree::cloneSubtreeHelper(ParseNode pn) {
             for(size_t i = 0; i < getNumArgs(pn); i++)
                 addNaryChild(cloneSubtreeHelper(arg(pn, i)));
             ParseNode clone = finishNary(op, getSelection(pn));
-            setFlag(clone, getFlag(pn));
+            copyFlag(clone, pn);
             setInferredType(clone, getInferredType(pn));
 
             return clone;
