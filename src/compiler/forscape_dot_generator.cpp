@@ -45,7 +45,7 @@ void DotGenerator::write() {
 }
 
 void DotGenerator::buildDot(ParseNode pn) {
-    if(pn == NONE) return;
+    if(pn == nullptr) return;
     const auto [it, inserted] = parse_node_to_dot_node_map.insert({pn, num_nodes});
     if(!inserted) return;
     num_nodes++;
@@ -62,7 +62,7 @@ void DotGenerator::buildDot(ParseNode pn) {
     }
 
     ParseNode simplification = ast.getSimplification(pn);
-    if(simplification != NONE && simplification != pn){
+    if(simplification != nullptr && simplification != pn){
         dot_str += "<BR/><FONT POINT-SIZE=\"8\" COLOR=\"orange\">";
         vs.writeValue(ast.getValueIndex(simplification), dot_str);
         dot_str += "</FONT>";
@@ -72,9 +72,9 @@ void DotGenerator::buildDot(ParseNode pn) {
 
     if(ast.getOp(pn) != Code::OP_IDENTIFIER)
     for(size_t i = 0; i < ast.getNumArgs(pn); i++){
-        size_t child = ast.arg(pn, i);
+        ParseNode child = ast.arg(pn, i);
         std::string child_id;
-        if(child != NONE){
+        if(child != nullptr){
             buildDot(child);
             child_id = std::to_string(parse_node_to_dot_node_map[child]);
         }else{

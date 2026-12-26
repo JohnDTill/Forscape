@@ -72,10 +72,10 @@ SettingsDiffView ModuleSharedResources::getSettingsDiff(ParseNode pn) const noex
 }
 
 void ModuleSharedResources::writeValueTooltip(ParseNode pn, std::string& out) const {
-    assert(pn != NONE);
+    assert(pn != nullptr);
     ParseNode simplification = parse_tree.getSimplification(pn);
-    if(simplification == NONE) return;
-    assert(simplification != NONE);
+    if(simplification == nullptr) return;
+    assert(simplification != nullptr);
     if(parse_tree.getOp(simplification) != Code::OP_VALUE) return;
 
     out += "\n = ";

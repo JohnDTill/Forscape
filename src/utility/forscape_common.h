@@ -26,7 +26,8 @@ inline constexpr T debug_cast(IN_TYPE in) noexcept {
     return static_cast<T>(in);
 }
 
-typedef size_t ParseNode;
+namespace Code { struct AstNode; }
+using ParseNode = Code::AstNode*;
 typedef size_t MemberIndex;
 typedef uint32_t TypeIndex;
 typedef size_t ValueIndex;

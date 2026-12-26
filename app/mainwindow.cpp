@@ -1400,6 +1400,7 @@ bool MainWindow::promptForUnsavedChanges(const QString& action) {
     }
 
     assert(false);
+    return true;
 }
 
 void MainWindow::on_actionShow_action_toolbar_toggled(bool show){

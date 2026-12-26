@@ -74,7 +74,7 @@ private:
         #ifdef FORSCAPE_USE_SCOPE_NAME
         const std::string& name,
         #endif
-        const Typeset::Marker& begin, ParseNode closure = NONE) alloc_except;
+        const Typeset::Marker& begin, ParseNode closure = nullptr) alloc_except;
     void closeScope(const Typeset::Marker& end) noexcept;
     Symbol& lastDefinedSymbol() noexcept;
     Symbol* symbolFromSelection(const Typeset::Selection& sel) const noexcept;

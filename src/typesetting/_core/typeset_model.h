@@ -19,7 +19,7 @@ class CommandLine;
 class Construct;
 class Controller;
 class Line;
-class Marker;
+struct Marker;
 class Painter;
 class Text;
 class View;

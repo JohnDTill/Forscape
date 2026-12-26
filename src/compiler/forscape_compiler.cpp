@@ -158,7 +158,7 @@ TypeIndex Compiler::typeTypeSpecWithDimensions(TypeIndex base_type, ParseNode pn
             return ts.matrix(base_type, v_rows, v_cols);
         }
 
-        default: assert(false);  // TODO: support tensors
+        default: assert(false); return TypeSystem::UNKNOWN;  // TODO: support tensors
     }
 }
 
@@ -176,7 +176,7 @@ void Compiler::typeCheck(ParseNode pn, TypeIndex parent) {
 }
 
 void Compiler::typeStmt(ParseNode pn) {
-    if(pn == NONE || isCancelled()) return;
+    if(pn == nullptr || isCancelled()) return;
     switch (ast.getOp(pn)) {
         case Code::OP_ALGORITHM: typeAlgorithmStmt(pn); break;
         case Code::OP_BLOCK: typeBlockStmt(pn); break;
@@ -228,7 +228,7 @@ void Compiler::typeAlgorithmStmt(ParseNode pn) {
     invocation.arg_start = fn_invocation_arg_types.size();
     fn_invocation_arg_types.insert(fn_invocation_arg_types.end(), ntypes, TypeSystem::UNKNOWN);
 
-    if(val_cap != NONE){
+    if(val_cap != nullptr){
         for(size_t i = 0; i < nvalcap; i++){
             ParseNode arg = ast.arg(val_cap, i);
             if(ast.getOp(arg) != Code::OP_IDENTIFIER) continue;
@@ -277,7 +277,7 @@ void Compiler::typeAlgorithmStmt(ParseNode pn) {
     // Set return type if not previously typed
     if(ts.getReturnType(fn_type) == TypeSystem::ALG_NOT_COMPILED){
         ParseNode ret_constraint = ast.algRetType(pn);
-        if(ret_constraint != NONE){
+        if(ret_constraint != nullptr){
             TypeIndex type = typeTypeSpec(ret_constraint);
             ast.setInferredType(ret_constraint, type);
             ts.setReturnType(fn_type, type);
@@ -319,9 +319,9 @@ void Compiler::typeConstDeclaration(ParseNode pn) {
     typeExprTop(rhs);
     ValueIndex value = getValue(rhs);
 
-    TypeIndex type = (rhs != NONE) ? ast.getInferredType(rhs) : TypeSystem::UNKNOWN;
+    TypeIndex type = (rhs != nullptr) ? ast.getInferredType(rhs) : TypeSystem::UNKNOWN;
     ParseNode lhs = ast.lhs(pn);
-    if(lhs != NONE){
+    if(lhs != nullptr){
         if(Symbol* sym = ast.getSym(lhs)){
             sym->type = type;
             sym->value = value;
@@ -331,7 +331,7 @@ void Compiler::typeConstDeclaration(ParseNode pn) {
     ast.setInferredType(pn, type);
     if(value != ValueSystem::UNKNOWN){
         ParseNode value_pn = ast.getSimplification(rhs);
-        if(lhs != NONE) ast.setSimplification(lhs, value_pn);
+        if(lhs != nullptr) ast.setSimplification(lhs, value_pn);
         // ast.setSimplification(pn, value_pn);  // TODO: this doesn't work with value simplification currently
     }
 }
@@ -343,7 +343,7 @@ void Compiler::typeFromImport(ParseNode pn) {
     for(size_t i = 1; i < nargs; i += 2){
         ParseNode var = ast.arg(pn, i);
         ParseNode alias = ast.arg(pn, i+1);
-        ParseNode local_node = (alias != NONE) ? alias : var;
+        ParseNode local_node = (alias != nullptr) ? alias : var;
 
         TypeIndex imported_type = TypeSystem::UNKNOWN;
         ValueIndex imported_val = ValueSystem::UNKNOWN;
@@ -355,10 +355,10 @@ void Compiler::typeFromImport(ParseNode pn) {
         }
 
         ast.setInferredType(var, imported_type);
-        if(alias != NONE) ast.setInferredType(alias, imported_type);
+        if(alias != nullptr) ast.setInferredType(alias, imported_type);
         if(imported_val != ValueSystem::UNKNOWN){
             makeValue(var, imported_val);
-            if(alias != NONE) ast.setSimplification(alias, ast.getSimplification(var));
+            if(alias != nullptr) ast.setSimplification(alias, ast.getSimplification(var));
         }
     }
 }
@@ -367,7 +367,7 @@ void Compiler::typeIfStmt(ParseNode pn) {
     assert(ast.getOp(pn) == Code::OP_IF || ast.getOp(pn) == Code::OP_IF_ELSE);
 
     ParseNode condition = ast.arg<0>(pn);
-    if(condition != NONE){
+    if(condition != nullptr){
         typeExpr(condition);
         TypeIndex condition_type = ast.getInferredType(condition);
         if(condition_type != TypeSystem::BOOLEAN && condition_type != TypeSystem::UNKNOWN){
@@ -393,20 +393,20 @@ void Compiler::typeLetDeclaration(ParseNode pn) {
     ParseNode initialiser = ast.arg<2>(pn);
 
     TypeIndex type_index = TypeSystem::UNKNOWN;
-    if(type_node != NONE){
+    if(type_node != nullptr){
         type_index = typeTypeSpec(type_node);
-        if(initialiser != NONE) typeCheck(initialiser, type_index);
-    }else if(initialiser != NONE){
+        if(initialiser != nullptr) typeCheck(initialiser, type_index);
+    }else if(initialiser != nullptr){
         typeExpr(initialiser);
         type_index = ast.getInferredType(initialiser);
     }
 
-    if(id != NONE){
+    if(id != nullptr){
         if(Symbol* sym = ast.getSym(id)) sym->type = type_index;
         ast.setInferredType(id, type_index);
     }
     ast.setInferredType(pn, type_index);
-    if(initialiser != NONE) ast.setSimplification(pn, ast.getSimplification(initialiser));
+    if(initialiser != nullptr) ast.setSimplification(pn, ast.getSimplification(initialiser));
 }
 
 void Compiler::typePrintStmt(ParseNode pn) {
@@ -419,7 +419,7 @@ void Compiler::typeReturnStmt(ParseNode pn) {
     assert(ast.getOp(pn) == Code::OP_RETURN);
 
     ParseNode ret_expr = ast.child(pn);
-    if(ret_expr == NONE) return;
+    if(ret_expr == nullptr) return;
     typeExprTop(ret_expr);
     if(ret_type == TypeSystem::INVALID){
         ret_type = ast.getInferredType(ret_expr);
@@ -460,7 +460,7 @@ void Compiler::typeSymDeclaration(ParseNode pn) {
     ParseNode lhs = ast.lhs(pn);
     ParseNode rhs = ast.rhs(pn);
 
-    TypeIndex type = (rhs != NONE)
+    TypeIndex type = (rhs != nullptr)
         ? ts.wrapSymbolic(typeTypeSpec(rhs))
         : TypeSystem::SYM_REAL;
 
@@ -487,7 +487,7 @@ void Compiler::typeExprTop(ParseNode pn) {
 }
 
 void Compiler::typeExpr(ParseNode pn) {
-    if(pn == NONE) return;
+    if(pn == nullptr) return;
 
     switch (ast.getOp(pn)) {
         case Code::OP_ACCESSED_VAR: typeIdentifier(pn); break;
@@ -526,7 +526,7 @@ void Compiler::typeAddition(ParseNode pn) {
     bool had_error = false;
     for(size_t i = 0; i < nargs; i++){
         ParseNode child_node = ast.arg(pn, i);
-        if(child_node == NONE){ had_error = true; continue; }
+        if(child_node == nullptr){ had_error = true; continue; }
         typeExpr(child_node);
         if(ts.supportsAddOperator(ast.getInferredType(child_node))) continue;
         had_error = true;
@@ -681,11 +681,11 @@ void Compiler::typeMatrix(ParseNode pn) {
     for(size_t i = 0; i < nrows; i++){
         const size_t first_elem_index = i * ncols;
         ParseNode first_elem = ast.arg(pn, first_elem_index);
-        TypeIndex row_count = blockRowsWithScalarExpansions(first_elem);
+        ValueIndex row_count = blockRowsWithScalarExpansions(first_elem);
         for(size_t j = 1; j < ncols; j++){
             const size_t elem_index = first_elem_index + j;
             ParseNode elem = ast.arg(pn, elem_index);
-            TypeIndex elem_row_count = blockRowsWithScalarExpansions(elem);
+            ValueIndex elem_row_count = blockRowsWithScalarExpansions(elem);
             row_count = vs.unifyDims(row_count, elem_row_count);
         }
 
@@ -696,11 +696,11 @@ void Compiler::typeMatrix(ParseNode pn) {
     for(size_t i = 0; i < ncols; i++){
         const size_t first_elem_index = i;
         ParseNode first_elem = ast.arg(pn, first_elem_index);
-        TypeIndex col_count = blockColsWithScalarExpansions(first_elem);
+        ValueIndex col_count = blockColsWithScalarExpansions(first_elem);
         for(size_t j = 1; j < nrows; j++){
             const size_t elem_index = first_elem_index + j*ncols;
             ParseNode elem = ast.arg(pn, elem_index);
-            TypeIndex elem_col_count = blockColsWithScalarExpansions(elem);
+            ValueIndex elem_col_count = blockColsWithScalarExpansions(elem);
             col_count = vs.unifyDims(col_count, elem_col_count);
         }
 
@@ -814,7 +814,7 @@ void Compiler::typeCall(ParseNode pn) {
     assert(ast.getOp(pn) == Code::OP_CALL);
 
     ParseNode called = ast.arg<0>(pn);
-    if(called == NONE) return;
+    if(called == nullptr) return;
 
     typeExpr(called);
     const TypeIndex called_type = ast.getInferredType(called);
@@ -954,7 +954,7 @@ void Compiler::typeFunctionCall(ParseNode pn, TypeIndex fn_index) {
 
         for(size_t j = 0; j < nposargs; j++){
             ParseNode id = ast.arg(params, j);
-            ParseNode type_specifier = NONE;
+            ParseNode type_specifier = nullptr;
             if(ast.getOp(id) == Code::OP_EQUAL) id = ast.arg<0>(id);
             if(ast.getOp(id) == Code::OP_IN) id = ast.arg<0>(id);
 
@@ -973,7 +973,7 @@ void Compiler::typeFunctionCall(ParseNode pn, TypeIndex fn_index) {
         bool found = false;
         for(size_t j = nposargs; (j < nparams) && !found; j++){
             ParseNode id = ast.arg(params, j);
-            ParseNode type_specifier = NONE;
+            ParseNode type_specifier = nullptr;
             if(ast.getOp(id) == Code::OP_EQUAL) id = ast.arg<0>(id);
             if(ast.getOp(id) == Code::OP_IN){
                 type_specifier = id;
@@ -991,7 +991,7 @@ void Compiler::typeFunctionCall(ParseNode pn, TypeIndex fn_index) {
 
             fn_invocation_arg_types[invocation.arg_start + j] = arg_type;
 
-            if(type_specifier == NONE){
+            if(type_specifier == nullptr){
                 ast.setInferredType(name, arg_type);
                 continue;
             }
@@ -1047,11 +1047,11 @@ void Compiler::typeAccess(ParseNode pn) {
     assert(ast.getOp(pn) == Code::OP_SCOPE_ACCESS);
 
     ParseNode lhs = ast.lhs(pn);
-    if(lhs == NONE) return;
+    if(lhs == nullptr) return;
     typeExpr(lhs);
 
     ParseNode rhs = ast.rhs(pn);
-    if(rhs == NONE || ast.getOp(rhs) != Code::OP_ACCESSED_VAR) return;
+    if(rhs == nullptr || ast.getOp(rhs) != Code::OP_ACCESSED_VAR) return;
     TypeIndex lhs_type = ast.getInferredType(lhs);
 
     switch(ts.getTypeKindIndex(lhs_type)){
@@ -1173,8 +1173,8 @@ void Compiler::refineMatrixLiteral(ParseNode pn, ValueIndex rows, ValueIndex col
     ValueIndex* col_frame = col_dims.data() + col_frame_start;
 
     TypeIndex propogated_type = ast.getInferredType(pn);
-    TypeIndex previous_rows = ts.matRows(propogated_type);
-    TypeIndex previous_cols = ts.matCols(propogated_type);
+    ValueIndex previous_rows = ts.matRows(propogated_type);
+    ValueIndex previous_cols = ts.matCols(propogated_type);
 
     size_t flex_row = NONE;
     size_t flex_col = NONE;
@@ -1321,10 +1321,10 @@ void Compiler::refineMatrixLiteral(ParseNode pn, ValueIndex rows, ValueIndex col
 }
 
 ValueIndex Compiler::getValue(ParseNode pn) const noexcept {
-    if(pn == NONE) return ValueSystem::UNKNOWN;
+    if(pn == nullptr) return ValueSystem::UNKNOWN;
     ParseNode simplified = ast.getSimplification(pn);
-    if(simplified == NONE) return ValueSystem::UNKNOWN;
-    assert(simplified != NONE);
+    if(simplified == nullptr) return ValueSystem::UNKNOWN;
+    assert(simplified != nullptr);
     if(ast.getOp(simplified) != Code::OP_VALUE) return ValueSystem::UNKNOWN;
     else return ast.getValueIndex(simplified);
 }
@@ -1373,14 +1373,14 @@ ParseNode Compiler::invoke(const FuncInvocation& invocation, bool is_declaration
     const size_t nref = ts.getNumRefCap(fn_index);
 
     // Instantiate the generic function
-    const auto& result = invoked_functions.insert({invocation, NONE});
+    const auto& result = invoked_functions.insert({invocation, nullptr});
     auto it = result.first;
     const bool was_inserted = result.second;
 
     ParseNode invoked_fn;
     if(was_inserted || is_declaration){
-        ParseNode ret_node = (ast.getOp(fn) == Code::OP_ALGORITHM) ? ast.algRetType(fn) : NONE;
-        const TypeIndex return_constraint = (ret_node == NONE) ? TypeSystem::UNINITIALISED : ast.getInferredType(ret_node);
+        ParseNode ret_node = (ast.getOp(fn) == Code::OP_ALGORITHM) ? ast.algRetType(fn) : nullptr;
+        const TypeIndex return_constraint = (ret_node == nullptr) ? TypeSystem::UNINITIALISED : ast.getInferredType(ret_node);
 
         if(is_declaration){
             invoked_fn = fn;

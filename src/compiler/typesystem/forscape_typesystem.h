@@ -1,6 +1,7 @@
 #ifndef FORSCAPE_TYPESYSTEM_H
 #define FORSCAPE_TYPESYSTEM_H
 
+#include "forscape_common.h"
 #include "forscape_typekind.h"
 #include <cstdint>
 #include <stddef.h>
@@ -58,8 +59,8 @@ public:
     TypeIndex createObject(TypeIndex class_index);
     TypeIndex getObjectClass(TypeIndex obj_index) const noexcept;
     TypeIndex getObjectClassPtr(TypeIndex obj_index) const noexcept;
-    TypeIndex createFunction(size_t fn_ptr, size_t num_val_cap, size_t num_ref_cap);
-    size_t getFuncNode(TypeIndex function_index) const noexcept;
+    TypeIndex createFunction(ParseNode fn_ptr, size_t num_val_cap, size_t num_ref_cap);
+    ParseNode getFuncNode(TypeIndex function_index) const noexcept;
     void setReturnType(TypeIndex function_index, TypeIndex ret_type) noexcept;
     TypeIndex getReturnType(TypeIndex function_index) const noexcept;
     TypeIndex getNumValCap(TypeIndex function_index) const noexcept;

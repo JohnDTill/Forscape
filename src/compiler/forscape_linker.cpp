@@ -82,13 +82,13 @@ void Linker::linkGlobalAssignment(ParseNode pn) {
 }
 
 ParseNode Linker::clone(ParseNode pn) {
-    if(pn == NONE) return NONE;
+    if(pn == nullptr) return nullptr;
 
     switch(m_ast->getOp(pn)){
         case Code::OP_IDENTIFIER: return cloneSymbol(pn);
         case Code::OP_SCOPE_ACCESS: return resolveScopeAccess(pn);
-        case Code::OP_FROM_IMPORT: resolveFromImport(pn); return NONE;
-        case Code::OP_IMPORT: resolveImport(pn); return NONE;
+        case Code::OP_FROM_IMPORT: resolveFromImport(pn); return nullptr;
+        case Code::OP_IMPORT: resolveImport(pn); return nullptr;
         case Code::OP_VALUE: return cloneValue(pn);
 
         case Code::OP_DECIMAL_LITERAL:
@@ -97,7 +97,7 @@ ParseNode Linker::clone(ParseNode pn) {
         case Code::OP_STRING:
         case Code::OP_RATIONAL_SCIENTIFIC_LITERAL: {
             ParseNode simp = m_ast->getSimplification(pn);
-            if(simp != NONE && m_ast->getOp(simp) == Code::OP_VALUE) return cloneValue(simp);
+            if(simp != nullptr && m_ast->getOp(simp) == Code::OP_VALUE) return cloneValue(simp);
             return cloneDefault(pn);
         }
 
@@ -107,7 +107,7 @@ ParseNode Linker::clone(ParseNode pn) {
 
 ParseNode Linker::cloneDefault(ParseNode pn) {
     ParseNode simplification = m_ast->getSimplification(pn);
-    if(simplification != NONE && simplification != pn && m_ast->getOp(simplification) == Code::OP_VALUE)
+    if(simplification != nullptr && simplification != pn && m_ast->getOp(simplification) == Code::OP_VALUE)
         return cloneValue(simplification);
 
     ast.prepareNary();
@@ -123,14 +123,14 @@ ParseNode Linker::cloneDefault(ParseNode pn) {
 }
 
 ParseNode Linker::cloneSymbol(ParseNode pn) {
-    if(m_ast->getInferredType(pn) == TypeSystem::MODULE) return NONE;
+    if(m_ast->getInferredType(pn) == TypeSystem::MODULE) return nullptr;
     Symbol* sym = m_ast->getSym(pn);
-    if(sym == nullptr || !m->symbol_table.isLocal(sym)) return NONE;
+    if(sym == nullptr || !m->symbol_table.isLocal(sym)) return nullptr;
     Symbol* original_sym = sym->getOriginalSymbol();
-    if(original_sym->type == TypeSystem::MODULE) return NONE;
-    if(original_sym->module_id >= module_resources.size()) return NONE;
+    if(original_sym->type == TypeSystem::MODULE) return nullptr;
+    if(original_sym->module_id >= module_resources.size()) return nullptr;
     ModuleSharedResources* orig_rsc = module_resources[original_sym->module_id];
-    if(!orig_rsc || !orig_rsc->symbol_table.isLocal(original_sym)) return NONE;
+    if(!orig_rsc || !orig_rsc->symbol_table.isLocal(original_sym)) return nullptr;
 
     ParseNode cloned = ast.addTerminal(Code::OP_IDENTIFIER, m_ast->getSelection(pn));
     ast.setSym(cloned, original_sym);
@@ -185,7 +185,7 @@ void Linker::resolveImport(ParseNode pn) {
     assert(m_ast->getOp(pn) == Code::OP_IMPORT || m_ast->getOp(pn) == Code::OP_FROM_IMPORT);
 
     ParseNode file_ref = m_ast->arg<0>(pn);
-    if(file_ref == NONE || m_ast->getOp(file_ref) != Code::OP_FILE_REF) return;
+    if(file_ref == nullptr || m_ast->getOp(file_ref) != Code::OP_FILE_REF) return;
     const size_t module_index = m_ast->getModuleId(file_ref);
     if(module_index >= module_resources.size()) return;
 
@@ -199,13 +199,13 @@ void Linker::resolveFromImport(ParseNode pn) {
 }
 
 void Linker::assignOffsets(ParseNode pn) noexcept {
-    if(pn == NONE) return;
+    if(pn == nullptr) return;
 
     switch(ast.getOp(pn)){
         case Code::OP_EQUAL:
         case Code::OP_LET:{
             ParseNode lhs = ast.arg<0>(pn);
-            if(lhs != NONE && ast.getOp(lhs) == Code::OP_IDENTIFIER){
+            if(lhs != nullptr && ast.getOp(lhs) == Code::OP_IDENTIFIER){
                 if(const Symbol* sym = ast.getSym(lhs))
                     stack_slots[sym] = stack_size++;
             }

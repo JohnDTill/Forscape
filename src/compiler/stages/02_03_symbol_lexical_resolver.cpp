@@ -56,7 +56,7 @@ void SymbolLexicalResolver::resetOnAffected() noexcept {
 }
 
 size_t SymbolLexicalResolver::getModuleId(ParseNode pn) const noexcept {
-    if(pn == NONE || parse_tree->getOp(pn) != OP_SCOPE_ACCESS) return NONE;
+    if(pn == nullptr || parse_tree->getOp(pn) != OP_SCOPE_ACCESS) return NONE;
 
     // Get the module from the LHS
     ParseNode lhs = parse_tree->arg<0>(pn);
@@ -70,7 +70,7 @@ size_t SymbolLexicalResolver::getModuleId(ParseNode pn) const noexcept {
         case OP_SCOPE_ACCESS: {
             // Check if a cached scope var exists from a previous lookup
             const ParseNode lhs_simplification = parse_tree->getSimplification(lhs);
-            if(lhs_simplification == NONE || parse_tree->getOp(lhs_simplification) != OP_ACCESSED_VAR) return NONE;
+            if(lhs_simplification == nullptr || parse_tree->getOp(lhs_simplification) != OP_ACCESSED_VAR) return NONE;
             sym = parse_tree->getSym(lhs_simplification);
             if(sym == nullptr) return NONE;
             break;
@@ -145,8 +145,8 @@ void SymbolLexicalResolver::resolveExternalAccessors() noexcept {
                 break;
             case OP_SCOPE_ACCESS: {
                 // Check if a cached scope var exists from a previous lookup
-                const size_t lhs_simplification = parse_tree->getSimplification(lhs);
-                if(lhs_simplification == NONE || parse_tree->getOp(lhs_simplification) != OP_ACCESSED_VAR) continue;
+                const ParseNode lhs_simplification = parse_tree->getSimplification(lhs);
+                if(lhs_simplification == nullptr || parse_tree->getOp(lhs_simplification) != OP_ACCESSED_VAR) continue;
                 sym = parse_tree->getSym(lhs_simplification);
                 if(sym == nullptr) continue;
                 break;
@@ -164,7 +164,7 @@ void SymbolLexicalResolver::resolveExternalAccessors() noexcept {
         const auto& ext_sym_table = usage->module->symbol_lexical_resolver.symbol_table->lexical_map;
         const auto it = ext_sym_table.find(usage->sel);
         if(it == ext_sym_table.cend()){
-            parse_tree->setSimplification(access, NONE);
+            parse_tree->setSimplification(access, nullptr);
             error(usage->sel, Code::MODULE_FIELD_NOT_FOUND);
         }else{
             Symbol* sym = it->second;
@@ -372,7 +372,7 @@ void SymbolLexicalResolver::resolveImmutableDeclaration(ParseNode pn) alloc_exce
 void SymbolLexicalResolver::resolveMutableDeclaration(ParseNode pn) noexcept {
     assert(parse_tree->getNumArgs(pn) == 3);
     ParseNode type = parse_tree->arg<1>(pn);
-    if(type != NONE) resolveType(type);
+    if(type != nullptr) resolveType(type);
 
     resolveExpr(parse_tree->arg<2>(pn));
 
@@ -385,7 +385,7 @@ void SymbolLexicalResolver::resolveSymbolicDeclaration(ParseNode pn) {
     assert(parse_tree->getNumArgs(pn) == 2);
 
     ParseNode type_specifier = parse_tree->rhs(pn);
-    if(type_specifier != NONE) resolveType(type_specifier);
+    if(type_specifier != nullptr) resolveType(type_specifier);
 
     defineLocalScope(parse_tree->lhs(pn));
 }
@@ -818,7 +818,7 @@ void SymbolLexicalResolver::resolveSwitch(ParseNode pn) alloc_except {
         increaseLexicalDepth(SCOPE_NAME("case " + parse_tree->str(a))  parse_tree->getLeft(parse_tree->arg<1>(pn)));
         if(parse_tree->getOp(a) == OP_CASE) resolveExpr(parse_tree->lhs(a));
         ParseNode stmt = parse_tree->rhs(a);
-        if(stmt != NONE) resolveStmt(stmt);
+        if(stmt != nullptr) resolveStmt(stmt);
         decreaseLexicalDepth(parse_tree->getRight(pn));
     }
 }
@@ -964,7 +964,7 @@ void SymbolLexicalResolver::resolveAlgorithm(ParseNode pn) alloc_except {
         resolveExpr(body);
     }else{
         ParseNode ret_type = parse_tree->algRetType(pn);
-        if(ret_type != NONE) resolveType(ret_type);
+        if(ret_type != nullptr) resolveType(ret_type);
 
         resolveStmt(body);
     }
@@ -1042,7 +1042,7 @@ void SymbolLexicalResolver::resolveClass(ParseNode pn) alloc_except {
 
     // Resolve inheritance references
     ParseNode parents = parse_tree->parentList(pn);
-    if(parents != NONE){
+    if(parents != nullptr){
         for(size_t i = 0; i < parse_tree->getNumArgs(parents); i++){
             ParseNode parent = parse_tree->arg(parents, i);
             resolveReference(parent);
@@ -1097,7 +1097,7 @@ void SymbolLexicalResolver::resolveClass(ParseNode pn) alloc_except {
 
     // Declare and assign other members
     in_class = true;
-    in_class_with_parents = (parents != NONE);
+    in_class_with_parents = (parents != nullptr);
     visibility = DEFAULT_VISIBILITY;
     const size_t failed_member_lookups_before = failed_lookup_maybe_member_refs.size();
     const size_t successful_member_lookups_before = successful_lookup_maybe_member_refs.size();
@@ -1155,7 +1155,7 @@ void SymbolLexicalResolver::resolveClass(ParseNode pn) alloc_except {
 
     // Determine if parents are local to this module
     bool definition_depends_on_external_module = false;
-    if(parents != NONE){
+    if(parents != nullptr){
         for(size_t i = 0; i < parse_tree->getNumArgs(parents); i++){
             ParseNode parent = parse_tree->arg(parents, i);
             const Symbol* parent_sym = parse_tree->getSym(parent);
@@ -1172,7 +1172,7 @@ void SymbolLexicalResolver::resolveClass(ParseNode pn) alloc_except {
     if(definition_depends_on_external_module){
         // Defer resolution since the structure of parent classes is unknown
         classes_with_external_parents.push_back(pn);
-    }else if(parents != NONE){
+    }else if(parents != nullptr){
         // Resolve references to parent members since we can do it eagerly
         for(size_t i = 0; i < parse_tree->getNumArgs(parents); i++){
             ParseNode parent = parse_tree->arg(parents, i);
@@ -1299,7 +1299,7 @@ void SymbolLexicalResolver::resolveBig(ParseNode pn) alloc_except {
 void SymbolLexicalResolver::resolveDerivative(ParseNode pn) alloc_except {
     ParseNode id = parse_tree->arg<1>(pn);
     if(symPtr(id) != nullptr) resolveReference(parse_tree->arg<2>(pn));
-    else parse_tree->setArg<2>(pn, NONE);
+    else parse_tree->setArg<2>(pn, nullptr);
 
     increaseLexicalDepth(SCOPE_NAME("-derivative-")  parse_tree->getLeft(pn));
 
@@ -1382,7 +1382,7 @@ void SymbolLexicalResolver::resolveImport(ParseNode pn) alloc_except {
     bool successfully_defined_module;
 
     ParseNode alias = parse_tree->getNodeRef(pn);
-    if(alias == NONE){
+    if(alias == nullptr){
         Typeset::Selection id_sel = parse_tree->getSelection(file);
         std::string_view file_path = id_sel.strView();
 
@@ -1431,7 +1431,7 @@ void SymbolLexicalResolver::resolveFromImport(ParseNode pn) alloc_except {
     for(size_t i = 1; i < parse_tree->getNumArgs(pn); i+=2){
         ParseNode child = parse_tree->arg(pn, i);
         ParseNode alias = parse_tree->arg(pn, i+1);
-        if(alias == NONE){
+        if(alias == nullptr){
             const bool success = defineLocalScope(child);
             if(success) from_imports.push_back(FromImport(module, symbols->back(), child));
             // The child shadows a local variable

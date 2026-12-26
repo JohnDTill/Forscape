@@ -135,8 +135,8 @@ void Construct::onDoubleClick(Controller&, double, double) noexcept {
 
 size_t Construct::cacheAt(double x, double y) const noexcept {
     if(Subphrase* s = argAt(x, y)){
-        ParseNode pn_from_child = s->cacheAt(x, y);
-        if(pn_from_child != NONE) return pn_from_child;
+        size_t idx_from_child = s->cacheAt(x, y);
+        if(idx_from_child != NONE) return idx_from_child;
     }
 
     return code_model_cache.index;

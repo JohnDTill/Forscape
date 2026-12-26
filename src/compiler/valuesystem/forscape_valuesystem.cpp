@@ -449,6 +449,7 @@ bool ValueSystem::isEqual(ValueIndex a, ValueIndex b) const noexcept {
         case VT_True: return true;
         case VT_Unknown: return true;
     }
+    return false;
 }
 
 size_t ValueSystem::hash(ValueIndex a) const noexcept {
@@ -477,6 +478,7 @@ size_t ValueSystem::hash(ValueIndex a) const noexcept {
         case VT_True: return std::hash<size_t>{}(VT_True);
         case VT_Unknown: return std::hash<size_t>{}(VT_Unknown);
     }
+    return 0;
 }
 
 ValueIndex ValueSystem::unifyDims(ValueIndex a, ValueIndex b) const noexcept {
@@ -524,7 +526,7 @@ ValueIndex ValueSystem::add(ValueIndex a, ValueIndex b) {
             return wrapCasExpr(&KiCAS2::Node::scalarAdd(*readCasNode(a), cas_val, getCasStack(), getCasPool()));
         }
 
-        default: assert(false);
+        default: assert(false); return UNKNOWN;
     }
 }
 
@@ -559,7 +561,7 @@ ValueIndex ValueSystem::sub(ValueIndex a, ValueIndex b) {
             return wrapCasExpr(&KiCAS2::Node::scalarSub(*readCasNode(a), cas_val, getCasStack(), getCasPool()));
         }
 
-        default: assert(false);
+        default: assert(false); return UNKNOWN;
     }
 }
 

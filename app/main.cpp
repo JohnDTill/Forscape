@@ -21,7 +21,9 @@ int main(int argc, char* argv[]){
     QCoreApplication::setOrganizationName("AutoMath");
     QCoreApplication::setOrganizationDomain("https://github.com/JohnDTill/Forscape");
 
+    #if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
     QGuiApplication::setAttribute(Qt::AA_EnableHighDpiScaling);
+    #endif
 
     #ifdef _MSC_VER
     std::vector<std::string> args_str;
@@ -40,7 +42,11 @@ int main(int argc, char* argv[]){
 
     //EVENTUALLY: get translations working
     QTranslator translator;
+    #if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+    if(translator.load(QLocale::system(), "qtbase", "_", QLibraryInfo::path(QLibraryInfo::TranslationsPath)))
+    #else
     if(translator.load(QLocale::system(), "qtbase", "_", QLibraryInfo::location(QLibraryInfo::TranslationsPath)))
+    #endif
         a.installTranslator(&translator);
 
     Forscape::Typeset::setPreset(Forscape::Typeset::PRESET_DEFAULT);

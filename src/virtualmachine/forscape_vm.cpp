@@ -24,7 +24,7 @@ void VirtualMachine::runProgram(std::shared_ptr<ProgramData> program_data) {
 }
 
 void VirtualMachine::execute(ParseNode pn) {
-    assert(pn != NONE);
+    assert(pn != nullptr);
 
     switch(ast.getOp(pn)){
         case Code::OP_BLOCK: for(size_t i = 0; i < ast.getNumArgs(pn); i++) execute(ast.arg(pn, i)); break;

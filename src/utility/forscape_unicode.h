@@ -291,6 +291,7 @@ inline bool isUnicodeChar(const char* ch) noexcept {
         case 2: return *ch == unicode_char[0] && ch[1] == unicode_char[1];
         case 3: return *ch == unicode_char[0] && ch[1] == unicode_char[1] && ch[2] == unicode_char[2];
         case 4: return *ch == unicode_char[0] && ch[1] == unicode_char[1] && ch[2] == unicode_char[2] && ch[3] == unicode_char[3];
+        default: return false;
     }
 }
 

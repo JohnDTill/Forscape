@@ -52,12 +52,12 @@ public:
     uint8_t declaration_closure_depth  DEBUG_INIT_UNITIALISED(uint8_t);
     uint8_t use_level; //EVENTUALLY: could consolidate with is_used?
     size_t local_index = NONE;
-    size_t parse_node = NONE;
+    ParseNode parse_node = nullptr;
     TypeIndex type = TypeSystem::UNINITIALISED;
     ValueIndex value = ValueSystem::UNKNOWN;
     size_t closure_flag = NONE;
     size_t flag = NONE;
-    ParseNode defining_stmt = NONE;
+    ParseNode defining_stmt = nullptr;
     ResolutionStatus resolution_status;
     size_t module_id  DEBUG_INIT_NONE;
     size_t lifted_source_index  DEBUG_INIT_NONE;
@@ -78,7 +78,7 @@ public:
     Symbol(
         size_t module_id,
         size_t local_index,
-        size_t pn,
+        ParseNode pn,
         size_t lexical_depth,
         size_t closure_depth,
         Symbol* shadowed_var,

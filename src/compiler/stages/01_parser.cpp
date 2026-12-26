@@ -24,8 +24,8 @@ void Parser::parse(ParseTree& pt) {
 
     // Reset
     index = 0;
-    error_pending = NONE;
-    comment = NONE;
+    error_pending = nullptr;
+    comment = nullptr;
     parsing_dims = false;
     loop_depth = 0;
 
@@ -149,7 +149,7 @@ const Typeset::Marker& Parser::rMarkPrev() const noexcept {
 }
 
 bool Parser::inErrorState() const noexcept {
-    return error_pending != NONE;
+    return error_pending != nullptr;
 }
 
 bool Parser::noErrors() const noexcept {
@@ -167,7 +167,7 @@ void Parser::recover() noexcept {
     current = tokens[index];
     next = (index + 1 < tokens.size()) ? tokens[index+1] : tokens.back();
 
-    error_pending = NONE;
+    error_pending = nullptr;
 }
 
 ParseNode Parser::error(Code::ErrorCode error_code, const Typeset::Selection& sel, bool propogate) {
@@ -202,7 +202,7 @@ ParseNode Parser::terminalAndAdvance(Code::Op type) {
 }
 
 ParseNode Parser::leadingComment() {
-    if(prev.type != COMMENT) return NONE;
+    if(prev.type != COMMENT) return nullptr;
     const Typeset::Marker comment_end = rMarkPrev();
     assert(index != 0);
     const size_t end = index - 1;
@@ -380,7 +380,7 @@ ParseNode Parser::rangedFor(Typeset::Marker stmt_left, size_t open_index, ParseN
 ParseNode Parser::letStatement() noexcept {
     advance();
     ParseNode id = isolatedIdentifier();
-    ParseNode t = NONE;
+    ParseNode t = nullptr;
     if(match(MEMBER) || match(COLON))
         t = type();
     CONSUME(LEFTARROW);
@@ -395,7 +395,7 @@ ParseNode Parser::symbolStatement() alloc_except {
     Typeset::Marker start = lMark();
     advance();
     ParseNode id = isolatedIdentifier();
-    ParseNode t = NONE;
+    ParseNode t = nullptr;
     if(match(MEMBER) || match(COLON))
         t = complexType();
 
@@ -477,7 +477,7 @@ ParseNode Parser::switchStatement() alloc_except {
                 match(NEWLINE);
                 if(peek(CASE) || peek(DEFAULT) || peek(RIGHTBRACKET)){
                     Typeset::Selection sel(parse_tree->getSelection(case_key));
-                    ParseNode case_node = parse_tree->addNode<2>(OP_CASE, sel, {case_key, NONE});
+                    ParseNode case_node = parse_tree->addNode<2>(OP_CASE, sel, {case_key, nullptr});
                     parse_tree->addNaryChild(case_node);
                 }else{
                     ParseNode case_codepath = blockStatement();
@@ -493,7 +493,7 @@ ParseNode Parser::switchStatement() alloc_except {
                 match(NEWLINE);
                 if(peek(CASE) || peek(DEFAULT) || peek(RIGHTBRACKET)){
                     Typeset::Selection sel(parse_tree->getSelection(default_label));
-                    ParseNode case_node = parse_tree->addNode<2>(OP_DEFAULT, sel, {default_label, NONE});
+                    ParseNode case_node = parse_tree->addNode<2>(OP_DEFAULT, sel, {default_label, nullptr});
                     parse_tree->addNaryChild(case_node);
                 }else{
                     ParseNode default_codepath = blockStatement();
@@ -640,19 +640,19 @@ ParseNode Parser::algStatement() alloc_except {
     if(!peek(LEFTPAREN) && !peek(LEFTBRACE))
         return error(EXPECT_LPAREN);
 
-    if(comment == NONE && match(COMMENT)){
+    if(comment == nullptr && match(COMMENT)){
         // DO THIS: update comment
     }
     parse_tree->setCommentNode(id, comment);
 
-    ParseNode val_captures = match(LEFTBRACE) ? captureList() : NONE;
+    ParseNode val_captures = match(LEFTBRACE) ? captureList() : nullptr;
 
-    ParseNode ref_upvalues = NONE;
+    ParseNode ref_upvalues = nullptr;
 
     CONSUME(LEFTPAREN);
     ParseNode params = paramList();
 
-    ParseNode type_specifier = match(RIGHTARROW) ? type() : NONE;
+    ParseNode type_specifier = match(RIGHTARROW) ? type() : nullptr;
 
     size_t loops_backup = 0;
     std::swap(loops_backup, loop_depth);
@@ -703,7 +703,7 @@ ParseNode Parser::importStatement() alloc_except {
 
     ParseNode file = filename();
     tokens[index-1].pn = file;
-    ParseNode alias = match(AS) ? isolatedIdentifier() : NONE;
+    ParseNode alias = match(AS) ? isolatedIdentifier() : nullptr;
     ParseNode import_stmt = parse_tree->addUnary(OP_IMPORT, Typeset::Selection(left, rMarkPrev()), file);
     parse_tree->setNodeRef(import_stmt, alias);
     tokens[import_index].pn = import_stmt;
@@ -728,12 +728,12 @@ ParseNode Parser::fromStatement() alloc_except {
             Typeset::Marker m = rMarkPrev();
             if(!m.atTextEnd()) m.incrementToNextWord();
             parse_tree->addNaryChild(parse_tree->addTerminal(OP_IDENTIFIER, Typeset::Selection(m, m)));
-            parse_tree->addNaryChild(NONE);
+            parse_tree->addNaryChild(nullptr);
             break;
         }
 
         ParseNode component = isolatedIdentifier();
-        ParseNode alias = NONE;
+        ParseNode alias = nullptr;
         if(match(AS)){
             alias = isolatedIdentifier();
             parse_tree->setOp(component, OP_ACCESSED_VAR);
@@ -789,7 +789,7 @@ ParseNode Parser::classStatement() alloc_except {
 
     advance();
     ParseNode name = isolatedIdentifier();
-    ParseNode parents = NONE;
+    ParseNode parents = nullptr;
 
     if(match(COLON)){
         parse_tree->prepareNary();
@@ -813,7 +813,7 @@ ParseNode Parser::classStatement() alloc_except {
     Typeset::Marker bracket_left = lMark();
     CONSUME(LEFTBRACKET);
 
-    if(comment == NONE && match(COMMENT)){
+    if(comment == nullptr && match(COMMENT)){
         // DO THIS: update comment
     }
     parse_tree->setCommentNode(name, comment);
@@ -915,8 +915,8 @@ ParseNode Parser::namedLambdaStmt(ParseNode call) alloc_except {
         parse_tree->setOp(id, OP_IDENTIFIER);
     }
 
-    ParseNode val_captures = NONE;
-    ParseNode ref_upvalues = NONE;
+    ParseNode val_captures = nullptr;
+    ParseNode ref_upvalues = nullptr;
 
     const size_t nargs = parse_tree->getNumArgs(call)-1;
     assert(nargs >= 1);
@@ -939,7 +939,7 @@ ParseNode Parser::namedLambdaStmt(ParseNode call) alloc_except {
     parse_tree->setRight(params, parse_tree->getRight(right));
 
     Typeset::Selection sel(parse_tree->getLeft(id), parse_tree->getRight(body));
-    return parse_tree->addNode<6>(OP_ALGORITHM, sel, {val_captures, ref_upvalues, params, body, NONE, id});
+    return parse_tree->addNode<6>(OP_ALGORITHM, sel, {val_captures, ref_upvalues, params, body, nullptr, id});
 }
 
 ParseNode Parser::assignment(ParseNode lhs) alloc_except {
@@ -1819,7 +1819,7 @@ ParseNode Parser::norm() alloc_except {
     tokens[open_index].flag = close_index;
     tokens[close_index].flag = open_index;
 
-    ParseNode pn = NONE;
+    ParseNode pn = nullptr;
     if(match(TOKEN_SUBSCRIPT)){
         Typeset::Marker right = rMarkPrev();
         Typeset::Selection s(left, right);
@@ -1838,7 +1838,7 @@ ParseNode Parser::norm() alloc_except {
             }
         }
 
-        if(pn == NONE){
+        if(pn == nullptr){
             ParseNode e = expression();
             CONSUME(ARGCLOSE);
             pn = parse_tree->addNode<2>(OP_NORM_p, s, {nested, e});
@@ -1990,8 +1990,8 @@ ParseNode Parser::lambda(ParseNode params) alloc_except {
 
     Typeset::Marker left = parse_tree->getLeft(params);
 
-    ParseNode capture_list = NONE;
-    ParseNode referenced_upvalues = NONE;
+    ParseNode capture_list = nullptr;
+    ParseNode referenced_upvalues = nullptr;
     ParseNode e = expression();
     if(!noErrors()) return e;
 

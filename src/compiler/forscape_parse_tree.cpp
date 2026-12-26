@@ -35,7 +35,7 @@ ParseTree::ParseTree(ParseTree&& other) noexcept
       nary_construction_stack(std::move(other.nary_construction_stack)),
       nary_start(std::move(other.nary_start)),
       created(std::move(other.created)) {
-    other.root = NONE;
+    other.root = nullptr;
     other.node_count = 0;
     all_parse_trees.insert(this);
 }
@@ -49,7 +49,7 @@ ParseTree& ParseTree::operator=(ParseTree&& other) noexcept {
         nary_construction_stack = std::move(other.nary_construction_stack);
         nary_start = std::move(other.nary_start);
         created = std::move(other.created);
-        other.root = NONE;
+        other.root = nullptr;
         other.node_count = 0;
     }
     return *this;
@@ -59,7 +59,7 @@ ParseTree& ParseTree::operator=(ParseTree&& other) noexcept {
 void ParseTree::clear() noexcept {
     arena.reset();
     node_count = 0;
-    root = NONE;
+    root = nullptr;
     nary_construction_stack.clear();
     nary_start.clear();
 
@@ -75,8 +75,8 @@ bool ParseTree::empty() const noexcept {
 }
 
 bool ParseTree::owns(ParseNode pn) const noexcept {
-    if(pn == NONE) return false;
-    return arena.owns(reinterpret_cast<const void*>(pn));
+    if(pn == nullptr) return false;
+    return arena.owns(pn);
 }
 
 AstNode* ParseTree::allocateNode(size_t num_args, size_t prefix_bytes) {
@@ -163,7 +163,7 @@ void ParseTree::setSym(ParseNode pn, Symbol* sym) noexcept {
 }
 
 Symbol* ParseTree::getSym(ParseNode pn) const noexcept {
-    if(pn == NONE) return nullptr;
+    if(pn == nullptr) return nullptr;
     const Op op = getOp(pn);
     if(op != OP_IDENTIFIER && op != OP_ACCESSED_VAR && op != OP_SYMBOLIC_VAR && op != OP_MAYBE_MEMBER) return nullptr;
 
@@ -222,16 +222,16 @@ ParseNode ParseTree::memberList(ParseNode pn) const noexcept {
 }
 
 size_t ParseTree::valListSize(ParseNode pn) const noexcept {
-    return pn == NONE ? 0 : getNumArgs(pn);
+    return pn == nullptr ? 0 : getNumArgs(pn);
 }
 
 void ParseTree::takeSimplifications(ParseNode pn) {
     const size_t nargs = getNumArgs(pn);
     for(size_t i = 0; i < nargs; i++){
         ParseNode a = arg(pn, i);
-        if(a == NONE) continue;
+        if(a == nullptr) continue;
         ParseNode simplification = getSimplification(a);
-        if(simplification == NONE) continue;
+        if(simplification == nullptr) continue;
         setArg(pn, i, simplification);
     }
 }
@@ -288,15 +288,15 @@ size_t ParseTree::getNumSpacesForNewline(const Typeset::Marker& m) const noexcep
         const size_t nargs = getNumArgs(node);
         if(nargs == 0) return spaces;
 
-        ParseNode found_node = NONE;
+        ParseNode found_node = nullptr;
         for(size_t i = nargs; i-->0;){
             ParseNode child = arg(node, i);
-            if(child == NONE || !getSelection(child).containsInclusive(m)) continue;
+            if(child == nullptr || !getSelection(child).containsInclusive(m)) continue;
             found_node = child;
             break;
         }
 
-        if(found_node == NONE) return spaces;
+        if(found_node == nullptr) return spaces;
         else node = found_node;
     }
 }
@@ -311,12 +311,12 @@ std::string_view ParseTree::strView(ParseNode pn) const noexcept {
 
 ParseNode ParseTree::addError(const Typeset::Selection& sel) alloc_except {
     AstNode* n = allocateNode(2);
-    ParseNode pn = reinterpret_cast<ParseNode>(n);
+    ParseNode pn = n;
     #ifndef NDEBUG
     created.insert(pn);
     #endif
     n->op = OP_ERROR;
-    n->flag = pn;
+    n->flag = reinterpret_cast<size_t>(pn);
     #ifndef NDEBUG
     n->flag_tag = FlagTag::ErrorSelf;
     #endif
@@ -336,11 +336,11 @@ template<typename T> ParseNode ParseTree::addNode(Op type, const Selection& sel,
     assert(sel.inValidState());
 
     #ifndef NDEBUG
-    for(ParseNode child : children) assert(child == NONE || isNode(child));
+    for(ParseNode child : children) assert(child == nullptr || isNode(child));
     #endif
 
     AstNode* n = allocateNode(children.size());
-    ParseNode pn = reinterpret_cast<ParseNode>(n);
+    ParseNode pn = n;
     #ifndef NDEBUG
     created.insert(pn);
     #endif
@@ -382,7 +382,7 @@ ParseNode ParseTree::addUnary(Op type, const Selection& c, ParseNode child) allo
     return addNode<1>(type, c, {child});
 }
 
-ParseNode ParseTree::addUnary(Op type, size_t child) alloc_except {
+ParseNode ParseTree::addUnary(Op type, ParseNode child) alloc_except {
     return addNode<1>(type, {child});
 }
 
@@ -399,12 +399,12 @@ void ParseTree::prepareNary() alloc_except {
 }
 
 void ParseTree::addNaryChild(ParseNode pn) alloc_except {
-    assert(isNode(pn) || pn == NONE);
+    assert(isNode(pn) || pn == nullptr);
     nary_construction_stack.push_back(pn);
 }
 
 void ParseTree::addNaryChildIfNotNone(ParseNode pn) noexcept {
-    if(pn == NONE) return;
+    if(pn == nullptr) return;
     addNaryChild(pn);
 }
 
@@ -419,7 +419,7 @@ ParseNode ParseTree::finishNary(Op type, const Selection& sel) alloc_except {
     size_t N = nary_construction_stack.size() - nary_start.back();
 
     AstNode* n = allocateNode(N);
-    ParseNode pn = reinterpret_cast<ParseNode>(n);
+    ParseNode pn = n;
     #ifndef NDEBUG
     created.insert(pn);
     #endif
@@ -464,7 +464,7 @@ ParseNode ParseTree::finishMatrix(size_t rows, size_t cols, const Selection& sel
     MatrixNode* m = static_cast<MatrixNode*>(n);
     m->meta() = MatrixMeta{NONE, NONE, rows, cols};
 
-    ParseNode pn = reinterpret_cast<ParseNode>(n);
+    ParseNode pn = n;
     #ifndef NDEBUG
     created.insert(pn);
     #endif
@@ -521,7 +521,7 @@ ParseNode ParseTree::cloneSubtree(ParseNode pn) {
 }
 
 ParseNode ParseTree::cloneSubtreeHelper(ParseNode pn) {
-    if(pn == NONE) return NONE;
+    if(pn == nullptr) return nullptr;
 
     const Op op = getOp(pn);
     switch (op) {
@@ -600,8 +600,8 @@ void ParseTree::graphvizHelper(std::string& src, ParseNode n, size_t& size) cons
     writeType(src, n);
     src += "]\n";
     for(size_t i = 0; i < getNumArgs(n); i++){
-        size_t child = arg(n, i);
-        if(child != NONE){
+        ParseNode child = arg(n, i);
+        if(child != nullptr){
             std::string child_id = std::to_string(size);
             graphvizHelper(src, child, size);
             src += "\tn" + id + "->n" + child_id + "\n";

@@ -58,7 +58,7 @@ TypeIndex TypeSystem::commonParent(TypeIndex a, TypeIndex b) noexcept {
 
         case TKI_Class: assert(false);  // Is there cause to unify these?
 
-        default: assert(false);  // Unhandled/unreachable
+        default: assert(false); return UNKNOWN;  // Unhandled/unreachable
     }
 }
 
@@ -100,7 +100,7 @@ TypeIndex TypeSystem::addResultType(TypeIndex a, TypeIndex b) noexcept {
 
         case TKI_Class: assert(false);  // Is there cause to unify these?
 
-        default: assert(false);  // Unhandled/unreachable
+        default: assert(false); return UNKNOWN;  // Unhandled/unreachable
     }
 }
 
@@ -208,7 +208,7 @@ TypeIndex TypeSystem::wrapComplex(TypeIndex index) {
         case TKI_Scalar: return typeFromScalarKind(complex(getScalarKindMask(index)));
         case TKI_SymMatrix: return matrix(wrapComplex(matEType(index)), matRows(index), matCols(index), TKM_SymMatrix);
         case TKI_Unknown: return UNKNOWN;
-        default: assert(false);
+        default: assert(false); return UNKNOWN;
     }
 }
 
@@ -219,20 +219,20 @@ TypeIndex TypeSystem::wrapSymbolic(TypeIndex index) {
         case TKI_DenseMatrix: return matrix(matEType(index), matRows(index), matCols(index), TKM_SymMatrix);
         case TKI_Scalar: return typeFromScalarKind(symbolic(getScalarKindMask(index)));
         case TKI_Unknown: return UNKNOWN;
-        default: assert(false);
+        default: assert(false); return UNKNOWN;
     }
 }
 
 TypeIndex TypeSystem::matrix(TypeIndex element_type, ValueIndex rows, ValueIndex cols, TypeKindMask tkm) {
-    const TypeIndex type_index = data.size();
+    const TypeIndex type_index = static_cast<TypeIndex>(data.size());
     #ifndef NDEBUG
     type_indices.insert(type_index);
     #endif
 
     data.push_back(tkm);
     data.push_back(element_type);
-    data.push_back(rows);
-    data.push_back(cols);
+    data.push_back(static_cast<uint32_t>(rows));
+    data.push_back(static_cast<uint32_t>(cols));
 
     return type_index;
 }
@@ -248,7 +248,7 @@ TypeIndex TypeSystem::matEType(TypeIndex mat_index) const noexcept {
 
 void TypeSystem::setMatRows(TypeIndex mat_index, ValueIndex rows) noexcept {
     assert(isMatrix(mat_index));
-    data[mat_index + 2] = rows;
+    data[mat_index + 2] = static_cast<uint32_t>(rows);
 }
 
 ValueIndex TypeSystem::matRows(TypeIndex mat_index) const noexcept {
@@ -258,7 +258,7 @@ ValueIndex TypeSystem::matRows(TypeIndex mat_index) const noexcept {
 
 void TypeSystem::setMatCols(TypeIndex mat_index, ValueIndex cols) noexcept {
     assert(isMatrix(mat_index));
-    data[mat_index + 3] = cols;
+    data[mat_index + 3] = static_cast<uint32_t>(cols);
 }
 
 ValueIndex TypeSystem::matCols(TypeIndex mat_index) const noexcept {
@@ -282,9 +282,9 @@ TypeIndex TypeSystem::blockRows(TypeIndex index) const noexcept {
         case TKI_DenseMatrix:
         case TKI_SparseMatrix:
         case TKI_SymMatrix:
-            return matRows(index);
+            return static_cast<TypeIndex>(matRows(index));
 
-        default: return ValueSystem::ONE;
+        default: return static_cast<TypeIndex>(ValueSystem::ONE);
     }
 }
 
@@ -293,9 +293,9 @@ TypeIndex TypeSystem::blockCols(TypeIndex index) const noexcept {
         case TKI_DenseMatrix:
         case TKI_SparseMatrix:
         case TKI_SymMatrix:
-            return matCols(index);
+            return static_cast<TypeIndex>(matCols(index));
 
-        default: return ValueSystem::ONE;
+        default: return static_cast<TypeIndex>(ValueSystem::ONE);
     }
 }
 
@@ -315,7 +315,7 @@ bool TypeSystem::isClass(TypeIndex index) const noexcept {
 TypeIndex TypeSystem::createClass(size_t class_ptr) {
     assert(class_ptr <= std::numeric_limits<TypeIndex>::max());
 
-    return unary(TKM_Class, class_ptr);
+    return unary(TKM_Class, static_cast<TypeIndex>(class_ptr));
 }
 
 size_t TypeSystem::getClassPtr(TypeIndex class_index) const noexcept {
@@ -336,17 +336,17 @@ TypeIndex TypeSystem::getObjectClass(TypeIndex obj_index) const noexcept {
 }
 
 TypeIndex TypeSystem::getObjectClassPtr(TypeIndex obj_index) const noexcept {
-    return getClassPtr(getObjectClass(obj_index));
+    return static_cast<TypeIndex>(getClassPtr(getObjectClass(obj_index)));
 }
 
 namespace {
-constexpr size_t FN_PTR_WORDS = (sizeof(size_t) + sizeof(uint32_t) - 1) / sizeof(uint32_t);
+constexpr size_t FN_PTR_WORDS = (sizeof(ParseNode) + sizeof(uint32_t) - 1) / sizeof(uint32_t);
 constexpr size_t FN_RET_OFFSET = 1 + FN_PTR_WORDS;
 constexpr size_t FN_NREF_OFFSET = FN_RET_OFFSET + 1;
 constexpr size_t FN_REF_OFFSET = FN_NREF_OFFSET + 1;
 }
 
-TypeIndex TypeSystem::createFunction(size_t fn_ptr, size_t num_val_cap, size_t num_ref_cap) {
+TypeIndex TypeSystem::createFunction(ParseNode fn_ptr, size_t num_val_cap, size_t num_ref_cap) {
     data.insert(data.end(), num_val_cap, UNKNOWN);
     data.push_back(static_cast<uint32_t>(num_val_cap));
     const TypeIndex index = static_cast<TypeIndex>(data.size());
@@ -356,18 +356,18 @@ TypeIndex TypeSystem::createFunction(size_t fn_ptr, size_t num_val_cap, size_t n
     data.push_back(TKM_Function);
     const size_t ptr_pos = data.size();
     data.resize(ptr_pos + FN_PTR_WORDS);
-    std::memcpy(data.data() + ptr_pos, &fn_ptr, sizeof(size_t));
+    std::memcpy(data.data() + ptr_pos, &fn_ptr, sizeof(ParseNode));
     data.push_back(INVALID);  // return type
     data.push_back(static_cast<uint32_t>(num_ref_cap));
     data.insert(data.end(), num_ref_cap, UNKNOWN);
     return index;
 }
 
-size_t TypeSystem::getFuncNode(TypeIndex function_index) const noexcept {
+ParseNode TypeSystem::getFuncNode(TypeIndex function_index) const noexcept {
     assert(getTypeKindMask(function_index) == TKM_Function);
 
-    size_t fn_ptr = 0;
-    std::memcpy(&fn_ptr, data.data() + function_index + 1, sizeof(size_t));
+    ParseNode fn_ptr = nullptr;
+    std::memcpy(&fn_ptr, data.data() + function_index + 1, sizeof(ParseNode));
     return fn_ptr;
 }
 
@@ -479,7 +479,7 @@ ScalarKindCastMask TypeSystem::getScalarKindMask(TypeIndex type_index) const noe
 }
 
 TypeIndex TypeSystem::unary(TypeKindMask type_kind_mask, TypeIndex child_type_index) {
-    const TypeIndex type_index = data.size();
+    const TypeIndex type_index = static_cast<TypeIndex>(data.size());
     data.push_back(type_kind_mask);
     data.push_back(child_type_index);
 

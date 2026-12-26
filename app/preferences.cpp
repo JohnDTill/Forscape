@@ -67,11 +67,11 @@ Preferences::Preferences(QSettings& settings, QWidget* parent) :
         QTableWidgetItem* item = new QTableWidgetItem();
         item->setBackground(Forscape::Typeset::getColour(i));
         item->setFlags(item->flags() & ~Qt::ItemFlag::ItemIsEditable);
-        ui->colour_table->setItem(i, 0, item);
+        ui->colour_table->setItem(static_cast<int>(i), 0, item);
 
         QTableWidgetItem* row_item = new QTableWidgetItem();
         row_item->setText(Forscape::Typeset::getColourName(i).data());
-        ui->colour_table->setVerticalHeaderItem(i, row_item);
+        ui->colour_table->setVerticalHeaderItem(static_cast<int>(i), row_item);
     }
 
     keyword_editor = new KeywordSubstitutionEditor(settings, ui->scrollArea);

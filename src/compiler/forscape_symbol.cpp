@@ -59,7 +59,7 @@ Symbol::Symbol() noexcept
 Symbol::Symbol(
         size_t module_id,
         size_t local_index,
-        size_t pn,
+        ParseNode pn,
         size_t lexical_depth,
         size_t closure_depth,
         Symbol* shadowed_var,

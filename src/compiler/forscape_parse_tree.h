@@ -173,11 +173,11 @@ public:
 
     AstNode* node(ParseNode pn) noexcept {
         assert(isNode(pn));
-        return reinterpret_cast<AstNode*>(pn);
+        return pn;
     }
     const AstNode* node(ParseNode pn) const noexcept {
         assert(isNode(pn));
-        return reinterpret_cast<const AstNode*>(pn);
+        return pn;
     }
     template<typename T>
     T* nodeAs(ParseNode pn) noexcept {
@@ -214,19 +214,27 @@ public:
     ParseNode getCommentNode(ParseNode pn) const noexcept {
         const AstNode* n = node(pn);
         #ifndef NDEBUG
-        if(n->flag_tag != FlagTag::CommentNode) return NONE;
-        return n->flag;
+        if(n->flag_tag != FlagTag::CommentNode) return nullptr;
+        return reinterpret_cast<ParseNode>(n->flag);
         #else
-        return (n->flag != NONE && owns(n->flag)) ? n->flag : NONE;
+        if(n->flag == NONE) return nullptr;
+        ParseNode candidate = reinterpret_cast<ParseNode>(n->flag);
+        return owns(candidate) ? candidate : nullptr;
         #endif
     }
     void setCommentNode(ParseNode pn, ParseNode comment_pn) noexcept {
-        if(comment_pn == NONE) clearFlag(pn);
-        else setTaggedFlag(pn, comment_pn, FlagTag::CommentNode);
+        if(comment_pn == nullptr) clearFlag(pn);
+        else setTaggedFlag(pn, reinterpret_cast<size_t>(comment_pn), FlagTag::CommentNode);
     }
 
-    ParseNode getNodeRef(ParseNode pn) const noexcept { return getTaggedFlagOrNone(pn, FlagTag::ParseNodeRef); }
-    void setNodeRef(ParseNode pn, ParseNode ref) noexcept { setTaggedFlag(pn, ref, FlagTag::ParseNodeRef); }
+    ParseNode getNodeRef(ParseNode pn) const noexcept {
+        const size_t raw = getTaggedFlagOrNone(pn, FlagTag::ParseNodeRef);
+        return (raw == NONE) ? nullptr : reinterpret_cast<ParseNode>(raw);
+    }
+    void setNodeRef(ParseNode pn, ParseNode ref) noexcept {
+        if(ref == nullptr) clearFlag(pn);
+        else setTaggedFlag(pn, reinterpret_cast<size_t>(ref), FlagTag::ParseNodeRef);
+    }
 
     size_t getScopeSegment(ParseNode pn) const noexcept { return getTaggedFlag(pn, FlagTag::ScopeSegment); }
     void setScopeSegment(ParseNode pn, size_t seg) noexcept { setTaggedFlag(pn, seg, FlagTag::ScopeSegment); }
@@ -342,7 +350,7 @@ public:
     std::string toGraphviz(ParseNode pn) const;
     #endif
 
-    size_t root = NONE;
+    ParseNode root = nullptr;
 
     size_t getNumSpacesForNewline(const Typeset::Marker& m) const noexcept;
 

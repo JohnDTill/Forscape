@@ -171,13 +171,13 @@ bool ScopeSegment::isStartOfScope() const noexcept {
     return prev_lexical_segment_index == NONE;
 }
 
-Symbol* SymbolTable::addSymbol(size_t pn, size_t lexical_depth, size_t closure_depth, Symbol* shadowed, bool is_const) alloc_except {
+Symbol* SymbolTable::addSymbol(ParseNode pn, size_t lexical_depth, size_t closure_depth, Symbol* shadowed, bool is_const) alloc_except {
     const ParseNode comment_pn = parse_tree.getCommentNode(pn);
     const size_t local_index = symbols.size();
     Symbol* sym = arena.emplace<Symbol>(rsc.module_id, local_index, pn, lexical_depth, closure_depth, shadowed, is_const);
     symbols.push_back(sym);
     parse_tree.setSym(pn, sym);
-    sym->comment = (comment_pn != NONE) ? &parse_tree.getSelection(comment_pn) : nullptr;
+    sym->comment = (comment_pn != nullptr) ? &parse_tree.getSelection(comment_pn) : nullptr;
 
     SymbolLocalUsage* usage = arena.emplace<SymbolLocalUsage>(nullptr, sym, parse_tree.getSelection(pn), pn);
     symbol_usages.push_back(usage);
@@ -345,7 +345,7 @@ void SymbolTable::init(const Typeset::Marker& doc_start) {
     scope_names = "Global";
     #endif
 
-    scope_segments.push_back(ScopeSegment(SCOPE_NAME(0) SCOPE_NAME(scope_names.size()) doc_start, NONE, NONE, NONE, symbols.size(), symbol_usages.size()));
+    scope_segments.push_back(ScopeSegment(SCOPE_NAME(0) SCOPE_NAME(scope_names.size()) doc_start, nullptr, NONE, NONE, symbols.size(), symbol_usages.size()));
 }
 
 void SymbolTable::addScope(

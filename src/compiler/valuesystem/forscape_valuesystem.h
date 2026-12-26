@@ -15,8 +15,8 @@
 
 namespace KiCAS2::Node {
 struct Metadata;
-class NodePool;
-class NodeStack;
+struct NodePool;
+struct NodeStack;
 }
 
 #ifndef NDEBUG

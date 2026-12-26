@@ -31,7 +31,7 @@ struct ScopeSegment {
     ScopeSegmentIndex parent_lexical_segment_index  DEBUG_INIT_UNITIALISED(ScopeSegmentIndex);
     ScopeSegmentIndex prev_lexical_segment_index  DEBUG_INIT_UNITIALISED(ScopeSegmentIndex);
     Typeset::Marker start_of_selection;
-    ParseNode fn  DEBUG_INIT_UNITIALISED(ParseNode);
+    ParseNode fn = nullptr;
     size_t usage_begin  DEBUG_INIT_UNITIALISED(size_t);
     size_t usage_end = NONE;
 
@@ -60,7 +60,7 @@ struct SymbolLocalUsage {
     const Typeset::Selection sel;
     SymbolLocalUsage* prev_usage = nullptr;
     Symbol* sym = nullptr;
-    ParseNode parse_node  DEBUG_INIT_NONE;
+    ParseNode parse_node = nullptr;
 
     SymbolLocalUsage() noexcept = default;
     SymbolLocalUsage(
@@ -82,8 +82,8 @@ struct SymbolExternalUsage {
     SymbolExternalUsage* next_usage = nullptr;
     Module* module = nullptr;
     Symbol* symbol = nullptr;
-    const ParseNode field = NONE;
-    const ParseNode access_pn = NONE;
+    const ParseNode field = nullptr;
+    const ParseNode access_pn = nullptr;
 
     SymbolExternalUsage() noexcept = default;
     SymbolExternalUsage(const Typeset::Selection& sel, ParseNode field, ParseNode access_pn) noexcept;
@@ -181,7 +181,7 @@ public:
     }
 
     void registerClassMember(SymbolIndex class_index, ParseNode field, MemberVisibility visibility);
-    Symbol* addSymbol(size_t pn, size_t lexical_depth, size_t closure_depth, Symbol* shadowed, bool is_const) alloc_except;
+    Symbol* addSymbol(ParseNode pn, size_t lexical_depth, size_t closure_depth, Symbol* shadowed, bool is_const) alloc_except;
     SymbolLocalUsage* addKeywordArg(const Typeset::Selection& sel, ParseNode pn) alloc_except;
     SymbolExternalUsage* addAliasedFromImport(const Typeset::Selection& sel, Module* module, ParseNode field, ParseNode access_pn) alloc_except;
     SymbolExternalUsage* addScopeLookup(const Typeset::Selection& sel, ParseNode field, ParseNode access_pn) alloc_except;
@@ -204,14 +204,14 @@ public:
         #ifdef FORSCAPE_USE_SCOPE_NAME
         const std::string& name,
         #endif
-        const Typeset::Marker& start, ParseNode closure = NONE) alloc_except;
+        const Typeset::Marker& start, ParseNode closure = nullptr) alloc_except;
     void closeScope(const Typeset::Marker& stop) alloc_except;
     void finalize() noexcept;
 
     struct ScopedVarKey {
         SymbolIndex symbol_index;
         Typeset::Selection sel;
-        ScopedVarKey(ParseNode symbol_root, const Typeset::Selection& sel) noexcept : symbol_index(symbol_root), sel(sel) {}
+        ScopedVarKey(SymbolIndex symbol_root, const Typeset::Selection& sel) noexcept : symbol_index(symbol_root), sel(sel) {}
         bool operator==(const ScopedVarKey& other) const noexcept {
             return symbol_index == other.symbol_index && sel == other.sel; }
     };

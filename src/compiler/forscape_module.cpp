@@ -126,7 +126,7 @@ void Module::resolveTooltip(QPoint pt, size_t index, Typeset::Editor* w) {
             case TokenTypes::PLUS:
             case TokenTypes::TIMES:{
                 ParseNode pn = token.pn;
-                if(pn == NONE) return;
+                if(pn == nullptr) return;
                 w->hovered_words.push_back(parseTree().getSelection(pn));
                 // EVENTUALLY: do something better here to show the parse node
                 w->hovered_words.push_back(token.sel);
@@ -149,7 +149,7 @@ void Module::resolveTooltip(QPoint pt, size_t index, Typeset::Editor* w) {
             case TokenTypes::INTEGER:
             case TokenTypes::TOKEN_MATRIX: {
                 ParseNode pn = token.pn;
-                if(pn == NONE) return;
+                if(pn == nullptr) return;
                 w->hovered_words.push_back(parseTree().getSelection(pn));
                 // EVENTUALLY: do something better here to show the parse node
                 // w->hovered_words.push_back(token.sel);
@@ -172,7 +172,7 @@ void Module::resolveTooltip(QPoint pt, size_t index, Typeset::Editor* w) {
             case TokenTypes::LEFTPAREN:
             case TokenTypes::RIGHTPAREN:{
                 ParseNode pn = token.pn;
-                if(pn == NONE) return;
+                if(pn == nullptr) return;
 
                 if(parseTree().getOp(pn) == Code::OP_GROUP_PAREN){
                     w->hovered_words.push_back(parseTree().getSelection(pn));
@@ -206,7 +206,7 @@ void Module::resolveTooltip(QPoint pt, size_t index, Typeset::Editor* w) {
             case TokenTypes::PERCENT:
             case TokenTypes::PERIOD:{
                 ParseNode pn = token.pn;
-                if(pn == NONE) return;
+                if(pn == nullptr) return;
                 w->hovered_words.push_back(parseTree().getSelection(pn));
                 // EVENTUALLY: do something better here to show the parse node
                 w->hovered_words.push_back(token.sel);
@@ -227,7 +227,7 @@ void Module::resolveTooltip(QPoint pt, size_t index, Typeset::Editor* w) {
             case TokenTypes::DOUBLEBAR:
             case TokenTypes::NOT:{
                 ParseNode pn = token.pn;
-                if(pn == NONE) return;
+                if(pn == nullptr) return;
                 w->hovered_words.push_back(parseTree().getSelection(pn));
                 // EVENTUALLY: do something better here to show the parse node
                 w->hovered_words.push_back(token.sel);
@@ -252,7 +252,7 @@ void Module::resolveTooltip(QPoint pt, size_t index, Typeset::Editor* w) {
             case TokenTypes::TOKEN_NRT:
             case TokenTypes::TOKEN_SQRT:{
                 ParseNode pn = token.pn;
-                if(pn == NONE) return;
+                if(pn == nullptr) return;
                 w->hovered_words.push_back(parseTree().getSelection(pn));
 
                 Typeset::Tooltip::showText(pt, "Op", w, bounds);
@@ -286,7 +286,7 @@ void Module::resolveTooltipSymbol(QPoint pt, size_t index, Typeset::Editor* w, c
     assert(token.type == TokenTypes::IDENTIFIER);
 
     const ParseNode pn = token.pn;
-    if(pn == NONE) return;
+    if(pn == nullptr) return;
 
     switch (parseTree().getOp(pn)) {
         case Code::OP_IDENTIFIER:
@@ -539,7 +539,7 @@ AutocompleteCategory Module::getAutocompletePool(
 
             case TokenTypes::IMPORT: {
                 ParseNode pn = token.pn;
-                if(pn == NONE) return AutocompleteFile;
+                if(pn == nullptr) return AutocompleteFile;
 
                 switch (parseTree().getOp(pn)) {
                     case Code::OP_IMPORT:
@@ -563,7 +563,7 @@ AutocompleteCategory Module::getAutocompletePool(
 
             case TokenTypes::COMMA: {
                 ParseNode pn = token.pn;
-                if(pn == NONE || parseTree().getOp(pn) != Code::OP_FROM_IMPORT) break;
+                if(pn == nullptr || parseTree().getOp(pn) != Code::OP_FROM_IMPORT) break;
                 ParseNode file = parseTree().arg<0>(pn);
                 if(parseTree().getOp(file) != Code::OP_FILE_REF) return AutocompleteDefault;
                 const size_t module_id = parseTree().getModuleId(file);
@@ -577,7 +577,7 @@ AutocompleteCategory Module::getAutocompletePool(
 
             case TokenTypes::PERIOD:{
                 const ParseNode pn = token.pn;
-                if(pn == NONE || parseTree().getOp(pn) != Code::OP_SCOPE_ACCESS) return AutocompleteDefault;
+                if(pn == nullptr || parseTree().getOp(pn) != Code::OP_SCOPE_ACCESS) return AutocompleteDefault;
 
                 const size_t module_id = symbol_lexical_resolver.getModuleId(pn);
                 if(module_id != NONE){
@@ -974,7 +974,7 @@ void Module::registerCommaSeparatedNumber(const Typeset::Selection& sel) {
 const Symbol* Module::getSymbol(size_t index) const noexcept {
     const auto& token = tokens[index];
     const ParseNode pn = token.pn;
-    if(pn == NONE) return nullptr;
+    if(pn == nullptr) return nullptr;
 
     switch(parseTree().getOp(pn)){
         case Code::OP_IDENTIFIER:
