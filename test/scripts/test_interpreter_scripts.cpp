@@ -110,6 +110,46 @@ static void waitForCompilation(Project& project) {
     }
 }
 
+struct RunResult {
+    bool finished = false;
+    bool had_error = false;
+    std::string output;
+    std::string error_msg;
+};
+
+static RunResult runProjectAndCapture(Project& project) {
+    RunResult res;
+    project.run();
+    Message msg;
+    for(int i = 0; i < 1000; ++i){
+        while(project.getThreadMessage(msg)){
+            switch(msg.type){
+                case MT_Print:
+                    if(msg.payload.str){
+                        res.output += *msg.payload.str;
+                        delete msg.payload.str;
+                    }
+                    break;
+                case MT_Error:
+                    res.had_error = true;
+                    if(msg.payload.error){
+                        res.error_msg = std::string(msg.payload.error->getMessage());
+                        delete msg.payload.error;
+                    }
+                    res.finished = true;
+                    return res;
+                case MT_ProgramFinished:
+                    res.finished = true;
+                    return res;
+                default:
+                    break;
+            }
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(2));
+    }
+    return res;
+}
+
 static bool verifyErrorSelectionsAndPaint(Module* mod) {
     QImage img(200, 100, QImage::Format_ARGB32_Premultiplied);
     img.fill(Qt::white);
@@ -160,6 +200,46 @@ static const std::set<std::string> kUncheckedErrorDiagnostics = {
     "number_leading_zeros.π",
 };
 
+// Scripts whose full VM execution + output matches interpreter_scripts/out/*.π.
+// Move scripts here as VM opcodes, compiler stages, and language features land.
+//
+// Remaining worklist (72 scripts):
+//   - Compile/type crashes (8, in kWipInScripts):
+//       approx, csg_ik, matrix_computation, script_identifiers, sick_matrices,
+//       cursed_factorial, lexical_nested_closure, unsure_calls
+//   - VM OP_ADDITION / arithmetic / expressions (7):
+//       binomial_coefficient, definite_integrals, limerick, native_functions,
+//       precedence, single_char_imp_mult, superscript_precedence_patch
+//   - VM OP_ALGORITHM / OP_CALL / closures / lambdas (19):
+//       ambiguous_signature, bob_closure_a, bob_closure_b, call_before_declare,
+//       call_with_initialised_dependency, closed_default_arg, closure_instantiations,
+//       closure_ordering, conditional_value, hello_world, lazy_print,
+//       multiple_instantiations_in_body, named_lambda, robotics_syntax,
+//       second_order_fun, switch, switch_empty, switch_fallthrough,
+//       switch_string, tricky_recursion_instantiation
+//   - VM control flow / scopes / assertions (5):
+//       inequalities, lexical_scopes, ranged_for, settings_transpose_T_no_warn,
+//       settings_unused_var_no_warn
+//   - VM matrices / norms / rows & cols (3):
+//       ambiguous_transpose, norms, rows_cols
+//   - Imports / modules / search path (11):
+//       hello_world_from, hello_world_from_as, hello_world_from_as_chained,
+//       hello_world_from_chained, hello_world_global_import, hello_world_import,
+//       hello_world_import_abs_path, hello_world_import_as,
+//       hello_world_import_chained, hello_world_import_dir_up,
+//       hello_world_import_symlink
+//   - Legacy syntax / mutable assignment / namespaces / comments (18):
+//       attached_comments, big_symbols, codependency, derivatives,
+//       elementwise_assignment, factorial, fibonacci, global_read_write,
+//       mixed_signature_recursion, namespace_read, namespace_subscript_access,
+//       namespace_write, rk4, root_finding, root_finding_terse, shared_closure,
+//       slices, value_capture
+static const std::set<std::string> kEnabledExecScripts = {
+    "diacritic_string_and_comment.π",
+    "hello_world_basic.π",
+    "print_escape_chars.π",
+};
+
 int main(int argc, char* argv[]) {
     #if defined(_MSC_VER) && defined(_DEBUG)
     _CrtSetReportMode(_CRT_ASSERT, _CRTDBG_MODE_FILE);
@@ -176,8 +256,12 @@ int main(int argc, char* argv[]) {
     Typeset::Recommender::init();
     Typeset::Tooltip::init();
 
-    if(argc == 3 && (std::string_view(argv[1]) == "--single-in" || std::string_view(argv[1]) == "--single-err")){
-        const bool expect_err = (std::string_view(argv[1]) == "--single-err");
+    if(argc == 3 && (std::string_view(argv[1]) == "--single-in" ||
+                     std::string_view(argv[1]) == "--single-err" ||
+                     std::string_view(argv[1]) == "--single-run")){
+        const std::string_view mode(argv[1]);
+        const bool expect_err = (mode == "--single-err");
+        const bool do_run = (mode == "--single-run");
         const QByteArray arg_utf8 = QCoreApplication::arguments()[2].toUtf8();
         const auto path = utf8Path(std::string_view(arg_utf8.constData(), static_cast<size_t>(arg_utf8.size())));
         std::string src;
@@ -191,6 +275,32 @@ int main(int argc, char* argv[]) {
         Module* mod = project.getModule(model);
         if(!mod) return 2;
         if(!verifyErrorSelectionsAndPaint(mod)) return 6;
+        if(do_run){
+            RunResult rr = runProjectAndCapture(project);
+            const auto out_path = utf8Path(BASE_TEST_DIR "/interpreter_scripts/out/") / path.filename();
+            std::string expected;
+            if(!readScriptFile(out_path, expected)){
+                project.clear();
+                delete model;
+                return 7;
+            }
+            project.clear();
+            delete model;
+            if(!rr.finished){
+                std::fprintf(stderr, "RUN_STATUS: TIMEOUT\n");
+                return 8;
+            }
+            if(rr.had_error){
+                std::fprintf(stderr, "RUN_STATUS: ERROR: %s\n", rr.error_msg.c_str());
+                return 9;
+            }
+            if(rr.output != expected){
+                std::fprintf(stderr, "RUN_STATUS: MISMATCH (got %zu bytes, expected %zu bytes)\n",
+                             rr.output.size(), expected.size());
+                return 10;
+            }
+            return 0;
+        }
         const bool has_errors = !mod->getErrors().empty() || mod->getModuleErrors() != nullptr;
         project.clear();
         delete model;
@@ -268,8 +378,69 @@ TEST_CASE("Supported interpreter_scripts/errors/*.π compile and paint errors wi
     REQUIRE(ran > 0);
 }
 
-TEST_CASE("WIP interpreter scripts (run manually with [.wip])", "[.wip][scripts]") {
-    const auto in_scripts = listScripts(BASE_TEST_DIR "/interpreter_scripts/in");
-    const auto err_scripts = listScripts(BASE_TEST_DIR "/interpreter_scripts/errors");
-    CHECK(in_scripts.size() + err_scripts.size() > 0);
+TEST_CASE("Enabled interpreter_scripts/in/*.π execute and match out/*.π", "[scripts][exec]") {
+    const auto in_dir = utf8Path(BASE_TEST_DIR "/interpreter_scripts/in");
+    const auto out_dir = utf8Path(BASE_TEST_DIR "/interpreter_scripts/out");
+
+    for(const std::string& name : kEnabledExecScripts){
+        CAPTURE(name);
+        const auto in_path = in_dir / utf8Path(name);
+        const auto out_path = out_dir / utf8Path(name);
+
+        std::string src;
+        REQUIRE(readScriptFile(in_path, src));
+        std::string expected;
+        REQUIRE(readScriptFile(out_path, expected));
+
+        Typeset::Model* model = Typeset::Model::fromSerial(src);
+        model->path = std::filesystem::canonical(in_path);
+        model->updateLayout();
+
+        Project project;
+        project.openProject(*model);
+        waitForCompilation(project);
+
+        RunResult rr = runProjectAndCapture(project);
+        project.clear();
+        delete model;
+
+        INFO("Runtime error: " << rr.error_msg);
+        REQUIRE(rr.finished);
+        REQUIRE_FALSE(rr.had_error);
+        CHECK(rr.output == expected);
+    }
+}
+
+TEST_CASE("WIP interpreter scripts execution (run manually with [.wip])", "[.wip][scripts][exec]") {
+    const auto scripts = listScripts(BASE_TEST_DIR "/interpreter_scripts/in");
+    const auto out_dir = utf8Path(BASE_TEST_DIR "/interpreter_scripts/out");
+    REQUIRE_FALSE(scripts.empty());
+
+    for(const auto& path : scripts){
+        const std::string name = toUtf8String(path.filename());
+        if(kEnabledExecScripts.count(name) || kWipInScripts.count(name)) continue;
+
+        CAPTURE(name);
+        std::string src;
+        REQUIRE(readScriptFile(path, src));
+        std::string expected;
+        REQUIRE(readScriptFile(out_dir / path.filename(), expected));
+
+        Typeset::Model* model = Typeset::Model::fromSerial(src);
+        model->path = std::filesystem::canonical(path);
+        model->updateLayout();
+
+        Project project;
+        project.openProject(*model);
+        waitForCompilation(project);
+
+        RunResult rr = runProjectAndCapture(project);
+        project.clear();
+        delete model;
+
+        INFO("Runtime error: " << rr.error_msg);
+        CHECK(rr.finished);
+        CHECK_FALSE(rr.had_error);
+        CHECK(rr.output == expected);
+    }
 }
