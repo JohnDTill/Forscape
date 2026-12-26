@@ -3,9 +3,11 @@
 
 #include <code_ast_fields.h>
 #include <code_parsenode_ops.h>
+#include "forscape_monotonic_arena.h"
 #include <cassert>
 #include <limits>
 #include <string>
+#include <type_traits>
 #include <vector>
 
 #ifndef NDEBUG
@@ -26,12 +28,49 @@ using Typeset::Selection; //EVENTUALLY: Selection may depend on environment, e.g
 
 namespace Code {
 
+/// Zero-cost non-virtual view over a flat word-aligned AST node allocated in ParseTree's arena.
+/// Fields live at constant word offsets from `this`.
+struct AstNodeHeader {
+    size_t* words() noexcept { return reinterpret_cast<size_t*>(this); }
+    const size_t* words() const noexcept { return reinterpret_cast<const size_t*>(this); }
+};
+
+/// Zero-cost non-virtual subclass for OP_MATRIX nodes whose 4 metadata words
+/// [row_frame, col_frame, rows, cols] are allocated contiguously immediately behind the node address.
+struct MatrixNodeHeader : AstNodeHeader {
+    static constexpr size_t HEADER_WORDS = 4;
+
+    size_t rowFrame() const noexcept { return words()[-4]; }
+    size_t colFrame() const noexcept { return words()[-3]; }
+    size_t rows() const noexcept { return words()[-2]; }
+    size_t cols() const noexcept { return words()[-1]; }
+
+    void setFrames(size_t row_frame, size_t col_frame) noexcept {
+        words()[-4] = row_frame;
+        words()[-3] = col_frame;
+    }
+};
+
+static_assert(sizeof(MatrixNodeHeader) == sizeof(AstNodeHeader),
+              "MatrixNodeHeader inheritance must be zero-cost");
+static_assert(!std::is_polymorphic_v<AstNodeHeader> && !std::is_polymorphic_v<MatrixNodeHeader>,
+              "AST node headers must not use dynamic polymorphism");
+
 class ParseTree {
 public:
     #ifndef NDEBUG
     ParseTree();
     ~ParseTree();
+    ParseTree(ParseTree&& other) noexcept;
+    ParseTree& operator=(ParseTree&& other) noexcept;
+    #else
+    ParseTree() = default;
+    ~ParseTree() = default;
+    ParseTree(ParseTree&&) noexcept = default;
+    ParseTree& operator=(ParseTree&&) noexcept = default;
     #endif
+    ParseTree(const ParseTree&) = delete;
+    ParseTree& operator=(const ParseTree&) = delete;
 
     FORSCAPE_AST_FIELD_CODEGEN_DECLARATIONS
 
@@ -84,53 +123,48 @@ public:
     ParseNode finishNary(Op type) alloc_except;
     void cancelNary() noexcept;
 
-    void pushMatrixDims(size_t rows, size_t cols);
+    ParseNode finishMatrix(size_t rows, size_t cols, const Selection& sel) alloc_except;
     void setMatrixFrames(ParseNode pn, size_t row_frame, size_t col_frame) noexcept;
     size_t matrixRowFrame(ParseNode pn) const noexcept;
     size_t matrixColFrame(ParseNode pn) const noexcept;
     size_t matrixRows(ParseNode pn) const noexcept;
     size_t matrixCols(ParseNode pn) const noexcept;
 
+    bool owns(ParseNode pn) const noexcept;
+
     ParseNode cloneSubtree(ParseNode pn);
     void takeSimplifications(ParseNode pn);
 
     #ifndef NDEBUG
     bool isNode(ParseNode pn) const noexcept;
-    bool isLastAllocatedNode(ParseNode pn) const noexcept;
     bool inFinalState() const noexcept;
-    template<typename T> bool notAccessingDataWhileModifying(const T& obj) const noexcept;
     std::string toGraphviz() const;
     std::string toGraphviz(ParseNode pn) const;
     #endif
 
-    size_t root;
+    size_t root = NONE;
 
     size_t getNumSpacesForNewline(const Typeset::Marker& m) const noexcept;
-
-    /// Allow to finalise the ParseTree, so that it can be traversed entirely using pointers.
-    /// This is very helpful when we consider the whole project with multiple source files,
-    /// as it avoids the reference being a combination of the index and specific tree.
-    ///
-    /// Noteably, this only changes the way that traversing through child nodes works.
-    /// Functions which read properties of a single node using the index approach will still
-    /// work.
 
     void writeType(std::string& src, ParseNode n) const;
 
 private:
+    static size_t* nodeWords(ParseNode pn) noexcept { return reinterpret_cast<size_t*>(pn); }
+    static MatrixNodeHeader* matrixNode(ParseNode pn) noexcept { return reinterpret_cast<MatrixNodeHeader*>(pn); }
+    static const MatrixNodeHeader* matrixNodeConst(ParseNode pn) noexcept { return reinterpret_cast<const MatrixNodeHeader*>(pn); }
+    size_t* allocateNodeWords(size_t total_words, size_t prefix_words = 0);
+
     ParseNode cloneSubtreeHelper(ParseNode pn);
     std::vector<ParseNode> clone_heads;
 
-    std::vector<size_t> data;
+    MonotonicArena arena;
+    size_t node_count = 0;
     std::vector<ParseNode> nary_construction_stack;
     std::vector<size_t> nary_start;
 
     #ifndef NDEBUG
     FORSCAPE_UNORDERED_SET<ParseNode> created;
     #endif
-
-    /// Used to finalise the parse tree, while allowing for a DAG and not colouring
-    std::vector<ParseNode> all_nodes;
 
     static constexpr size_t LEFT_MARKER_OFFSET = SELECTION_OFFSET + 2;
     static constexpr size_t RIGHT_MARKER_OFFSET = SELECTION_OFFSET;

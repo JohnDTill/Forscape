@@ -12,10 +12,10 @@ ProgramData::ProgramData() noexcept
 ProgramData::ProgramData(
     const std::vector<RefCountedModuleSharedResources>& modules,
     size_t max_module_id,
-    const Code::ParseTree& ast,
+    Code::ParseTree&& ast,
     const TypeSystem& ts,
     const ValueSystem& vs)
-    : ast(ast), ts(ts), vs(vs) {}
+    : module_resources(modules), ast(std::move(ast)), ts(ts), vs(vs) {}
 
 // void ProgramData::pushCallFrame(ParseNodePtr origin, ParseNodePtr destination){
 //     stack_trace.push_back(CallFrame(

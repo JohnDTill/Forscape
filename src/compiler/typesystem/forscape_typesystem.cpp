@@ -1,6 +1,7 @@
 #include "forscape_typesystem.h"
 
 #include "forscape_valuesystem.h"
+#include <cstring>
 
 namespace Forscape {
 
@@ -338,14 +339,26 @@ TypeIndex TypeSystem::getObjectClassPtr(TypeIndex obj_index) const noexcept {
     return getClassPtr(getObjectClass(obj_index));
 }
 
-TypeIndex TypeSystem::createFunction(size_t fn_ptr, size_t num_val_cap, size_t num_ref_cap) {
-    assert(fn_ptr <= std::numeric_limits<TypeIndex>::max());
+namespace {
+constexpr size_t FN_PTR_WORDS = (sizeof(size_t) + sizeof(uint32_t) - 1) / sizeof(uint32_t);
+constexpr size_t FN_RET_OFFSET = 1 + FN_PTR_WORDS;
+constexpr size_t FN_NREF_OFFSET = FN_RET_OFFSET + 1;
+constexpr size_t FN_REF_OFFSET = FN_NREF_OFFSET + 1;
+}
 
+TypeIndex TypeSystem::createFunction(size_t fn_ptr, size_t num_val_cap, size_t num_ref_cap) {
     data.insert(data.end(), num_val_cap, UNKNOWN);
-    data.push_back(num_val_cap);
-    TypeIndex index = unary(TKM_Function, fn_ptr);
+    data.push_back(static_cast<uint32_t>(num_val_cap));
+    const TypeIndex index = static_cast<TypeIndex>(data.size());
+    #ifndef NDEBUG
+    type_indices.insert(index);
+    #endif
+    data.push_back(TKM_Function);
+    const size_t ptr_pos = data.size();
+    data.resize(ptr_pos + FN_PTR_WORDS);
+    std::memcpy(data.data() + ptr_pos, &fn_ptr, sizeof(size_t));
     data.push_back(INVALID);  // return type
-    data.push_back(num_ref_cap);
+    data.push_back(static_cast<uint32_t>(num_ref_cap));
     data.insert(data.end(), num_ref_cap, UNKNOWN);
     return index;
 }
@@ -353,17 +366,19 @@ TypeIndex TypeSystem::createFunction(size_t fn_ptr, size_t num_val_cap, size_t n
 size_t TypeSystem::getFuncNode(TypeIndex function_index) const noexcept {
     assert(getTypeKindMask(function_index) == TKM_Function);
 
-    return data[function_index+1];
+    size_t fn_ptr = 0;
+    std::memcpy(&fn_ptr, data.data() + function_index + 1, sizeof(size_t));
+    return fn_ptr;
 }
 
 void TypeSystem::setReturnType(TypeIndex function_index, TypeIndex ret_type) noexcept {
     assert(getTypeKindMask(function_index) == TKM_Function);
-    data[function_index+2] = ret_type;
+    data[function_index + FN_RET_OFFSET] = ret_type;
 }
 
 TypeIndex TypeSystem::getReturnType(TypeIndex function_index) const noexcept {
     assert(getTypeKindMask(function_index) == TKM_Function);
-    return data[function_index+2];
+    return data[function_index + FN_RET_OFFSET];
 }
 
 TypeIndex TypeSystem::getNumValCap(TypeIndex function_index) const noexcept {
@@ -373,17 +388,17 @@ TypeIndex TypeSystem::getNumValCap(TypeIndex function_index) const noexcept {
 
 TypeIndex TypeSystem::getNumRefCap(TypeIndex function_index) const noexcept {
     assert(getTypeKindMask(function_index) == TKM_Function);
-    return data[function_index+3];
+    return data[function_index + FN_NREF_OFFSET];
 }
 
 TypeIndex TypeSystem::getRefCapType(TypeIndex function_index, size_t index) const noexcept {
     assert(index < getNumRefCap(function_index));
-    return data[function_index+4+index];
+    return data[function_index + FN_REF_OFFSET + index];
 }
 
 void TypeSystem::setRefCapType(TypeIndex function_index, size_t index, TypeIndex ref_cap_type) noexcept {
     assert(index < getNumRefCap(function_index));
-    data[function_index+4+index] = ref_cap_type;
+    data[function_index + FN_REF_OFFSET + index] = ref_cap_type;
 }
 
 TypeIndex TypeSystem::getValCapType(TypeIndex function_index, size_t index) const noexcept {

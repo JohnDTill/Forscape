@@ -172,12 +172,14 @@ bool ScopeSegment::isStartOfScope() const noexcept {
 }
 
 Symbol* SymbolTable::addSymbol(size_t pn, size_t lexical_depth, size_t closure_depth, Symbol* shadowed, bool is_const) alloc_except {
-    const size_t comment = parse_tree.getFlag(pn);
+    const ParseNode comment_pn = parse_tree.getFlag(pn);
     const size_t local_index = symbols.size();
     Symbol* sym = arena.emplace<Symbol>(rsc.module_id, local_index, pn, lexical_depth, closure_depth, shadowed, is_const);
     symbols.push_back(sym);
     parse_tree.setSym(pn, sym);
-    sym->comment = comment;
+    sym->comment = (comment_pn != NONE && parse_tree.owns(comment_pn))
+        ? &parse_tree.getSelection(comment_pn)
+        : nullptr;
 
     SymbolLocalUsage* usage = arena.emplace<SymbolLocalUsage>(nullptr, sym, parse_tree.getSelection(pn), pn);
     symbol_usages.push_back(usage);
@@ -355,12 +357,6 @@ void SymbolTable::finalize() noexcept {
     ScopeSegment& scope = scope_segments.back();
     scope.usage_end = symbol_usages.size();
 
-    // Symbol and SymbolLocalUsage live in the monotonic arena with stable addresses from birth;
-    // only ParseTree selection pointers (comment) still await ParseTree's arena migration.
-    for(Symbol* sym : symbols){
-        sym->comment = reinterpret_cast<ParseNode>(
-            (sym->comment != NONE) ? &parse_tree.getSelection(sym->comment) : nullptr);
-    }
     for(SymbolLocalUsage* usage : symbol_usages){
         assert(usage->sym != nullptr);
         if(usage->sym->is_closure_nested) usage->sel.format(SEM_LINK);

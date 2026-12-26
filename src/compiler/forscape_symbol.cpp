@@ -77,7 +77,7 @@ Symbol::Symbol(
 const Selection* Symbol::getComment() const noexcept {
     const Symbol* s = this;
     while(s->prev_from_import) s = s->prev_from_import;
-    return reinterpret_cast<const Selection*>(s->comment);
+    return s->comment;
 }
 
 size_t Symbol::closureIndex() const noexcept {

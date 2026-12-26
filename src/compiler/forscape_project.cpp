@@ -148,7 +148,7 @@ void Project::reparse(const std::vector<Module*>& edited_modules) {
     linker->link(*project_entry_point->shared_resources.get());
 
     // Start a thread for the whole program, to run in parallel with the GUI thread
-    program_data = std::make_shared<ProgramData>(resources, max_module_id, linker->ast, linker->ts, linker->vs);
+    program_data = std::make_shared<ProgramData>(resources, max_module_id, std::move(linker->ast), linker->ts, linker->vs);
 
     std::thread global_compile_thread(GlobalStaticEvaluator::compile,
                                       &parse_counter, program_data, project_entry_point->shared_resources.get(), resources);

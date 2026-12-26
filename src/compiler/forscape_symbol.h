@@ -61,7 +61,7 @@ public:
     ResolutionStatus resolution_status;
     size_t module_id  DEBUG_INIT_NONE;
     size_t lifted_source_index  DEBUG_INIT_NONE;
-    ParseNode comment = NONE;
+    const Typeset::Selection* comment = nullptr;
     bool is_const;
     bool is_used = false;
     bool is_reassigned = false; //Used to determine if parameters are constant

@@ -155,9 +155,9 @@ ParseNode Linker::cloneDefault(ParseNode pn) {
     ast.prepareNary();
     for(size_t i = 0; i < m_ast->getNumArgs(pn); i++)
         ast.addNaryChild(clone(m_ast->arg(pn, i)));
-    if(m_ast->getOp(pn) == Code::OP_MATRIX)
-        ast.pushMatrixDims(m_ast->matrixRows(pn), m_ast->matrixCols(pn));
-    ParseNode clone = ast.finishNary(m_ast->getOp(pn), Typeset::Selection(m_ast->getSelection(pn)));
+    ParseNode clone = (m_ast->getOp(pn) == Code::OP_MATRIX)
+        ? ast.finishMatrix(m_ast->matrixRows(pn), m_ast->matrixCols(pn), m_ast->getSelection(pn))
+        : ast.finishNary(m_ast->getOp(pn), m_ast->getSelection(pn));
     ast.setFlag(clone, m_ast->getFlag(pn));
     ast.setInferredType(clone, cloneType(*m_ts, m_ast->getInferredType(pn)));
 
@@ -252,10 +252,12 @@ void Linker::resolveImport(ParseNode pn) {
     assert(m_ast->getOp(pn) == Code::OP_IMPORT || m_ast->getOp(pn) == Code::OP_FROM_IMPORT);
 
     ParseNode file_ref = m_ast->arg<0>(pn);
+    if(file_ref == NONE || m_ast->getOp(file_ref) != Code::OP_FILE_REF) return;
     const size_t module_index = m_ast->getFlag(file_ref);
-    if(module_index == NONE) return;
+    if(module_index >= global_info.module_resources.size()) return;
 
     ModuleSharedResources* imported = global_info.module_resources[module_index];
+    if(imported == nullptr) return;
     linkModule(*imported);
 }
 

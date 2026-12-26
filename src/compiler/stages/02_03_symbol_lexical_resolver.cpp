@@ -929,7 +929,7 @@ void SymbolLexicalResolver::resolveAlgorithm(ParseNode pn) alloc_except {
         defineLocalScope(capture, false, false);
         symbols->back()->is_captured_by_value = true;
         symbols->back()->is_closure_nested = true;
-        symbols->back()->comment = NONE; //EVENTUALLY: maybe take the comment of the referenced var
+        symbols->back()->comment = nullptr; //EVENTUALLY: maybe take the comment of the referenced var
     }
 
     bool expect_default = false;

@@ -24,6 +24,8 @@ struct RuntimeError {};
 
 struct ProgramData {
 public:
+    // Declared before `ast` so module arenas outlive any cross-module references in `ast`
+    std::vector<RefCountedModuleSharedResources> module_resources;
     Code::ParseTree ast;
     TypeSystem ts;
     ValueSystem vs;
@@ -42,7 +44,7 @@ public:
     ProgramData(
         const std::vector<RefCountedModuleSharedResources>& modules,
         size_t max_module_id,
-        const Code::ParseTree& ast,
+        Code::ParseTree&& ast,
         const TypeSystem& ts,
         const ValueSystem& vs);
     // void pushCallFrame(ParseNode origin, ParseNode destination);
