@@ -79,51 +79,46 @@ bool ParseTree::owns(ParseNode pn) const noexcept {
     return arena.owns(reinterpret_cast<const void*>(pn));
 }
 
-size_t* ParseTree::allocateNodeWords(size_t total_words, size_t prefix_words) {
-    size_t* raw = static_cast<size_t*>(
-        arena.allocate((prefix_words + total_words) * sizeof(size_t), alignof(size_t)));
+AstNode* ParseTree::allocateNode(size_t num_args, size_t prefix_bytes) {
+    const size_t total_bytes = prefix_bytes + sizeof(AstNode) + num_args * sizeof(ParseNode);
+    std::byte* raw = static_cast<std::byte*>(arena.allocate(total_bytes, alignof(AstNode)));
     ++node_count;
-    return raw + prefix_words;
+    return reinterpret_cast<AstNode*>(raw + prefix_bytes);
 }
 
 const Typeset::Marker& ParseTree::getLeft(ParseNode pn) const noexcept {
-    assert(isNode(pn));
-    assert(reinterpret_cast<const Typeset::Marker*>(nodeWords(pn) + LEFT_MARKER_OFFSET)->inValidState());
-    return *reinterpret_cast<const Typeset::Marker*>(nodeWords(pn) + LEFT_MARKER_OFFSET);
+    const Typeset::Marker& m = node(pn)->left();
+    assert(m.inValidState());
+    return m;
 }
 
 void ParseTree::setLeft(ParseNode pn, const Typeset::Marker& m) noexcept {
     assert(m.inValidState());
-    assert(isNode(pn));
-    *reinterpret_cast<Typeset::Marker*>(nodeWords(pn) + LEFT_MARKER_OFFSET) = m;
+    node(pn)->left() = m;
 }
 
 const Typeset::Marker& ParseTree::getRight(ParseNode pn) const noexcept {
-    assert(isNode(pn));
-    assert(reinterpret_cast<const Typeset::Marker*>(nodeWords(pn) + RIGHT_MARKER_OFFSET)->inValidState());
-    return *reinterpret_cast<const Typeset::Marker*>(nodeWords(pn) + RIGHT_MARKER_OFFSET);
+    const Typeset::Marker& m = node(pn)->right();
+    assert(m.inValidState());
+    return m;
 }
 
 void ParseTree::setRight(ParseNode pn, const Typeset::Marker& m) noexcept {
     assert(m.inValidState());
-    assert(isNode(pn));
-    *reinterpret_cast<Typeset::Marker*>(nodeWords(pn) + RIGHT_MARKER_OFFSET) = m;
+    node(pn)->right() = m;
 }
 
 ParseNode ParseTree::arg(ParseNode pn, size_t index) const noexcept {
-    assert(index < getNumArgs(pn));
-    return nodeWords(pn)[FIXED_FIELDS + index];
+    return node(pn)->arg(index);
 }
 
 template<size_t index>
 ParseNode ParseTree::arg(ParseNode pn) const noexcept {
-    assert(index < getNumArgs(pn));
-    return nodeWords(pn)[FIXED_FIELDS + index];
+    return node(pn)->arg(index);
 }
 
 void ParseTree::setArg(ParseNode pn, size_t index, ParseNode val) noexcept {
-    assert(index < getNumArgs(pn));
-    nodeWords(pn)[FIXED_FIELDS + index] = val;
+    node(pn)->setArg(index, val);
 }
 
 void ParseTree::reduceNumArgs(ParseNode pn, size_t sze) noexcept {
@@ -132,8 +127,7 @@ void ParseTree::reduceNumArgs(ParseNode pn, size_t sze) noexcept {
 }
 
 template<size_t index> void ParseTree::setArg(ParseNode pn, ParseNode val) noexcept {
-    assert(index < getNumArgs(pn) || (getOp(pn) == OP_ERROR) && index < 2);
-    nodeWords(pn)[FIXED_FIELDS + index] = val;
+    node(pn)->setArg(index, val);
 }
 
 ParseNode ParseTree::lhs(ParseNode pn) const noexcept {
@@ -311,19 +305,20 @@ std::string_view ParseTree::strView(ParseNode pn) const noexcept {
 }
 
 ParseNode ParseTree::addError(const Typeset::Selection& sel) alloc_except {
-    size_t* words = allocateNodeWords(FIXED_FIELDS + 2);
-    ParseNode pn = reinterpret_cast<ParseNode>(words);
+    AstNode* n = allocateNode(2);
+    ParseNode pn = reinterpret_cast<ParseNode>(n);
     #ifndef NDEBUG
     created.insert(pn);
     #endif
-    setOp(pn, OP_ERROR);
-    setSelection(pn, sel);
-    setFlag(pn, pn);
-    setInferredType(pn, TypeSystem::UNKNOWN);
-    setSimplification(pn, pn);
-    setNumArgs(pn, 0);
-    setArg<0>(pn, pn);
-    setArg<1>(pn, pn);
+    n->op = OP_ERROR;
+    n->flag = pn;
+    assert(sel.inValidState(false));
+    n->selection = sel;
+    n->inferred_type = TypeSystem::UNKNOWN;
+    n->simplification = pn;
+    n->num_args = 0;
+    n->args()[0] = pn;
+    n->args()[1] = pn;
 
     return pn;
 }
@@ -336,20 +331,21 @@ template<typename T> ParseNode ParseTree::addNode(Op type, const Selection& sel,
     for(ParseNode child : children) assert(child == NONE || isNode(child));
     #endif
 
-    size_t* words = allocateNodeWords(FIXED_FIELDS + children.size());
-    ParseNode pn = reinterpret_cast<ParseNode>(words);
+    AstNode* n = allocateNode(children.size());
+    ParseNode pn = reinterpret_cast<ParseNode>(n);
     #ifndef NDEBUG
     created.insert(pn);
     #endif
-    setOp(pn, type);
-    setFlag(pn, NONE);
-    setSelection(pn, sel);
-    setInferredType(pn, TypeSystem::UNKNOWN);
-    setSimplification(pn, pn);
-    setNumArgs(pn, children.size());
+    n->op = static_cast<uint32_t>(type);
+    n->num_args = static_cast<uint32_t>(children.size());
+    n->flag = NONE;
+    n->simplification = pn;
+    n->inferred_type = TypeSystem::UNKNOWN;
+    n->selection = sel;
 
+    ParseNode* dst = n->args();
     size_t i = 0;
-    for(ParseNode child : children) words[FIXED_FIELDS + i++] = child;
+    for(ParseNode child : children) dst[i++] = child;
 
     return pn;
 }
@@ -411,20 +407,22 @@ ParseNode ParseTree::finishNary(Op type, const Selection& sel) alloc_except {
     assert(!nary_start.empty());
     size_t N = nary_construction_stack.size() - nary_start.back();
 
-    size_t* words = allocateNodeWords(FIXED_FIELDS + N);
-    ParseNode pn = reinterpret_cast<ParseNode>(words);
+    AstNode* n = allocateNode(N);
+    ParseNode pn = reinterpret_cast<ParseNode>(n);
     #ifndef NDEBUG
     created.insert(pn);
     #endif
-    setOp(pn, type);
-    setFlag(pn, NONE);
-    setSelection(pn, sel);
-    setInferredType(pn, TypeSystem::UNKNOWN);
-    setSimplification(pn, pn);
-    setNumArgs(pn, N);
+    n->op = static_cast<uint32_t>(type);
+    n->num_args = static_cast<uint32_t>(N);
+    n->flag = NONE;
+    n->simplification = pn;
+    n->inferred_type = TypeSystem::UNKNOWN;
+    assert(sel.inValidState(false));
+    n->selection = sel;
 
+    ParseNode* dst = n->args();
     const size_t start = nary_start.back();
-    for(size_t i = 0; i < N; ++i) words[FIXED_FIELDS + i] = nary_construction_stack[start + i];
+    for(size_t i = 0; i < N; ++i) dst[i] = nary_construction_stack[start + i];
 
     nary_construction_stack.resize(start);
     nary_start.pop_back();
@@ -448,25 +446,25 @@ ParseNode ParseTree::finishMatrix(size_t rows, size_t cols, const Selection& sel
     assert(!nary_start.empty());
     size_t N = nary_construction_stack.size() - nary_start.back();
 
-    size_t* words = allocateNodeWords(FIXED_FIELDS + N, MatrixNodeHeader::HEADER_WORDS);
-    words[-4] = NONE;
-    words[-3] = NONE;
-    words[-2] = rows;
-    words[-1] = cols;
+    AstNode* n = allocateNode(N, sizeof(MatrixMeta));
+    MatrixNode* m = static_cast<MatrixNode*>(n);
+    m->meta() = MatrixMeta{NONE, NONE, rows, cols};
 
-    ParseNode pn = reinterpret_cast<ParseNode>(words);
+    ParseNode pn = reinterpret_cast<ParseNode>(n);
     #ifndef NDEBUG
     created.insert(pn);
     #endif
-    setOp(pn, OP_MATRIX);
-    setFlag(pn, NONE);
-    setSelection(pn, sel);
-    setInferredType(pn, TypeSystem::UNKNOWN);
-    setSimplification(pn, pn);
-    setNumArgs(pn, N);
+    n->op = OP_MATRIX;
+    n->num_args = static_cast<uint32_t>(N);
+    n->flag = NONE;
+    n->simplification = pn;
+    n->inferred_type = TypeSystem::UNKNOWN;
+    assert(sel.inValidState(false));
+    n->selection = sel;
 
+    ParseNode* dst = n->args();
     const size_t start = nary_start.back();
-    for(size_t i = 0; i < N; ++i) words[FIXED_FIELDS + i] = nary_construction_stack[start + i];
+    for(size_t i = 0; i < N; ++i) dst[i] = nary_construction_stack[start + i];
 
     nary_construction_stack.resize(start);
     nary_start.pop_back();
@@ -476,27 +474,27 @@ ParseNode ParseTree::finishMatrix(size_t rows, size_t cols, const Selection& sel
 
 void ParseTree::setMatrixFrames(ParseNode pn, size_t row_frame, size_t col_frame) noexcept {
     assert(getOp(pn) == OP_MATRIX);
-    matrixNode(pn)->setFrames(row_frame, col_frame);
+    nodeAs<MatrixNode>(pn)->setFrames(row_frame, col_frame);
 }
 
 size_t ParseTree::matrixRowFrame(ParseNode pn) const noexcept {
     assert(getOp(pn) == OP_MATRIX);
-    return matrixNodeConst(pn)->rowFrame();
+    return nodeAs<MatrixNode>(pn)->rowFrame();
 }
 
 size_t ParseTree::matrixColFrame(ParseNode pn) const noexcept {
     assert(getOp(pn) == OP_MATRIX);
-    return matrixNodeConst(pn)->colFrame();
+    return nodeAs<MatrixNode>(pn)->colFrame();
 }
 
 size_t ParseTree::matrixRows(ParseNode pn) const noexcept {
     assert(getOp(pn) == OP_MATRIX);
-    return matrixNodeConst(pn)->rows();
+    return nodeAs<MatrixNode>(pn)->rows();
 }
 
 size_t ParseTree::matrixCols(ParseNode pn) const noexcept {
     assert(getOp(pn) == OP_MATRIX);
-    return matrixNodeConst(pn)->cols();
+    return nodeAs<MatrixNode>(pn)->cols();
 }
 
 ParseNode ParseTree::cloneSubtree(ParseNode pn) {

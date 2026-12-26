@@ -1,9 +1,10 @@
 #ifndef FORSCAPE_PARSE_TREE_H
 #define FORSCAPE_PARSE_TREE_H
 
-#include <code_ast_fields.h>
 #include <code_parsenode_ops.h>
+#include "forscape_common.h"
 #include "forscape_monotonic_arena.h"
+#include "typeset_selection.h"
 #include <cassert>
 #include <limits>
 #include <string>
@@ -17,8 +18,6 @@
 namespace Forscape {
 
 namespace Typeset {
-class Selection;
-struct Marker;
 class Model;
 }
 
@@ -28,33 +27,111 @@ using Typeset::Selection; //EVENTUALLY: Selection may depend on environment, e.g
 
 namespace Code {
 
-/// Zero-cost non-virtual view over a flat word-aligned AST node allocated in ParseTree's arena.
-/// Fields live at constant word offsets from `this`.
-struct AstNodeHeader {
-    size_t* words() noexcept { return reinterpret_cast<size_t*>(this); }
-    const size_t* words() const noexcept { return reinterpret_cast<const size_t*>(this); }
+/// Flat arena-allocated AST node with trailing ParseNode children immediately following `this + 1`.
+/// Trivially destructible; uses no virtual functions or dynamic polymorphism.
+/// Hot fields sit in the first 32 bytes (`op` at offset 0); `selection` sits in the second 32 bytes.
+struct AstNode {
+    uint32_t op;
+    uint32_t num_args;
+    size_t flag;
+    ParseNode simplification;
+    TypeIndex inferred_type;
+    Typeset::Selection selection;
+
+    ParseNode* args() noexcept {
+        return reinterpret_cast<ParseNode*>(this + 1);
+    }
+    const ParseNode* args() const noexcept {
+        return reinterpret_cast<const ParseNode*>(this + 1);
+    }
+
+    ParseNode arg(size_t index) const noexcept {
+        assert(index < num_args);
+        return args()[index];
+    }
+    void setArg(size_t index, ParseNode val) noexcept {
+        assert(index < num_args || (op == OP_ERROR && index < 2));
+        args()[index] = val;
+    }
+
+    const Typeset::Marker& left() const noexcept { return selection.left; }
+    Typeset::Marker& left() noexcept { return selection.left; }
+    const Typeset::Marker& right() const noexcept { return selection.right; }
+    Typeset::Marker& right() noexcept { return selection.right; }
 };
 
-/// Zero-cost non-virtual subclass for OP_MATRIX nodes whose 4 metadata words
-/// [row_frame, col_frame, rows, cols] are allocated contiguously immediately behind the node address.
-struct MatrixNodeHeader : AstNodeHeader {
-    static constexpr size_t HEADER_WORDS = 4;
+/// Metadata stored contiguously immediately behind an OP_MATRIX AstNode so common field offsets stay constant.
+struct MatrixMeta {
+    size_t row_frame = NONE;
+    size_t col_frame = NONE;
+    size_t rows = 0;
+    size_t cols = 0;
+};
 
-    size_t rowFrame() const noexcept { return words()[-4]; }
-    size_t colFrame() const noexcept { return words()[-3]; }
-    size_t rows() const noexcept { return words()[-2]; }
-    size_t cols() const noexcept { return words()[-1]; }
+/// Zero-cost non-virtual view for OP_MATRIX nodes.
+struct MatrixNode : AstNode {
+    MatrixMeta& meta() noexcept { return *(reinterpret_cast<MatrixMeta*>(this) - 1); }
+    const MatrixMeta& meta() const noexcept { return *(reinterpret_cast<const MatrixMeta*>(this) - 1); }
+
+    size_t rowFrame() const noexcept { return meta().row_frame; }
+    size_t colFrame() const noexcept { return meta().col_frame; }
+    size_t rows() const noexcept { return meta().rows; }
+    size_t cols() const noexcept { return meta().cols; }
 
     void setFrames(size_t row_frame, size_t col_frame) noexcept {
-        words()[-4] = row_frame;
-        words()[-3] = col_frame;
+        meta().row_frame = row_frame;
+        meta().col_frame = col_frame;
     }
 };
 
-static_assert(sizeof(MatrixNodeHeader) == sizeof(AstNodeHeader),
-              "MatrixNodeHeader inheritance must be zero-cost");
-static_assert(!std::is_polymorphic_v<AstNodeHeader> && !std::is_polymorphic_v<MatrixNodeHeader>,
-              "AST node headers must not use dynamic polymorphism");
+/// Zero-cost non-virtual view for identifier / accessed-var / symbolic-var / maybe-member nodes.
+struct IdentifierNode : AstNode {
+    Symbol* sym() const noexcept {
+        return (flag == NONE) ? nullptr : reinterpret_cast<Symbol*>(flag);
+    }
+    void setSym(Symbol* s) noexcept {
+        flag = reinterpret_cast<size_t>(s);
+    }
+};
+
+/// Zero-cost non-virtual view for OP_ALGORITHM / OP_LAMBDA nodes.
+struct AlgorithmNode : AstNode {
+    ParseNode valCapList() const noexcept { return arg(0); }
+    ParseNode refCapList() const noexcept { return arg(1); }
+    ParseNode paramList() const noexcept { return arg(2); }
+    ParseNode body() const noexcept { return arg(3); }
+    void setBody(ParseNode b) noexcept { setArg(3, b); }
+    ParseNode retType() const noexcept { assert(op == OP_ALGORITHM); return arg(4); }
+    ParseNode name() const noexcept { assert(op == OP_ALGORITHM); return arg(5); }
+    void setRefList(ParseNode list) noexcept { setArg(1, list); }
+};
+
+/// Zero-cost non-virtual view for OP_CLASS nodes.
+struct ClassNode : AstNode {
+    ParseNode parentList() const noexcept { return arg(0); }
+    ParseNode memberList() const noexcept { return arg(1); }
+    ParseNode name() const noexcept { return arg(2); }
+};
+
+static_assert(std::is_trivially_destructible_v<AstNode>,
+              "AstNode must be trivially destructible for MonotonicArena");
+static_assert(std::is_trivially_destructible_v<MatrixMeta>,
+              "MatrixMeta must be trivially destructible for MonotonicArena");
+static_assert(sizeof(MatrixNode) == sizeof(AstNode)
+              && sizeof(IdentifierNode) == sizeof(AstNode)
+              && sizeof(AlgorithmNode) == sizeof(AstNode)
+              && sizeof(ClassNode) == sizeof(AstNode),
+              "AstNode subclass views must be zero-cost");
+static_assert(!std::is_polymorphic_v<AstNode> && !std::is_polymorphic_v<MatrixNode>,
+              "AstNode types must not use dynamic polymorphism");
+static_assert(offsetof(AstNode, op) == 0,
+              "AstNode::op must be at offset 0");
+static_assert(sizeof(AstNode) == 64 || sizeof(void*) != 8,
+              "AstNode should fit in a single 64-byte cache line on 64-bit targets");
+static_assert(sizeof(AstNode) % alignof(ParseNode) == 0,
+              "Trailing ParseNode args after AstNode must be properly aligned");
+static_assert(sizeof(MatrixMeta) % alignof(AstNode) == 0,
+              "MatrixMeta prefix must preserve AstNode alignment");
 
 class ParseTree {
 public:
@@ -72,7 +149,50 @@ public:
     ParseTree(const ParseTree&) = delete;
     ParseTree& operator=(const ParseTree&) = delete;
 
-    FORSCAPE_AST_FIELD_CODEGEN_DECLARATIONS
+    AstNode* node(ParseNode pn) noexcept {
+        assert(isNode(pn));
+        return reinterpret_cast<AstNode*>(pn);
+    }
+    const AstNode* node(ParseNode pn) const noexcept {
+        assert(isNode(pn));
+        return reinterpret_cast<const AstNode*>(pn);
+    }
+    template<typename T>
+    T* nodeAs(ParseNode pn) noexcept {
+        static_assert(std::is_base_of_v<AstNode, T> && sizeof(T) == sizeof(AstNode));
+        return static_cast<T*>(node(pn));
+    }
+    template<typename T>
+    const T* nodeAs(ParseNode pn) const noexcept {
+        static_assert(std::is_base_of_v<AstNode, T> && sizeof(T) == sizeof(AstNode));
+        return static_cast<const T*>(node(pn));
+    }
+
+    uint32_t getOp(ParseNode pn) const noexcept { return node(pn)->op; }
+    void setOp(ParseNode pn, size_t op) noexcept {
+        assert(op <= std::numeric_limits<uint32_t>::max());
+        node(pn)->op = static_cast<uint32_t>(op);
+    }
+    size_t getFlag(ParseNode pn) const noexcept { return node(pn)->flag; }
+    void setFlag(ParseNode pn, size_t flag) noexcept { node(pn)->flag = flag; }
+    const Typeset::Selection& getSelection(ParseNode pn) const noexcept {
+        const Typeset::Selection& sel = node(pn)->selection;
+        assert(sel.inValidState());
+        return sel;
+    }
+    void setSelection(ParseNode pn, const Typeset::Selection& selection) noexcept {
+        assert(selection.inValidState(false));
+        node(pn)->selection = selection;
+    }
+    TypeIndex getInferredType(ParseNode pn) const noexcept { return node(pn)->inferred_type; }
+    void setInferredType(ParseNode pn, TypeIndex inferred_type) noexcept { node(pn)->inferred_type = inferred_type; }
+    ParseNode getSimplification(ParseNode pn) const noexcept { return node(pn)->simplification; }
+    void setSimplification(ParseNode pn, ParseNode simplification) noexcept { node(pn)->simplification = simplification; }
+    uint32_t getNumArgs(ParseNode pn) const noexcept { return node(pn)->num_args; }
+    void setNumArgs(ParseNode pn, size_t num_args) noexcept {
+        assert(num_args <= std::numeric_limits<uint32_t>::max());
+        node(pn)->num_args = static_cast<uint32_t>(num_args);
+    }
 
     void clear() noexcept;
     bool empty() const noexcept;
@@ -117,7 +237,7 @@ public:
 
     void prepareNary() alloc_except;
     void addNaryChild(ParseNode pn) alloc_except;
-    void addNaryChildIfNotNone(ParseNode pn) alloc_except;
+    void addNaryChildIfNotNone(ParseNode pn) noexcept;
     ParseNode popNaryChild() noexcept;
     ParseNode finishNary(Op type, const Selection& sel) alloc_except;
     ParseNode finishNary(Op type) alloc_except;
@@ -149,10 +269,7 @@ public:
     void writeType(std::string& src, ParseNode n) const;
 
 private:
-    static size_t* nodeWords(ParseNode pn) noexcept { return reinterpret_cast<size_t*>(pn); }
-    static MatrixNodeHeader* matrixNode(ParseNode pn) noexcept { return reinterpret_cast<MatrixNodeHeader*>(pn); }
-    static const MatrixNodeHeader* matrixNodeConst(ParseNode pn) noexcept { return reinterpret_cast<const MatrixNodeHeader*>(pn); }
-    size_t* allocateNodeWords(size_t total_words, size_t prefix_words = 0);
+    AstNode* allocateNode(size_t num_args, size_t prefix_bytes = 0);
 
     ParseNode cloneSubtreeHelper(ParseNode pn);
     std::vector<ParseNode> clone_heads;
@@ -165,9 +282,6 @@ private:
     #ifndef NDEBUG
     FORSCAPE_UNORDERED_SET<ParseNode> created;
     #endif
-
-    static constexpr size_t LEFT_MARKER_OFFSET = SELECTION_OFFSET + 2;
-    static constexpr size_t RIGHT_MARKER_OFFSET = SELECTION_OFFSET;
 
     #ifndef NDEBUG
     void graphvizHelper(std::string& src, ParseNode n, size_t& size) const;

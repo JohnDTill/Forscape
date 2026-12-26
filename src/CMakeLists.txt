@@ -15,8 +15,6 @@ set(VM_DIR ${SRC}/virtualmachine)
 set(MESSAGES_DIR ${SRC}/messages)
 
 set(GEN_FILES
-    ${GEN}/code_ast_fields.cpp
-    ${GEN}/code_ast_fields.h
     ${GEN}/code_error_types.h
     ${GEN}/code_parsenode_ops.h
     ${GEN}/code_tokentype.h
