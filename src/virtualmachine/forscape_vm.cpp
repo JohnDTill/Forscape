@@ -12,6 +12,17 @@ void VirtualMachine::run() {
     std::cout << "VM ran" << std::endl;
 }
 
+void VirtualMachine::runProgram(std::shared_ptr<ProgramData> program_data) {
+    try {
+        VirtualMachine vm(program_data->ast, program_data->ts, program_data->vs, *program_data);
+        vm.run();
+
+        program_data->msg_queue.enqueue(Message(MT_ProgramFinished));
+    }catch(const RuntimeError&){
+        // Error reporting to the main thread is handled before throwing RuntimeError.
+    }
+}
+
 void VirtualMachine::execute(ParseNode pn) {
     assert(pn != NONE);
 
@@ -40,7 +51,7 @@ void VirtualMachine::error(const Typeset::Selection& sel, std::string str) {
 }
 
 void VirtualMachine::print(ParseNode pn) {
-    assert(ast.getOp(pn) == ast.getOp(pn));
+    assert(ast.getOp(pn) == Code::OP_PRINT);
 
     const size_t nargs = ast.getNumArgs(pn);
     std::string* str = new std::string();

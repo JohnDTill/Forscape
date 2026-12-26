@@ -53,7 +53,7 @@ public:
     uint8_t use_level; //EVENTUALLY: could consolidate with is_used?
     size_t local_index = NONE;
     size_t parse_node = NONE;
-    size_t type = TypeSystem::UNINITIALISED;
+    TypeIndex type = TypeSystem::UNINITIALISED;
     ValueIndex value = ValueSystem::UNKNOWN;
     size_t closure_flag = NONE;
     size_t flag = NONE;

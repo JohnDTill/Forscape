@@ -203,12 +203,6 @@ set(CODE_STAGES_FILES
     ${STAGES}/01_parser.h
     ${STAGES}/02_03_symbol_lexical_resolver.cpp
     ${STAGES}/02_03_symbol_lexical_resolver.h
-    ${STAGES}/04_local_static_eval.cpp
-    ${STAGES}/04_local_static_eval.h
-    ${STAGES}/05_global_static_eval.cpp
-    ${STAGES}/05_global_static_eval.h
-    ${STAGES}/06_interpreter.cpp
-    ${STAGES}/06_interpreter.h
 )
 
 set(COMPILER_FILES
@@ -236,7 +230,6 @@ set(COMPILER_FILES
     ${COMPILER_DIR}/forscape_symbol.h
     ${COMPILER_DIR}/forscape_symbol_table.cpp
     ${COMPILER_DIR}/forscape_symbol_table.h
-    ${COMPILER_DIR}/forscape_threadsafe_module_errors.cpp
     ${COMPILER_DIR}/forscape_threadsafe_module_errors.h
     ${COMPILER_DIR}/forscape_thread_shared_resources.cpp
     ${COMPILER_DIR}/forscape_thread_shared_resources.h
@@ -246,8 +239,6 @@ set(COMPILER_FILES
 set(VM_FILES
     ${VM_DIR}/forscape_vm.cpp
     ${VM_DIR}/forscape_vm.h
-    ${VM_DIR}/forscape_vm_value.cpp
-    ${VM_DIR}/forscape_vm_value.h
 )
 
 set(MESSAGE_FILES

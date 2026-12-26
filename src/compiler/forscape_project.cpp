@@ -8,8 +8,7 @@
 #include "typeset_model.h"
 #include <fstream>
 
-#include "05_global_static_eval.h"
-#include "06_interpreter.h"
+#include "forscape_vm.h"
 
 #include "forscape_dot_generator.h"
 
@@ -147,12 +146,8 @@ void Project::reparse(const std::vector<Module*>& edited_modules) {
     linker = new Linker(rsc_mut_map);
     linker->link(*project_entry_point->shared_resources.get());
 
-    // Start a thread for the whole program, to run in parallel with the GUI thread
     program_data = std::make_shared<ProgramData>(resources, max_module_id, std::move(linker->ast), linker->ts, linker->vs);
-
-    std::thread global_compile_thread(GlobalStaticEvaluator::compile,
-                                      &parse_counter, program_data, project_entry_point->shared_resources.get(), resources);
-    global_compile_thread.detach();
+    program_data->msg_queue.enqueue(Message(MT_CompilationCompleted));
 }
 
 void Project::run() {
@@ -163,7 +158,7 @@ void Project::run() {
         return;
     }
 
-    std::thread program_thread(Interpreter::run, program_data);
+    std::thread program_thread(VirtualMachine::runProgram, program_data);
     program_thread.detach();
 }
 

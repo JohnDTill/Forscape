@@ -3,7 +3,6 @@
 
 #include "forscape_message.h"
 #include "forscape_program_data.h"
-#include "forscape_vm_value.h"
 #include "readerwriterqueue/readerwriterqueue.h"
 
 namespace Forscape {
@@ -24,6 +23,7 @@ private:
 public:
     VirtualMachine(Code::ParseTree& ast, TypeSystem& ts, ValueSystem& vs, ProgramData& data) noexcept;
     void run();
+    static void runProgram(std::shared_ptr<ProgramData> program_data);
 
 private:
     void execute(ParseNode pn);

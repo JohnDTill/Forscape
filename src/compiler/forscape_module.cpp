@@ -13,8 +13,6 @@
 #include "typeset_text.h"
 #include "typeset_tooltip.h"
 
-#include "04_local_static_eval.h"
-
 #include "qgraphvizcall.h"
 
 namespace Forscape {
@@ -832,13 +830,8 @@ void Module::runExternalReferenceResolution() {
 }
 
 void Module::runCompilerParallelStage() {
-    // TODO: this should be in a separate thread
     shared_resources->compiler.compile();
-
-    // Spawning a thread for each source file edit generally creates a reasonable number of threads.
-    // It can be excessive, but it's nice to avoid synchronisation issues.
-    std::thread local_compile_thread(LocalStaticEvaluator::compile, shared_resources);
-    local_compile_thread.detach();
+    shared_resources->is_final = true;
 }
 
 void Module::breakImportLinks() {
