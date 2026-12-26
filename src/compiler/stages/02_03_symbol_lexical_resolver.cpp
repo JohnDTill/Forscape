@@ -50,9 +50,9 @@ void SymbolLexicalResolver::resolveGlobal() noexcept {
 void SymbolLexicalResolver::resetOnAffected() noexcept {
     if(symbol_table == nullptr) return;
     for(Symbol* sym : symbol_table->symbols) sym->respondToFileAffectedByEdit();
-    for(Code::SymbolExternalUsage& usage : symbol_table->aliased_from_imports) usage.removeFromSymbol();
-    for(Code::SymbolExternalUsage& usage : symbol_table->scope_lookups) usage.removeFromSymbol();
-    for(Code::SymbolExternalUsage& usage : symbol_table->module_references) usage.removeFromSymbol();
+    for(Code::SymbolExternalUsage* usage : symbol_table->aliased_from_imports) usage->removeFromSymbol();
+    for(Code::SymbolExternalUsage* usage : symbol_table->scope_lookups) usage->removeFromSymbol();
+    for(Code::SymbolExternalUsage* usage : symbol_table->module_references) usage->removeFromSymbol();
 }
 
 size_t SymbolLexicalResolver::getModuleId(ParseNode pn) const noexcept {
@@ -108,31 +108,31 @@ void SymbolLexicalResolver::resolveExternalFromImports() noexcept {
 }
 
 void SymbolLexicalResolver::resolveExternalFromAliases() noexcept {
-    for(Code::SymbolExternalUsage& usage : symbol_table->aliased_from_imports){
-        const auto& ext_sym_table = usage.module->symbol_lexical_resolver.symbol_table->lexical_map;
-        const auto it = ext_sym_table.find(usage.sel);
+    for(Code::SymbolExternalUsage* usage : symbol_table->aliased_from_imports){
+        const auto& ext_sym_table = usage->module->symbol_lexical_resolver.symbol_table->lexical_map;
+        const auto it = ext_sym_table.find(usage->sel);
         if(it == ext_sym_table.cend()){
-            error(usage.sel, Code::MODULE_FIELD_NOT_FOUND);
+            error(usage->sel, Code::MODULE_FIELD_NOT_FOUND);
         }else{
             Symbol* imported_symbol = it->second;
-            usage.linkToSymbol(imported_symbol);
+            usage->linkToSymbol(imported_symbol);
 
-            ParseNode alias_node = usage.access_pn;
+            ParseNode alias_node = usage->access_pn;
             if(Symbol* alias_symbol = parse_tree->getSym(alias_node))
                 alias_symbol->prev_from_import_including_alias = imported_symbol;
         }
 
-        usage.linkToParseNode(*parse_tree);
+        usage->linkToParseNode(*parse_tree);
     }
 }
 
 void SymbolLexicalResolver::resolveExternalAccessors() noexcept {
-    for(Code::SymbolExternalUsage& usage : symbol_table->scope_lookups){
-        ParseNode access = usage.access_pn;
+    for(Code::SymbolExternalUsage* usage : symbol_table->scope_lookups){
+        ParseNode access = usage->access_pn;
         ParseNode rhs = parse_tree->arg<1>(access);
         parse_tree->setOp(rhs, OP_KEYWORD_ARG);  // DO THIS: for lack of a better substitute
         parse_tree->setFlag(access, NONE);  // Initialise cached scope var to none
-        usage.module = nullptr;
+        usage->module = nullptr;
 
         // Get the module from the LHS
         ParseNode lhs = parse_tree->arg<0>(access);
@@ -158,15 +158,15 @@ void SymbolLexicalResolver::resolveExternalAccessors() noexcept {
         // passes, e.g. a class field. Wait for typing pass to evaluate errors.
         if(sym->type != TypeSystem::MODULE) continue;
 
-        usage.module = code_model.getModule(sym->module_id);
-        const auto& ext_sym_table = usage.module->symbol_lexical_resolver.symbol_table->lexical_map;
-        const auto it = ext_sym_table.find(usage.sel);
+        usage->module = code_model.getModule(sym->module_id);
+        const auto& ext_sym_table = usage->module->symbol_lexical_resolver.symbol_table->lexical_map;
+        const auto it = ext_sym_table.find(usage->sel);
         if(it == ext_sym_table.cend()){
             parse_tree->setSimplification(access, NONE);
-            error(usage.sel, Code::MODULE_FIELD_NOT_FOUND);
+            error(usage->sel, Code::MODULE_FIELD_NOT_FOUND);
         }else{
             Symbol* sym = it->second;
-            usage.linkToSymbol(sym);
+            usage->linkToSymbol(sym);
 
             // TODO: this doesn't update well
             if(!parse_tree->getSelection(rhs).isTextSelection()){
@@ -178,14 +178,14 @@ void SymbolLexicalResolver::resolveExternalAccessors() noexcept {
             parse_tree->setOp(rhs, OP_ACCESSED_VAR);
         }
 
-        usage.linkToParseNode(*parse_tree);
+        usage->linkToParseNode(*parse_tree);
     }
 }
 
 void SymbolLexicalResolver::resolveModuleReferences() noexcept {
-    for(Code::SymbolExternalUsage& usage : symbol_table->module_references){
-        Symbol& referenced_module = usage.module->symbol_lexical_resolver.symbol_table->file_entry;
-        usage.linkToSymbol(&referenced_module);
+    for(Code::SymbolExternalUsage* usage : symbol_table->module_references){
+        Symbol& referenced_module = usage->module->symbol_lexical_resolver.symbol_table->file_entry;
+        usage->linkToSymbol(&referenced_module);
     }
 }
 
@@ -1374,7 +1374,7 @@ void SymbolLexicalResolver::resolveImport(ParseNode pn) alloc_except {
         const Typeset::Selection sel = parse_tree->getSelection(file);
         const size_t module_id = parse_tree->getFlag(file);
         Module* module = code_model.getModule(module_id);
-        symbol_table->module_references.push_back(SymbolExternalUsage(sel, module, file));
+        symbol_table->addModuleReference(sel, module, file);
     }
 
     bool successfully_defined_module;
@@ -1424,7 +1424,7 @@ void SymbolLexicalResolver::resolveFromImport(ParseNode pn) alloc_except {
     const Typeset::Selection sel = parse_tree->getSelection(file);
     const size_t module_id = parse_tree->getFlag(file);
     Module* module = code_model.getModule(module_id);
-    symbol_table->module_references.push_back(SymbolExternalUsage(sel, module, file));
+    symbol_table->addModuleReference(sel, module, file);
 
     for(size_t i = 1; i < parse_tree->getNumArgs(pn); i+=2){
         ParseNode child = parse_tree->arg(pn, i);
@@ -1436,7 +1436,7 @@ void SymbolLexicalResolver::resolveFromImport(ParseNode pn) alloc_except {
         }else{
             defineLocalScope(alias);
             const Typeset::Selection& sel = parse_tree->getSelection(child);
-            symbol_table->aliased_from_imports.push_back(SymbolExternalUsage(sel, module, child, alias));
+            symbol_table->addAliasedFromImport(sel, module, child, alias);
         }
     }
 }
@@ -1453,7 +1453,7 @@ void SymbolLexicalResolver::resolveScopeAccess(ParseNode pn) alloc_except {
     // Scope lookups are cached using post-order traversal; from the leaves upward
     ParseNode rhs = parse_tree->arg<1>(pn);
     const Typeset::Selection& sel = parse_tree->getSelection(rhs);
-    symbol_table->scope_lookups.push_back(SymbolExternalUsage(sel, rhs, pn));
+    symbol_table->addScopeLookup(sel, rhs, pn);
 
     code_model.liftSourcePhrase(rhs);
     parse_tree->setFlag(pn, symbol_table->keyword_args.size());

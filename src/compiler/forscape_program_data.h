@@ -24,8 +24,9 @@ struct RuntimeError {};
 
 struct ProgramData {
 public:
-    // Declared before `ast` so module arenas outlive any cross-module references in `ast`
+    // Declared before `ast` and `program_arena` so module arenas outlive any cross-module references
     std::vector<RefCountedModuleSharedResources> module_resources;
+    MonotonicArena program_arena;
     Code::ParseTree ast;
     TypeSystem ts;
     ValueSystem vs;

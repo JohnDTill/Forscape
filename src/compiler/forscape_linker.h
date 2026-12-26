@@ -18,7 +18,7 @@ struct SymbolGlobalInfo {
 };
 
 struct GlobalInfo {
-    const std::vector<ModuleSharedResources*>& module_resources;
+    std::vector<ModuleSharedResources*> module_resources;
     std::vector<size_t> module_symbol_offset;
     std::vector<SymbolGlobalInfo> symbol_info;
 

@@ -1,6 +1,7 @@
 #include "forscape_thread_shared_resources.h"
 
 #include "typeset_settings.h"
+#include <cstring>
 
 namespace Forscape {
 
@@ -9,22 +10,8 @@ ModuleSharedResources::ModuleSharedResources() noexcept
 
 ModuleSharedResources::~ModuleSharedResources() noexcept = default;
 
-void ModuleSharedResources::updateParseTreeAndSymbolTableToUsePtrs() noexcept {
+void ModuleSharedResources::finalizeLocalStage() noexcept {
     symbol_table.finalize();
-
-    return;  // TODO: work out member resolution and scope lookups
-
-    for(ParseNode pn : lifted_source_nodes){
-        const size_t src_str_view_index = parse_tree.getFlag(pn);
-        assert(src_str_view_index < lifted_source_str_view.size());
-        parse_tree.setFlag(pn, reinterpret_cast<size_t>(&lifted_source_str_view[src_str_view_index]));
-    }
-
-    for(StringViewWrapper& map : lifted_source_str_view)
-        map.finalise(lifted_source.data());
-
-    for(Symbol* sym : symbol_table.symbols)
-        sym->lifted_source_index = reinterpret_cast<size_t>(&lifted_source_str_view[sym->lifted_source_index]);
 }
 
 const std::vector<Symbol*>& ModuleSharedResources::symbols() noexcept {
@@ -35,47 +22,39 @@ void ModuleSharedResources::addThreadsafeError(const Error& err) {
     error_list.addError(err);
 }
 
-std::string_view ModuleSharedResources::getSource(ParseNode pn) noexcept {
-    const auto [str, sze] = *reinterpret_cast<std::pair<const char*, size_t>*>(parse_tree.getFlag(pn));
-    return std::string_view(str, sze);
+std::string_view ModuleSharedResources::getSource(ParseNode pn) const noexcept {
+    return lifted_source_views[parse_tree.getFlag(pn)];
 }
 
-std::string_view ModuleSharedResources::getSource(const Symbol& sym) noexcept {
-    const auto [str, sze] = *reinterpret_cast<std::pair<const char*, size_t>*>(sym.lifted_source_index);
-    return std::string_view(str, sze);
+std::string_view ModuleSharedResources::getSource(const Symbol& sym) const noexcept {
+    return lifted_source_views[sym.lifted_source_index];
+}
+
+size_t ModuleSharedResources::liftSourceView(std::string_view src) {
+    const size_t index = lifted_source_views.size();
+    if(src.empty()){
+        lifted_source_views.emplace_back();
+        return index;
+    }
+    char* buf = static_cast<char*>(lifted_source_arena.allocate(src.size(), 1));
+    std::memcpy(buf, src.data(), src.size());
+    lifted_source_views.emplace_back(buf, src.size());
+    return index;
 }
 
 void ModuleSharedResources::liftSourceAndLinkPn(ParseNode pn) {
-    parse_tree.setFlag(pn, lifted_source_str_view.size());
-    lifted_source_nodes.push_back(pn);
-
-    std::string_view src = parse_tree.strView(pn);
-    lifted_source_str_view.push_back(StringViewWrapper(lifted_source.size(), src.size()));
-    lifted_source += src;
+    parse_tree.setFlag(pn, liftSourceView(parse_tree.strView(pn)));
 }
 
 void ModuleSharedResources::liftSourcePhraseAndLinkPn(ParseNode pn) {
-    parse_tree.setFlag(pn, lifted_source_str_view.size());
-    lifted_source_nodes.push_back(pn);
-
     const std::string src = parse_tree.str(pn);
-    lifted_source_str_view.push_back(StringViewWrapper(lifted_source.size(), src.size()));
-    lifted_source += src;
+    parse_tree.setFlag(pn, liftSourceView(src));
 }
 
 size_t ModuleSharedResources::liftSource(const Typeset::Selection& sel) {
-    const size_t index = lifted_source_str_view.size();
-    if(sel.isTextSelection()){
-        std::string_view src = sel.strView();
-        lifted_source_str_view.push_back(StringViewWrapper(lifted_source.size(), src.size()));
-        lifted_source += src;
-    }else{
-        const std::string src = sel.str();
-        lifted_source_str_view.push_back(StringViewWrapper(lifted_source.size(), src.size()));
-        lifted_source += src;
-    }
-
-    return index;
+    if(sel.isTextSelection()) return liftSourceView(sel.strView());
+    const std::string src = sel.str();
+    return liftSourceView(src);
 }
 
 void ModuleSharedResources::writeSettings(const Typeset::SettingsConstruct& construct, ParseNode pn) {

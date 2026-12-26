@@ -114,6 +114,9 @@ struct SymbolExternalUsage {
     }
 };
 
+static_assert(std::is_trivially_destructible_v<SymbolExternalUsage>,
+              "SymbolExternalUsage must be trivially destructible for MonotonicArena");
+
 enum MemberVisibility {
     PRIVATE,
     PUBLIC,
@@ -151,10 +154,10 @@ public:
     std::vector<MemberInfoIndex> class_frames;
 
     // Used in global resolution phase
-    std::vector<SymbolExternalUsage> aliased_from_imports;
-    std::vector<SymbolExternalUsage> scope_lookups;
+    std::vector<SymbolExternalUsage*> aliased_from_imports;
+    std::vector<SymbolExternalUsage*> scope_lookups;
     Symbol file_entry;
-    std::vector<SymbolExternalUsage> module_references;
+    std::vector<SymbolExternalUsage*> module_references;
     std::vector<SymbolLocalUsage*> keyword_args;
 
     #ifndef NDEBUG
@@ -180,6 +183,9 @@ public:
     void registerClassMember(SymbolIndex class_index, ParseNode field, MemberVisibility visibility);
     Symbol* addSymbol(size_t pn, size_t lexical_depth, size_t closure_depth, Symbol* shadowed, bool is_const) alloc_except;
     SymbolLocalUsage* addKeywordArg(const Typeset::Selection& sel, ParseNode pn) alloc_except;
+    SymbolExternalUsage* addAliasedFromImport(const Typeset::Selection& sel, Module* module, ParseNode field, ParseNode access_pn) alloc_except;
+    SymbolExternalUsage* addScopeLookup(const Typeset::Selection& sel, ParseNode field, ParseNode access_pn) alloc_except;
+    SymbolExternalUsage* addModuleReference(const Typeset::Selection& sel, Module* module, ParseNode field) alloc_except;
     size_t containingScope(const Typeset::Marker& m) const noexcept;
     const Typeset::Selection& getSel(size_t sym_index) const noexcept;
     void getLocalUsages(const Symbol* symbol, std::vector<Typeset::Selection>& occurences) const;

@@ -202,6 +202,27 @@ SymbolLocalUsage* SymbolTable::addKeywordArg(const Typeset::Selection& sel, Pars
     return usage;
 }
 
+SymbolExternalUsage* SymbolTable::addAliasedFromImport(
+        const Typeset::Selection& sel, Module* module, ParseNode field, ParseNode access_pn) alloc_except {
+    SymbolExternalUsage* usage = arena.emplace<SymbolExternalUsage>(sel, module, field, access_pn);
+    aliased_from_imports.push_back(usage);
+    return usage;
+}
+
+SymbolExternalUsage* SymbolTable::addScopeLookup(
+        const Typeset::Selection& sel, ParseNode field, ParseNode access_pn) alloc_except {
+    SymbolExternalUsage* usage = arena.emplace<SymbolExternalUsage>(sel, field, access_pn);
+    scope_lookups.push_back(usage);
+    return usage;
+}
+
+SymbolExternalUsage* SymbolTable::addModuleReference(
+        const Typeset::Selection& sel, Module* module, ParseNode field) alloc_except {
+    SymbolExternalUsage* usage = arena.emplace<SymbolExternalUsage>(sel, module, field);
+    module_references.push_back(usage);
+    return usage;
+}
+
 size_t SymbolTable::containingScope(const Typeset::Marker& m) const noexcept {
     auto search_fn = [](const ScopeSegment& scope, const Typeset::Marker& m){
         return scope.start_of_selection.precedesInclusive(m);
@@ -249,8 +270,7 @@ bool SymbolTable::isLocal(const Symbol* const sym) const noexcept {
 }
 
 bool SymbolTable::isLocal(const SymbolExternalUsage* const usage) const noexcept {
-    return (usage >= aliased_from_imports.data() && usage < aliased_from_imports.data() + aliased_from_imports.size())
-            || (usage >= scope_lookups.data() && usage < scope_lookups.data() + scope_lookups.size());
+    return arena.owns(usage);
 }
 
 size_t SymbolTable::getIndex(const Symbol* const sym) const noexcept {

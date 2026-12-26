@@ -822,7 +822,7 @@ void Module::runCompilerLocalStages() {
     symbol_lexical_resolver.resolveLocal(shared_resources->parse_tree, shared_resources->symbol_table);
 
     // Alter data structures to use pointers rather than indices
-    shared_resources->updateParseTreeAndSymbolTableToUsePtrs();
+    shared_resources->finalizeLocalStage();
 
     if(!errors.empty()) shared_resources->first_error = &errors.front();
 }
@@ -931,7 +931,7 @@ void Module::liftSourcePhrase(ParseNode pn) {
 }
 
 size_t Module::getNumLiftedPhrases() const noexcept {
-    return shared_resources->lifted_source_str_view.size();
+    return shared_resources->lifted_source_views.size();
 }
 
 void Module::error(const Typeset::Selection& sel, Code::ErrorCode code) {

@@ -8,6 +8,7 @@
 */
 
 #include "forscape_compiler.h"
+#include "forscape_monotonic_arena.h"
 #include "forscape_parse_tree.h"
 #include "forscape_settings.h"
 #include "forscape_symbol_table.h"
@@ -21,26 +22,6 @@ namespace Typeset {
 class SettingsConstruct;
 }
 
-struct ModuleSharedResources;
-
-struct StringViewWrapper {
-    const char* str;
-    size_t size;
-
-    StringViewWrapper() noexcept = default;
-    StringViewWrapper(const char* str, size_t size) noexcept : str(str), size(size) {};
-    std::string_view toStrView() const noexcept { return std::string_view(str, size); }
-
-private:
-    friend ModuleSharedResources;
-    StringViewWrapper(size_t index, size_t size) noexcept :
-        str(reinterpret_cast<const char*>(index)), size(size) {};
-    void finalise(const char* src_data) noexcept { str = src_data + reinterpret_cast<size_t>(str); }
-};
-
-// DO THIS: some of the symbol table finalisation will have invalid addresses now!
-//          (minor detail, does not impact design, just need to fix it)
-
 // Resources which are shared between the GUI and CAS threads.
 // The GUI has read access, and the CAS has read/write access.
 // The CAS is not allowed to allocate or otherwise alter memory address space to ensure valid reads.
@@ -49,7 +30,7 @@ struct ModuleSharedResources {
 public:
     ModuleSharedResources() noexcept;
     ~ModuleSharedResources() noexcept;
-    void updateParseTreeAndSymbolTableToUsePtrs() noexcept;
+    void finalizeLocalStage() noexcept;
     const std::vector<Symbol*>& symbols() noexcept;
 
     void addThreadsafeError(const Error& err);
@@ -66,13 +47,11 @@ public:
     Module* module;  // Always valid for the GUI, not necessarily for the runtime
     size_t module_id;
 
-    std::string lifted_source;
+    MonotonicArena lifted_source_arena;
+    std::vector<std::string_view> lifted_source_views;
 
-    std::vector<StringViewWrapper> lifted_source_str_view;
-    std::vector<ParseNode> lifted_source_nodes;
-
-    std::string_view getSource(ParseNode pn) noexcept;
-    static std::string_view getSource(const Symbol& sym) noexcept;
+    std::string_view getSource(ParseNode pn) const noexcept;
+    std::string_view getSource(const Symbol& sym) const noexcept;
 
     // In general, the source file is not needed because the CAS thread can send a message referring to ParseNode,
     // which the GUI thread can use to lookup the source file string.
@@ -81,10 +60,11 @@ public:
 
     /// Main thread
 
-    // Lift source text to reference-counted memory
+    // Lift source text to reference-counted arena memory (stable addresses from birth)
     void liftSourceAndLinkPn(ParseNode pn);
     void liftSourcePhraseAndLinkPn(ParseNode pn);
     size_t liftSource(const Typeset::Selection& sel);
+    size_t liftSourceView(std::string_view src);
 
     ScopedSettings settings;
 
