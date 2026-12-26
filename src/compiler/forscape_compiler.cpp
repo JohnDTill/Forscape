@@ -710,12 +710,12 @@ void Compiler::typeMatrix(ParseNode pn) {
     // Result rows is sum of row count over rows
     ValueIndex row_sum = row_dims[row_frame_start];
     for(size_t i = row_frame_start+1; i < row_dims.size(); i++)
-        row_sum = vs.add(row_sum, row_dims[i]);
+        row_sum = vs.addDim(row_sum, row_dims[i]);
 
     // Result cols is sum of col count over cols
     ValueIndex col_sum = col_dims[col_frame_start];
     for(size_t i = col_frame_start+1; i < col_dims.size(); i++)
-        col_sum = vs.add(col_sum, col_dims[i]);
+        col_sum = vs.addDim(col_sum, col_dims[i]);
 
     TypeIndex type = ts.matrix(unified_type, row_sum, col_sum);
     ast.setInferredType(pn, type);
@@ -1230,8 +1230,8 @@ void Compiler::refineMatrixLiteral(ParseNode pn, ValueIndex rows, ValueIndex col
         }
 
         ValueIndex flex_row_dims = rows;
-        for(size_t i = 0; i < flex_row; i++) flex_row_dims = vs.sub(flex_row_dims, row_frame[i]);
-        for(size_t i = flex_row + 1; i < nrows; i++) flex_row_dims = vs.sub(flex_row_dims, row_frame[i]);
+        for(size_t i = 0; i < flex_row; i++) flex_row_dims = vs.subDim(flex_row_dims, row_frame[i]);
+        for(size_t i = flex_row + 1; i < nrows; i++) flex_row_dims = vs.subDim(flex_row_dims, row_frame[i]);
         row_frame[flex_row] = flex_row_dims;
 
         ts.setMatRows(propogated_type, rows);
@@ -1289,8 +1289,8 @@ void Compiler::refineMatrixLiteral(ParseNode pn, ValueIndex rows, ValueIndex col
         }
 
         ValueIndex flex_col_dims = cols;
-        for(size_t i = 0; i < flex_col; i++) flex_col_dims = vs.sub(flex_col_dims, col_frame[i]);
-        for(size_t i = flex_col + 1; i < ncols; i++) flex_col_dims = vs.sub(flex_col_dims, col_frame[i]);
+        for(size_t i = 0; i < flex_col; i++) flex_col_dims = vs.subDim(flex_col_dims, col_frame[i]);
+        for(size_t i = flex_col + 1; i < ncols; i++) flex_col_dims = vs.subDim(flex_col_dims, col_frame[i]);
         col_frame[flex_col] = flex_col_dims;
 
         ts.setMatRows(propogated_type, cols);

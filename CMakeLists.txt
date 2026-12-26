@@ -35,10 +35,10 @@ endif()
 include(FetchContent)
 FetchContent_Declare(
     KiCAS
-    GIT_REPOSITORY https://github.com/JohnDTill/KiCAS.git
-    GIT_TAG main
+    # GIT_REPOSITORY https://github.com/JohnDTill/KiCAS.git
+    # GIT_TAG main
     # Local version to modify KiCAS offline (or pass -DFETCHCONTENT_SOURCE_DIR_KICAS=...):
-    # SOURCE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../KiCAS-Number
+    SOURCE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../KiCAS-Number
 )
 FetchContent_MakeAvailable(KiCAS)
 
