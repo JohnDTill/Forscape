@@ -110,7 +110,7 @@ private:
     // Do module reference resolution
     void runExternalReferenceResolution();
 
-    void runCompilerParallelStage();
+    void compileInDependencyOrder(const std::vector<ModuleSharedResources*>& module_resources);
 
     // Use the "imports" list to remove this module from other modules' "imported_by" list
     // This is done prior to scanning.

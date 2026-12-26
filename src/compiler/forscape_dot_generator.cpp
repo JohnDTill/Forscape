@@ -12,16 +12,14 @@ DotGenerator::DotGenerator(const ModuleSharedResources& rsc, std::string& dot_st
     ast(rsc.parse_tree),
     ts(rsc.ts),
     vs(rsc.vs),
-    sym_info{.sym_table = &rsc.symbol_table},
     is_module(true),
     dot_str(dot_str),
     project(rsc.module->project){}
 
-DotGenerator::DotGenerator(const Project& project, const ProgramData& data, const GlobalInfo& info, std::string& dot_str) noexcept
+DotGenerator::DotGenerator(const Project& project, const ProgramData& data, std::string& dot_str) noexcept
     : ast(data.ast),
     ts(data.ts),
     vs(data.vs),
-    sym_info{.global_info = &info},
     is_module(false),
     dot_str(dot_str),
     project(project){}
@@ -232,33 +230,21 @@ void DotGenerator::writeType(ParseNode pn) {
         case Code::OP_GROUP_BRACKET: dot_str += "[ ]"; break;
         case Code::OP_GROUP_PAREN: dot_str += "( )"; break;
         case Code::OP_IDENTIFIER:{
-            if(is_module){
-                if(ast.getSym(pn) == nullptr){
-                    dot_str += ast.str(pn);
-                    dot_str += "<BR/><FONT POINT-SIZE=\"8\" COLOR=\"red\">LOOKUP FAIL</FONT>";
-                }else{
-                    dot_str += ast.str(pn);
-                }
+            const Symbol* sym = ast.getSym(pn);
+            if(sym == nullptr){
+                dot_str += ast.str(pn);
+                dot_str += "<BR/><FONT POINT-SIZE=\"8\" COLOR=\"red\">LOOKUP FAIL</FONT>";
+            }else if(is_module){
+                dot_str += ast.str(pn);
             }else{
-                size_t symbol_index = ast.getGlobalSymbolIndex(pn);
-                if(symbol_index == NONE){
-                    dot_str += ast.str(pn);
-                    dot_str += "<BR/><FONT POINT-SIZE=\"8\" COLOR=\"red\">LOOKUP FAIL</FONT>";
-                }else{
-                    const size_t module_index = sym_info.global_info->getModuleIndex(symbol_index);
-                    const Module& module = *project.getModule(module_index);
-                    const size_t local_index = symbol_index - sym_info.global_info->module_symbol_offset[module_index];
-                    std::cout << "Symbol global index: " << symbol_index
-                              << ", local index: " << local_index
-                              << ", module index: " << module_index << std::endl;
-                    const Symbol* sym = module.symbols()[local_index];
-                    if(sym->declaration_closure_depth == 0){
+                if(sym->declaration_closure_depth == 0){
+                    if(const Module* module = project.getModule(sym->module_id)){
                         // Prefix global vars
-                        dot_str += pathToUtf8(module.path().stem());
+                        dot_str += pathToUtf8(module->path().stem());
                         dot_str += '.';
                     }
-                    dot_str += ast.str(pn);
                 }
+                dot_str += ast.str(pn);
             }
             break;
         }

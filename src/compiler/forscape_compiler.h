@@ -9,37 +9,26 @@ namespace Forscape {
 
 class TypeSystem;
 class ValueSystem;
-
-struct GlobalInfo;
+struct Symbol;
 
 class Compiler {
 private:
-    union {
-        ModuleSharedResources* rsc;
-        GlobalInfo* global_info;
-    } sym_info;
+    ModuleSharedResources& rsc_ref;
+    const std::vector<ModuleSharedResources*>* module_resources = nullptr;
 
     Code::ParseTree& ast;
     TypeSystem& ts;
     ValueSystem& vs;
-    const bool is_module;
 
-    ModuleSharedResources& rsc() noexcept {
-        assert(is_module);
-        return *sym_info.rsc;
-    }
-
-    GlobalInfo& info() noexcept {
-        assert(!is_module);
-        return *sym_info.global_info;
-    }
+    ModuleSharedResources& rsc() noexcept { return rsc_ref; }
 
 public:
-    Compiler(Code::ParseTree& ast, TypeSystem& ts, ValueSystem& vs, GlobalInfo& info) noexcept;
     Compiler(ModuleSharedResources& rsc) noexcept;
-    void compile();
+    void compile(const std::vector<ModuleSharedResources*>* module_resources = nullptr);
 
 private:
+    void importSymbolTypeAndValue(const Symbol* orig, TypeIndex& out_type, ValueIndex& out_val);
+    TypeIndex cloneType(const TypeSystem& src_ts, TypeIndex src_type);
     void error(const Typeset::Selection& selection, const std::string& msg);
 
     void increaseLexicalDepth();

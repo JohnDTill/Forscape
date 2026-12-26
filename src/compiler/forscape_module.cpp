@@ -829,8 +829,15 @@ void Module::runExternalReferenceResolution() {
     symbol_lexical_resolver.resolveGlobal();
 }
 
-void Module::runCompilerParallelStage() {
-    shared_resources->compiler.compile();
+void Module::compileInDependencyOrder(const std::vector<ModuleSharedResources*>& module_resources) {
+    if(shared_resources->resolution_status != RS_NotStarted) return;
+    shared_resources->resolution_status = RS_InProgress;
+
+    for(Module* imported : imports)
+        imported->compileInDependencyOrder(module_resources);
+
+    shared_resources->compiler.compile(&module_resources);
+    shared_resources->resolution_status = RS_Done;
     shared_resources->is_final = true;
 }
 

@@ -15,11 +15,6 @@ private:
     const TypeSystem& ts;
     const ValueSystem& vs;
 
-    union {
-        const Code::SymbolTable* sym_table;
-        const GlobalInfo* global_info;
-    } sym_info;
-
     const bool is_module;
 
     std::unordered_map<ParseNode, size_t> parse_node_to_dot_node_map;
@@ -31,7 +26,7 @@ private:
 
 public:
     DotGenerator(const ModuleSharedResources& rsc, std::string& dot_str) noexcept;
-    DotGenerator(const Project& project, const ProgramData& data, const GlobalInfo& info, std::string& dot_str) noexcept;
+    DotGenerator(const Project& project, const ProgramData& data, std::string& dot_str) noexcept;
     void write();
 
 private:

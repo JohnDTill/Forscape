@@ -124,12 +124,6 @@ void Project::reparse(const std::vector<Module*>& edited_modules) {
     // Repeat module reference resolution
     for(Module* affected_module : dependent_modules) affected_module->runExternalReferenceResolution();
 
-    // Kick off module resolution
-    for(Module* edited_module : edited_modules) edited_module->runCompilerParallelStage();
-    for(size_t i = discovered_before_reparse; i < discovered_files.size(); i++)
-        discovered_files[i]->runCompilerParallelStage();
-
-    // Start threads for each altered module, to run in parallel with the GUI thread
     std::vector<RefCountedModuleSharedResources> resources;
     resources.reserve(all_modules.size());
     size_t max_module_id = 0;
@@ -141,6 +135,13 @@ void Project::reparse(const std::vector<Module*>& edited_modules) {
     std::vector<ModuleSharedResources*> rsc_mut_map;
     for(Module* module : modules_list)
         rsc_mut_map.push_back(module ? module->shared_resources.get() : nullptr);
+
+    // Unified compilation in dependency order (imported modules before importers)
+    for(Module* edited_module : edited_modules) edited_module->compileInDependencyOrder(rsc_mut_map);
+    for(size_t i = discovered_before_reparse; i < discovered_files.size(); i++)
+        discovered_files[i]->compileInDependencyOrder(rsc_mut_map);
+    for(Module* affected_module : dependent_modules) affected_module->compileInDependencyOrder(rsc_mut_map);
+    if(project_entry_point) project_entry_point->compileInDependencyOrder(rsc_mut_map);
 
     delete linker;
     linker = new Linker(rsc_mut_map);
@@ -304,7 +305,7 @@ const std::vector<CallFrame>& Project::getStackTrace() const noexcept {
 
 void Project::showDot() {
     std::string dot_str;
-    DotGenerator(*this, *program_data.get(), linker->global_info, dot_str).write();
+    DotGenerator(*this, *program_data.get(), dot_str).write();
 
     QGraphvizCall::GraphVizView* view = new QGraphvizCall::GraphVizView();
     view->update(toQString(dot_str));

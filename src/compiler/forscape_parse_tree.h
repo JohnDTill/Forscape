@@ -41,7 +41,6 @@ enum class FlagTag : uint8_t {
     SettingsOffset,
     KeywordArgIndex,
     NumPositionalArgs,
-    GlobalSymbolIndex,
     LocalSymbolIndex,
     ParserFlag,
     ErrorSelf,
@@ -249,9 +248,6 @@ public:
 
     size_t getNumPositionalArgs(ParseNode pn) const noexcept { return getTaggedFlag(pn, FlagTag::NumPositionalArgs); }
     void setNumPositionalArgs(ParseNode pn, size_t count) noexcept { setTaggedFlag(pn, count, FlagTag::NumPositionalArgs); }
-
-    size_t getGlobalSymbolIndex(ParseNode pn) const noexcept { return getTaggedFlagOrNone(pn, FlagTag::GlobalSymbolIndex); }
-    void setGlobalSymbolIndex(ParseNode pn, size_t idx) noexcept { setTaggedFlag(pn, idx, FlagTag::GlobalSymbolIndex); }
 
     size_t getLocalSymbolIndex(ParseNode pn) const noexcept { return getTaggedFlag(pn, FlagTag::LocalSymbolIndex); }
     void setLocalSymbolIndex(ParseNode pn, size_t idx) noexcept { setTaggedFlag(pn, idx, FlagTag::LocalSymbolIndex); }

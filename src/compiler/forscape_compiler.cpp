@@ -4,40 +4,68 @@
 #include "forscape_typesystem.h"
 
 #include "forscape_module.h"
-#include "forscape_linker.h"
 #include "ki_cas_native_integer.h"
 #include "typeset_settings.h"
 
 namespace Forscape {
 
-Compiler::Compiler(Code::ParseTree& ast, TypeSystem& ts, ValueSystem& vs, GlobalInfo& info) noexcept
-    : sym_info{.global_info=&info}, ast(ast), ts(ts), vs(vs), is_module(false) {}
-
 Compiler::Compiler(ModuleSharedResources& rsc) noexcept
-    : sym_info{&rsc}, ast(rsc.parse_tree), ts(rsc.ts), vs(rsc.vs), is_module(true) {}
+    : rsc_ref(rsc), ast(rsc.parse_tree), ts(rsc.ts), vs(rsc.vs) {}
 
-void Compiler::compile() {
+void Compiler::compile(const std::vector<ModuleSharedResources*>* module_resources) {
+    this->module_resources = module_resources;
     ret_type = TypeSystem::UNKNOWN;
     typeStmt(ast.root);
 
-    if(is_module)
     for(const Symbol* sym : rsc().symbols()){
         if(!ts.isMatrix(sym->type)) continue;
         rsc().symbol_table.formatMatrix(*sym);
     }
+    this->module_resources = nullptr;
+}
+
+TypeIndex Compiler::cloneType(const TypeSystem& src_ts, TypeIndex src_type) {
+    switch(src_ts.getTypeKindIndex(src_type)){
+        case TKI_Scalar: return src_type;
+        case TKI_Bool: return TypeSystem::BOOLEAN;
+        case TKI_SymBool: return TypeSystem::SYMBOLIC_BOOL;
+        case TKI_String: return TypeSystem::STRING;
+        case TKI_Void: return TypeSystem::VOID;
+        case TKI_Unknown: return TypeSystem::UNKNOWN;
+        default: return TypeSystem::UNKNOWN;
+    }
+}
+
+void Compiler::importSymbolTypeAndValue(const Symbol* orig, TypeIndex& out_type, ValueIndex& out_val) {
+    out_type = TypeSystem::UNKNOWN;
+    out_val = ValueSystem::UNKNOWN;
+    if(orig == nullptr) return;
+
+    if(orig->module_id == rsc().module_id){
+        out_type = orig->type;
+        out_val = orig->value;
+        return;
+    }
+
+    if(module_resources == nullptr || orig->module_id >= module_resources->size()) return;
+    ModuleSharedResources* orig_rsc = (*module_resources)[orig->module_id];
+    if(orig_rsc == nullptr) return;
+
+    out_type = cloneType(orig_rsc->ts, orig->type);
+    if(orig->value != ValueSystem::UNKNOWN)
+        out_val = vs.clone(orig_rsc->vs, orig->value);
 }
 
 void Compiler::error(const Typeset::Selection& selection, const std::string& msg) {
-    if(is_module) rsc().addThreadsafeError(Error(selection, msg));
-    else info().addError(Error(selection, msg));
+    rsc().addThreadsafeError(Error(selection, msg));
 }
 
 void Compiler::increaseLexicalDepth() {
-    if(is_module) rsc().settings.enterScope();
+    rsc().settings.enterScope();
 }
 
 void Compiler::decreaseLexicalDepth() {
-    if(is_module) rsc().settings.leaveScope();
+    rsc().settings.leaveScope();
 }
 
 TypeIndex Compiler::typeTypeSpec(ParseNode pn) {
@@ -163,7 +191,6 @@ void Compiler::typeStmt(ParseNode pn) {
 
 void Compiler::typeAlgorithmStmt(ParseNode pn) {
     assert(ast.getOp(pn) == Code::OP_ALGORITHM);
-    if(!is_module) return;
 
     TypeIndex fn_type = ast.getInferredType(pn);
 
@@ -263,7 +290,6 @@ void Compiler::typeBlockStmt(ParseNode pn) {
 
 void Compiler::typeClassDeclaration(ParseNode pn) {
     assert(ast.getOp(pn) == Code::OP_CLASS);
-    if(!is_module) return;
 
     ParseNode name = ast.className(pn);
     ParseNode parents = ast.parentList(pn);
@@ -287,18 +313,9 @@ void Compiler::typeConstDeclaration(ParseNode pn) {
     TypeIndex type = (rhs != NONE) ? ast.getInferredType(rhs) : TypeSystem::UNKNOWN;
     ParseNode lhs = ast.lhs(pn);
     if(lhs != NONE){
-        if(is_module){
-            if(Symbol* sym = ast.getSym(lhs)){
-                sym->type = type;
-                sym->value = value;
-            }
-        }else if(ast.getOp(lhs) == Code::OP_IDENTIFIER){
-            const size_t idx = ast.getGlobalSymbolIndex(lhs);
-            if(idx < info().symbol_info.size()){
-                auto& bucket = info().symbol_info[idx];
-                bucket.type = type;
-                bucket.value = value;
-            }
+        if(Symbol* sym = ast.getSym(lhs)){
+            sym->type = type;
+            sym->value = value;
         }
         ast.setInferredType(lhs, type);
     }
@@ -316,15 +333,24 @@ void Compiler::typeFromImport(ParseNode pn) {
     const size_t nargs = ast.getNumArgs(pn);
     for(size_t i = 1; i < nargs; i += 2){
         ParseNode var = ast.arg(pn, i);
-        ast.setInferredType(var, TypeSystem::UNKNOWN);
         ParseNode alias = ast.arg(pn, i+1);
-        if(alias != NONE){
-            ast.setInferredType(alias, TypeSystem::UNKNOWN);
-            var = alias;
+        ParseNode local_node = (alias != NONE) ? alias : var;
+
+        TypeIndex imported_type = TypeSystem::UNKNOWN;
+        ValueIndex imported_val = ValueSystem::UNKNOWN;
+        if(Symbol* sym = ast.getSym(local_node)){
+            const Symbol* orig = sym->getOriginalSymbol();
+            if(orig != sym) importSymbolTypeAndValue(orig, imported_type, imported_val);
+            sym->type = imported_type;
+            sym->value = imported_val;
         }
 
-        if(Symbol* sym = ast.getSym(var))
-            sym->type = TypeSystem::UNKNOWN;
+        ast.setInferredType(var, imported_type);
+        if(alias != NONE) ast.setInferredType(alias, imported_type);
+        if(imported_val != ValueSystem::UNKNOWN){
+            makeValue(var, imported_val);
+            if(alias != NONE) ast.setSimplification(alias, ast.getSimplification(var));
+        }
     }
 }
 
@@ -367,12 +393,7 @@ void Compiler::typeLetDeclaration(ParseNode pn) {
     }
 
     if(id != NONE){
-        if(is_module){
-            if(Symbol* sym = ast.getSym(id)) sym->type = type_index;
-        }else if(ast.getOp(id) == Code::OP_IDENTIFIER){
-            const size_t idx = ast.getGlobalSymbolIndex(id);
-            if(idx < info().symbol_info.size()) info().symbol_info[idx].type = type_index;
-        }
+        if(Symbol* sym = ast.getSym(id)) sym->type = type_index;
         ast.setInferredType(id, type_index);
     }
     ast.setInferredType(pn, type_index);
@@ -420,7 +441,6 @@ void Compiler::typeReturnStmtEmpty(ParseNode pn) {
 
 void Compiler::typeSettingsStmt(ParseNode pn) {
     assert(ast.getOp(pn) == Code::OP_SETTINGS_UPDATE);
-    if(!is_module) return;
 
     ScopedSettings& s = rsc().settings;
     const auto settings_construct = rsc().getSettingsConstruct(pn);
@@ -438,17 +458,9 @@ void Compiler::typeSymDeclaration(ParseNode pn) {
     const std::string id = ast.getSelection(lhs).str();
     ValueIndex value = vs.createSymbol(id);
 
-    if(is_module){
-        if(Symbol* sym = ast.getSym(lhs)){
-            sym->type = type;
-            sym->value = value;
-        }
-    }else if(ast.getOp(lhs) == Code::OP_IDENTIFIER){
-        const size_t idx = ast.getGlobalSymbolIndex(lhs);
-        if(idx < info().symbol_info.size()){
-            info().symbol_info[idx].type = type;
-            info().symbol_info[idx].value = value;
-        }
+    if(Symbol* sym = ast.getSym(lhs)){
+        sym->type = type;
+        sym->value = value;
     }
     ast.setInferredType(lhs, type);
 
@@ -468,15 +480,8 @@ void Compiler::typeExprTop(ParseNode pn) {
 void Compiler::typeExpr(ParseNode pn) {
     if(pn == NONE) return;
 
-    if(!is_module) for(size_t i = 0; i < ast.getNumArgs(pn); i++){
-        ParseNode child = ast.arg(pn, i);
-        if(child == NONE) continue;
-        ParseNode simplification = ast.getSimplification(child);
-        if(simplification != NONE) ast.setArg(pn, i, simplification);
-    }
-
     switch (ast.getOp(pn)) {
-        case Code::OP_ACCESSED_VAR: assert(!is_module); typeIdentifier(pn); break;
+        case Code::OP_ACCESSED_VAR: typeIdentifier(pn); break;
         case Code::OP_ADDITION: typeAddition(pn); break;
         case Code::OP_CALL: typeCall(pn); break;
         case Code::OP_DECIMAL_LITERAL: typeDecimal(pn); break;
@@ -502,13 +507,6 @@ void Compiler::typeExpr(ParseNode pn) {
         default: error(ast.getSelection(pn),
                   "type checking not implemented for this expr " + std::to_string(ast.getOp(pn)));
             // TODO: this should use lifted source for selection
-    }
-
-    if(!is_module) for(size_t i = 0; i < ast.getNumArgs(pn); i++){
-        ParseNode child = ast.arg(pn, i);
-        if(child == NONE) continue;
-        ParseNode simplification = ast.getSimplification(child);
-        if(simplification != NONE) ast.setArg(pn, i, simplification);
     }
 }
 
@@ -573,34 +571,22 @@ void Compiler::typeIdentifier(ParseNode pn) {
            ast.getOp(pn) == Code::OP_SYMBOLIC_VAR ||
            ast.getOp(pn) == Code::OP_ACCESSED_VAR);
 
-    TypeIndex type_index;
-    ValueIndex value_index;
-    if(is_module){
-        Symbol* sym = ast.getSym(pn);
-        if(sym == nullptr) return;
+    Symbol* sym = ast.getSym(pn);
+    if(sym == nullptr) return;
 
-        type_index = sym->type;
-        value_index = sym->value;
+    TypeIndex type_index = sym->type;
+    ValueIndex value_index = sym->value;
+    if(sym->module_id != rsc().module_id){
+        importSymbolTypeAndValue(sym->getOriginalSymbol(), type_index, value_index);
+    }
 
-        if(type_index == TypeSystem::UNINITIALISED){
-            error(ast.getSelection(pn), "Variable referenced before assignment");
-            sym->type = type_index = TypeSystem::UNKNOWN;
-        }else if(type_index == TypeSystem::INVALID){
-            sym->type = type_index = TypeSystem::UNKNOWN;
-        }
-    }else{
-        const size_t global_idx = ast.getGlobalSymbolIndex(pn);
-        if(global_idx == NONE) return;
-        SymbolGlobalInfo& sgi = info().symbol_info[global_idx];
-        type_index = sgi.type;
-        value_index = sgi.value;
-
-        if(type_index == TypeSystem::UNINITIALISED){
-            error(ast.getSelection(pn), "Variable referenced before assignment");
-            sgi.type = type_index = TypeSystem::UNKNOWN;
-        }else if(type_index == TypeSystem::INVALID){
-            sgi.type = type_index = TypeSystem::UNKNOWN;
-        }
+    if(type_index == TypeSystem::UNINITIALISED){
+        error(ast.getSelection(pn), "Variable referenced before assignment");
+        if(sym->module_id == rsc().module_id) sym->type = TypeSystem::UNKNOWN;
+        type_index = TypeSystem::UNKNOWN;
+    }else if(type_index == TypeSystem::INVALID){
+        if(sym->module_id == rsc().module_id) sym->type = TypeSystem::UNKNOWN;
+        type_index = TypeSystem::UNKNOWN;
     }
 
     ast.setInferredType(pn, type_index);
@@ -619,7 +605,6 @@ void Compiler::typeIdentity(ParseNode pn) {
 void Compiler::typeSymImplicitDeclaration(ParseNode pn) {
     assert(ast.getOp(pn) == Code::OP_IDENTIFIER || ast.getOp(pn) == Code::OP_SYMBOLIC_VAR);
 
-    if(!is_module) return;
     Symbol* sym = ast.getSym(pn);
     if(sym == nullptr) return;
     TypeIndex type_index = sym->type;
@@ -766,7 +751,6 @@ void Compiler::typeRationalScientificLiteral(ParseNode pn) {
 
 void Compiler::typeReassignment(ParseNode pn) {
     assert(ast.getOp(pn) == Code::OP_REASSIGN);
-    if(!is_module) return;
 
     ParseNode id = ast.lhs(pn);
     Symbol* sym = ast.getSym(id);
@@ -1078,8 +1062,16 @@ void Compiler::typeAccess(ParseNode pn) {
 void Compiler::typeModuleAccess(ParseNode pn) {
     assert(ts.getTypeKindIndex(ast.getInferredType(ast.lhs(pn))) == TKI_Module);
 
-    ast.setInferredType(pn, TypeSystem::UNKNOWN);
-    ast.setInferredType(ast.rhs(pn), TypeSystem::UNKNOWN);
+    ParseNode rhs = ast.rhs(pn);
+    TypeIndex imported_type = TypeSystem::UNKNOWN;
+    ValueIndex imported_val = ValueSystem::UNKNOWN;
+    if(Symbol* sym = ast.getSym(rhs)){
+        importSymbolTypeAndValue(sym->getOriginalSymbol(), imported_type, imported_val);
+    }
+
+    ast.setInferredType(pn, imported_type);
+    ast.setInferredType(rhs, imported_type);
+    if(imported_val != ValueSystem::UNKNOWN) makeValue(pn, imported_val);
 }
 
 void Compiler::typeObjectAccess(ParseNode pn, ParseNode field, TypeIndex obj_index) {

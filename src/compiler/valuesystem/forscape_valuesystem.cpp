@@ -587,8 +587,17 @@ ValueIndex ValueSystem::clone(const ValueSystem& other_vs, ValueIndex other_val)
             // EVENTUALLY: if the smart pointers guarantee the lifetime, you can create the node
             // without tracking for garbage collection here, no big-num copy.
         }
+        case VT_Float: return createFloat(other_vs.readFloat(other_val));
         case VT_String: return createString(other_vs.readString(other_val));
-        default: assert(false);
+        case VT_True: return TRUE;
+        case VT_False: return FALSE;
+        case VT_AutoDim: return AUTODIM;
+        case VT_DefaultDim: return createDefaultDim(clone(other_vs, other_vs.dimDefaultValue(other_val)));
+        case VT_KiCAS_Number:
+        case VT_KiCAS_Expr:
+        case VT_DynamicDim:
+            return UNKNOWN;
+        default: assert(false); return UNKNOWN;
     }
 }
 
