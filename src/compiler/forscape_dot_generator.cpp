@@ -245,8 +245,8 @@ void DotGenerator::writeType(ParseNode pn) {
                 std::cout << "Symbol global index: " << symbol_index
                           << ", local index: " << local_index
                           << ", module index: " << module_index << std::endl;
-                const Symbol& sym = module.symbols()[local_index];
-                if(sym.declaration_closure_depth == 0){
+                const Symbol* sym = module.symbols()[local_index];
+                if(sym->declaration_closure_depth == 0){
                     // Prefix global vars
                     dot_str += pathToUtf8(module.path().stem());
                     dot_str += '.';

@@ -49,7 +49,7 @@ void SymbolLexicalResolver::resolveGlobal() noexcept {
 
 void SymbolLexicalResolver::resetOnAffected() noexcept {
     if(symbol_table == nullptr) return;
-    for(Symbol& sym : symbol_table->symbols) sym.respondToFileAffectedByEdit();
+    for(Symbol* sym : symbol_table->symbols) sym->respondToFileAffectedByEdit();
     for(Code::SymbolExternalUsage& usage : symbol_table->aliased_from_imports) usage.removeFromSymbol();
     for(Code::SymbolExternalUsage& usage : symbol_table->scope_lookups) usage.removeFromSymbol();
     for(Code::SymbolExternalUsage& usage : symbol_table->module_references) usage.removeFromSymbol();
@@ -88,8 +88,8 @@ void SymbolLexicalResolver::resolveExternalFromImports() noexcept {
         if(it == ext_sym_table.cend()){
             error(sel, Code::MODULE_FIELD_NOT_FOUND);
         }else{
-            Symbol* external_symbol = reinterpret_cast<Symbol*>(it->second);
-            Symbol* local_symbol = &(*symbols)[usage.symbol_index];
+            Symbol* external_symbol = it->second;
+            Symbol* local_symbol = usage.local_symbol;
             assert(external_symbol != local_symbol);
             for(Symbol* next = external_symbol->next_from_import; next != nullptr; next = next->next_from_import)
                 if(next == local_symbol) return;
@@ -114,13 +114,12 @@ void SymbolLexicalResolver::resolveExternalFromAliases() noexcept {
         if(it == ext_sym_table.cend()){
             error(usage.sel, Code::MODULE_FIELD_NOT_FOUND);
         }else{
-            Symbol* imported_symbol = reinterpret_cast<Symbol*>(it->second);
+            Symbol* imported_symbol = it->second;
             usage.linkToSymbol(imported_symbol);
 
             ParseNode alias_node = usage.access_pn;
-            const size_t sym_index = parse_tree->getFlag(alias_node);
-            Symbol& alias_symbol = (*symbols)[sym_index];
-            alias_symbol.prev_from_import_including_alias = imported_symbol;
+            if(Symbol* alias_symbol = parse_tree->getSym(alias_node))
+                alias_symbol->prev_from_import_including_alias = imported_symbol;
         }
 
         usage.linkToParseNode(*parse_tree);
@@ -166,7 +165,7 @@ void SymbolLexicalResolver::resolveExternalAccessors() noexcept {
             parse_tree->setSimplification(access, NONE);
             error(usage.sel, Code::MODULE_FIELD_NOT_FOUND);
         }else{
-            Symbol* sym = reinterpret_cast<Symbol*>(it->second);
+            Symbol* sym = it->second;
             usage.linkToSymbol(sym);
 
             // TODO: this doesn't update well
@@ -286,12 +285,12 @@ void SymbolLexicalResolver::closeScope(const Typeset::Marker& end) noexcept {
 }
 
 Symbol& SymbolLexicalResolver::lastDefinedSymbol() noexcept {
-    return symbols->back();
+    return *symbols->back();
 }
 
-size_t SymbolLexicalResolver::symbolIndexFromSelection(const Typeset::Selection& sel) const noexcept {
+Symbol* SymbolLexicalResolver::symbolFromSelection(const Typeset::Selection& sel) const noexcept {
     auto lookup = lexical_map->find(sel);
-    return lookup == lexical_map->end() ? NONE : lookup->second;
+    return lookup == lexical_map->end() ? nullptr : lookup->second;
 }
 
 void SymbolLexicalResolver::resolveStmt(ParseNode pn) alloc_except {
@@ -364,7 +363,7 @@ void SymbolLexicalResolver::resolveImmutableDeclaration(ParseNode pn) alloc_exce
     }else{
         resolveExpr(parse_tree->rhs(pn));
         const bool success = defineLocalScope(parse_tree->lhs(pn));
-        if(success) symbols->back().defining_stmt = pn;
+        if(success) symbols->back()->defining_stmt = pn;
     }
 }
 
@@ -376,7 +375,7 @@ void SymbolLexicalResolver::resolveMutableDeclaration(ParseNode pn) noexcept {
     resolveExpr(parse_tree->arg<2>(pn));
 
     const bool success = defineLocalScope(parse_tree->arg<0>(pn), false);
-    if(success) symbols->back().defining_stmt = pn;
+    if(success) symbols->back()->defining_stmt = pn;
 }
 
 void SymbolLexicalResolver::resolveSymbolicDeclaration(ParseNode pn) {
@@ -434,14 +433,13 @@ void SymbolLexicalResolver::resolveAssignmentId(ParseNode pn) alloc_except {
     if(result == lexical_map->end()){
         handleUndeclaredSymbol(id, false);
     }else{
-        SymbolIndex index = result->second;
-        Symbol& sym = (*symbols)[index];
-        if(sym.is_const){
+        Symbol* sym = result->second;
+        if(sym->is_const){
             error(c, REASSIGN_CONSTANT);
         }else{
-            sym.is_reassigned = true;
+            sym->is_reassigned = true;
             parse_tree->setOp(pn, OP_REASSIGN);
-            resolveReference(id, index);
+            resolveReference(id, sym);
         }
     }
 }
@@ -456,10 +454,10 @@ void SymbolLexicalResolver::resolveAssignmentSubscript(ParseNode pn, ParseNode l
         error(c, NON_LVALUE);
         return;
     }else{
-        size_t symbol_index = symbolIndexFromSelection(c);
-        if(symbol_index != NONE){
-            (*symbols)[symbol_index].is_reassigned = true;
-            resolveReference(id, symbol_index);
+        Symbol* sym = symbolFromSelection(c);
+        if(sym != nullptr){
+            sym->is_reassigned = true;
+            resolveReference(id, sym);
         }else{
             handleUndeclaredSymbol(id);
         }
@@ -497,12 +495,12 @@ void SymbolLexicalResolver::resolveAssignmentSubscript(ParseNode pn, ParseNode l
         resolveExpr(rhs);
 
         for(size_t i = 0; i < potential_loop_vars.size(); i++){
-            Symbol& sym = (*symbols)[vars_start + i];
+            Symbol* sym = (*symbols)[vars_start + i];
             ParseNode var = potential_loop_vars[potential_loop_vars.size()-1];
-            sym.is_ewise_index = true;
-            if(!sym.is_used){
+            sym->is_ewise_index = true;
+            if(!sym->is_used){
                 error(var, UNUSED_ELEM_AGN_INDEX);
-                sym.is_used = true;
+                sym->is_used = true;
             }
         }
 
@@ -572,13 +570,13 @@ void SymbolLexicalResolver::resolveReference(ParseNode pn) alloc_except {
     }
 }
 
-void SymbolLexicalResolver::resolveReference(ParseNode pn, size_t sym_id) alloc_except {
-    if(class_index != NONE && sym_id < class_index){
-        parse_tree->setFlag(pn, sym_id);
+void SymbolLexicalResolver::resolveReference(ParseNode pn, Symbol* sym) alloc_except {
+    if(class_index != NONE && sym->local_index < class_index){
+        parse_tree->setSym(pn, sym);
         assert(parse_tree->getOp(pn) == OP_IDENTIFIER);
         successful_lookup_maybe_member_refs.push_back(pn);
     }else{
-        symbol_table->resolveReference(pn, sym_id, closure_depth);
+        symbol_table->resolveReference(pn, sym, closure_depth);
     }
 }
 
@@ -594,7 +592,7 @@ void Forscape::SymbolLexicalResolver::handleUndeclaredSymbol(ParseNode pn, bool 
             defineLocalScope(pn);
             parse_tree->setOp(pn, OP_SYMBOLIC_VAR);
             parse_tree->setInferredType(pn, TypeSystem::SYM_INT);
-            symbol_table->symbols.back().type = TypeSystem::SYM_INT;
+            symbol_table->symbols.back()->type = TypeSystem::SYM_INT;
         }else if(allow_declaration && code_model.shared_resources->settings.getImplicitSymbolDeclarationOption() == ImplicitSymbolDeclarationOption::ALLOW){
             defineLocalScope(pn);
             parse_tree->setOp(pn, OP_SYMBOLIC_VAR);
@@ -605,7 +603,7 @@ void Forscape::SymbolLexicalResolver::handleUndeclaredSymbol(ParseNode pn, bool 
     }
 }
 
-static std::vector<FORSCAPE_UNORDERED_MAP<Typeset::Selection, SymbolIndex>::iterator> implicit_mult_hits;
+static std::vector<FORSCAPE_UNORDERED_MAP<Typeset::Selection, Symbol*>::iterator> implicit_mult_hits;
 
 void SymbolLexicalResolver::resolveIdMult(ParseNode pn, Typeset::Marker left, Typeset::Marker right) alloc_except {
     Typeset::Marker m = left;
@@ -847,13 +845,13 @@ void SymbolLexicalResolver::resolveBlock(ParseNode pn) alloc_except {
         ParseNode alg_name = parse_tree->algName(child);
         const bool success = defineLocalScope(alg_name);
         if(!success) continue;
-        symbols->back().defining_stmt = pn;
+        symbols->back()->defining_stmt = pn;
 
-        const size_t sym_index = parse_tree->getFlag(alg_name);
-        assert(sym_index != NONE);
+        Symbol* alg_sym = parse_tree->getSym(alg_name);
+        assert(alg_sym != nullptr);
         TypeIndex type = code_model.shared_resources->ts.createFunction(child, 0, 0);
         code_model.shared_resources->ts.setReturnType(type, TypeSystem::ALG_NOT_COMPILED);
-        symbols->at(sym_index).type = type;
+        alg_sym->type = type;
         parse_tree->setInferredType(child, type);
     }
 
@@ -916,9 +914,8 @@ void SymbolLexicalResolver::resolveAlgorithm(ParseNode pn) alloc_except {
         const Typeset::Selection sel = parse_tree->getSelection(name);
         auto lookup = lexical_map->find(sel);
         assert(lookup != lexical_map->end());
-        size_t index = lookup->second;
-        Symbol& sym = (*symbols)[index];
-        assert(sym.declaration_lexical_depth == lexical_depth);
+        Symbol* sym = lookup->second;
+        assert(sym->declaration_lexical_depth == lexical_depth);
 
         #ifndef NDEBUG
         closure_name = sel.str();
@@ -930,9 +927,9 @@ void SymbolLexicalResolver::resolveAlgorithm(ParseNode pn) alloc_except {
     for(size_t i = 0; i < val_cap_size; i++){
         ParseNode capture = parse_tree->arg(val_cap, i);
         defineLocalScope(capture, false, false);
-        symbols->back().is_captured_by_value = true;
-        symbols->back().is_closure_nested = true;
-        symbols->back().comment = NONE; //EVENTUALLY: maybe take the comment of the referenced var
+        symbols->back()->is_captured_by_value = true;
+        symbols->back()->is_closure_nested = true;
+        symbols->back()->comment = NONE; //EVENTUALLY: maybe take the comment of the referenced var
     }
 
     bool expect_default = false;
@@ -975,10 +972,8 @@ void SymbolLexicalResolver::resolveAlgorithm(ParseNode pn) alloc_except {
         if(parse_tree->getOp(param) == OP_EQUAL) param = parse_tree->lhs(param);
         if(parse_tree->getOp(param) == OP_IN) param = parse_tree->lhs(param);
         if(parse_tree->getOp(param) == OP_ERROR) continue;
-        size_t sym_id = parse_tree->getSymId(param);
-        if(sym_id != NONE){
-            Symbol& sym = (*symbols)[sym_id];
-            sym.is_const = !sym.is_reassigned;
+        if(Symbol* sym = parse_tree->getSym(param)){
+            sym->is_const = !sym->is_reassigned;
         }
     }
 
@@ -991,8 +986,8 @@ void SymbolLexicalResolver::resolveAlgorithm(ParseNode pn) alloc_except {
         code_model.shared_resources->ts.setReturnType(fn_type, TypeSystem::ALG_NOT_COMPILED);
         parse_tree->setInferredType(pn, fn_type);
         if(!is_lambda){
-            const size_t sym_index = parse_tree->getFlag(parse_tree->algName(pn));
-            if(sym_index != NONE) (*symbols)[sym_index].type = fn_type;
+            if(Symbol* sym = parse_tree->getSym(parse_tree->algName(pn)))
+                sym->type = fn_type;
         }
     }
 }
@@ -1021,7 +1016,7 @@ void Forscape::SymbolLexicalResolver::resolveCall(ParseNode pn) alloc_except {
             // DO THIS: keyword args must be linked in the whole-program stage in general
             parse_tree->setOp(lhs, OP_KEYWORD_ARG);
             parse_tree->setFlag(arg, symbol_table->keyword_args.size());
-            symbol_table->keyword_args.push_back(SymbolLocalUsage(NONE, NONE, parse_tree->getSelection(lhs), lhs));
+            symbol_table->addKeywordArg(parse_tree->getSelection(lhs), lhs);
 
             code_model.liftSource(lhs);
             resolveExpr(parse_tree->rhs(arg));
@@ -1041,7 +1036,7 @@ void SymbolLexicalResolver::resolveClass(ParseNode pn) alloc_except {
     const SymbolIndex local_class_index = symbols->size();
     const bool success = defineLocalScope(name);
     if(!success) return;  // EVENTUALLY: need to guard against invalid ops, but can we do more?
-    symbols->back().defining_stmt = pn;
+    symbols->back()->defining_stmt = pn;
 
     // Resolve inheritance references
     ParseNode parents = parse_tree->parentList(pn);
@@ -1062,11 +1057,10 @@ void SymbolLexicalResolver::resolveClass(ParseNode pn) alloc_except {
     const Typeset::Selection sel = parse_tree->getSelection(name);
     auto lookup = lexical_map->find(sel);
     assert(lookup != lexical_map->end());
-    size_t index = lookup->second;
-    Symbol& sym = (*symbols)[index];
-    assert(sym.declaration_lexical_depth == lexical_depth);
-    sym.type = code_model.shared_resources->ts.createClass(index);
-    sym.flag = symbol_table->class_frames.size() - 1;
+    Symbol* sym = lookup->second;
+    assert(sym->declaration_lexical_depth == lexical_depth);
+    sym->type = code_model.shared_resources->ts.createClass(sym->local_index);
+    sym->flag = symbol_table->class_frames.size() - 1;
     parse_tree->setFlag(pn, symbol_table->scope_segments.size());
 
     #ifndef NDEBUG
@@ -1162,11 +1156,10 @@ void SymbolLexicalResolver::resolveClass(ParseNode pn) alloc_except {
     if(parents != NONE){
         for(size_t i = 0; i < parse_tree->getNumArgs(parents); i++){
             ParseNode parent = parse_tree->arg(parents, i);
-            const SymbolIndex resolved_index = parse_tree->getSymId(parent);
-            if(resolved_index == NONE) continue;
+            const Symbol* parent_sym = parse_tree->getSym(parent);
+            if(parent_sym == nullptr) continue;
 
-            const Symbol& sym = symbol_table->symbols[resolved_index];
-            if(!code_model.shared_resources->ts.isClass(sym.type)){
+            if(!code_model.shared_resources->ts.isClass(parent_sym->type)){
                 // A parent is inherited from another module
                 definition_depends_on_external_module = true;
                 break;
@@ -1181,21 +1174,20 @@ void SymbolLexicalResolver::resolveClass(ParseNode pn) alloc_except {
         // Resolve references to parent members since we can do it eagerly
         for(size_t i = 0; i < parse_tree->getNumArgs(parents); i++){
             ParseNode parent = parse_tree->arg(parents, i);
-            const SymbolIndex resolved_index = parse_tree->getSymId(parent);
-            if(resolved_index == NONE) continue;
+            const Symbol* parent_sym = parse_tree->getSym(parent);
+            if(parent_sym == nullptr) continue;
 
-            const Symbol& parent_sym = (*symbols)[resolved_index];
-            const size_t scope = parent_sym.flag;
+            const size_t scope = parent_sym->flag;
             const size_t parent_mem_start = symbol_table->class_frames[scope];
             const size_t parent_mem_end = symbol_table->class_frames[scope+1];
 
             for(size_t j = parent_mem_start; j < parent_mem_end; j++){
                 const MemberInfo& info = symbol_table->class_members[j];
                 const size_t mem_sym_index = info.sym_index;
-                const Symbol& mem_sym = symbol_table->symbols[mem_sym_index];
+                const Symbol* mem_sym = symbol_table->symbols[mem_sym_index];
                 // DO THIS: std::string propogation is bad
                 const auto [it, success] = symbol_table->class_member_map.insert(
-                    {{local_class_index, mem_sym.sel(*parse_tree).str()}, j});
+                    {{local_class_index, mem_sym->sel(*parse_tree).str()}, j});
                 if(success){
                     symbol_table->class_members.push_back(info);
                 }else{
@@ -1241,7 +1233,7 @@ void SymbolLexicalResolver::resolveClass(ParseNode pn) alloc_except {
             if(lookup != symbol_table->class_member_map.cend()){
                 const size_t member_index = lookup->second;
                 const MemberInfo& info = symbol_table->class_members[member_index];
-                symbol_table->resolveReference(pn, info.sym_index, CLASS_CLOSURE_DEPTH);
+                symbol_table->resolveReference(pn, (*symbols)[info.sym_index], CLASS_CLOSURE_DEPTH);
             }else{
                 parse_tree->setOp(pn, OP_ERROR);
                 code_model.error(parse_tree->getSelection(pn), ErrorCode::BAD_READ);
@@ -1257,9 +1249,9 @@ void SymbolLexicalResolver::resolveClass(ParseNode pn) alloc_except {
                 const size_t member_index = lookup->second;
                 const MemberInfo& info = symbol_table->class_members[member_index];
                 parse_tree->setOp(pn, OP_MAYBE_MEMBER);
-                symbol_table->resolveReference(pn, info.sym_index, CLASS_CLOSURE_DEPTH);
+                symbol_table->resolveReference(pn, (*symbols)[info.sym_index], CLASS_CLOSURE_DEPTH);
             }else{
-                symbol_table->resolveReference(pn, parse_tree->getFlag(pn), closure_depth);
+                symbol_table->resolveReference(pn, parse_tree->getSym(pn), closure_depth);
             }
         }
         successful_lookup_maybe_member_refs.erase(
@@ -1304,8 +1296,7 @@ void SymbolLexicalResolver::resolveBig(ParseNode pn) alloc_except {
 
 void SymbolLexicalResolver::resolveDerivative(ParseNode pn) alloc_except {
     ParseNode id = parse_tree->arg<1>(pn);
-    size_t id_index = symIndex(id);
-    if(id_index != NONE) resolveReference(parse_tree->arg<2>(pn));
+    if(symPtr(id) != nullptr) resolveReference(parse_tree->arg<2>(pn));
     else parse_tree->setArg<2>(pn, NONE);
 
     increaseLexicalDepth(SCOPE_NAME("-derivative-")  parse_tree->getLeft(pn));
@@ -1422,9 +1413,9 @@ void SymbolLexicalResolver::resolveImport(ParseNode pn) alloc_except {
 
     if(!successfully_defined_module || !is_file_valid) return;
 
-    Symbol& module = symbols->back();
-    module.type = TypeSystem::MODULE;
-    module.module_id = parse_tree->getFlag(file);  // Symbol value set to ModuleSharedResources*
+    Symbol* module = symbols->back();
+    module->type = TypeSystem::MODULE;
+    module->module_id = parse_tree->getFlag(file);  // Symbol value set to ModuleSharedResources*
 }
 
 void SymbolLexicalResolver::resolveFromImport(ParseNode pn) alloc_except {
@@ -1440,7 +1431,7 @@ void SymbolLexicalResolver::resolveFromImport(ParseNode pn) alloc_except {
         ParseNode alias = parse_tree->arg(pn, i+1);
         if(alias == NONE){
             const bool success = defineLocalScope(child);
-            if(success) from_imports.push_back(FromImport(module, symbols->size()-1, child));
+            if(success) from_imports.push_back(FromImport(module, symbols->back(), child));
             // The child shadows a local variable
         }else{
             defineLocalScope(alias);
@@ -1466,7 +1457,7 @@ void SymbolLexicalResolver::resolveScopeAccess(ParseNode pn) alloc_except {
 
     code_model.liftSourcePhrase(rhs);
     parse_tree->setFlag(pn, symbol_table->keyword_args.size());
-    symbol_table->keyword_args.push_back(SymbolLocalUsage(NONE, NONE, sel, pn));
+    symbol_table->addKeywordArg(sel, pn);
 }
 
 bool SymbolLexicalResolver::defineLocalScope(ParseNode pn, bool immutable, bool warn_on_shadow) alloc_except {
@@ -1482,14 +1473,13 @@ bool SymbolLexicalResolver::defineLocalScope(ParseNode pn, bool immutable, bool 
         return false;
     }
 
-    auto [entry, was_inserted] = lexical_map->insert({c, symbols->size()});
+    auto [entry, was_inserted] = lexical_map->insert({c, nullptr});
     if(was_inserted){
-        symbol_table->addSymbol(pn, lexical_depth, closure_depth, NONE, immutable);
+        entry->second = symbol_table->addSymbol(pn, lexical_depth, closure_depth, nullptr, immutable);
     }else{
-        const SymbolIndex index = entry->second;
-        Symbol& sym = (*symbols)[index];
-        if(sym.declaration_lexical_depth == lexical_depth){
-            bool CONST = sym.is_const;
+        Symbol* sym = entry->second;
+        if(sym->declaration_lexical_depth == lexical_depth){
+            bool CONST = sym->is_const;
             error(c, CONST ? REASSIGN_CONSTANT : MUTABLE_CONST_ASSIGN);
             return false;
         }else{
@@ -1506,7 +1496,7 @@ void SymbolLexicalResolver::defineClassMember(
         Code::MemberVisibility visibility,
         bool immutable) noexcept {
     if(!defineLocalScope(pn, immutable)) return;
-    symbols->back().use_level = visibility;
+    symbols->back()->use_level = visibility;
     symbol_table->registerClassMember(class_index, pn, visibility);
 }
 
@@ -1514,9 +1504,9 @@ bool SymbolLexicalResolver::declared(ParseNode pn) const noexcept {
     return lexical_map->find(parse_tree->getSelection(pn)) != lexical_map->end();
 }
 
-size_t SymbolLexicalResolver::symIndex(ParseNode pn) const noexcept {
+Symbol* SymbolLexicalResolver::symPtr(ParseNode pn) const noexcept {
     const auto& lookup = lexical_map->find(parse_tree->getSelection(pn));
-    return lookup == lexical_map->end() ? NONE : lookup->second;
+    return lookup == lexical_map->end() ? nullptr : lookup->second;
 }
 
 void SymbolLexicalResolver::error(ParseNode pn, ErrorCode code) alloc_except {
@@ -1545,13 +1535,13 @@ void SymbolLexicalResolver::decreaseLexicalDepth(const Typeset::Marker& end) all
         const auto& begin = symbols->cbegin() + (*scope_segments)[curr].first_sym_index;
         const auto& end = symbols->cbegin() + (*scope_segments)[curr+1].first_sym_index;
         for(auto it = begin; it < end; it++){
-            const Symbol& sym = *it;
-            assert(sym.declaration_lexical_depth == lexical_depth);
+            const Symbol* sym = *it;
+            assert(sym->declaration_lexical_depth == lexical_depth);
 
-            if(sym.index_of_shadowed_var == NONE)
-                lexical_map->erase(sym.sel(*parse_tree)); //Much better to erase empty entries than check for them
+            if(sym->shadowed_var == nullptr)
+                lexical_map->erase(sym->sel(*parse_tree)); //Much better to erase empty entries than check for them
             else
-                lexical_map->find(sym.sel(*parse_tree))->second = sym.index_of_shadowed_var;
+                lexical_map->find(sym->sel(*parse_tree))->second = sym->shadowed_var;
         }
     }
 
@@ -1587,16 +1577,16 @@ void SymbolLexicalResolver::decreaseClosureDepth(const Typeset::Marker& end) all
         seg_index = (*scope_segments)[seg_index].prev_lexical_segment_index){
         ScopeSegment& closed_seg = (*scope_segments)[seg_index];
         for(size_t i = closed_seg.usage_begin; i < closed_seg.usage_end; i++){
-            const SymbolLocalUsage& usage = (*symbol_usages)[i];
-            Symbol& sym = (*symbols)[usage.symbol_index];
-            bool is_closed = (usage.prev_usage_index != NONE) && sym.is_closure_nested &&
-                    (!sym.is_captured_by_value || sym.declaration_closure_depth <= closure_depth);
+            const SymbolLocalUsage* usage = (*symbol_usages)[i];
+            Symbol* sym = usage->sym;
+            bool is_closed = (usage->prev_usage != nullptr) && sym->is_closure_nested &&
+                    (!sym->is_captured_by_value || sym->declaration_closure_depth <= closure_depth);
             if(!is_closed) continue;
 
             //The variable is closed, so we will add it to our book keeping
-            if(sym.closure_flag != NONE) refs[sym.closure_flag] = NONE; //We have a more recent entry; mark the old one with a tombstone
-            sym.closure_flag = refs.size();
-            refs.push_back(usage.symbol_index);
+            if(sym->closure_flag != NONE) refs[sym->closure_flag] = NONE; //We have a more recent entry; mark the old one with a tombstone
+            sym->closure_flag = refs.size();
+            refs.push_back(sym->local_index);
         }
     }
 
@@ -1606,8 +1596,8 @@ void SymbolLexicalResolver::decreaseClosureDepth(const Typeset::Marker& end) all
     for(size_t i = cutoff; i < refs.size(); i++){
         SymbolIndex sym_index = refs[i];
         if(sym_index == NONE) continue; //Tombstone: this node was promoted and we'll see it later
-        Symbol& sym = (*symbols)[sym_index];
-        Op op = sym.declaration_closure_depth <= closure_depth ? OP_READ_UPVALUE : OP_IDENTIFIER;
+        Symbol* sym = (*symbols)[sym_index];
+        Op op = sym->declaration_closure_depth <= closure_depth ? OP_READ_UPVALUE : OP_IDENTIFIER;
         Typeset::Selection sel = symbol_table->getSel(sym_index);
         assert(sel.left != sel.right);
         ParseNode n = parse_tree->addTerminal(op, sel);
@@ -1616,9 +1606,9 @@ void SymbolLexicalResolver::decreaseClosureDepth(const Typeset::Marker& end) all
         parse_tree->addNaryChild(n);
         processed_refs.push_back(n);
 
-        if(sym.declaration_closure_depth <= (closure_depth - sym.is_captured_by_value)){
+        if(sym->declaration_closure_depth <= (closure_depth - sym->is_captured_by_value)){
             refs[cutoff] = sym_index;
-            sym.closure_flag = cutoff++;
+            sym->closure_flag = cutoff++;
         }
     }
     Typeset::Selection sel = parse_tree->getSelection(fn);
@@ -1631,15 +1621,13 @@ void SymbolLexicalResolver::decreaseClosureDepth(const Typeset::Marker& end) all
 
 void SymbolLexicalResolver::makeEntry(const Typeset::Selection& c, ParseNode pn, bool immutable) alloc_except {
     assert(lexical_map->find(c) == lexical_map->end());
-    (*lexical_map)[c] = symbols->size();
-    symbol_table->addSymbol(pn, lexical_depth, closure_depth, NONE, immutable);
+    (*lexical_map)[c] = symbol_table->addSymbol(pn, lexical_depth, closure_depth, nullptr, immutable);
 }
 
-void SymbolLexicalResolver::appendEntry(ParseNode pn, size_t& old_entry, bool immutable, bool warn_on_shadow) alloc_except {
+void SymbolLexicalResolver::appendEntry(ParseNode pn, Symbol*& old_entry, bool immutable, bool warn_on_shadow) alloc_except {
     if(warn_on_shadow)
-        code_model.shadowError((*symbols)[old_entry].sel(*parse_tree), parse_tree->getSelection(pn));
-    symbol_table->addSymbol(pn, lexical_depth, closure_depth, old_entry, immutable);
-    old_entry = symbols->size()-1;
+        code_model.shadowError(old_entry->sel(*parse_tree), parse_tree->getSelection(pn));
+    old_entry = symbol_table->addSymbol(pn, lexical_depth, closure_depth, old_entry, immutable);
 }
 
 }

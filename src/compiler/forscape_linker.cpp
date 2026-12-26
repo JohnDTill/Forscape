@@ -25,7 +25,7 @@ Linker::Linker(const std::vector<ModuleSharedResources*>& module_resources) noex
 
     for(ModuleSharedResources* rsc : module_resources){
         rsc->resolution_status = RS_NotStarted;
-        for(Symbol& sym : rsc->symbol_table.symbols) sym.resolution_status = RS_NotStarted;
+        for(Symbol* sym : rsc->symbol_table.symbols) sym->resolution_status = RS_NotStarted;
     }
 }
 

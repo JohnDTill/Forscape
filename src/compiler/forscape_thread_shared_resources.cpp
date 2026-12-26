@@ -23,11 +23,11 @@ void ModuleSharedResources::updateParseTreeAndSymbolTableToUsePtrs() noexcept {
     for(StringViewWrapper& map : lifted_source_str_view)
         map.finalise(lifted_source.data());
 
-    for(Symbol& sym : symbol_table.symbols)
-        sym.lifted_source_index = reinterpret_cast<size_t>(&lifted_source_str_view[sym.lifted_source_index]);
+    for(Symbol* sym : symbol_table.symbols)
+        sym->lifted_source_index = reinterpret_cast<size_t>(&lifted_source_str_view[sym->lifted_source_index]);
 }
 
-const std::vector<Symbol>& ModuleSharedResources::symbols() noexcept {
+const std::vector<Symbol*>& ModuleSharedResources::symbols() noexcept {
     return symbol_table.symbols;
 }
 

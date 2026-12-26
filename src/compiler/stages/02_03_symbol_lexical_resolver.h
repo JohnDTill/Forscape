@@ -26,10 +26,10 @@ public:
     static FORSCAPE_STATIC_MAP<std::string_view, Code::Op> predef;
 
 private:
-    std::vector<Symbol>* symbols;
-    FORSCAPE_UNORDERED_MAP<Typeset::Selection, SymbolIndex>* lexical_map;
+    std::vector<Symbol*>* symbols;
+    FORSCAPE_UNORDERED_MAP<Typeset::Selection, Symbol*>* lexical_map;
     std::vector<Code::ScopeSegment>* scope_segments;
-    std::vector<Code::SymbolLocalUsage>* symbol_usages;
+    std::vector<Code::SymbolLocalUsage*>* symbol_usages;
     size_t active_scope_id;
     static constexpr size_t GLOBAL_DEPTH = 0;
     uint16_t lexical_depth = GLOBAL_DEPTH;
@@ -51,12 +51,12 @@ private:
     // To be resolved in global stage after local lexical resolution
     struct FromImport {
         Module* module;
-        size_t symbol_index;
+        Symbol* local_symbol;
         ParseNode id;
 
         FromImport() noexcept = default;
-        FromImport(Module* module, size_t symbol_index, ParseNode id) noexcept
-            : module(module), symbol_index(symbol_index), id(id) {}
+        FromImport(Module* module, Symbol* local_symbol, ParseNode id) noexcept
+            : module(module), local_symbol(local_symbol), id(id) {}
     };
     std::vector<FromImport> from_imports;
 
@@ -77,7 +77,7 @@ private:
         const Typeset::Marker& begin, ParseNode closure = NONE) alloc_except;
     void closeScope(const Typeset::Marker& end) noexcept;
     Symbol& lastDefinedSymbol() noexcept;
-    size_t symbolIndexFromSelection(const Typeset::Selection& sel) const noexcept;
+    Symbol* symbolFromSelection(const Typeset::Selection& sel) const noexcept;
     void increaseLexicalDepth(
         #ifdef FORSCAPE_USE_SCOPE_NAME
         const std::string& name,
@@ -91,7 +91,7 @@ private:
         const Typeset::Marker& begin, ParseNode pn) alloc_except;
     void decreaseClosureDepth(const Typeset::Marker& end) alloc_except;
     void makeEntry(const Typeset::Selection& c, ParseNode pn, bool immutable) alloc_except;
-    void appendEntry(ParseNode pn, size_t& old_entry, bool immutable, bool warn_on_shadow = true) alloc_except;
+    void appendEntry(ParseNode pn, Symbol*& old_entry, bool immutable, bool warn_on_shadow = true) alloc_except;
     void resolveStmt(ParseNode pn) alloc_except;
     void resolveExpr(ParseNode pn) alloc_except;
     void resolveImmutableDeclaration(ParseNode pn) alloc_except;
@@ -102,7 +102,7 @@ private:
     void resolveAssignmentSubscript(ParseNode pn, ParseNode lhs, ParseNode rhs) alloc_except;
     bool resolvePotentialIdSub(ParseNode pn) alloc_except;
     template <bool allow_imp_mult = false> void resolveReference(ParseNode pn) alloc_except;
-    void resolveReference(ParseNode pn, size_t sym_id) alloc_except;
+    void resolveReference(ParseNode pn, Symbol* sym) alloc_except;
     void handleUndeclaredSymbol(ParseNode pn, bool allow_declaration = true) alloc_except;
     void resolveIdMult(ParseNode pn, Typeset::Marker left, Typeset::Marker right) alloc_except;
     void resolveScriptMult(ParseNode pn, Typeset::Marker left, Typeset::Marker right) alloc_except;
@@ -146,7 +146,7 @@ private:
         Code::MemberVisibility visibility,
         bool immutable = true) alloc_except;
     bool declared(ParseNode pn) const noexcept;
-    size_t symIndex(ParseNode pn) const noexcept;
+    Symbol* symPtr(ParseNode pn) const noexcept;
     void error(ParseNode pn, Code::ErrorCode code) alloc_except;
     void error(const Typeset::Selection& selection, Code::ErrorCode code) alloc_except;
 };

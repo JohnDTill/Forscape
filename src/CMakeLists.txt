@@ -47,6 +47,7 @@ add_custom_target(
 # ------------------------------------------------------------------------------
 set(HEADLESS_UTILITY_FILES
     ${UTILS}/forscape_common.h
+    ${UTILS}/forscape_monotonic_arena.h
     ${UTILS}/forscape_serial.h
     ${UTILS}/forscape_unicode.h
     ${UTILS}/typeset_to_unicode_helpers.h

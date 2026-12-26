@@ -4,6 +4,8 @@
 #include "forscape_common.h"
 #include "forscape_typesystem.h"
 #include "forscape_valuesystem.h"
+#include <string_view>
+#include <type_traits>
 
 namespace Forscape {
 
@@ -13,7 +15,6 @@ typedef size_t SymbolUsageIndex;
 
 class SymbolLexicalResolver;
 namespace Code {
-    class SymbolTable;
     class SymbolTable;
     struct SymbolLocalUsage;
     struct SymbolExternalUsage;
@@ -39,16 +40,18 @@ struct Symbol {
     // This is a singly-linked list to find the original variable
     Symbol* prev_from_import_including_alias = nullptr;
 
-    private: friend SymbolLexicalResolver; friend Code::SymbolTable; //Fields for the lexical pass
 private:
-    SymbolIndex index_of_shadowed_var  DEBUG_INIT_UNITIALISED(SymbolIndex);
-    SymbolUsageIndex last_local_usage = NONE;
+    friend SymbolLexicalResolver;
+    friend Code::SymbolTable; // Fields for the lexical pass
+    Symbol* shadowed_var = nullptr;
+    Code::SymbolLocalUsage* last_local_usage = nullptr;
     uint16_t declaration_lexical_depth  DEBUG_INIT_UNITIALISED(uint16_t);
     const Typeset::Selection& sel(const Code::ParseTree& parse_tree) const noexcept;
 
 public:
     uint8_t declaration_closure_depth  DEBUG_INIT_UNITIALISED(uint8_t);
     uint8_t use_level; //EVENTUALLY: could consolidate with is_used?
+    size_t local_index = NONE;
     size_t parse_node = NONE;
     size_t type = TypeSystem::UNINITIALISED;
     ValueIndex value = ValueSystem::UNKNOWN;
@@ -67,16 +70,18 @@ public:
     bool is_captured_by_value = false;
 
     #ifndef NDEBUG
-    std::string identifier;
+    char identifier[64] = {};
+    void setDebugIdentifier(std::string_view name) noexcept;
     #endif
 
     Symbol() noexcept;
     Symbol(
         size_t module_id,
+        size_t local_index,
         size_t pn,
         size_t lexical_depth,
         size_t closure_depth,
-        size_t shadowed_var,
+        Symbol* shadowed_var,
         bool is_const) noexcept;
     const Typeset::Selection* getComment() const noexcept;
     size_t closureIndex() const noexcept;
@@ -87,10 +92,9 @@ public:
     const Typeset::Selection& sel() const noexcept;
     const Typeset::Selection& firstSel(const Code::ParseTree& parse_tree) const noexcept;
     std::string str() const noexcept;
-    Code::SymbolLocalUsage* lastUsage() const noexcept { return reinterpret_cast<Code::SymbolLocalUsage*>(last_local_usage); }
-    size_t shadowedVarIndex() const noexcept { return index_of_shadowed_var; }
-    Symbol* shadowedVar() const noexcept { return reinterpret_cast<Symbol*>(index_of_shadowed_var); }
-    void setShadowedVar(Symbol* sym) noexcept { index_of_shadowed_var = reinterpret_cast<size_t>(sym); }
+    Code::SymbolLocalUsage* lastUsage() const noexcept { return last_local_usage; }
+    Symbol* shadowedVar() const noexcept { return shadowed_var; }
+    void setShadowedVar(Symbol* sym) noexcept { shadowed_var = sym; }
 
     void respondToFileAffectedByEdit() noexcept;
 
@@ -105,6 +109,9 @@ private:
     // This could be from a different source file.
     // DocumentSelection comment;
 };
+
+static_assert(std::is_trivially_destructible_v<Symbol>,
+              "Symbol must be trivially destructible for MonotonicArena");
 
 }
 

@@ -50,7 +50,7 @@ public:
     ModuleSharedResources() noexcept;
     ~ModuleSharedResources() noexcept;
     void updateParseTreeAndSymbolTableToUsePtrs() noexcept;
-    const std::vector<Symbol>& symbols() noexcept;
+    const std::vector<Symbol*>& symbols() noexcept;
 
     void addThreadsafeError(const Error& err);
 

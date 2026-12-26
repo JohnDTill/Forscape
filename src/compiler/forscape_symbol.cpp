@@ -1,10 +1,25 @@
 #include "forscape_symbol.h"
 
 #include "forscape_module.h"
+#include <cstring>
 
 namespace Forscape {
 
 using namespace Code;
+
+#ifndef NDEBUG
+void Symbol::setDebugIdentifier(std::string_view name) noexcept {
+    constexpr size_t max_len = sizeof(identifier) - 1;
+    size_t len = name.size();
+    if(len > max_len){
+        len = max_len;
+        // Back up to avoid splitting a multi-byte UTF-8 codepoint
+        while(len > 0 && (static_cast<unsigned char>(name[len]) & 0xC0) == 0x80) --len;
+    }
+    if(len > 0) std::memcpy(identifier, name.data(), len);
+    identifier[len] = '\0';
+}
+#endif
 
 void Symbol::respondToFileAffectedByEdit() noexcept {
     invalidateLink();
@@ -43,16 +58,18 @@ Symbol::Symbol() noexcept
 
 Symbol::Symbol(
         size_t module_id,
+        size_t local_index,
         size_t pn,
         size_t lexical_depth,
         size_t closure_depth,
-        size_t shadowed_var,
+        Symbol* shadowed_var,
         bool is_const) noexcept
-    : index_of_shadowed_var(shadowed_var),
-      declaration_lexical_depth(lexical_depth),
-      declaration_closure_depth(closure_depth),
+    : shadowed_var(shadowed_var),
+      declaration_lexical_depth(static_cast<uint16_t>(lexical_depth)),
+      declaration_closure_depth(static_cast<uint8_t>(closure_depth)),
       // DO THIS: settings
       //use_level(Program::instance()->settings.warningLevel<WARN_UNUSED_VARIABLE>()),
+      local_index(local_index),
       parse_node(pn),
       module_id(module_id),
       is_const(is_const) {}

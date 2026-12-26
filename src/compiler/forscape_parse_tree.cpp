@@ -120,18 +120,6 @@ ParseNode ParseTree::refCapList(ParseNode pn) const noexcept {
     return arg<1>(pn);
 }
 
-void ParseTree::setSymId(ParseNode pn, size_t sym_id) noexcept {
-    assert(isNode(pn));
-    assert(getOp(pn) == OP_IDENTIFIER || getOp(pn) == OP_MAYBE_MEMBER);
-    setFlag(pn, sym_id);
-}
-
-size_t ParseTree::getSymId(ParseNode pn) const noexcept {
-    assert(isNode(pn));
-    assert(getOp(pn) == OP_IDENTIFIER || getOp(pn) == OP_READ_UPVALUE);
-    return getFlag(pn);
-}
-
 void ParseTree::setSym(ParseNode pn, Symbol* sym) noexcept {
     assert(getOp(pn) == OP_IDENTIFIER || getOp(pn) == OP_ACCESSED_VAR ||
            getOp(pn) == OP_SYMBOLIC_VAR || getOp(pn) == OP_MAYBE_MEMBER);

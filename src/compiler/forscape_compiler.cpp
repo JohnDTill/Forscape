@@ -21,9 +21,9 @@ void Compiler::compile() {
     typeStmt(ast.root);
 
     if(is_module)
-    for(const Symbol& sym : rsc().symbols()){
-        if(!ts.isMatrix(sym.type)) continue;
-        rsc().symbol_table.formatMatrix(sym);
+    for(const Symbol* sym : rsc().symbols()){
+        if(!ts.isMatrix(sym->type)) continue;
+        rsc().symbol_table.formatMatrix(*sym);
     }
 }
 
@@ -211,7 +211,7 @@ void Compiler::typeAlgorithmStmt(ParseNode pn) {
 
     for(size_t i = 0; i < nrefcap; i++){
         const size_t symbol_index = rsc().symbol_table.refCapSymIndex(ref_cap_frame, i);
-        TypeIndex type = rsc().symbols()[symbol_index].type;
+        TypeIndex type = rsc().symbols()[symbol_index]->type;
         if(type == TypeSystem::UNINITIALISED || type == TypeSystem::INVALID) type = TypeSystem::UNKNOWN;
         ts.setRefCapType(fn_type, i, type);
         fn_invocation_arg_types[invocation.arg_start + nparams + nvalcap + i] = type;
@@ -274,7 +274,7 @@ void Compiler::typeClassDeclaration(ParseNode pn) {
         typeStmt(ast.arg(members, i));
 
     if(Symbol* sym = ast.getSym(name)){
-        const size_t class_index = static_cast<size_t>(sym - rsc().symbol_table.symbols.data());
+        const size_t class_index = rsc().symbol_table.getIndex(sym);
         sym->type = ts.createClass(class_index);
     }
 }
@@ -979,10 +979,9 @@ void Compiler::typeFunctionCall(ParseNode pn, TypeIndex fn_index) {
             if(ast.getSelection(id) != keyword) continue;
             found = true;
 
-            const size_t sym_id = ast.getFlag(id);
-            if(sym_id != NONE){
+            if(Symbol* sym = ast.getSym(id)){
                 if(is_specialising_fn){ /* TODO: what does code model do when use here is specialised? */ }
-                else rsc().symbol_table.resolveKeywordReference(name, sym_id, ast.getFlag(arg));
+                else rsc().symbol_table.resolveKeywordReference(name, sym, ast.getFlag(arg));
                     // TODO: does this account for multiple possible functions invoked?
             }
 
@@ -1107,10 +1106,11 @@ void Compiler::typeObjectAccess(ParseNode pn, ParseNode field, TypeIndex obj_ind
         return;
     }
 
+    Symbol* member_sym = tbl.symbols[member_info.sym_index];
     if(is_specialising_fn){ /* TODO: how does code model account for this? */ }
-    else tbl.resolveMemberReference(field, member_info.sym_index, ast.getFlag(pn));
+    else tbl.resolveMemberReference(field, member_sym, ast.getFlag(pn));
 
-    TypeIndex type = tbl.symbols[member_info.sym_index].type;
+    TypeIndex type = member_sym->type;
     ast.setInferredType(pn, type);
     ast.setInferredType(field, type);
 }
@@ -1397,7 +1397,7 @@ ParseNode Compiler::invoke(const FuncInvocation& invocation, bool is_declaration
         for(size_t i = 0; i < nref; i++){
             TypeIndex reftype = fn_invocation_arg_types[invocation.arg_start+nparams+nval+i];
             ts.setRefCapType(fn_index, i, reftype);
-            rsc().symbol_table.symbols[rsc().symbol_table.refCapSymIndex(ref_cap_frame, i)].type = reftype;
+            rsc().symbol_table.symbols[rsc().symbol_table.refCapSymIndex(ref_cap_frame, i)]->type = reftype;
         }
 
         ParseNode invoked_params = ast.paramList(invoked_fn);

@@ -18,6 +18,7 @@ endif()
 # Headless unit tests (no Qt dependency)
 # ------------------------------------------------------------------------------
 add_executable(ForscapeUnitTests
+    unit/test_monotonic_arena.cpp
     unit/test_typekind.cpp
     unit/test_typesystem.cpp
     unit/test_valuesystem.cpp

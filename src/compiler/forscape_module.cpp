@@ -380,7 +380,7 @@ void Module::resolveTooltipSymbol(
     switch(ts.getTypeKindIndex(type)){
         case TKI_Object: {
             const size_t class_index = ts.getObjectClassPtr(type);
-            type_str = symbols()[class_index].str();
+            type_str = symbols()[class_index]->str();
             break;
 
             // TODO: you struggle here where the type system isn't cleanly separated from Forscape.
@@ -992,11 +992,11 @@ const Code::SymbolTable& Module::symTable() const noexcept {
     return shared_resources->symbol_table;
 }
 
-std::vector<Symbol>& Module::symbols() noexcept {
+std::vector<Symbol*>& Module::symbols() noexcept {
     return shared_resources->symbol_table.symbols;
 }
 
-const std::vector<Symbol>& Module::symbols() const noexcept {
+const std::vector<Symbol*>& Module::symbols() const noexcept {
     return shared_resources->symbol_table.symbols;
 }
 

@@ -2,10 +2,12 @@
 #define FORSCAPE_SCOPE_TREE_H
 
 #include <forscape_common.h>
+#include "forscape_monotonic_arena.h"
 #include "forscape_symbol.h"
 #include "typeset_selection.h"
 #include "typeset_text.h"
 #include <limits>
+#include <type_traits>
 #include <vector>
 
 #if !defined(NDEBUG) && !defined(FORSCAPE_TYPESET_HEADLESS)
@@ -56,20 +58,23 @@ struct ScopeSegment {
 
 struct SymbolLocalUsage {
     const Typeset::Selection sel;
-    SymbolUsageIndex prev_usage_index  DEBUG_INIT_UNITIALISED(SymbolUsageIndex);
-    SymbolIndex symbol_index  DEBUG_INIT_UNITIALISED(SymbolIndex);
+    SymbolLocalUsage* prev_usage = nullptr;
+    Symbol* sym = nullptr;
     ParseNode parse_node  DEBUG_INIT_NONE;
 
-    SymbolLocalUsage() noexcept;
+    SymbolLocalUsage() noexcept = default;
     SymbolLocalUsage(
-        SymbolUsageIndex prev_usage_index,
-        SymbolIndex symbol_index,
+        SymbolLocalUsage* prev_usage,
+        Symbol* sym,
         const Typeset::Selection& sel,
         ParseNode parse_node) noexcept;
-    SymbolLocalUsage* prevUsage() const noexcept { return reinterpret_cast<SymbolLocalUsage*>(prev_usage_index); }
-    Symbol* symbol() const noexcept { return reinterpret_cast<Symbol*>(symbol_index); }
-    bool isDeclaration() const noexcept { return prevUsage() == nullptr; }
+    SymbolLocalUsage* prevUsage() const noexcept { return prev_usage; }
+    Symbol* symbol() const noexcept { return sym; }
+    bool isDeclaration() const noexcept { return prev_usage == nullptr; }
 };
+
+static_assert(std::is_trivially_destructible_v<SymbolLocalUsage>,
+              "SymbolLocalUsage must be trivially destructible for MonotonicArena");
 
 struct SymbolExternalUsage {
     const Typeset::Selection sel;
@@ -128,11 +133,14 @@ typedef size_t MemberInfoIndex;
 
 class SymbolTable {
 public:
+    // Stable-address arena owning all Symbol and SymbolLocalUsage allocations
+    MonotonicArena arena;
+
     // Used in local resolution phase
-    std::vector<Symbol> symbols;
-    FORSCAPE_UNORDERED_MAP<Typeset::Selection, SymbolIndex> lexical_map;
+    std::vector<Symbol*> symbols;
+    FORSCAPE_UNORDERED_MAP<Typeset::Selection, Symbol*> lexical_map;
     std::vector<ScopeSegment> scope_segments;
-    std::vector<SymbolLocalUsage> symbol_usages;
+    std::vector<SymbolLocalUsage*> symbol_usages;
     ParseTree& parse_tree;
     ModuleSharedResources& rsc;
 
@@ -147,7 +155,7 @@ public:
     std::vector<SymbolExternalUsage> scope_lookups;
     Symbol file_entry;
     std::vector<SymbolExternalUsage> module_references;
-    std::vector<SymbolLocalUsage> keyword_args;
+    std::vector<SymbolLocalUsage*> keyword_args;
 
     #ifndef NDEBUG
     static std::unordered_set<const Symbol*> all_symbols;
@@ -164,13 +172,14 @@ public:
 
     SymbolTable(ModuleSharedResources& rsc, ParseTree& parse_tree) noexcept
         : parse_tree(parse_tree), rsc(rsc) {
-        file_entry.last_local_usage = reinterpret_cast<size_t>(nullptr);
+        file_entry.last_local_usage = nullptr;
         class_frames.push_back(0);
         closed_var_frames.push_back(0);
     }
 
     void registerClassMember(SymbolIndex class_index, ParseNode field, MemberVisibility visibility);
-    void addSymbol(size_t pn, size_t lexical_depth, size_t closure_depth, size_t shadowed, bool is_const) alloc_except;
+    Symbol* addSymbol(size_t pn, size_t lexical_depth, size_t closure_depth, Symbol* shadowed, bool is_const) alloc_except;
+    SymbolLocalUsage* addKeywordArg(const Typeset::Selection& sel, ParseNode pn) alloc_except;
     size_t containingScope(const Typeset::Marker& m) const noexcept;
     const Typeset::Selection& getSel(size_t sym_index) const noexcept;
     void getLocalUsages(const Symbol* symbol, std::vector<Typeset::Selection>& occurences) const;
@@ -206,9 +215,9 @@ public:
         }
     };
 
-    void resolveReference(ParseNode pn, size_t sym_id, size_t closure_depth) alloc_except;
-    void resolveMemberReference(ParseNode pn, size_t sym_id, size_t ref_id);
-    void resolveKeywordReference(ParseNode pn, size_t sym_id, size_t ref_id);
+    void resolveReference(ParseNode pn, Symbol* sym, size_t closure_depth) alloc_except;
+    void resolveMemberReference(ParseNode pn, Symbol* sym, size_t ref_id);
+    void resolveKeywordReference(ParseNode pn, Symbol* sym, size_t ref_id);
     void populateVariablesInScope(std::vector<std::string>& names, const Typeset::Marker& loc) const;
 
     void backupTypes(ParseNode pn);

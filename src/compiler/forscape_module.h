@@ -165,8 +165,8 @@ private:
     const Code::ParseTree& parseTree() const noexcept;
     Code::SymbolTable& symTable() noexcept;
     const Code::SymbolTable& symTable() const noexcept;
-    std::vector<Symbol>& symbols() noexcept;
-    const std::vector<Symbol>& symbols() const noexcept;
+    std::vector<Symbol*>& symbols() noexcept;
+    const std::vector<Symbol*>& symbols() const noexcept;
     Module* getModule(size_t module_id) const noexcept;
 };
 
