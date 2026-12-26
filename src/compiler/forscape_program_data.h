@@ -3,6 +3,7 @@
 
 #include "forscape_common.h"
 #include "forscape_thread_shared_resources.h"
+#include <atomic>
 #include <readerwriterqueue/readerwriterqueue.h>
 
 namespace Forscape {
@@ -28,8 +29,9 @@ public:
     std::vector<RefCountedModuleSharedResources> module_resources;
     MonotonicArena program_arena;
     Code::ParseTree ast;
-    TypeSystem ts;
     ValueSystem vs;
+    TypeSystem ts;
+    std::atomic<bool> is_ready{false};
 
     /// The stack trace is not used by the runtime, but is constructed
     /// for error reporting in the main thread

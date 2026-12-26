@@ -4,8 +4,10 @@
 #include "forscape_common.h"
 #include "forscape_module.h"
 #include "forscape_program_data.h"
+#include <atomic>
 #include <chrono>
 #include <filesystem>
+#include <memory>
 #include <thread>
 #include <readerwriterqueue/readerwriterqueue.h>
 #include <QAction>
@@ -49,14 +51,13 @@ private:
 
     std::chrono::time_point<std::chrono::steady_clock> parse_time;
 
-    size_t parse_counter = 0;
+    std::shared_ptr<std::atomic<size_t>> parse_counter = std::make_shared<std::atomic<size_t>>(0);
 
     std::shared_ptr<ProgramData> program_data;
 
-    Linker* linker = nullptr;
-
 public:
     Project();
+    ~Project();
     void clear() noexcept;
     bool hasTimePassedSinceParse(double t) const noexcept;
     const std::vector<Module*>& openProject(Typeset::Model& entry_file);

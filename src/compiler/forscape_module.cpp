@@ -133,6 +133,7 @@ void Module::resolveTooltip(QPoint pt, size_t index, Typeset::Editor* w) {
                 for(size_t i = token.flag; i != index; i = tokens[i].flag)
                     w->hovered_words.push_back(tokens[i].sel);
 
+                if(!shared_resources->isCompiled()) return;
                 TypeIndex type_index = shared_resources->parse_tree.getInferredType(pn);
                 std::string out = "Type: ";
                 shared_resources->ts.writeType(type_index, out);
@@ -155,6 +156,7 @@ void Module::resolveTooltip(QPoint pt, size_t index, Typeset::Editor* w) {
                 // for(size_t i = token.flag; i != index; i = tokens[i].flag)
                 //     w->hovered_words.push_back(tokens[i].sel);
 
+                if(!shared_resources->isCompiled()) return;
                 TypeIndex type_index = shared_resources->parse_tree.getInferredType(pn);
                 std::string out = "Type: ";
                 shared_resources->ts.writeType(type_index, out);
@@ -179,6 +181,7 @@ void Module::resolveTooltip(QPoint pt, size_t index, Typeset::Editor* w) {
                     for(size_t i = token.flag; i != index; i = tokens[i].flag)
                         w->hovered_words.push_back(tokens[i].sel);
 
+                    if(!shared_resources->isCompiled()) return;
                     TypeIndex type_index = shared_resources->parse_tree.getInferredType(pn);
                     std::string out = "Type: ";
                     shared_resources->ts.writeType(type_index, out);
@@ -208,6 +211,7 @@ void Module::resolveTooltip(QPoint pt, size_t index, Typeset::Editor* w) {
                 // EVENTUALLY: do something better here to show the parse node
                 w->hovered_words.push_back(token.sel);
 
+                if(!shared_resources->isCompiled()) return;
                 TypeIndex type_index = shared_resources->parse_tree.getInferredType(pn);
                 std::string out = "Type: ";
                 shared_resources->ts.writeType(type_index, out);
@@ -296,6 +300,7 @@ void Module::resolveTooltipSymbol(QPoint pt, size_t index, Typeset::Editor* w, c
 
         case Code::OP_IDENTITY_AUTOSIZE:{
             w->hovered_words.push_back(parseTree().getSelection(pn));
+            if(!shared_resources->isCompiled()) return;
 
             TypeIndex type_index = shared_resources->parse_tree.getInferredType(pn);
             std::string out = "Type: ";
@@ -372,62 +377,65 @@ void Module::resolveTooltipSymbol(
 
     std::string comment;
     std::string type_str;
-    const auto& ts = shared_resources->ts;
-    auto& parse_tree = shared_resources->parse_tree;
-    TypeIndex type = parse_tree.getInferredType(pn);
-    switch(ts.getTypeKindIndex(type)){
-        case TKI_Object: {
-            const size_t class_index = ts.getObjectClassPtr(type);
-            type_str = symbols()[class_index]->str();
-            break;
+    const bool compiled = shared_resources->isCompiled();
+    if(compiled){
+        const auto& ts = shared_resources->ts;
+        auto& parse_tree = shared_resources->parse_tree;
+        TypeIndex type = parse_tree.getInferredType(pn);
+        switch(ts.getTypeKindIndex(type)){
+            case TKI_Object: {
+                const size_t class_index = ts.getObjectClassPtr(type);
+                type_str = symbols()[class_index]->str();
+                break;
 
-            // TODO: you struggle here where the type system isn't cleanly separated from Forscape.
-        }
+                // TODO: you struggle here where the type system isn't cleanly separated from Forscape.
+            }
 
-        case TKI_Function: {
-            ParseNode fn = ts.getFuncNode(type);
-            ParseNode params = parse_tree.arg<2>(fn);
-            const size_t nargs = parse_tree.getNumArgs(params);
-            const size_t nval = ts.getNumValCap(type);
-            const size_t nref = ts.getNumRefCap(type);
-            if(nref){
-                type_str += '{';
-                for(size_t i = 0; i < nref; i++){
-                    if(i > 0) type_str += ", ";
-                    ts.writeType(ts.getRefCapType(type, i), type_str);
+            case TKI_Function: {
+                ParseNode fn = ts.getFuncNode(type);
+                ParseNode params = parse_tree.arg<2>(fn);
+                const size_t nargs = parse_tree.getNumArgs(params);
+                const size_t nval = ts.getNumValCap(type);
+                const size_t nref = ts.getNumRefCap(type);
+                if(nref){
+                    type_str += '{';
+                    for(size_t i = 0; i < nref; i++){
+                        if(i > 0) type_str += ", ";
+                        ts.writeType(ts.getRefCapType(type, i), type_str);
+                    }
+                    type_str += '}';
                 }
-                type_str += '}';
-            }
 
-            if(nval){
-                type_str += '[';
-                for(size_t i = 0; i < nval; i++){
-                    if(i > 0) type_str += ", ";
-                    ts.writeType(ts.getValCapType(type, i), type_str);
+                if(nval){
+                    type_str += '[';
+                    for(size_t i = 0; i < nval; i++){
+                        if(i > 0) type_str += ", ";
+                        ts.writeType(ts.getValCapType(type, i), type_str);
+                    }
+                    type_str += ']';
                 }
-                type_str += ']';
+
+                type_str += '(';
+                for(size_t i = 0; i < nargs; i++){
+                    if(i > 0) type_str += ", ";
+                    ParseNode param = parse_tree.arg(params, i);
+                    if(parse_tree.getOp(param) == Code::OP_EQUAL)
+                        param = parse_tree.arg(param, 0);
+                    if(parse_tree.getOp(param) == Code::OP_IN)
+                        param = parse_tree.arg(param, 0);
+                    type_str += parse_tree.getSelection(param).str();
+                    type_str += ": ";
+                    ts.writeType(parse_tree.getInferredType(param), type_str);
+                }
+                type_str += ") → ";
+                ts.writeType(ts.getReturnType(type), type_str);
+                break;
+
+                // TODO: the holes really show here - this isn't recursive for function parameter types
             }
 
-            type_str += '(';
-            for(size_t i = 0; i < nargs; i++){
-                if(i > 0) type_str += ", ";
-                ParseNode param = parse_tree.arg(params, i);
-                if(parse_tree.getOp(param) == Code::OP_EQUAL)
-                    param = parse_tree.arg(param, 0);
-                if(parse_tree.getOp(param) == Code::OP_IN)
-                    param = parse_tree.arg(param, 0);
-                type_str += parse_tree.getSelection(param).str();
-                type_str += ": ";
-                ts.writeType(parse_tree.getInferredType(param), type_str);
-            }
-            type_str += ") → ";
-            ts.writeType(ts.getReturnType(type), type_str);
-            break;
-
-            // TODO: the holes really show here - this isn't recursive for function parameter types
+            default: ts.writeType(type, type_str);
         }
-
-        default: ts.writeType(type, type_str);
     }
 
     const Typeset::Selection* sym_comment = sym->getComment();
@@ -436,7 +444,7 @@ void Module::resolveTooltipSymbol(
     // DO THIS: what gets shown here?
     std::string text = sym->sel().str();
     if(!type_str.empty()) text += ": " + type_str;
-    shared_resources->writeValueTooltip(pn, text);
+    if(compiled) shared_resources->writeValueTooltip(pn, text);
     Typeset::Tooltip::showText(pt, text, w, bounds, comment);
 
     symTable().getLocalUsages(sym, w->hovered_words);
@@ -577,6 +585,7 @@ AutocompleteCategory Module::getAutocompletePool(
                     return AutocompleteDefault;
                 }
 
+                if(!shared_resources->isCompiled()) return AutocompleteDefault;
                 const ParseNode lhs = parseTree().arg<0>(pn);
                 const TypeIndex type_index = parseTree().getInferredType(lhs);
                 const TypeKindIndex type_kind = shared_resources->ts.getTypeKindIndex(type_index);
@@ -829,16 +838,18 @@ void Module::runExternalReferenceResolution() {
     symbol_lexical_resolver.resolveGlobal();
 }
 
-void Module::compileInDependencyOrder(const std::vector<ModuleSharedResources*>& module_resources) {
-    if(shared_resources->resolution_status != RS_NotStarted) return;
-    shared_resources->resolution_status = RS_InProgress;
+void Module::snapshotImportsToSharedResources() {
+    shared_resources->import_module_ids.clear();
+    shared_resources->import_module_ids.reserve(imports.size());
+    for(const Module* imported : imports)
+        shared_resources->import_module_ids.push_back(imported->module_id);
+}
 
-    for(Module* imported : imports)
-        imported->compileInDependencyOrder(module_resources);
-
-    shared_resources->compiler.compile(&module_resources);
-    shared_resources->resolution_status = RS_Done;
-    shared_resources->is_final = true;
+void Module::applyDeferredFormats() {
+    if(!shared_resources->isCompiled() || shared_resources->formats_applied) return;
+    shared_resources->formats_applied = true;
+    for(const auto& fmt : shared_resources->deferred_formats)
+        fmt.sel.format(fmt.type);
 }
 
 void Module::breakImportLinks() {

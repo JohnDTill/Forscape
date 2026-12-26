@@ -12,16 +12,24 @@ namespace Forscape {
 Compiler::Compiler(ModuleSharedResources& rsc) noexcept
     : rsc_ref(rsc), ast(rsc.parse_tree), ts(rsc.ts), vs(rsc.vs) {}
 
-void Compiler::compile(const std::vector<ModuleSharedResources*>* module_resources) {
+void Compiler::compile(
+        const std::vector<ModuleSharedResources*>* module_resources,
+        const std::atomic<size_t>* cancel_counter,
+        size_t expected_gen) {
     this->module_resources = module_resources;
+    this->cancel_counter = cancel_counter;
+    this->expected_gen = expected_gen;
     ret_type = TypeSystem::UNKNOWN;
     typeStmt(ast.root);
 
-    for(const Symbol* sym : rsc().symbols()){
-        if(!ts.isMatrix(sym->type)) continue;
-        rsc().symbol_table.formatMatrix(*sym);
+    if(!isCancelled()){
+        for(const Symbol* sym : rsc().symbols()){
+            if(!ts.isMatrix(sym->type)) continue;
+            rsc().symbol_table.formatMatrix(*sym);
+        }
     }
     this->module_resources = nullptr;
+    this->cancel_counter = nullptr;
 }
 
 TypeIndex Compiler::cloneType(const TypeSystem& src_ts, TypeIndex src_type) {
@@ -168,6 +176,7 @@ void Compiler::typeCheck(ParseNode pn, TypeIndex parent) {
 }
 
 void Compiler::typeStmt(ParseNode pn) {
+    if(pn == NONE || isCancelled()) return;
     switch (ast.getOp(pn)) {
         case Code::OP_ALGORITHM: typeAlgorithmStmt(pn); break;
         case Code::OP_BLOCK: typeBlockStmt(pn); break;
@@ -598,7 +607,7 @@ void Compiler::typeIdentifier(ParseNode pn) {
 void Compiler::typeIdentity(ParseNode pn) {
     assert(ast.getOp(pn) == Code::OP_IDENTITY_AUTOSIZE);
     ast.setInferredType(pn, ts.matrix(TypeSystem::INT, ValueSystem::AUTODIM, ValueSystem::AUTODIM));
-    ast.getSelection(pn).format(SEM_PREDEFINEDMAT);
+    rsc().deferred_formats.push_back({ast.getSelection(pn), SEM_PREDEFINEDMAT});
     request_refinement = true;
 }
 
@@ -1138,7 +1147,7 @@ void Compiler::refine(ParseNode pn, ValueIndex rows, ValueIndex cols){
                 ast.setInferredType(pn, TypeSystem::INT);
             }else{
                 ast.setInferredType(pn, ts.matrix(TypeSystem::INT, rows, cols));
-                sel.format(SEM_NUMBERBOLD);
+                rsc().deferred_formats.push_back({sel, SEM_NUMBERBOLD});
             }
             return;
         }

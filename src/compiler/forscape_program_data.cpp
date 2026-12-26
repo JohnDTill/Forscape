@@ -15,7 +15,7 @@ ProgramData::ProgramData(
     Code::ParseTree&& ast,
     const TypeSystem& ts,
     const ValueSystem& vs)
-    : module_resources(modules), ast(std::move(ast)), ts(ts), vs(vs) {}
+    : module_resources(modules), ast(std::move(ast)), vs(vs), ts(ts) {}
 
 // void ProgramData::pushCallFrame(ParseNodePtr origin, ParseNodePtr destination){
 //     stack_trace.push_back(CallFrame(

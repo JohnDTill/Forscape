@@ -15,6 +15,7 @@
 #include "forscape_threadsafe_module_errors.h"
 #include "forscape_typesystem.h"
 #include "forscape_valuesystem.h"
+#include <atomic>
 
 namespace Forscape {
 
@@ -56,7 +57,23 @@ public:
     // In general, the source file is not needed because the CAS thread can send a message referring to ParseNode,
     // which the GUI thread can use to lookup the source file string.
 
-    bool is_final;
+    struct DeferredFormat {
+        Typeset::Selection sel;
+        SemanticType type;
+    };
+
+    // Populated on the GUI thread before background compilation starts; read-only afterward.
+    std::vector<size_t> import_module_ids;
+
+    // Populated during background compilation; applied on the GUI thread once isCompiled() is true.
+    std::vector<DeferredFormat> deferred_formats;
+    bool formats_applied = false;
+
+    // Release-stored true once background compilation finishes; acquire-loaded by GUI before reading ts/vs/types.
+    std::atomic<bool> is_final{false};
+
+    bool isCompiled() const noexcept { return is_final.load(std::memory_order_acquire); }
+    void markCompiled() noexcept { is_final.store(true, std::memory_order_release); }
 
     /// Main thread
 

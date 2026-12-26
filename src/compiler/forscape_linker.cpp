@@ -4,8 +4,12 @@
 
 namespace Forscape {
 
-Linker::Linker(const std::vector<ModuleSharedResources*>& module_resources) noexcept
-    : ts(vs), module_resources(module_resources) {
+Linker::Linker(
+        Code::ParseTree& ast,
+        TypeSystem& ts,
+        ValueSystem& vs,
+        const std::vector<ModuleSharedResources*>& module_resources) noexcept
+    : ast(ast), vs(vs), ts(ts), module_resources(module_resources) {
     for(ModuleSharedResources* rsc : module_resources){
         if(!rsc) continue;
         for(Symbol* sym : rsc->symbol_table.symbols) sym->resolution_status = RS_NotStarted;

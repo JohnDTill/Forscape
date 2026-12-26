@@ -21,7 +21,12 @@ namespace Forscape {
 Project::Project()
     : program_data(new ProgramData()) {}
 
+Project::~Project() {
+    parse_counter->fetch_add(1, std::memory_order_acq_rel);
+}
+
 void Project::clear() noexcept {
+    parse_counter->fetch_add(1, std::memory_order_acq_rel);
     // No need for cleanup - we can dump everything and start over
     for(auto& it : loaded_modules) delete it.second;
     loaded_modules.clear();
@@ -97,7 +102,8 @@ void Project::processSavedModel(Typeset::Model* model) {
 }
 
 void Project::reparse(const std::vector<Module*>& edited_modules) {
-    parse_counter++;  // This signals the global computation thread(s) to stop
+    // Signal any in-flight background compilation to bail out cooperatively
+    const size_t target_gen = parse_counter->fetch_add(1, std::memory_order_acq_rel) + 1;
 
     parse_time = std::chrono::steady_clock::now();
 
@@ -124,34 +130,83 @@ void Project::reparse(const std::vector<Module*>& edited_modules) {
     // Repeat module reference resolution
     for(Module* affected_module : dependent_modules) affected_module->runExternalReferenceResolution();
 
-    std::vector<RefCountedModuleSharedResources> resources;
-    resources.reserve(all_modules.size());
-    size_t max_module_id = 0;
-    for(Module* module : all_modules){
-        resources.push_back(module->shared_resources);
-        max_module_id = std::max(max_module_id, module->module_id);
-    }
-
-    std::vector<ModuleSharedResources*> rsc_mut_map;
-    for(Module* module : modules_list)
-        rsc_mut_map.push_back(module ? module->shared_resources.get() : nullptr);
-
-    // Unified compilation in dependency order (imported modules before importers)
-    for(Module* edited_module : edited_modules) edited_module->compileInDependencyOrder(rsc_mut_map);
+    // Snapshot import IDs onto newly created ModuleSharedResources before handing off to worker thread
+    for(Module* edited_module : edited_modules) edited_module->snapshotImportsToSharedResources();
     for(size_t i = discovered_before_reparse; i < discovered_files.size(); i++)
-        discovered_files[i]->compileInDependencyOrder(rsc_mut_map);
-    for(Module* affected_module : dependent_modules) affected_module->compileInDependencyOrder(rsc_mut_map);
-    if(project_entry_point) project_entry_point->compileInDependencyOrder(rsc_mut_map);
+        discovered_files[i]->snapshotImportsToSharedResources();
 
-    delete linker;
-    linker = new Linker(rsc_mut_map);
-    linker->link(*project_entry_point->shared_resources.get());
+    std::vector<RefCountedModuleSharedResources> rsc_by_id;
+    rsc_by_id.reserve(modules_list.size());
+    for(Module* module : modules_list)
+        rsc_by_id.push_back(module ? module->shared_resources : nullptr);
 
-    program_data = std::make_shared<ProgramData>(resources, max_module_id, std::move(linker->ast), linker->ts, linker->vs);
-    program_data->msg_queue.enqueue(Message(MT_CompilationCompleted));
+    RefCountedModuleSharedResources entry_rsc = project_entry_point
+        ? project_entry_point->shared_resources
+        : nullptr;
+
+    std::vector<size_t> compile_targets;
+    compile_targets.reserve(edited_modules.size() + (discovered_files.size() - discovered_before_reparse) + 1);
+    for(Module* edited_module : edited_modules) compile_targets.push_back(edited_module->module_id);
+    for(size_t i = discovered_before_reparse; i < discovered_files.size(); i++)
+        compile_targets.push_back(discovered_files[i]->module_id);
+    if(project_entry_point) compile_targets.push_back(project_entry_point->module_id);
+
+    program_data = std::make_shared<ProgramData>();
+    program_data->module_resources = rsc_by_id;
+
+    // Launch lock-free background compilation; holds shared_ptr snapshots so stale threads stay memory-safe
+    auto job_counter = parse_counter;
+    auto job_program_data = program_data;
+    std::thread([job_counter,
+                 target_gen,
+                 job_program_data,
+                 entry_rsc,
+                 rsc_by_id = std::move(rsc_by_id),
+                 compile_targets = std::move(compile_targets)]() mutable {
+        auto isStale = [&]() noexcept {
+            return job_counter->load(std::memory_order_acquire) != target_gen;
+        };
+
+        std::vector<ModuleSharedResources*> raw_ptrs;
+        raw_ptrs.reserve(rsc_by_id.size());
+        for(const auto& rsc : rsc_by_id) raw_ptrs.push_back(rsc.get());
+
+        auto compileDfs = [&](auto& self, size_t mod_id) -> void {
+            if(isStale() || mod_id >= rsc_by_id.size()) return;
+            ModuleSharedResources* rsc = rsc_by_id[mod_id].get();
+            if(rsc == nullptr || rsc->isCompiled() || rsc->resolution_status != RS_NotStarted) return;
+
+            rsc->resolution_status = RS_InProgress;
+            for(size_t dep_id : rsc->import_module_ids){
+                self(self, dep_id);
+                if(isStale()) return;
+            }
+
+            rsc->compiler.compile(&raw_ptrs, job_counter.get(), target_gen);
+            if(isStale()) return;
+
+            rsc->resolution_status = RS_Done;
+            rsc->markCompiled();
+        };
+
+        for(size_t mod_id : compile_targets){
+            compileDfs(compileDfs, mod_id);
+            if(isStale()) return;
+        }
+
+        if(entry_rsc && !isStale()){
+            Linker linker(job_program_data->ast, job_program_data->ts, job_program_data->vs, raw_ptrs);
+            linker.link(*entry_rsc);
+            if(isStale()) return;
+        }
+
+        job_program_data->is_ready.store(true, std::memory_order_release);
+        job_program_data->msg_queue.enqueue(Message(MT_CompilationCompleted));
+    }).detach();
 }
 
 void Project::run() {
+    if(!program_data->is_ready.load(std::memory_order_acquire)) return;
     if(project_entry_point->shared_resources->first_error != nullptr){
         Message msg(MT_Error);
         msg.payload.error = new Error(*project_entry_point->shared_resources->first_error);
@@ -296,7 +351,11 @@ void Project::respondToDeletion(const std::vector<Module*>& deleted_modules) {
 }
 
 bool Project::getThreadMessage(Message& msg_out) noexcept {
-    return program_data->msg_queue.try_dequeue(msg_out);
+    if(!program_data->msg_queue.try_dequeue(msg_out)) return false;
+    if(msg_out.type == MT_CompilationCompleted){
+        for(Module* module : all_modules) module->applyDeferredFormats();
+    }
+    return true;
 }
 
 const std::vector<CallFrame>& Project::getStackTrace() const noexcept {
@@ -304,6 +363,7 @@ const std::vector<CallFrame>& Project::getStackTrace() const noexcept {
 }
 
 void Project::showDot() {
+    if(!program_data->is_ready.load(std::memory_order_acquire)) return;
     std::string dot_str;
     DotGenerator(*this, *program_data.get(), dot_str).write();
 

@@ -14,9 +14,9 @@ namespace Forscape {
 /// in dependency order and assigns VM stack offsets keyed directly by Symbol*.
 class Linker {
 public:
-    Code::ParseTree ast;
-    ValueSystem vs;
-    TypeSystem ts;
+    Code::ParseTree& ast;
+    ValueSystem& vs;
+    TypeSystem& ts;
 
 private:
     std::vector<ModuleSharedResources*> module_resources;
@@ -32,7 +32,11 @@ private:
     size_t stack_size = 0;
 
 public:
-    Linker(const std::vector<ModuleSharedResources*>& module_resources) noexcept;
+    Linker(
+        Code::ParseTree& ast,
+        TypeSystem& ts,
+        ValueSystem& vs,
+        const std::vector<ModuleSharedResources*>& module_resources) noexcept;
     void link(ModuleSharedResources& entry_point);
 
 private:

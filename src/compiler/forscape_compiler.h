@@ -4,6 +4,7 @@
 #include "code_parsenode_ops.h"
 #include "forscape_common.h"
 #include "ki_cas_native_float.h"
+#include <atomic>
 
 namespace Forscape {
 
@@ -15,16 +16,25 @@ class Compiler {
 private:
     ModuleSharedResources& rsc_ref;
     const std::vector<ModuleSharedResources*>* module_resources = nullptr;
+    const std::atomic<size_t>* cancel_counter = nullptr;
+    size_t expected_gen = 0;
 
     Code::ParseTree& ast;
     TypeSystem& ts;
     ValueSystem& vs;
 
     ModuleSharedResources& rsc() noexcept { return rsc_ref; }
+    bool isCancelled() const noexcept {
+        return cancel_counter != nullptr
+            && cancel_counter->load(std::memory_order_acquire) != expected_gen;
+    }
 
 public:
     Compiler(ModuleSharedResources& rsc) noexcept;
-    void compile(const std::vector<ModuleSharedResources*>* module_resources = nullptr);
+    void compile(
+        const std::vector<ModuleSharedResources*>* module_resources = nullptr,
+        const std::atomic<size_t>* cancel_counter = nullptr,
+        size_t expected_gen = 0);
 
 private:
     void importSymbolTypeAndValue(const Symbol* orig, TypeIndex& out_type, ValueIndex& out_val);

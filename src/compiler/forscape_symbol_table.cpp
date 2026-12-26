@@ -145,7 +145,7 @@ void SymbolTable::formatMatrix(const Symbol& sym) {
 
     SymbolLocalUsage* usage = sym.lastUsage();
     while(usage){
-        usage->sel.format(sem_type);
+        rsc.deferred_formats.push_back({usage->sel, sem_type});
         usage = usage->prevUsage();
     }
 }
