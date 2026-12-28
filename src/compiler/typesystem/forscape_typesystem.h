@@ -32,6 +32,7 @@ public:
     bool supportsNumericOperator(TypeIndex type_index) const noexcept;
     bool supportsBoolOperator(TypeIndex type_index) const noexcept;
     bool isInteger(TypeIndex type_index) const noexcept;
+    bool isSymbolic(TypeIndex type_index) const noexcept;
 
     /// Returns the result type of arithmetic ops, or the lowest possible type if arguments include Unknown type
     TypeIndex commonParent(TypeIndex a, TypeIndex b) noexcept;

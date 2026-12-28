@@ -5,6 +5,7 @@
 #include "forscape_message.h"
 #include "forscape_module.h"
 #include "forscape_project.h"
+#include "forscape_serial.h"
 #include "typeset_model.h"
 #include "typeset_painter.h"
 #include "typeset_recommender.h"
@@ -710,6 +711,40 @@ TEST_CASE("Inline elementary math functions and typeset constructs execute end-t
         REQUIRE(rr.finished);
         REQUIRE_FALSE(rr.had_error);
         CHECK(rr.output == "9, 3, 2");
+    }
+    {
+        // CONVERT_TOP_EXPRESSION (default): exact identities fold to exact numbers,
+        // remaining concrete irrationals approximate to Float, out-of-domain reports error.
+        RunResult rr = runInline("print(sin(π), \", \", cos(π/2), \", \", cos(π), \", \", ln(e))");
+        REQUIRE(rr.finished);
+        REQUIRE_FALSE(rr.had_error);
+        CHECK(rr.output == "0, 0, -1, 1");
+    }
+    {
+        // sinh(π) and arcsinh(π) execute cleanly and produce valid typeset serial output
+        RunResult rr1 = runInline("print(sinh(π))");
+        REQUIRE(rr1.finished);
+        REQUIRE_FALSE(rr1.had_error);
+        CHECK(isValidSerial(rr1.output));
+
+        RunResult rr2 = runInline("print(arcsinh(π))");
+        REQUIRE(rr2.finished);
+        REQUIRE_FALSE(rr2.had_error);
+        CHECK(isValidSerial(rr2.output));
+
+        // arcsin(π) is out of real domain [-1, 1] -> compile-time math domain error
+        expectCompileError("print(arcsin(π))");
+    }
+    {
+        // Symbolic ValueSystem output for arcsin(π), arcsinh(π), sinh(π) must be valid typeset serial
+        ValueSystem vs;
+        ValueIndex pi = vs.createIrrationalNumber<Code::OP_PI>();
+        for(Code::Op op : {Code::OP_ARCSINE, Code::OP_HYPERBOLIC_ARCSINE, Code::OP_HYPERBOLIC_SINE}){
+            std::string out;
+            vs.writeValue(vs.unaryScalarMath(op, pi), out);
+            CAPTURE(out);
+            CHECK(isValidSerial(out));
+        }
     }
     {
         expectCompileError("print(⁜sqrt⏴\"a\"⏵)");

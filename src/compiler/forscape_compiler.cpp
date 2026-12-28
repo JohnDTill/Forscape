@@ -398,6 +398,7 @@ void Compiler::typeLetDeclaration(ParseNode pn) {
         if(initialiser != nullptr) typeCheck(initialiser, type_index);
     }else if(initialiser != nullptr){
         typeExpr(initialiser);
+        applyTopLevelIrrationalConversion(initialiser);
         type_index = ast.getInferredType(initialiser);
     }
 
@@ -412,7 +413,11 @@ void Compiler::typeLetDeclaration(ParseNode pn) {
 void Compiler::typePrintStmt(ParseNode pn) {
     assert(ast.getOp(pn) == Code::OP_PRINT);
     const size_t nargs = ast.getNumArgs(pn);
-    for(size_t i = 0; i < nargs; i++) typeExpr(ast.arg(pn, i));
+    for(size_t i = 0; i < nargs; i++){
+        ParseNode arg_node = ast.arg(pn, i);
+        typeExpr(arg_node);
+        applyTopLevelIrrationalConversion(arg_node);
+    }
 }
 
 void Compiler::typeReturnStmt(ParseNode pn) {
@@ -477,13 +482,38 @@ void Compiler::typeSymDeclaration(ParseNode pn) {
 }
 
 void Compiler::typeExprTop(ParseNode pn) {
+    if(pn == nullptr) return;
     const bool was_refinement_requested = request_refinement;
     request_refinement = false;
 
     typeExpr(pn);
     if(request_refinement) refine(pn, ValueSystem::AUTODIM, ValueSystem::AUTODIM);
+    applyTopLevelIrrationalConversion(pn);
 
     request_refinement = was_refinement_requested;
+}
+
+void Compiler::applyTopLevelIrrationalConversion(ParseNode pn) {
+    if(pn == nullptr) return;
+    if(rsc().settings.getIrrationalConversionOption() != IrrationalConversionOption::CONVERT_TOP_EXPRESSION) return;
+
+    const TypeIndex t = ast.getInferredType(pn);
+    if(ts.getTypeKindIndex(t) != TKI_Scalar || ts.isSymbolic(t)) return;
+
+    ParseNode eff = ast.getSimplification(pn);
+    if(eff == nullptr) eff = pn;
+    if(ast.getOp(eff) != Code::OP_VALUE) return;
+
+    const ValueIndex orig = ast.getValueIndex(eff);
+    const ValueIndex approx = vs.convertIrrationalToFloat(orig);
+    if(approx == orig) return;
+
+    if(vs.isNan(approx)){
+        error(ast.getSelection(pn), "Math domain error");
+    }else{
+        ast.setInferredType(pn, TypeSystem::FLOAT);
+        makeValue(pn, approx);
+    }
 }
 
 void Compiler::typeExpr(ParseNode pn) {
@@ -1430,15 +1460,15 @@ template<Code::Op op>
 void Compiler::typeIrrationalValue(ParseNode pn, KiCAS2::FloatingPoint approx) {
     assert(ast.getOp(pn) == op);
 
-    const bool exact = (rsc().settings.getIrrationalConversionOption()
-                        == IrrationalConversionOption::FULL_SYMBOLIC);
+    const bool to_float_immediately =
+        (rsc().settings.getIrrationalConversionOption() == IrrationalConversionOption::CONVERT_TO_FLOAT);
 
-    if(exact){
-        ast.setInferredType(pn, TypeSystem::REAL);
-        makeValue(pn, vs.createIrrationalNumber<op>());
-    }else{
+    if(to_float_immediately){
         ast.setInferredType(pn, TypeSystem::FLOAT);
         makeValue(pn, vs.createFloat(approx));
+    }else{
+        ast.setInferredType(pn, TypeSystem::REAL);
+        makeValue(pn, vs.createIrrationalNumber<op>());
     }
 }
 
@@ -1874,6 +1904,7 @@ void Compiler::refineMatrixLiteral(ParseNode pn, ValueIndex rows, ValueIndex col
     ValueIndex* col_frame = col_dims.data() + col_frame_start;
 
     TypeIndex propogated_type = ast.getInferredType(pn);
+    if(!ts.isMatrix(propogated_type)) return;
     ValueIndex previous_rows = ts.matRows(propogated_type);
     ValueIndex previous_cols = ts.matCols(propogated_type);
 

@@ -200,18 +200,47 @@ void Module::resolveTooltip(QPoint pt, size_t index, Typeset::Editor* w) {
             }
 
             case TokenTypes::APPROX:
+            case TokenTypes::ARCCOS:
+            case TokenTypes::ARCCOSH:
+            case TokenTypes::ARCCOT:
+            case TokenTypes::ARCCOTH:
+            case TokenTypes::ARCCSC:
+            case TokenTypes::ARCCSCH:
+            case TokenTypes::ARCSEC:
+            case TokenTypes::ARCSECH:
+            case TokenTypes::ARCSIN:
+            case TokenTypes::ARCSINH:
+            case TokenTypes::ARCTAN:
+            case TokenTypes::ARCTAN2:
+            case TokenTypes::ARCTANH:
             case TokenTypes::CARET:
+            case TokenTypes::COS:
+            case TokenTypes::COSH:
+            case TokenTypes::COT:
+            case TokenTypes::COTH:
+            case TokenTypes::CSC:
+            case TokenTypes::CSCH:
             case TokenTypes::DIVIDE:
             case TokenTypes::EXCLAM:
+            case TokenTypes::EXP:
             case TokenTypes::FORWARDSLASH:
+            case TokenTypes::LOG:
             case TokenTypes::MEMBER:
             case TokenTypes::MINUS:
+            case TokenTypes::NATURALLOG:
             case TokenTypes::NOT:
             case TokenTypes::NOTAPPROX:
             case TokenTypes::NOTEQUAL:
             case TokenTypes::NOTIN:
             case TokenTypes::PERCENT:
-            case TokenTypes::PERIOD:{
+            case TokenTypes::PERIOD:
+            case TokenTypes::SEC:
+            case TokenTypes::SECH:
+            case TokenTypes::SGN:
+            case TokenTypes::SIN:
+            case TokenTypes::SINH:
+            case TokenTypes::TAN:
+            case TokenTypes::TANH:{
                 ParseNode pn = token.pn;
                 if(pn == nullptr) return;
                 w->hovered_words.push_back(parseTree().getSelection(pn));

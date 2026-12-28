@@ -2397,6 +2397,7 @@ ParseNode Parser::twoDims(Op type) alloc_except {
 }
 
 ParseNode Parser::trig(Op type) alloc_except {
+    const size_t token_index = index;
     const Typeset::Marker left = lMark();
     advance();
     switch (currentType()) {
@@ -2410,14 +2411,21 @@ ParseNode Parser::trig(Op type) alloc_except {
             Typeset::Selection c(left, right);
             if(parse_tree->getOp(power) == OP_UNARY_MINUS)
                 return error(AMBIGIOUS_TRIG_POWER, c);
-            return parse_tree->addNode<2>(OP_POWER, c, {fn, power});
+            ParseNode pn = parse_tree->addNode<2>(OP_POWER, c, {fn, power});
+            tokens[token_index].pn = pn;
+            return pn;
         }
 
-        default: return parse_tree->addLeftUnary(type, left, arg());
+        default: {
+            ParseNode pn = parse_tree->addLeftUnary(type, left, arg());
+            tokens[token_index].pn = pn;
+            return pn;
+        }
     }
 }
 
 ParseNode Parser::log() alloc_except {
+    const size_t token_index = index;
     const Typeset::Marker left = lMark();
     advance();
     switch(currentType()){
@@ -2428,10 +2436,16 @@ ParseNode Parser::log() alloc_except {
             ParseNode child_arg = arg();
             const Typeset::Marker right = parse_tree->getRight(child_arg);
             Typeset::Selection c(left, right);
-            return parse_tree->addNode<2>(OP_LOGARITHM_BASE, c, {child_arg, base});
+            ParseNode pn = parse_tree->addNode<2>(OP_LOGARITHM_BASE, c, {child_arg, base});
+            tokens[token_index].pn = pn;
+            return pn;
         }
 
-        default: return parse_tree->addLeftUnary(OP_LOGARITHM, left, arg());
+        default: {
+            ParseNode pn = parse_tree->addLeftUnary(OP_LOGARITHM, left, arg());
+            tokens[token_index].pn = pn;
+            return pn;
+        }
     }
 }
 
@@ -2452,8 +2466,9 @@ ParseNode Parser::oneArgRequireParen(Op type) alloc_except {
 
 ParseNode Parser::oneArg(Op type) alloc_except {
     const size_t token_index = index;
+    const Typeset::Marker left = lMark();
     advance();
-    ParseNode pn = parse_tree->addUnary(type, arg());
+    ParseNode pn = parse_tree->addLeftUnary(type, left, arg());
     tokens[token_index].pn = pn;
 
     return pn;

@@ -6,6 +6,7 @@
 #include "ki_cas_native_float.h"
 #include "ki_cas_native_integer.h"
 #include "ki_cas_native_rational.h"
+#include <numbers>
 
 namespace Forscape {
 
@@ -296,9 +297,19 @@ void ValueSystem::writeCasNode(const KiCAS2::Node::Metadata& node, std::string& 
             KiCAS2::write_float(out, KiCAS2::Node::FloatNode::downcast(node).payload);
             return;
 
-        default:
+        default: {
+            const size_t start = out.size();
             KiCAS2::appendStringTypeset(out, node);
+            // KiCAS2 emits "⁜frac⏴" for typeset fractions; Forscape's serial code is "⁜f⏴".
+            constexpr std::string_view kCasFrac = "⁜frac⏴";
+            constexpr std::string_view kForscapeFrac = "⁜f⏴";
+            size_t pos = start;
+            while((pos = out.find(kCasFrac, pos)) != std::string::npos){
+                out.replace(pos, kCasFrac.size(), kForscapeFrac);
+                pos += kForscapeFrac.size();
+            }
             return;
+        }
     }
 }
 
@@ -433,18 +444,18 @@ const char* ValueSystem::checkBinomialDomain(ValueIndex n, ValueIndex k) const n
     };
 
     if(isNonPos(n_node)) return "Binomial coefficient requires n > 0";
-    if(isNeg(k_node)) return "Binomial coefficient requires k >= 0";
+    if(isNeg(k_node)) return "Binomial coefficient requires k ≥ 0";
 
     if(n_node.type == KiCAS2::Node::TypeIntNativePos && k_node.type == KiCAS2::Node::TypeIntNativePos){
         if(KiCAS2::Node::NativeIntegerNode::downcast(k_node).payload >
            KiCAS2::Node::NativeIntegerNode::downcast(n_node).payload)
-            return "Binomial coefficient requires k <= n";
+            return "Binomial coefficient requires k ≤ n";
     }else if(n_node.type == KiCAS2::Node::TypeIntNativePos && k_node.type == KiCAS2::Node::TypeIntBig){
-        return "Binomial coefficient requires k <= n";
+        return "Binomial coefficient requires k ≤ n";
     }else if(n_node.type == KiCAS2::Node::TypeIntBig && k_node.type == KiCAS2::Node::TypeIntBig){
         if(mpz_cmp(&KiCAS2::Node::BigIntegerNode::downcast(k_node).payload,
                    &KiCAS2::Node::BigIntegerNode::downcast(n_node).payload) > 0)
-            return "Binomial coefficient requires k <= n";
+            return "Binomial coefficient requires k ≤ n";
     }
     return nullptr;
 }
@@ -677,6 +688,125 @@ ValueIndex ValueSystem::binaryScalarMath(Code::Op op, ValueIndex a, ValueIndex b
         case Code::OP_ROOT:           return wrapCasNode(&KiCAS2::Node::scalarPow(lhs, KiCAS2::Node::scalarReciprocal(rhs, stack, pool), stack, pool));
         default: assert(false); return UNKNOWN;
     }
+}
+
+static bool evalCasNodeToFloat(const KiCAS2::Node::Metadata& node, KiCAS2::FloatingPoint& out) noexcept {
+    using namespace KiCAS2::Node;
+    switch(node.type){
+        case TypeZero:         out = 0.0; return true;
+        case TypeIntNativePos: out = static_cast<KiCAS2::FloatingPoint>(NativeIntegerNode::downcast(node).payload); return true;
+        case TypeIntNativeNeg: out = -static_cast<KiCAS2::FloatingPoint>(NativeIntegerNode::downcast(node).payload); return true;
+        case TypeIntBig:       out = static_cast<KiCAS2::FloatingPoint>(mpz_get_d(&BigIntegerNode::downcast(node).payload)); return true;
+        case TypeRatNativePos: out = static_cast<KiCAS2::FloatingPoint>(NativeRationalNode::downcast(node).payload); return true;
+        case TypeRatNativeNeg: out = -static_cast<KiCAS2::FloatingPoint>(NativeRationalNode::downcast(node).payload); return true;
+        case TypeRatBig:       out = static_cast<KiCAS2::FloatingPoint>(mpq_get_d(&BigRationalNode::downcast(node).payload)); return true;
+        case TypeFloat:        out = FloatNode::downcast(node).payload; return true;
+        case TypeLiteralPi:    out = std::numbers::pi_v<KiCAS2::FloatingPoint>; return true;
+        case TypeLiteralE:     out = std::numbers::e_v<KiCAS2::FloatingPoint>; return true;
+
+        case TypeCos: {
+            KiCAS2::FloatingPoint a;
+            if(!evalCasNodeToFloat(UnaryNode::getChild(node), a)) return false;
+            out = std::cos(a);
+            return true;
+        }
+        case TypeArccos: {
+            KiCAS2::FloatingPoint a;
+            if(!evalCasNodeToFloat(UnaryNode::getChild(node), a)) return false;
+            out = std::acos(a);
+            return true;
+        }
+        case TypeArctan: {
+            KiCAS2::FloatingPoint a;
+            if(!evalCasNodeToFloat(UnaryNode::getChild(node), a)) return false;
+            out = std::atan(a);
+            return true;
+        }
+        case TypeLn: {
+            KiCAS2::FloatingPoint a;
+            if(!evalCasNodeToFloat(UnaryNode::getChild(node), a)) return false;
+            out = std::log(a);
+            return true;
+        }
+        case TypeSgn: {
+            KiCAS2::FloatingPoint a;
+            if(!evalCasNodeToFloat(UnaryNode::getChild(node), a)) return false;
+            out = (a > 0.0) ? 1.0 : ((a < 0.0) ? -1.0 : 0.0);
+            return true;
+        }
+        case TypeFactorial: {
+            KiCAS2::FloatingPoint a;
+            if(!evalCasNodeToFloat(UnaryNode::getChild(node), a)) return false;
+            out = std::tgamma(a + 1.0);
+            return true;
+        }
+        case TypeCeil: {
+            KiCAS2::FloatingPoint a;
+            if(!evalCasNodeToFloat(UnaryNode::getChild(node), a)) return false;
+            out = std::ceil(a);
+            return true;
+        }
+        case TypeFloor: {
+            KiCAS2::FloatingPoint a;
+            if(!evalCasNodeToFloat(UnaryNode::getChild(node), a)) return false;
+            out = std::floor(a);
+            return true;
+        }
+        case TypeScalarPower: {
+            const BinaryNode& b = BinaryNode::downcast(node);
+            KiCAS2::FloatingPoint lhs, rhs;
+            if(!evalCasNodeToFloat(*b.lhs, lhs) || !evalCasNodeToFloat(*b.rhs, rhs)) return false;
+            out = std::pow(lhs, rhs);
+            return true;
+        }
+        case TypeScalarFrac: {
+            const BinaryNode& b = BinaryNode::downcast(node);
+            KiCAS2::FloatingPoint lhs, rhs;
+            if(!evalCasNodeToFloat(*b.lhs, lhs) || !evalCasNodeToFloat(*b.rhs, rhs)) return false;
+            out = lhs / rhs;
+            return true;
+        }
+        case TypeMod: {
+            const BinaryNode& b = BinaryNode::downcast(node);
+            KiCAS2::FloatingPoint lhs, rhs;
+            if(!evalCasNodeToFloat(*b.lhs, lhs) || !evalCasNodeToFloat(*b.rhs, rhs)) return false;
+            out = std::fmod(lhs, rhs);
+            return true;
+        }
+        case TypeScalarAdd: {
+            const NaryNode& n = NaryNode::downcast(node);
+            KiCAS2::FloatingPoint sum = 0.0;
+            for(const Metadata* kid : n.kids()){
+                KiCAS2::FloatingPoint v;
+                if(!evalCasNodeToFloat(*kid, v)) return false;
+                sum += v;
+            }
+            out = sum;
+            return true;
+        }
+        case TypeScalarMul: {
+            const NaryNode& n = NaryNode::downcast(node);
+            KiCAS2::FloatingPoint prod = 1.0;
+            for(const Metadata* kid : n.kids()){
+                KiCAS2::FloatingPoint v;
+                if(!evalCasNodeToFloat(*kid, v)) return false;
+                prod *= v;
+            }
+            out = prod;
+            return true;
+        }
+        default:
+            return false;
+    }
+}
+
+ValueIndex ValueSystem::convertIrrationalToFloat(ValueIndex a) {
+    if(getType(a) != VT_CasNode) return a;
+    const KiCAS2::Node::Metadata& node = *readCasNode(a);
+    if(KiCAS2::Node::isNumber(node.type)) return a;
+    KiCAS2::FloatingPoint val = 0.0;
+    if(!evalCasNodeToFloat(node, val)) return a;
+    return createFloat(val);
 }
 
 ValueIndex ValueSystem::clone(const ValueSystem& other_vs, ValueIndex other_val) {

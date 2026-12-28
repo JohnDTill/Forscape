@@ -127,6 +127,7 @@ public:
                                RationalConversionOption opt = RationalConversionOption::ARBITRARY_PRECISION);
     ValueIndex binaryScalarMath(Code::Op op, ValueIndex a, ValueIndex b,
                                 RationalConversionOption opt = RationalConversionOption::ARBITRARY_PRECISION);
+    ValueIndex convertIrrationalToFloat(ValueIndex a);
 
     KiCAS2::Node::NodePool& getCasPool();
     KiCAS2::Node::NodeStack& getCasStack();

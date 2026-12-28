@@ -65,6 +65,7 @@ private:
     void typeSymDeclaration(ParseNode pn);
 
     void typeExprTop(ParseNode pn);
+    void applyTopLevelIrrationalConversion(ParseNode pn);
     void typeExpr(ParseNode pn);
     void typeAddition(ParseNode pn);
     void typeSubtraction(ParseNode pn);

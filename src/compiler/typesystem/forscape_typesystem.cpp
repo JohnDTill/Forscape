@@ -36,6 +36,12 @@ bool TypeSystem::isInteger(TypeIndex type_index) const noexcept {
            && isScalarKindStrictlyInteger(getScalarKindMask(type_index));
 }
 
+bool TypeSystem::isSymbolic(TypeIndex type_index) const noexcept {
+    const TypeKindMask tkm = getTypeKindMask(type_index);
+    if(tkm == TKM_Scalar) return Forscape::isSymbolic(getScalarKindMask(type_index));
+    return tkm == TKM_SymBool || tkm == TKM_SymMatrix;
+}
+
 TypeIndex TypeSystem::commonParent(TypeIndex a, TypeIndex b) noexcept {
     const TypeKindMask result_kind = lca(getTypeKindMask(a), getTypeKindMask(b));
 
