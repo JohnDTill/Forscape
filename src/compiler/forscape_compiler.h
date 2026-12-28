@@ -67,6 +67,10 @@ private:
     void typeExprTop(ParseNode pn);
     void typeExpr(ParseNode pn);
     void typeAddition(ParseNode pn);
+    void typeSubtraction(ParseNode pn);
+    void typeUnaryMinus(ParseNode pn);
+    void typeMultiplication(ParseNode pn);
+    void typeDivision(ParseNode pn);
     void typeDecimal(ParseNode pn);
     void typeIdentifier(ParseNode pn);
     void typeIdentity(ParseNode pn);

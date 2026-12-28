@@ -107,11 +107,14 @@ ParseNode Linker::clone(ParseNode pn) {
 }
 
 ParseNode Linker::cloneDefault(ParseNode pn) {
+    const Code::Op op = m_ast->getOp(pn);
     ParseNode simplification = m_ast->getSimplification(pn);
-    if(simplification != nullptr && simplification != pn){
+    if(simplification != nullptr && simplification != pn && op != Code::OP_LET && op != Code::OP_EQUAL){
         if(m_ast->getOp(simplification) == Code::OP_VALUE) return cloneValue(simplification);
-        const Code::Op op = m_ast->getOp(pn);
-        if(op == Code::OP_ADDITION || op == Code::OP_GROUP_PAREN || op == Code::OP_GROUP_BRACKET)
+        if(op == Code::OP_ADDITION || op == Code::OP_SUBTRACTION || op == Code::OP_UNARY_MINUS ||
+           op == Code::OP_MULTIPLICATION || op == Code::OP_IMPLICIT_MULTIPLY ||
+           op == Code::OP_DIVIDE || op == Code::OP_FORWARDSLASH || op == Code::OP_FRACTION ||
+           op == Code::OP_GROUP_PAREN || op == Code::OP_GROUP_BRACKET)
             return clone(simplification);
     }
 
@@ -207,8 +210,7 @@ void Linker::assignOffsets(ParseNode pn) noexcept {
     if(pn == nullptr) return;
 
     switch(ast.getOp(pn)){
-        case Code::OP_EQUAL:
-        case Code::OP_LET:{
+        case Code::OP_EQUAL:{
             ParseNode lhs = ast.arg<0>(pn);
             if(lhs != nullptr && ast.getOp(lhs) == Code::OP_IDENTIFIER){
                 if(const Symbol* sym = ast.getSym(lhs))
@@ -218,11 +220,21 @@ void Linker::assignOffsets(ParseNode pn) noexcept {
             break;
         }
 
+        case Code::OP_LET:{
+            if(ast.getNumArgs(pn) > 2) assignOffsets(ast.arg<2>(pn));
+            ParseNode lhs = ast.arg<0>(pn);
+            if(lhs != nullptr && ast.getOp(lhs) == Code::OP_IDENTIFIER){
+                if(const Symbol* sym = ast.getSym(lhs))
+                    stack_slots[sym] = stack_size++;
+            }
+            break;
+        }
+
         case Code::OP_IDENTIFIER:{
             if(const Symbol* sym = ast.getSym(pn)){
                 auto it = stack_slots.find(sym);
                 if(it != stack_slots.end())
-                    ast.setNumArgs(pn, stack_size - it->second);
+                    ast.setNumArgs(pn, it->second);
             }
             break;
         }

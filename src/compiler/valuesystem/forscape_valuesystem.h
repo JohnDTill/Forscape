@@ -89,6 +89,8 @@ public:
 
     bool isEqual(ValueIndex a, ValueIndex b) const noexcept;
     bool isZero(ValueIndex a) const noexcept;
+    bool isNumericZero(ValueIndex a) const noexcept;
+    bool isOne(ValueIndex a) const noexcept;
     size_t hash(ValueIndex a) const noexcept;
 
     ValueIndex unifyDims(ValueIndex a, ValueIndex b) const noexcept;
@@ -100,6 +102,14 @@ public:
     ValueIndex addScalars(std::span<const ValueIndex> vals,
                           RationalConversionOption opt = RationalConversionOption::ARBITRARY_PRECISION);
     ValueIndex subScalar(ValueIndex a, ValueIndex b,
+                         RationalConversionOption opt = RationalConversionOption::ARBITRARY_PRECISION);
+    ValueIndex negScalar(ValueIndex a,
+                         RationalConversionOption opt = RationalConversionOption::ARBITRARY_PRECISION);
+    ValueIndex mulScalar(ValueIndex a, ValueIndex b,
+                         RationalConversionOption opt = RationalConversionOption::ARBITRARY_PRECISION);
+    ValueIndex mulScalars(std::span<const ValueIndex> vals,
+                          RationalConversionOption opt = RationalConversionOption::ARBITRARY_PRECISION);
+    ValueIndex divScalar(ValueIndex a, ValueIndex b,
                          RationalConversionOption opt = RationalConversionOption::ARBITRARY_PRECISION);
 
     KiCAS2::Node::NodePool& getCasPool();

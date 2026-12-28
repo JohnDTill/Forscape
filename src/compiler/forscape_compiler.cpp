@@ -494,6 +494,9 @@ void Compiler::typeExpr(ParseNode pn) {
         case Code::OP_ADDITION: typeAddition(pn); break;
         case Code::OP_CALL: typeCall(pn); break;
         case Code::OP_DECIMAL_LITERAL: typeDecimal(pn); break;
+        case Code::OP_DIVIDE:
+        case Code::OP_FORWARDSLASH:
+        case Code::OP_FRACTION: typeDivision(pn); break;
         case Code::OP_EULERS_NUMBER: typeIrrationalValue<Code::OP_EULERS_NUMBER>(pn, M_E); break;
         case Code::OP_FALSE: ast.setInferredType(pn, TypeSystem::BOOLEAN); makeValue(pn, ValueSystem::FALSE); break;
         case Code::OP_GROUP_PAREN:
@@ -509,6 +512,8 @@ void Compiler::typeExpr(ParseNode pn) {
         case Code::OP_IDENTIFIER: typeIdentifier(pn); break;
         case Code::OP_IDENTITY_AUTOSIZE: typeIdentity(pn); break;
         case Code::OP_IMAGINARY: typeImaginary(pn); break;
+        case Code::OP_IMPLICIT_MULTIPLY:
+        case Code::OP_MULTIPLICATION: typeMultiplication(pn); break;
         case Code::OP_INTEGER_LITERAL: typeInt(pn); break;
         case Code::OP_INTEGER_SCIENTIFIC_LITERAL: typeIntegerScientificLiteral(pn); break;
         case Code::OP_MATRIX: typeMatrix(pn); break;
@@ -516,8 +521,10 @@ void Compiler::typeExpr(ParseNode pn) {
         case Code::OP_RATIONAL_SCIENTIFIC_LITERAL: typeRationalScientificLiteral(pn); break;
         case Code::OP_SCOPE_ACCESS: typeAccess(pn); break;
         case Code::OP_STRING: typeString(pn); break;
+        case Code::OP_SUBTRACTION: typeSubtraction(pn); break;
         case Code::OP_SYMBOLIC_VAR: typeSymImplicitDeclaration(pn); break;
         case Code::OP_TRUE: ast.setInferredType(pn, TypeSystem::BOOLEAN); makeValue(pn, ValueSystem::TRUE); break;
+        case Code::OP_UNARY_MINUS: typeUnaryMinus(pn); break;
         case Code::OP_UNIT_VECTOR_AUTOSIZE: typeUnitVector(pn); break;
         case Code::OP_VALUE:
             assert(ast.getValueIndex(pn) != ValueSystem::UNKNOWN);
@@ -699,6 +706,260 @@ void Compiler::typeAddition(ParseNode pn) {
         expr_val_scratch.resize(val_start);
     }
     // UNKNOWN or TKM_Object: leave unfolded/unflattened to preserve operator-overload semantics.
+}
+
+void Compiler::typeUnaryMinus(ParseNode pn) {
+    assert(ast.getOp(pn) == Code::OP_UNARY_MINUS);
+    const RationalConversionOption rat_opt = rsc().settings.getRationalConversionOption();
+    ast.setRationalConversionOption(pn, rat_opt);
+
+    ParseNode child_node = ast.child(pn);
+    if(child_node == nullptr) return;
+    typeExpr(child_node);
+    const TypeIndex child_type = ast.getInferredType(child_node);
+    if(!ts.supportsNumericOperator(child_type)){
+        std::string err_msg = "Type \"";
+        ts.writeType(child_type, err_msg);
+        err_msg += "\" does not support unary '-'";
+        error(ast.getSelection(child_node), err_msg);
+        return;
+    }
+
+    ast.setInferredType(pn, child_type);
+
+    if(ts.getTypeKindIndex(child_type) == TKI_Scalar){
+        ParseNode eff = ast.getSimplification(child_node);
+        if(eff == nullptr) eff = child_node;
+        if(ast.getOp(eff) == Code::OP_VALUE){
+            makeValue(pn, vs.negScalar(ast.getValueIndex(eff), rat_opt));
+        }else if(ast.getOp(eff) == Code::OP_UNARY_MINUS
+                 && ts.getTypeKindIndex(ast.getInferredType(eff)) == TKI_Scalar){
+            ParseNode inner = ast.child(eff);
+            ParseNode inner_eff = ast.getSimplification(inner);
+            ast.setSimplification(pn, inner_eff != nullptr ? inner_eff : inner);
+        }
+    }
+}
+
+void Compiler::typeSubtraction(ParseNode pn) {
+    assert(ast.getOp(pn) == Code::OP_SUBTRACTION);
+    const RationalConversionOption rat_opt = rsc().settings.getRationalConversionOption();
+    ast.setRationalConversionOption(pn, rat_opt);
+
+    ParseNode lhs_node = ast.lhs(pn);
+    ParseNode rhs_node = ast.rhs(pn);
+    if(lhs_node == nullptr || rhs_node == nullptr) return;
+    typeExpr(lhs_node);
+    typeExpr(rhs_node);
+
+    const TypeIndex lhs_type = ast.getInferredType(lhs_node);
+    const TypeIndex rhs_type = ast.getInferredType(rhs_node);
+    bool had_error = false;
+    if(!ts.supportsNumericOperator(lhs_type)){
+        had_error = true;
+        std::string err_msg = "Type \"";
+        ts.writeType(lhs_type, err_msg);
+        err_msg += "\" does not support '-'";
+        error(ast.getSelection(lhs_node), err_msg);
+    }
+    if(!ts.supportsNumericOperator(rhs_type)){
+        had_error = true;
+        std::string err_msg = "Type \"";
+        ts.writeType(rhs_type, err_msg);
+        err_msg += "\" does not support '-'";
+        error(ast.getSelection(rhs_node), err_msg);
+    }
+    if(had_error) return;
+
+    ts.resetError();
+    const TypeIndex result_type = ts.subResultType(lhs_type, rhs_type);
+    if(result_type == TypeSystem::ERROR){
+        error(ast.getSelection(pn), ts.errorMessage());
+        return;
+    }
+
+    ast.setInferredType(pn, result_type);
+
+    if(ts.getTypeKindIndex(result_type) == TKI_Scalar){
+        ParseNode lhs_eff = ast.getSimplification(lhs_node);
+        if(lhs_eff == nullptr) lhs_eff = lhs_node;
+        ParseNode rhs_eff = ast.getSimplification(rhs_node);
+        if(rhs_eff == nullptr) rhs_eff = rhs_node;
+
+        const bool lhs_val = (ast.getOp(lhs_eff) == Code::OP_VALUE);
+        const bool rhs_val = (ast.getOp(rhs_eff) == Code::OP_VALUE);
+        if(lhs_val && rhs_val){
+            makeValue(pn, vs.subScalar(ast.getValueIndex(lhs_eff), ast.getValueIndex(rhs_eff), rat_opt));
+        }else if(rhs_val && vs.isZero(ast.getValueIndex(rhs_eff))){
+            ast.setSimplification(pn, lhs_eff);
+        }else if(lhs_val && vs.isZero(ast.getValueIndex(lhs_eff))){
+            ParseNode neg_node = ast.addUnary(Code::OP_UNARY_MINUS, ast.getSelection(pn), rhs_eff);
+            ast.setInferredType(neg_node, result_type);
+            ast.setRationalConversionOption(neg_node, rat_opt);
+            ast.setSimplification(pn, neg_node);
+        }
+    }
+}
+
+void Compiler::typeMultiplication(ParseNode pn) {
+    assert(ast.getOp(pn) == Code::OP_MULTIPLICATION || ast.getOp(pn) == Code::OP_IMPLICIT_MULTIPLY);
+    const RationalConversionOption rat_opt = rsc().settings.getRationalConversionOption();
+    ast.setRationalConversionOption(pn, rat_opt);
+
+    const size_t nargs = ast.getNumArgs(pn);
+    bool had_error = false;
+    for(size_t i = 0; i < nargs; i++){
+        ParseNode child_node = ast.arg(pn, i);
+        if(child_node == nullptr){ had_error = true; continue; }
+        typeExpr(child_node);
+        if(ts.supportsNumericOperator(ast.getInferredType(child_node))) continue;
+        had_error = true;
+        std::string err_msg = "Type \"";
+        ts.writeType(ast.getInferredType(child_node), err_msg);
+        err_msg += "\" does not support '*'";
+        error(ast.getSelection(child_node), err_msg);
+    }
+    if(had_error) return;
+
+    assert(nargs >= 2);
+    ts.resetError();
+    TypeIndex inferred_type = ast.getInferredType(ast.arg<0>(pn));
+    for(size_t i = 1; i < nargs; i++){
+        ParseNode child_node = ast.arg(pn, i);
+        TypeIndex result_type = ts.mulResultType(inferred_type, ast.getInferredType(child_node));
+        if(result_type == TypeSystem::ERROR){
+            error(ast.getSelection(child_node), ts.errorMessage());
+            return;
+        }
+        inferred_type = result_type;
+    }
+
+    ast.setInferredType(pn, inferred_type);
+
+    if(ts.getTypeKindIndex(inferred_type) == TKI_Scalar){
+        const size_t val_start = expr_val_scratch.size();
+        ast.prepareNary();
+        size_t runtime_count = 0;
+        bool flattened = false;
+
+        auto collect = [&](auto&& self, ParseNode node) -> void {
+            ParseNode eff = ast.getSimplification(node);
+            if(eff == nullptr) eff = node;
+            const Code::Op eff_op = ast.getOp(eff);
+            if(eff_op == Code::OP_VALUE){
+                expr_val_scratch.push_back(ast.getValueIndex(eff));
+            }else if((eff_op == Code::OP_MULTIPLICATION || eff_op == Code::OP_IMPLICIT_MULTIPLY)
+                     && ts.getTypeKindIndex(ast.getInferredType(eff)) == TKI_Scalar){
+                flattened = true;
+                const size_t n = ast.getNumArgs(eff);
+                for(size_t i = 0; i < n; i++) self(self, ast.arg(eff, i));
+            }else{
+                ast.addNaryChild(eff);
+                ++runtime_count;
+            }
+        };
+        for(size_t i = 0; i < nargs; i++) collect(collect, ast.arg(pn, i));
+
+        const std::span<const ValueIndex> const_vals(
+            expr_val_scratch.data() + val_start,
+            expr_val_scratch.size() - val_start);
+
+        if(runtime_count == 0){
+            ast.cancelNary();
+            ValueIndex folded = vs.mulScalars(const_vals, rat_opt);
+            makeValue(pn, folded);
+        }else{
+            ValueIndex folded_const = ValueSystem::UNKNOWN;
+            bool drop_const = false;
+            if(!const_vals.empty()){
+                folded_const = (const_vals.size() == 1)
+                    ? const_vals[0]
+                    : vs.mulScalars(const_vals, rat_opt);
+                drop_const = vs.isOne(folded_const);
+            }
+
+            if(runtime_count == 1 && (const_vals.empty() || drop_const)){
+                ParseNode sole_runtime = ast.popNaryChild();
+                ast.cancelNary();
+                ast.setSimplification(pn, sole_runtime);
+            }else if(flattened || const_vals.size() >= 2 || drop_const){
+                if(!const_vals.empty() && !drop_const){
+                    ParseNode val_node = ast.addTerminal(Code::OP_VALUE, ast.getSelection(pn));
+                    ast.setValueIndex(val_node, folded_const);
+                    ast.setInferredType(val_node, inferred_type);
+                    ast.addNaryChild(val_node);
+                }
+                ParseNode simplified = ast.finishNary(Code::OP_MULTIPLICATION, ast.getSelection(pn));
+                ast.setInferredType(simplified, inferred_type);
+                ast.setRationalConversionOption(simplified, rat_opt);
+                ast.setSimplification(pn, simplified);
+            }else{
+                ast.cancelNary();
+            }
+        }
+        expr_val_scratch.resize(val_start);
+    }
+}
+
+void Compiler::typeDivision(ParseNode pn) {
+    assert(ast.getOp(pn) == Code::OP_DIVIDE ||
+           ast.getOp(pn) == Code::OP_FORWARDSLASH ||
+           ast.getOp(pn) == Code::OP_FRACTION);
+    const RationalConversionOption rat_opt = rsc().settings.getRationalConversionOption();
+    ast.setRationalConversionOption(pn, rat_opt);
+
+    ParseNode lhs_node = ast.lhs(pn);
+    ParseNode rhs_node = ast.rhs(pn);
+    if(lhs_node == nullptr || rhs_node == nullptr) return;
+    typeExpr(lhs_node);
+    typeExpr(rhs_node);
+
+    const TypeIndex lhs_type = ast.getInferredType(lhs_node);
+    const TypeIndex rhs_type = ast.getInferredType(rhs_node);
+    bool had_error = false;
+    if(!ts.supportsNumericOperator(lhs_type)){
+        had_error = true;
+        std::string err_msg = "Type \"";
+        ts.writeType(lhs_type, err_msg);
+        err_msg += "\" does not support '/'";
+        error(ast.getSelection(lhs_node), err_msg);
+    }
+    if(!ts.supportsNumericOperator(rhs_type)){
+        had_error = true;
+        std::string err_msg = "Type \"";
+        ts.writeType(rhs_type, err_msg);
+        err_msg += "\" does not support '/'";
+        error(ast.getSelection(rhs_node), err_msg);
+    }
+    if(had_error) return;
+
+    ts.resetError();
+    const TypeIndex result_type = ts.divResultType(lhs_type, rhs_type, rat_opt);
+    if(result_type == TypeSystem::ERROR){
+        error(ast.getSelection(pn), ts.errorMessage());
+        return;
+    }
+
+    ast.setInferredType(pn, result_type);
+
+    if(ts.getTypeKindIndex(result_type) == TKI_Scalar){
+        ParseNode lhs_eff = ast.getSimplification(lhs_node);
+        if(lhs_eff == nullptr) lhs_eff = lhs_node;
+        ParseNode rhs_eff = ast.getSimplification(rhs_node);
+        if(rhs_eff == nullptr) rhs_eff = rhs_node;
+
+        const bool lhs_val = (ast.getOp(lhs_eff) == Code::OP_VALUE);
+        const bool rhs_val = (ast.getOp(rhs_eff) == Code::OP_VALUE);
+        if(rhs_val && vs.isNumericZero(ast.getValueIndex(rhs_eff))){
+            error(ast.getSelection(rhs_node), "Division by zero");
+            return;
+        }
+        if(lhs_val && rhs_val){
+            makeValue(pn, vs.divScalar(ast.getValueIndex(lhs_eff), ast.getValueIndex(rhs_eff), rat_opt));
+        }else if(rhs_val && vs.isOne(ast.getValueIndex(rhs_eff))){
+            ast.setSimplification(pn, lhs_eff);
+        }
+    }
 }
 
 void Compiler::typeDecimal(ParseNode pn) {

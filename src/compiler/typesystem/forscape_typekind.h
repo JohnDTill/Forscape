@@ -169,8 +169,18 @@ constexpr size_t TK_SUPPORTS_ADD_OPERATOR =
     TKM_String |
     0;
 
+constexpr size_t TK_SUPPORTS_NUMERIC_OPERATOR =
+    TKM_Scalar |
+    TKM_SparseMatrix |
+    TKM_Numeric |
+    0;
+
 constexpr bool isAddable(TypeKindMask tkm) noexcept {
     return (TK_SUPPORTS_ADD_OPERATOR & tkm) != TKM_TypeError;
+}
+
+constexpr bool isNumericOperand(TypeKindMask tkm) noexcept {
+    return (TK_SUPPORTS_NUMERIC_OPERATOR & tkm) != TKM_TypeError;
 }
 
 //////////////////////////////////////////////////////////////////////////////////////////////////////////////

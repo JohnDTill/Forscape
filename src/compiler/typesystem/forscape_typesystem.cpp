@@ -15,6 +15,14 @@ bool TypeSystem::supportsAddOperator(TypeIndex type_index) const noexcept {
     return isAddable(tkm);
 }
 
+bool TypeSystem::supportsNumericOperator(TypeIndex type_index) const noexcept {
+    const TypeKindMask tkm = getTypeKindMask(type_index);
+
+    // if(tkm == TKM_Object) ... TODO: support operator overloading
+
+    return isNumericOperand(tkm);
+}
+
 bool TypeSystem::isInteger(TypeIndex type_index) const noexcept {
     return (getTypeKindMask(type_index) == TKM_Scalar)
            && isScalarKindStrictlyInteger(getScalarKindMask(type_index));
@@ -101,6 +109,110 @@ TypeIndex TypeSystem::addResultType(TypeIndex a, TypeIndex b) noexcept {
         case TKI_Class: assert(false);  // Is there cause to unify these?
 
         default: assert(false); return UNKNOWN;  // Unhandled/unreachable
+    }
+}
+
+TypeIndex TypeSystem::subResultType(TypeIndex a, TypeIndex b) noexcept {
+    const TypeKindMask result_kind = lca(getTypeKindMask(a), getTypeKindMask(b));
+
+    switch(index(result_kind)){
+        case TKI_Scalar: return commonParent(getScalarKindMask(a), getScalarKindMask(b));
+        case TKI_Unknown: return UNKNOWN;
+        case TKI_Object:
+        case TKI_TypeError:
+            if(noError()){
+                error_msg = "cannot subtract types \"";
+                writeType(a, error_msg);
+                error_msg += "\" and \"";
+                writeType(b, error_msg);
+                error_msg += '"';
+            }
+            return ERROR;
+        default:
+            if(noError()){
+                error_msg = "subtraction not yet supported for types \"";
+                writeType(a, error_msg);
+                error_msg += "\" and \"";
+                writeType(b, error_msg);
+                error_msg += '"';
+            }
+            return ERROR;
+    }
+}
+
+TypeIndex TypeSystem::mulResultType(TypeIndex a, TypeIndex b) noexcept {
+    const TypeKindMask result_kind = lca(getTypeKindMask(a), getTypeKindMask(b));
+
+    switch(index(result_kind)){
+        case TKI_Scalar: return commonParent(getScalarKindMask(a), getScalarKindMask(b));
+        case TKI_Unknown: return UNKNOWN;
+        case TKI_Object:
+        case TKI_TypeError:
+            if(noError()){
+                error_msg = "cannot multiply types \"";
+                writeType(a, error_msg);
+                error_msg += "\" and \"";
+                writeType(b, error_msg);
+                error_msg += '"';
+            }
+            return ERROR;
+        default:
+            if(noError()){
+                error_msg = "multiplication not yet supported for types \"";
+                writeType(a, error_msg);
+                error_msg += "\" and \"";
+                writeType(b, error_msg);
+                error_msg += '"';
+            }
+            return ERROR;
+    }
+}
+
+TypeIndex TypeSystem::divResultType(TypeIndex a, TypeIndex b, RationalConversionOption rat_opt) noexcept {
+    const TypeKindMask ma = getTypeKindMask(a);
+    const TypeKindMask mb = getTypeKindMask(b);
+
+    if(mb & MATRIX_BIT_MASK){
+        if(noError()){
+            error_msg = "division by matrix type \"";
+            writeType(b, error_msg);
+            error_msg += "\" is not supported";
+        }
+        return ERROR;
+    }
+
+    const TypeKindMask result_kind = lca(ma, mb);
+    switch(index(result_kind)){
+        case TKI_Scalar: {
+            ScalarKindCastMask base = lca(getScalarKindMask(a), getScalarKindMask(b));
+            if(rat_opt == RationalConversionOption::ARBITRARY_PRECISION){
+                base = static_cast<ScalarKindCastMask>(base & ~INT_BIT_MASK);
+            }else if(base & RATIONAL_BIT_MASK){
+                base = static_cast<ScalarKindCastMask>(
+                    base & ~(INT_BIT_MASK | RATIONAL_BIT_MASK | EXACT_BIT_MASK));
+            }
+            return typeFromScalarKind(base);
+        }
+        case TKI_Unknown: return UNKNOWN;
+        case TKI_Object:
+        case TKI_TypeError:
+            if(noError()){
+                error_msg = "cannot divide types \"";
+                writeType(a, error_msg);
+                error_msg += "\" and \"";
+                writeType(b, error_msg);
+                error_msg += '"';
+            }
+            return ERROR;
+        default:
+            if(noError()){
+                error_msg = "division not yet supported for types \"";
+                writeType(a, error_msg);
+                error_msg += "\" and \"";
+                writeType(b, error_msg);
+                error_msg += '"';
+            }
+            return ERROR;
     }
 }
 

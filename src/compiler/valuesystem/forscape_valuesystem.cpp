@@ -365,6 +365,21 @@ bool ValueSystem::isZero(ValueIndex a) const noexcept {
     return getType(a) == VT_CasNode && readCasNode(a)->type == KiCAS2::Node::TypeZero;
 }
 
+bool ValueSystem::isNumericZero(ValueIndex a) const noexcept {
+    if(getType(a) != VT_CasNode) return false;
+    const KiCAS2::Node::Metadata* node = readCasNode(a);
+    if(node->type == KiCAS2::Node::TypeZero) return true;
+    if(node->type == KiCAS2::Node::TypeFloat)
+        return KiCAS2::Node::FloatNode::downcast(*node).payload == static_cast<KiCAS2::FloatingPoint>(0.0);
+    return false;
+}
+
+bool ValueSystem::isOne(ValueIndex a) const noexcept {
+    if(getType(a) != VT_CasNode) return false;
+    const KiCAS2::Node::Metadata* node = readCasNode(a);
+    return node == &KiCAS2::Node::Integer::getStaticMemoisedPositive(1).metadata;
+}
+
 size_t ValueSystem::hash(ValueIndex a) const noexcept {
     switch(getType(a)){
         case VT_AutoDim: return std::hash<size_t>{}(VT_AutoDim);
@@ -445,6 +460,45 @@ ValueIndex ValueSystem::subScalar(ValueIndex a, ValueIndex b, RationalConversion
     KiCAS2::Node::NodeStack& stack = getCasStack();
     KiCAS2::Node::NodeStack::ScopedRationalPolicy policy_guard(stack, toCasRationalPolicy(opt));
     return wrapCasNode(&KiCAS2::Node::scalarSub(*readCasNode(a), *readCasNode(b), stack, getCasPool()));
+}
+
+ValueIndex ValueSystem::negScalar(ValueIndex a, RationalConversionOption opt) {
+    assert(getType(a) == VT_CasNode);
+    KiCAS2::Node::NodeStack& stack = getCasStack();
+    KiCAS2::Node::NodeStack::ScopedRationalPolicy policy_guard(stack, toCasRationalPolicy(opt));
+    return wrapCasNode(&KiCAS2::Node::scalarNeg(*readCasNode(a), stack, getCasPool()));
+}
+
+ValueIndex ValueSystem::mulScalar(ValueIndex a, ValueIndex b, RationalConversionOption opt) {
+    assert(getType(a) == VT_CasNode && getType(b) == VT_CasNode);
+    KiCAS2::Node::NodeStack& stack = getCasStack();
+    KiCAS2::Node::NodeStack::ScopedRationalPolicy policy_guard(stack, toCasRationalPolicy(opt));
+    return wrapCasNode(&KiCAS2::Node::scalarMul(*readCasNode(a), *readCasNode(b), stack, getCasPool()));
+}
+
+ValueIndex ValueSystem::mulScalars(std::span<const ValueIndex> vals, RationalConversionOption opt) {
+    assert(!vals.empty());
+    if(vals.size() == 1){
+        assert(getType(vals[0]) == VT_CasNode);
+        return vals[0];
+    }
+    if(vals.size() == 2) return mulScalar(vals[0], vals[1], opt);
+
+    KiCAS2::Node::NodeStack& stack = getCasStack();
+    KiCAS2::Node::NodeStack::ScopedRationalPolicy policy_guard(stack, toCasRationalPolicy(opt));
+    KiCAS2::Node::NodeStack::Frame frame(stack);
+    for(ValueIndex v : vals){
+        assert(getType(v) == VT_CasNode);
+        frame.push(*readCasNode(v));
+    }
+    return wrapCasNode(&KiCAS2::Node::scalarMul(frame, stack, getCasPool()));
+}
+
+ValueIndex ValueSystem::divScalar(ValueIndex a, ValueIndex b, RationalConversionOption opt) {
+    assert(getType(a) == VT_CasNode && getType(b) == VT_CasNode);
+    KiCAS2::Node::NodeStack& stack = getCasStack();
+    KiCAS2::Node::NodeStack::ScopedRationalPolicy policy_guard(stack, toCasRationalPolicy(opt));
+    return wrapCasNode(&KiCAS2::Node::scalarDiv(*readCasNode(a), *readCasNode(b), stack, getCasPool()));
 }
 
 ValueIndex ValueSystem::clone(const ValueSystem& other_vs, ValueIndex other_val) {

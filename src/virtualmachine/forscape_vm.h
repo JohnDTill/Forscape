@@ -29,6 +29,10 @@ private:
     void execute(ParseNode pn);
     void error(const Selection& sel, std::string str);
     void addition(ParseNode pn);
+    void subtraction(ParseNode pn);
+    void negate(ParseNode pn);
+    void multiplication(ParseNode pn);
+    void division(ParseNode pn);
     void print(ParseNode pn);
     void readStack(ParseNode pn);
 

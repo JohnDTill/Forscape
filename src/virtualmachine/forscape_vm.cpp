@@ -31,11 +31,19 @@ void VirtualMachine::execute(ParseNode pn) {
     switch(ast.getOp(pn)){
         case Code::OP_ADDITION: addition(pn); break;
         case Code::OP_BLOCK: for(size_t i = 0; i < ast.getNumArgs(pn); i++) execute(ast.arg(pn, i)); break;
+        case Code::OP_DIVIDE:
+        case Code::OP_FORWARDSLASH:
+        case Code::OP_FRACTION: division(pn); break;
         case Code::OP_EQUAL: execute(ast.rhs(pn)); break;
         case Code::OP_GROUP_PAREN:
         case Code::OP_GROUP_BRACKET: execute(ast.child(pn)); break;
         case Code::OP_IDENTIFIER: readStack(pn); break;
+        case Code::OP_IMPLICIT_MULTIPLY:
+        case Code::OP_MULTIPLICATION: multiplication(pn); break;
+        case Code::OP_LET: if(ast.arg<2>(pn) != nullptr) execute(ast.arg<2>(pn)); break;
         case Code::OP_PRINT: print(pn); break;
+        case Code::OP_SUBTRACTION: subtraction(pn); break;
+        case Code::OP_UNARY_MINUS: negate(pn); break;
         case Code::OP_VALUE: stack.push_back(ast.getValueIndex(pn));
             {
                 std::string str;
@@ -89,6 +97,74 @@ void VirtualMachine::addition(ParseNode pn) {
     stack.push_back(result);
 }
 
+void VirtualMachine::subtraction(ParseNode pn) {
+    assert(ast.getOp(pn) == Code::OP_SUBTRACTION);
+    execute(ast.lhs(pn));
+    execute(ast.rhs(pn));
+    const ValueIndex rhs = pop();
+    const ValueIndex lhs = pop();
+
+    const TypeKindIndex kind = ts.getTypeKindIndex(ast.getInferredType(pn));
+    if(kind == TKI_Scalar || (kind == TKI_Unknown && vs.getType(lhs) == VT_CasNode && vs.getType(rhs) == VT_CasNode)){
+        stack.push_back(vs.subScalar(lhs, rhs, ast.getRationalConversionOption(pn)));
+    }else{
+        error(ast.getSelection(pn), "Runtime '-' not implemented for this type");
+    }
+}
+
+void VirtualMachine::negate(ParseNode pn) {
+    assert(ast.getOp(pn) == Code::OP_UNARY_MINUS);
+    execute(ast.child(pn));
+    const ValueIndex val = pop();
+
+    const TypeKindIndex kind = ts.getTypeKindIndex(ast.getInferredType(pn));
+    if(kind == TKI_Scalar || (kind == TKI_Unknown && vs.getType(val) == VT_CasNode)){
+        stack.push_back(vs.negScalar(val, ast.getRationalConversionOption(pn)));
+    }else{
+        error(ast.getSelection(pn), "Runtime unary '-' not implemented for this type");
+    }
+}
+
+void VirtualMachine::multiplication(ParseNode pn) {
+    assert(ast.getOp(pn) == Code::OP_MULTIPLICATION || ast.getOp(pn) == Code::OP_IMPLICIT_MULTIPLY);
+    const size_t nargs = ast.getNumArgs(pn);
+    assert(nargs >= 2);
+
+    const size_t base = stack.size();
+    for(size_t i = 0; i < nargs; i++) execute(ast.arg(pn, i));
+
+    std::span<const ValueIndex> vals(stack.data() + base, nargs);
+    const TypeKindIndex kind = ts.getTypeKindIndex(ast.getInferredType(pn));
+    ValueIndex result = ValueSystem::UNKNOWN;
+
+    if(kind == TKI_Scalar || (kind == TKI_Unknown && vs.getType(vals[0]) == VT_CasNode)){
+        result = vs.mulScalars(vals, ast.getRationalConversionOption(pn));
+    }else{
+        error(ast.getSelection(pn), "Runtime '*' not implemented for this type");
+    }
+
+    stack.resize(base);
+    stack.push_back(result);
+}
+
+void VirtualMachine::division(ParseNode pn) {
+    assert(ast.getOp(pn) == Code::OP_DIVIDE ||
+           ast.getOp(pn) == Code::OP_FORWARDSLASH ||
+           ast.getOp(pn) == Code::OP_FRACTION);
+    execute(ast.lhs(pn));
+    execute(ast.rhs(pn));
+    const ValueIndex rhs = pop();
+    const ValueIndex lhs = pop();
+
+    const TypeKindIndex kind = ts.getTypeKindIndex(ast.getInferredType(pn));
+    if(kind == TKI_Scalar || (kind == TKI_Unknown && vs.getType(lhs) == VT_CasNode && vs.getType(rhs) == VT_CasNode)){
+        if(vs.isNumericZero(rhs)) error(ast.getSelection(pn), "Division by zero");
+        stack.push_back(vs.divScalar(lhs, rhs, ast.getRationalConversionOption(pn)));
+    }else{
+        error(ast.getSelection(pn), "Runtime '/' not implemented for this type");
+    }
+}
+
 void VirtualMachine::print(ParseNode pn) {
     assert(ast.getOp(pn) == Code::OP_PRINT);
 
@@ -113,13 +189,12 @@ void VirtualMachine::print(ParseNode pn) {
 
 void VirtualMachine::readStack(ParseNode pn) {
     assert(ast.getOp(pn) == Code::OP_IDENTIFIER);
-    const size_t offset = ast.getNumArgs(pn);
-    assert(offset != NONE);
-    assert(offset <= stack.size());
+    const size_t slot = ast.getNumArgs(pn);
+    assert(slot < stack.size());
 
-    std::cout << "Read stack slot " << stack.size()-offset << std::endl;
+    std::cout << "Read stack slot " << slot << std::endl;
 
-    stack.push_back(stack[stack.size()-offset]);
+    stack.push_back(stack[slot]);
 }
 
 ValueIndex VirtualMachine::pop() noexcept {

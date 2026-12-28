@@ -129,3 +129,36 @@ TEST_CASE("ValueSystem addScalars, RationalConversionOption, and concatStrings")
     ValueIndex joined = vs.concatStrings(s_args);
     REQUIRE(vs.readString(joined) == "Hello, Forscape!");
 }
+
+TEST_CASE("ValueSystem negScalar, mulScalars, and divScalar") {
+    ValueSystem vs;
+    std::string out;
+
+    ValueIndex six = vs.createInteger("6");
+    ValueIndex four = vs.createInteger("4");
+    ValueIndex neg_six = vs.negScalar(six);
+    vs.writeValue(neg_six, out);
+    REQUIRE(out == "-6");
+
+    ValueIndex factors[3] = {vs.createInteger("2"), vs.createInteger("3"), vs.createInteger("7")};
+    ValueIndex prod = vs.mulScalars(factors);
+    out.clear();
+    vs.writeValue(prod, out);
+    REQUIRE(out == "42");
+
+    ValueIndex exact_div = vs.divScalar(six, four, RationalConversionOption::ARBITRARY_PRECISION);
+    out.clear();
+    vs.writeValue(exact_div, out);
+    REQUIRE(out == "3/2");
+
+    ValueIndex float_div = vs.divScalar(six, four, RationalConversionOption::CONVERT_TO_FLOAT);
+    out.clear();
+    vs.writeValue(float_div, out);
+    REQUIRE(out == "1.5");
+
+    REQUIRE(vs.isNumericZero(vs.createInteger("0")));
+    REQUIRE(vs.isNumericZero(vs.createFloat(0.0)));
+    REQUIRE_FALSE(vs.isNumericZero(six));
+    REQUIRE(vs.isOne(vs.createInteger("1")));
+    REQUIRE_FALSE(vs.isOne(six));
+}

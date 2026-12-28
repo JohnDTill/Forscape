@@ -506,6 +506,82 @@ TEST_CASE("Inline addition operator scripts execute end-to-end", "[scripts][exec
     }
 }
 
+TEST_CASE("Inline arithmetic operators (-, unary -, *, implicit *, /, ÷, fraction) execute end-to-end", "[scripts][exec][arithmetic]") {
+    auto runInline = [](const std::string& src) -> RunResult {
+        Typeset::Model* model = Typeset::Model::fromSerial(src);
+        model->updateLayout();
+        Project project;
+        project.openProject(*model);
+        waitForCompilation(project);
+        RunResult rr = runProjectAndCapture(project);
+        project.clear();
+        delete model;
+        return rr;
+    };
+
+    auto expectCompileError = [](const std::string& src) {
+        Typeset::Model* model = Typeset::Model::fromSerial(src);
+        model->updateLayout();
+        Project project;
+        project.openProject(*model);
+        waitForCompilation(project);
+        Module* mod = project.getModule(model);
+        REQUIRE(mod != nullptr);
+        CHECK((!mod->getErrors().empty() || mod->getModuleErrors() != nullptr));
+        CHECK(verifyErrorSelectionsAndPaint(mod));
+        project.clear();
+        delete model;
+    };
+
+    {
+        RunResult rr = runInline("print(10 - 3 - 2)");
+        REQUIRE(rr.finished);
+        REQUIRE_FALSE(rr.had_error);
+        CHECK(rr.output == "5");
+    }
+    {
+        RunResult rr = runInline("x = 5\nprint(-x, \", \", -(-x))");
+        REQUIRE(rr.finished);
+        REQUIRE_FALSE(rr.had_error);
+        CHECK(rr.output == "-5, 5");
+    }
+    {
+        RunResult rr = runInline("x = 3\nprint(2 * 3 * 4, \", \", 2x)");
+        REQUIRE(rr.finished);
+        REQUIRE_FALSE(rr.had_error);
+        CHECK(rr.output == "24, 6");
+    }
+    {
+        // Forward slash, division sign ÷, and typeset fraction
+        RunResult rr = runInline("print(7 / 2, \", \", 7 ÷ 2, \", \", ⁜f⏴3⏵⏴4⏵)");
+        REQUIRE(rr.finished);
+        REQUIRE_FALSE(rr.had_error);
+        CHECK(rr.output == "3.5, 3.5, 0.75");
+    }
+    {
+        // Runtime arithmetic via mutable let bindings
+        RunResult rr = runInline("let x ← 10\nlet y ← 4\nprint(x - y, \", \", -x, \", \", x * y, \", \", x / y)");
+        REQUIRE(rr.finished);
+        REQUIRE_FALSE(rr.had_error);
+        CHECK(rr.output == "6, -10, 40, 2.5");
+    }
+    {
+        // Runtime division by zero reports a runtime error cleanly
+        RunResult rr = runInline("let z ← 0\nprint(1 / z)");
+        REQUIRE(rr.finished);
+        REQUIRE(rr.had_error);
+        CHECK(rr.error_msg == "Division by zero");
+    }
+    {
+        // Compile-time division by zero and type mismatches
+        expectCompileError("print(1 / 0)");
+        expectCompileError("print(⁜f⏴1⏵⏴0⏵)");
+        expectCompileError("print(\"a\" - \"b\")");
+        expectCompileError("print(\"a\" * 2)");
+        expectCompileError("print(1 / \"a\")");
+    }
+}
+
 TEST_CASE("WIP interpreter scripts execution (run manually with [.wip])", "[.wip][scripts][exec]") {
     const auto scripts = listScripts(BASE_TEST_DIR "/interpreter_scripts/in");
     const auto out_dir = utf8Path(BASE_TEST_DIR "/interpreter_scripts/out");
