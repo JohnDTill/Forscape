@@ -23,6 +23,14 @@ bool TypeSystem::supportsNumericOperator(TypeIndex type_index) const noexcept {
     return isNumericOperand(tkm);
 }
 
+bool TypeSystem::supportsBoolOperator(TypeIndex type_index) const noexcept {
+    const TypeKindMask tkm = getTypeKindMask(type_index);
+
+    // if(tkm == TKM_Object) ... TODO: support operator overloading
+
+    return isBoolOperand(tkm);
+}
+
 bool TypeSystem::isInteger(TypeIndex type_index) const noexcept {
     return (getTypeKindMask(type_index) == TKM_Scalar)
            && isScalarKindStrictlyInteger(getScalarKindMask(type_index));
@@ -207,6 +215,25 @@ TypeIndex TypeSystem::divResultType(TypeIndex a, TypeIndex b, RationalConversion
         default:
             if(noError()){
                 error_msg = "division not yet supported for types \"";
+                writeType(a, error_msg);
+                error_msg += "\" and \"";
+                writeType(b, error_msg);
+                error_msg += '"';
+            }
+            return ERROR;
+    }
+}
+
+TypeIndex TypeSystem::boolResultType(TypeIndex a, TypeIndex b) noexcept {
+    const TypeKindMask result_kind = lca(getTypeKindMask(a), getTypeKindMask(b));
+
+    switch(index(result_kind)){
+        case TKI_Bool: return BOOLEAN;
+        case TKI_SymBool: return SYMBOLIC_BOOL;
+        case TKI_Unknown: return UNKNOWN;
+        default:
+            if(noError()){
+                error_msg = "Boolean operator requires Boolean operands, not \"";
                 writeType(a, error_msg);
                 error_msg += "\" and \"";
                 writeType(b, error_msg);

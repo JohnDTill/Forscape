@@ -29,6 +29,7 @@ public:
     /// Returns true if the type is addable, including unknown types
     bool supportsAddOperator(TypeIndex type_index) const noexcept;
     bool supportsNumericOperator(TypeIndex type_index) const noexcept;
+    bool supportsBoolOperator(TypeIndex type_index) const noexcept;
     bool isInteger(TypeIndex type_index) const noexcept;
 
     /// Returns the result type of arithmetic ops, or the lowest possible type if arguments include Unknown type
@@ -37,6 +38,7 @@ public:
     TypeIndex subResultType(TypeIndex a, TypeIndex b) noexcept;
     TypeIndex mulResultType(TypeIndex a, TypeIndex b) noexcept;
     TypeIndex divResultType(TypeIndex a, TypeIndex b, RationalConversionOption rat_opt) noexcept;
+    TypeIndex boolResultType(TypeIndex a, TypeIndex b) noexcept;
     static constexpr TypeIndex typeFromScalarKind(ScalarKindCastMask a) noexcept;
     static constexpr TypeIndex commonParent(ScalarKindCastMask a, ScalarKindCastMask b) noexcept;
     bool isSubtype(TypeIndex sub_candidate, TypeIndex sup_candidate) noexcept;

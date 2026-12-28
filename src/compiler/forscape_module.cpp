@@ -202,6 +202,7 @@ void Module::resolveTooltip(QPoint pt, size_t index, Typeset::Editor* w) {
             case TokenTypes::FORWARDSLASH:
             case TokenTypes::MEMBER:
             case TokenTypes::MINUS:
+            case TokenTypes::NOT:
             case TokenTypes::NOTAPPROX:
             case TokenTypes::NOTEQUAL:
             case TokenTypes::NOTIN:
@@ -226,8 +227,7 @@ void Module::resolveTooltip(QPoint pt, size_t index, Typeset::Editor* w) {
             }
 
             case TokenTypes::EXCLAM:
-            case TokenTypes::DOUBLEBAR:
-            case TokenTypes::NOT:{
+            case TokenTypes::DOUBLEBAR:{
                 ParseNode pn = token.pn;
                 if(pn == nullptr) return;
                 w->hovered_words.push_back(parseTree().getSelection(pn));

@@ -516,6 +516,9 @@ void Compiler::typeExpr(ParseNode pn) {
         case Code::OP_MULTIPLICATION: typeMultiplication(pn); break;
         case Code::OP_INTEGER_LITERAL: typeInt(pn); break;
         case Code::OP_INTEGER_SCIENTIFIC_LITERAL: typeIntegerScientificLiteral(pn); break;
+        case Code::OP_LOGICAL_AND: typeLogicalNary<true>(pn); break;
+        case Code::OP_LOGICAL_NOT: typeLogicalNot(pn); break;
+        case Code::OP_LOGICAL_OR: typeLogicalNary<false>(pn); break;
         case Code::OP_MATRIX: typeMatrix(pn); break;
         case Code::OP_PI: typeIrrationalValue<Code::OP_PI>(pn, M_PI); break;
         case Code::OP_RATIONAL_SCIENTIFIC_LITERAL: typeRationalScientificLiteral(pn); break;
@@ -959,6 +962,176 @@ void Compiler::typeDivision(ParseNode pn) {
         }else if(rhs_val && vs.isOne(ast.getValueIndex(rhs_eff))){
             ast.setSimplification(pn, lhs_eff);
         }
+    }
+}
+
+void Compiler::typeLogicalNot(ParseNode pn) {
+    assert(ast.getOp(pn) == Code::OP_LOGICAL_NOT);
+    ParseNode child_node = ast.child(pn);
+    if(child_node == nullptr) return;
+    typeExpr(child_node);
+
+    const TypeIndex child_type = ast.getInferredType(child_node);
+    if(!ts.supportsBoolOperator(child_type)){
+        std::string err_msg = "Type \"";
+        ts.writeType(child_type, err_msg);
+        err_msg += "\" does not support '¬'";
+        error(ast.getSelection(child_node), err_msg);
+        return;
+    }
+
+    ast.setInferredType(pn, child_type);
+
+    const TypeKindIndex kind = ts.getTypeKindIndex(child_type);
+    if(kind == TKI_Bool || kind == TKI_SymBool){
+        ParseNode eff = ast.getSimplification(child_node);
+        if(eff == nullptr) eff = child_node;
+        if(ast.getOp(eff) == Code::OP_VALUE){
+            makeValue(pn, vs.logicalNot(ast.getValueIndex(eff)));
+        }else if(ast.getOp(eff) == Code::OP_LOGICAL_NOT){
+            const TypeKindIndex inner_kind = ts.getTypeKindIndex(ast.getInferredType(eff));
+            if(inner_kind == TKI_Bool || inner_kind == TKI_SymBool){
+                ParseNode inner = ast.child(eff);
+                ParseNode inner_eff = ast.getSimplification(inner);
+                ast.setSimplification(pn, inner_eff != nullptr ? inner_eff : inner);
+            }
+        }
+    }
+}
+
+template<bool IsAnd>
+void Compiler::typeLogicalNary(ParseNode pn) {
+    constexpr Code::Op op = IsAnd ? Code::OP_LOGICAL_AND : Code::OP_LOGICAL_OR;
+    constexpr const char* op_sym = IsAnd ? "∧" : "∨";
+    assert(ast.getOp(pn) == op);
+
+    const size_t nargs = ast.getNumArgs(pn);
+    bool had_error = false;
+    for(size_t i = 0; i < nargs; i++){
+        ParseNode child_node = ast.arg(pn, i);
+        if(child_node == nullptr){ had_error = true; continue; }
+        typeExpr(child_node);
+        if(ts.supportsBoolOperator(ast.getInferredType(child_node))) continue;
+        had_error = true;
+        std::string err_msg = "Type \"";
+        ts.writeType(ast.getInferredType(child_node), err_msg);
+        err_msg += "\" does not support '";
+        err_msg += op_sym;
+        err_msg += '\'';
+        error(ast.getSelection(child_node), err_msg);
+    }
+    if(had_error) return;
+
+    assert(nargs >= 2);
+    ts.resetError();
+    TypeIndex inferred_type = ast.getInferredType(ast.arg<0>(pn));
+    for(size_t i = 1; i < nargs; i++){
+        ParseNode child_node = ast.arg(pn, i);
+        TypeIndex result_type = ts.boolResultType(inferred_type, ast.getInferredType(child_node));
+        if(result_type == TypeSystem::ERROR){
+            error(ast.getSelection(child_node), ts.errorMessage());
+            return;
+        }
+        inferred_type = result_type;
+    }
+
+    ast.setInferredType(pn, inferred_type);
+
+    const TypeKindIndex result_kind = ts.getTypeKindIndex(inferred_type);
+    if(result_kind == TKI_Bool || result_kind == TKI_SymBool){
+        // Flatten nested same-op Boolean chains and fold adjacent OP_VALUE runs via KiCAS2 ROBDDs,
+        // dropping identity elements (true in ∧, false in ∨) and preserving left-to-right order
+        // for runtime short-circuiting.
+        const size_t val_start = expr_val_scratch.size();
+        ast.prepareNary();
+        size_t reduced_count = 0;
+        bool flattened = false;
+        bool folded_any = false;
+        bool short_circuited = false;
+        ParseNode pending_val_node = nullptr;
+
+        auto isIdentity = [&](ValueIndex v) noexcept { return IsAnd ? vs.isTrue(v) : vs.isFalse(v); };
+        auto isAbsorbing = [&](ValueIndex v) noexcept { return IsAnd ? vs.isFalse(v) : vs.isTrue(v); };
+
+        auto flush_run = [&]() {
+            if(pending_val_node == nullptr) return;
+            const size_t run_len = expr_val_scratch.size() - val_start;
+            ValueIndex val = ValueSystem::UNKNOWN;
+            ParseNode emit_node = pending_val_node;
+            if(run_len == 0){
+                val = ast.getValueIndex(pending_val_node);
+            }else{
+                folded_any = true;
+                const std::span<const ValueIndex> run(expr_val_scratch.data() + val_start, run_len);
+                val = IsAnd ? vs.logicalAnd(run) : vs.logicalOr(run);
+                expr_val_scratch.resize(val_start);
+                emit_node = nullptr;
+            }
+            pending_val_node = nullptr;
+
+            if(isIdentity(val)){
+                folded_any = true;
+                return;
+            }
+            if(reduced_count == 0 && isAbsorbing(val)){
+                short_circuited = true;
+                return;
+            }
+            if(emit_node == nullptr){
+                emit_node = ast.addTerminal(Code::OP_VALUE, ast.getSelection(pn));
+                ast.setValueIndex(emit_node, val);
+                ast.setInferredType(emit_node, inferred_type);
+            }
+            ast.addNaryChild(emit_node);
+            ++reduced_count;
+        };
+
+        auto collect = [&](auto&& self, ParseNode node) -> void {
+            if(short_circuited) return;
+            ParseNode eff = ast.getSimplification(node);
+            if(eff == nullptr) eff = node;
+            const TypeKindIndex eff_kind = ts.getTypeKindIndex(ast.getInferredType(eff));
+            if(ast.getOp(eff) == op && (eff_kind == TKI_Bool || eff_kind == TKI_SymBool)){
+                flattened = true;
+                const size_t n = ast.getNumArgs(eff);
+                for(size_t i = 0; i < n; i++) self(self, ast.arg(eff, i));
+            }else if(ast.getOp(eff) == Code::OP_VALUE){
+                if(pending_val_node == nullptr){
+                    pending_val_node = eff;
+                }else{
+                    if(expr_val_scratch.size() == val_start)
+                        expr_val_scratch.push_back(ast.getValueIndex(pending_val_node));
+                    expr_val_scratch.push_back(ast.getValueIndex(eff));
+                }
+            }else{
+                flush_run();
+                if(short_circuited) return;
+                ast.addNaryChild(eff);
+                ++reduced_count;
+            }
+        };
+        for(size_t i = 0; i < nargs; i++) collect(collect, ast.arg(pn, i));
+        if(!short_circuited) flush_run();
+
+        if(short_circuited){
+            ast.cancelNary();
+            makeValue(pn, IsAnd ? ValueSystem::FALSE : ValueSystem::TRUE);
+        }else if(reduced_count == 0){
+            // Every operand was an identity literal (e.g. true ∧ true, false ∨ false)
+            ast.cancelNary();
+            makeValue(pn, IsAnd ? ValueSystem::TRUE : ValueSystem::FALSE);
+        }else if(reduced_count == 1){
+            ParseNode sole = ast.popNaryChild();
+            ast.cancelNary();
+            ast.setSimplification(pn, sole);
+        }else if(flattened || folded_any){
+            ParseNode simplified = ast.finishNary(op, ast.getSelection(pn));
+            ast.setInferredType(simplified, inferred_type);
+            ast.setSimplification(pn, simplified);
+        }else{
+            ast.cancelNary();
+        }
+        expr_val_scratch.resize(val_start);
     }
 }
 

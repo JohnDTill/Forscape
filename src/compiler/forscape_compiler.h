@@ -71,6 +71,8 @@ private:
     void typeUnaryMinus(ParseNode pn);
     void typeMultiplication(ParseNode pn);
     void typeDivision(ParseNode pn);
+    void typeLogicalNot(ParseNode pn);
+    template<bool IsAnd> void typeLogicalNary(ParseNode pn);
     void typeDecimal(ParseNode pn);
     void typeIdentifier(ParseNode pn);
     void typeIdentity(ParseNode pn);

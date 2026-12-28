@@ -162,3 +162,24 @@ TEST_CASE("ValueSystem negScalar, mulScalars, and divScalar") {
     REQUIRE(vs.isOne(vs.createInteger("1")));
     REQUIRE_FALSE(vs.isOne(six));
 }
+
+TEST_CASE("ValueSystem Boolean algebra (concrete and symbolic ROBDD)") {
+    ValueSystem vs;
+
+    REQUIRE(vs.isTrue(ValueSystem::TRUE));
+    REQUIRE(vs.isFalse(ValueSystem::FALSE));
+    REQUIRE(vs.isFalse(vs.logicalNot(ValueSystem::TRUE)));
+    REQUIRE(vs.isTrue(vs.logicalNot(ValueSystem::FALSE)));
+    REQUIRE(vs.isFalse(vs.logicalAnd(ValueSystem::TRUE, ValueSystem::FALSE)));
+    REQUIRE(vs.isTrue(vs.logicalOr(ValueSystem::FALSE, ValueSystem::TRUE)));
+
+    ValueIndex a = vs.createSymbol("a");
+    ValueIndex b = vs.createSymbol("b");
+    REQUIRE(vs.isFalse(vs.logicalAnd(a, vs.logicalNot(a))));
+    REQUIRE(vs.isTrue(vs.logicalOr(a, vs.logicalNot(a))));
+
+    // De Morgan: ¬(a ∧ b) == ¬a ∨ ¬b (canonical ROBDD pointer equality)
+    ValueIndex lhs = vs.logicalNot(vs.logicalAnd(a, b));
+    ValueIndex rhs = vs.logicalOr(vs.logicalNot(a), vs.logicalNot(b));
+    REQUIRE(vs.isEqual(lhs, rhs));
+}

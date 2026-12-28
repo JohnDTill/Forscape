@@ -33,6 +33,9 @@ private:
     void negate(ParseNode pn);
     void multiplication(ParseNode pn);
     void division(ParseNode pn);
+    void logicalNot(ParseNode pn);
+    void logicalAnd(ParseNode pn);
+    void logicalOr(ParseNode pn);
     void print(ParseNode pn);
     void readStack(ParseNode pn);
 

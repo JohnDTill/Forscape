@@ -380,6 +380,14 @@ bool ValueSystem::isOne(ValueIndex a) const noexcept {
     return node == &KiCAS2::Node::Integer::getStaticMemoisedPositive(1).metadata;
 }
 
+bool ValueSystem::isTrue(ValueIndex a) const noexcept {
+    return getType(a) == VT_CasNode && readCasNode(a)->type == KiCAS2::Node::TypeLiteralTrue;
+}
+
+bool ValueSystem::isFalse(ValueIndex a) const noexcept {
+    return getType(a) == VT_CasNode && readCasNode(a)->type == KiCAS2::Node::TypeLiteralFalse;
+}
+
 size_t ValueSystem::hash(ValueIndex a) const noexcept {
     switch(getType(a)){
         case VT_AutoDim: return std::hash<size_t>{}(VT_AutoDim);
@@ -499,6 +507,53 @@ ValueIndex ValueSystem::divScalar(ValueIndex a, ValueIndex b, RationalConversion
     KiCAS2::Node::NodeStack& stack = getCasStack();
     KiCAS2::Node::NodeStack::ScopedRationalPolicy policy_guard(stack, toCasRationalPolicy(opt));
     return wrapCasNode(&KiCAS2::Node::scalarDiv(*readCasNode(a), *readCasNode(b), stack, getCasPool()));
+}
+
+ValueIndex ValueSystem::logicalNot(ValueIndex a) {
+    assert(getType(a) == VT_CasNode);
+    return wrapCasNode(&KiCAS2::Node::logicalNot(*readCasNode(a), getCasPool()));
+}
+
+ValueIndex ValueSystem::logicalAnd(ValueIndex a, ValueIndex b) {
+    assert(getType(a) == VT_CasNode && getType(b) == VT_CasNode);
+    return wrapCasNode(&KiCAS2::Node::logicalAnd(*readCasNode(a), *readCasNode(b), getCasPool()));
+}
+
+ValueIndex ValueSystem::logicalAnd(std::span<const ValueIndex> vals) {
+    assert(!vals.empty());
+    if(vals.size() == 1){
+        assert(getType(vals[0]) == VT_CasNode);
+        return vals[0];
+    }
+    if(vals.size() == 2) return logicalAnd(vals[0], vals[1]);
+
+    KiCAS2::Node::NodeStack::Frame frame(getCasStack());
+    for(ValueIndex v : vals){
+        assert(getType(v) == VT_CasNode);
+        frame.push(*readCasNode(v));
+    }
+    return wrapCasNode(&KiCAS2::Node::logicalAnd(frame, getCasPool()));
+}
+
+ValueIndex ValueSystem::logicalOr(ValueIndex a, ValueIndex b) {
+    assert(getType(a) == VT_CasNode && getType(b) == VT_CasNode);
+    return wrapCasNode(&KiCAS2::Node::logicalOr(*readCasNode(a), *readCasNode(b), getCasPool()));
+}
+
+ValueIndex ValueSystem::logicalOr(std::span<const ValueIndex> vals) {
+    assert(!vals.empty());
+    if(vals.size() == 1){
+        assert(getType(vals[0]) == VT_CasNode);
+        return vals[0];
+    }
+    if(vals.size() == 2) return logicalOr(vals[0], vals[1]);
+
+    KiCAS2::Node::NodeStack::Frame frame(getCasStack());
+    for(ValueIndex v : vals){
+        assert(getType(v) == VT_CasNode);
+        frame.push(*readCasNode(v));
+    }
+    return wrapCasNode(&KiCAS2::Node::logicalOr(frame, getCasPool()));
 }
 
 ValueIndex ValueSystem::clone(const ValueSystem& other_vs, ValueIndex other_val) {

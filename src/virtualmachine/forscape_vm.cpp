@@ -41,6 +41,9 @@ void VirtualMachine::execute(ParseNode pn) {
         case Code::OP_IMPLICIT_MULTIPLY:
         case Code::OP_MULTIPLICATION: multiplication(pn); break;
         case Code::OP_LET: if(ast.arg<2>(pn) != nullptr) execute(ast.arg<2>(pn)); break;
+        case Code::OP_LOGICAL_AND: logicalAnd(pn); break;
+        case Code::OP_LOGICAL_NOT: logicalNot(pn); break;
+        case Code::OP_LOGICAL_OR: logicalOr(pn); break;
         case Code::OP_PRINT: print(pn); break;
         case Code::OP_SUBTRACTION: subtraction(pn); break;
         case Code::OP_UNARY_MINUS: negate(pn); break;
@@ -163,6 +166,71 @@ void VirtualMachine::division(ParseNode pn) {
     }else{
         error(ast.getSelection(pn), "Runtime '/' not implemented for this type");
     }
+}
+
+void VirtualMachine::logicalNot(ParseNode pn) {
+    assert(ast.getOp(pn) == Code::OP_LOGICAL_NOT);
+    execute(ast.child(pn));
+    const ValueIndex val = pop();
+
+    const TypeKindIndex kind = ts.getTypeKindIndex(ast.getInferredType(pn));
+    if(kind == TKI_Bool || kind == TKI_SymBool || (kind == TKI_Unknown && vs.getType(val) == VT_CasNode)){
+        stack.push_back(vs.logicalNot(val));
+    }else{
+        error(ast.getSelection(pn), "Runtime '¬' not implemented for this type");
+    }
+}
+
+void VirtualMachine::logicalAnd(ParseNode pn) {
+    assert(ast.getOp(pn) == Code::OP_LOGICAL_AND);
+    const size_t nargs = ast.getNumArgs(pn);
+    assert(nargs >= 2);
+
+    const TypeKindIndex kind = ts.getTypeKindIndex(ast.getInferredType(pn));
+    if(kind != TKI_Bool && kind != TKI_SymBool && kind != TKI_Unknown){
+        error(ast.getSelection(pn), "Runtime '∧' not implemented for this type");
+    }
+
+    ValueIndex acc = ValueSystem::TRUE;
+    for(size_t i = 0; i < nargs; i++){
+        execute(ast.arg(pn, i));
+        const ValueIndex v = pop();
+        if(vs.getType(v) != VT_CasNode)
+            error(ast.getSelection(pn), "Runtime '∧' requires Boolean operands");
+        if(vs.isFalse(v)){
+            stack.push_back(ValueSystem::FALSE);
+            return;
+        }
+        if(!vs.isTrue(v))
+            acc = vs.isTrue(acc) ? v : vs.logicalAnd(acc, v);
+    }
+    stack.push_back(acc);
+}
+
+void VirtualMachine::logicalOr(ParseNode pn) {
+    assert(ast.getOp(pn) == Code::OP_LOGICAL_OR);
+    const size_t nargs = ast.getNumArgs(pn);
+    assert(nargs >= 2);
+
+    const TypeKindIndex kind = ts.getTypeKindIndex(ast.getInferredType(pn));
+    if(kind != TKI_Bool && kind != TKI_SymBool && kind != TKI_Unknown){
+        error(ast.getSelection(pn), "Runtime '∨' not implemented for this type");
+    }
+
+    ValueIndex acc = ValueSystem::FALSE;
+    for(size_t i = 0; i < nargs; i++){
+        execute(ast.arg(pn, i));
+        const ValueIndex v = pop();
+        if(vs.getType(v) != VT_CasNode)
+            error(ast.getSelection(pn), "Runtime '∨' requires Boolean operands");
+        if(vs.isTrue(v)){
+            stack.push_back(ValueSystem::TRUE);
+            return;
+        }
+        if(!vs.isFalse(v))
+            acc = vs.isFalse(acc) ? v : vs.logicalOr(acc, v);
+    }
+    stack.push_back(acc);
 }
 
 void VirtualMachine::print(ParseNode pn) {

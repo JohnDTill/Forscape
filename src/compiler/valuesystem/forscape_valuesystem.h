@@ -91,6 +91,8 @@ public:
     bool isZero(ValueIndex a) const noexcept;
     bool isNumericZero(ValueIndex a) const noexcept;
     bool isOne(ValueIndex a) const noexcept;
+    bool isTrue(ValueIndex a) const noexcept;
+    bool isFalse(ValueIndex a) const noexcept;
     size_t hash(ValueIndex a) const noexcept;
 
     ValueIndex unifyDims(ValueIndex a, ValueIndex b) const noexcept;
@@ -111,6 +113,12 @@ public:
                           RationalConversionOption opt = RationalConversionOption::ARBITRARY_PRECISION);
     ValueIndex divScalar(ValueIndex a, ValueIndex b,
                          RationalConversionOption opt = RationalConversionOption::ARBITRARY_PRECISION);
+
+    ValueIndex logicalNot(ValueIndex a);
+    ValueIndex logicalAnd(ValueIndex a, ValueIndex b);
+    ValueIndex logicalAnd(std::span<const ValueIndex> vals);
+    ValueIndex logicalOr(ValueIndex a, ValueIndex b);
+    ValueIndex logicalOr(std::span<const ValueIndex> vals);
 
     KiCAS2::Node::NodePool& getCasPool();
     KiCAS2::Node::NodeStack& getCasStack();

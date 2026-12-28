@@ -582,6 +582,83 @@ TEST_CASE("Inline arithmetic operators (-, unary -, *, implicit *, /, ÷, fracti
     }
 }
 
+TEST_CASE("Inline Boolean algebra operators (¬, ∧, ∨) execute end-to-end", "[scripts][exec][boolean]") {
+    auto runInline = [](const std::string& src) -> RunResult {
+        Typeset::Model* model = Typeset::Model::fromSerial(src);
+        model->updateLayout();
+        Project project;
+        project.openProject(*model);
+        waitForCompilation(project);
+        RunResult rr = runProjectAndCapture(project);
+        project.clear();
+        delete model;
+        return rr;
+    };
+
+    auto expectCompileError = [](const std::string& src) {
+        Typeset::Model* model = Typeset::Model::fromSerial(src);
+        model->updateLayout();
+        Project project;
+        project.openProject(*model);
+        waitForCompilation(project);
+        Module* mod = project.getModule(model);
+        REQUIRE(mod != nullptr);
+        CHECK((!mod->getErrors().empty() || mod->getModuleErrors() != nullptr));
+        CHECK(verifyErrorSelectionsAndPaint(mod));
+        project.clear();
+        delete model;
+    };
+
+    {
+        RunResult rr = runInline("print(¬false, \", \", true ∧ false, \", \", false ∨ true)");
+        REQUIRE(rr.finished);
+        REQUIRE_FALSE(rr.had_error);
+        CHECK(rr.output == "true, false, true");
+    }
+    {
+        // Symbolic Boolean ROBDD folding
+        RunResult rr = runInline("sym a ∈ 𝔹\nprint(a ∧ ¬a, \", \", a ∨ ¬a, \", \", ¬(¬a) ∧ true)");
+        REQUIRE(rr.finished);
+        REQUIRE_FALSE(rr.had_error);
+        CHECK(rr.output == "false, true, a");
+    }
+    {
+        // Runtime mutable Boolean operations and identity/double-negation simplifications
+        RunResult rr = runInline(
+            "let a ← true\nlet b ← false\n"
+            "print(¬a, \", \", ¬(¬a), \", \", a ∧ b, \", \", a ∨ b, \", \", true ∧ a, \", \", false ∨ b)");
+        REQUIRE(rr.finished);
+        REQUIRE_FALSE(rr.had_error);
+        CHECK(rr.output == "false, true, false, true, true, false");
+    }
+    {
+        // Compile-time identity drop & leading absorbing short-circuit on runtime operand
+        Typeset::Model* model = Typeset::Model::fromSerial("let a ← true\ny = (true ∧ a ∧ true)\nz = (false ∧ a)");
+        model->updateLayout();
+        Project project;
+        project.openProject(*model);
+        waitForCompilation(project);
+        Module* mod = project.getModule(model);
+        REQUIRE(mod != nullptr);
+        CHECK(mod->getErrors().empty());
+        const auto& pt = mod->getParseTree();
+        REQUIRE(pt.getNumArgs(pt.root) == 3);
+        ParseNode y_simp = pt.getSimplification(pt.rhs(pt.arg(pt.root, 1)));
+        REQUIRE(y_simp != nullptr);
+        CHECK(pt.getOp(y_simp) == Code::OP_IDENTIFIER);
+        ParseNode z_simp = pt.getSimplification(pt.rhs(pt.arg(pt.root, 2)));
+        REQUIRE(z_simp != nullptr);
+        CHECK(pt.getOp(z_simp) == Code::OP_VALUE);
+        project.clear();
+        delete model;
+    }
+    {
+        expectCompileError("print(¬1)");
+        expectCompileError("print(1 ∧ true)");
+        expectCompileError("print(\"a\" ∨ false)");
+    }
+}
+
 TEST_CASE("WIP interpreter scripts execution (run manually with [.wip])", "[.wip][scripts][exec]") {
     const auto scripts = listScripts(BASE_TEST_DIR "/interpreter_scripts/in");
     const auto out_dir = utf8Path(BASE_TEST_DIR "/interpreter_scripts/out");
