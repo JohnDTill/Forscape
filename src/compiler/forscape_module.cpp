@@ -147,6 +147,7 @@ void Module::resolveTooltip(QPoint pt, size_t index, Typeset::Editor* w) {
             }
 
             case TokenTypes::INTEGER:
+            case TokenTypes::TOKEN_FRACTION:
             case TokenTypes::TOKEN_MATRIX: {
                 ParseNode pn = token.pn;
                 if(pn == nullptr) return;
@@ -198,6 +199,7 @@ void Module::resolveTooltip(QPoint pt, size_t index, Typeset::Editor* w) {
             case TokenTypes::APPROX:
             case TokenTypes::CARET:
             case TokenTypes::DIVIDE:
+            case TokenTypes::FORWARDSLASH:
             case TokenTypes::MEMBER:
             case TokenTypes::MINUS:
             case TokenTypes::NOTAPPROX:
@@ -245,7 +247,6 @@ void Module::resolveTooltip(QPoint pt, size_t index, Typeset::Editor* w) {
             case TokenTypes::TOKEN_BIGPROD2:
             case TokenTypes::TOKEN_BIGSUM2:
             case TokenTypes::TOKEN_CASES:
-            case TokenTypes::TOKEN_FRACTION:
             case TokenTypes::TOKEN_INTEGRAL0:
             case TokenTypes::TOKEN_INTEGRAL2:
             case TokenTypes::TOKEN_LIMIT:
