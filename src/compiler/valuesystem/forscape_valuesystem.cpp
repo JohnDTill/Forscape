@@ -255,7 +255,7 @@ void ValueSystem::writeCasNode(const KiCAS2::Node::Metadata& node, std::string& 
         case KiCAS2::Node::TypeIntNativePos: {
             const size_t start = out.size();
             KiCAS2::write_native_int(out, KiCAS2::Node::NativeIntegerNode::downcast(node).payload);
-            formatIntDigits(start, out);
+            if(context != ContextPrint) formatIntDigits(start, out);
             return;
         }
 
@@ -263,7 +263,7 @@ void ValueSystem::writeCasNode(const KiCAS2::Node::Metadata& node, std::string& 
             out += '-';
             const size_t start = out.size();
             KiCAS2::write_native_int(out, KiCAS2::Node::NativeIntegerNode::downcast(node).payload);
-            formatIntDigits(start, out);
+            if(context != ContextPrint) formatIntDigits(start, out);
             return;
         }
 
@@ -271,7 +271,7 @@ void ValueSystem::writeCasNode(const KiCAS2::Node::Metadata& node, std::string& 
             const __mpz_struct& z = KiCAS2::Node::BigIntegerNode::downcast(node).payload;
             const size_t start = out.size() + (z._mp_size < 0 ? 1 : 0);
             KiCAS2::write_big_int(out, &z);
-            formatIntDigits(start, out);
+            if(context != ContextPrint) formatIntDigits(start, out);
             return;
         }
 
@@ -297,19 +297,9 @@ void ValueSystem::writeCasNode(const KiCAS2::Node::Metadata& node, std::string& 
             KiCAS2::write_float(out, KiCAS2::Node::FloatNode::downcast(node).payload);
             return;
 
-        default: {
-            const size_t start = out.size();
+        default:
             KiCAS2::appendStringTypeset(out, node);
-            // KiCAS2 emits "⁜frac⏴" for typeset fractions; Forscape's serial code is "⁜f⏴".
-            constexpr std::string_view kCasFrac = "⁜frac⏴";
-            constexpr std::string_view kForscapeFrac = "⁜f⏴";
-            size_t pos = start;
-            while((pos = out.find(kCasFrac, pos)) != std::string::npos){
-                out.replace(pos, kCasFrac.size(), kForscapeFrac);
-                pos += kForscapeFrac.size();
-            }
             return;
-        }
     }
 }
 

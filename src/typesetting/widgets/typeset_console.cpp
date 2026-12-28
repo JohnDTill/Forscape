@@ -1,9 +1,11 @@
 #include "typeset_console.h"
 
 #include "forscape_project.h"
+#include "typeset_construct.h"
 #include "typeset_line.h"
 #include "typeset_markerlink.h"
 #include "typeset_model.h"
+#include "typeset_subphrase.h"
 #include <qscrollbar.h>
 
 namespace Forscape {
@@ -17,9 +19,47 @@ Console::Console() : View() {
     setFrameStyle(QFrame::StyledPanel | QFrame::Sunken);
 }
 
+static void registerConsoleNumberCommas(Model& model, Text* t, size_t start_index){
+    auto isDigit = [](char ch) noexcept { return ch >= '0' && ch <= '9'; };
+    auto isIdentOrNumericPrefix = [](char ch) noexcept {
+        return ch == '.' || ch == '_' || (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z');
+    };
+
+    for(;;){
+        const std::string& s = t->getString();
+        size_t i = start_index;
+        while(i < s.size()){
+            if(!isDigit(s[i])){
+                ++i;
+                continue;
+            }
+            const size_t num_start = i;
+            while(i < s.size() && isDigit(s[i])) ++i;
+            if(i - num_start >= 4 && (num_start == 0 || !isIdentOrNumericPrefix(s[num_start - 1]))){
+                model.registerCommaSeparatedNumber(Selection(Marker(t, num_start), Marker(t, i)));
+            }
+        }
+        start_index = 0;
+
+        if(Construct* c = t->nextConstructInPhrase()){
+            Text* candidate = c->frontText();
+            t = candidate ? candidate : t->nextTextAsserted();
+        }else if(t->isNested()){
+            t = t->getParent()->asSubphrase()->textRightOfSubphrase();
+        }else if(Line* l = t->getParent()->asLine()->next()){
+            t = l->front();
+        }else{
+            break;
+        }
+    }
+}
+
 void Console::appendSerial(const std::string& src){
     controller.moveToEndOfDocument();
+    Text* start_text = model->lastText();
+    const size_t start_index = start_text->numChars();
     controller.insertSerial(src);
+    registerConsoleNumberCommas(*model, start_text, start_index);
 }
 
 static void insertFileLink(

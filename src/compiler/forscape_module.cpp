@@ -359,13 +359,13 @@ void Module::resolveTooltipSymbol(QPoint pt, size_t index, Typeset::Editor* w, c
         case Code::OP_EULERS_NUMBER:
             Typeset::Tooltip::showText(
                 pt, "e\n≈ 2.718281", w, bounds,
-                "Built-in: Euler's number, special for the properties that ⁜f⏴ⅆ⏵⏴ⅆx⏵e⁜^⏴x⏵ = x\n"
+                "Built-in: Euler's number, special for the properties that ⁜frac⏴ⅆ⏵⏴ⅆx⏵e⁜^⏴x⏵ = x\n"
                 "and e⁜^⏴iπ⏵ + 1 = 0");
             return;
 
         case Code::OP_GOLDEN_RATIO:
             Typeset::Tooltip::showText(
-                pt, "φ ≔ ⁜f⏴1 + ⁜sqrt⏴5⏵⏵⏴2⏵\n  ≈ 1.618034", w, bounds,
+                pt, "φ ≔ ⁜frac⏴1 + ⁜sqrt⏴5⏵⏵⏴2⏵\n  ≈ 1.618034", w, bounds,
                 "Built-in: Golden ratio");
             return;
 

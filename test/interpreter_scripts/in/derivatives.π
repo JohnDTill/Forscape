@@ -1,7 +1,7 @@
 x ← 2
-print(⁜f⏴∂⏵⏴∂x⏵ x⁜^⏴2⏵, "\n")
+print(⁜frac⏴∂⏵⏴∂x⏵ x⁜^⏴2⏵, "\n")
 x ← 3
-print(⁜f⏴∂x⁜^⏴2⏵⏵⏴∂x⏵, "\n")
+print(⁜frac⏴∂x⁜^⏴2⏵⏵⏴∂x⏵, "\n")
 x ← 3
-print(⁜f⏴∂⏵⏴∂x⏵ 1 + x, "\n")
-print(⁜f⏴∂⏵⏴∂x⏵ (1 + x))
+print(⁜frac⏴∂⏵⏴∂x⏵ 1 + x, "\n")
+print(⁜frac⏴∂⏵⏴∂x⏵ (1 + x))

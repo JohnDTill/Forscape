@@ -3,7 +3,7 @@ alg getJ(f, x, r, δ=10⁜^⏴-6⏵){
     for(i←0; i<len(x); i←i+1){
         x_incr ← x
         x_incr⁜_⏴i⏵ ← x⁜_⏴i⏵ + δ
-        J⁜_⏴:,i⏵ ← ⁜f⏴f(x_incr) - r⏵⏴δ⏵ //First-order finite difference
+        J⁜_⏴:,i⏵ ← ⁜frac⏴f(x_incr) - r⏵⏴δ⏵ //First-order finite difference
     }
     return J
 }

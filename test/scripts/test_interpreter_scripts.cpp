@@ -178,7 +178,6 @@ static const std::set<std::string> kWipInScripts = {
     "approx.π",
     "csg_ik.π",
     "matrix_computation.π",
-    "script_identifiers.π",
     "sick_matrices.π",
 
     // Unimplemented function-type unification in TypeSystem::commonParent(TKI_Function)
@@ -204,13 +203,13 @@ static const std::set<std::string> kUncheckedErrorDiagnostics = {
 // Scripts whose full VM execution + output matches interpreter_scripts/out/*.π.
 // Move scripts here as VM opcodes, compiler stages, and language features land.
 //
-// Remaining worklist (72 scripts):
-//   - Compile/type crashes (8, in kWipInScripts):
-//       approx, csg_ik, matrix_computation, script_identifiers, sick_matrices,
+// Remaining worklist (71 scripts):
+//   - Compile/type crashes (7, in kWipInScripts):
+//       approx, csg_ik, matrix_computation, sick_matrices,
 //       cursed_factorial, lexical_nested_closure, unsure_calls
 //   - VM OP_ADDITION / arithmetic / expressions (7):
-//       binomial_coefficient, definite_integrals, limerick, native_functions,
-//       precedence, single_char_imp_mult, superscript_precedence_patch
+//       definite_integrals, limerick, native_functions, precedence,
+//       script_identifiers, single_char_imp_mult, superscript_precedence_patch
 //   - VM OP_ALGORITHM / OP_CALL / closures / lambdas (19):
 //       ambiguous_signature, bob_closure_a, bob_closure_b, call_before_declare,
 //       call_with_initialised_dependency, closed_default_arg, closure_instantiations,
@@ -236,6 +235,7 @@ static const std::set<std::string> kUncheckedErrorDiagnostics = {
 //       namespace_write, rk4, root_finding, root_finding_terse, shared_closure,
 //       slices, value_capture
 static const std::set<std::string> kEnabledExecScripts = {
+    "binomial_coefficient.π",
     "diacritic_string_and_comment.π",
     "hello_world_basic.π",
     "print_escape_chars.π",
@@ -441,7 +441,7 @@ TEST_CASE("Inline addition operator scripts execute end-to-end", "[scripts][exec
         RunResult rr = runInline("print(123456789012345678901234567890 + 1)");
         REQUIRE(rr.finished);
         REQUIRE_FALSE(rr.had_error);
-        CHECK(rr.output == "123,456,789,012,345,678,901,234,567,891");
+        CHECK(rr.output == "123456789012345678901234567891");
     }
     {
         RunResult rr = runInline("print(0.25 + 0.5)");
@@ -554,7 +554,7 @@ TEST_CASE("Inline arithmetic operators (-, unary -, *, implicit *, /, ÷, fracti
     }
     {
         // Forward slash, division sign ÷, and typeset fraction
-        RunResult rr = runInline("print(7 / 2, \", \", 7 ÷ 2, \", \", ⁜f⏴3⏵⏴4⏵)");
+        RunResult rr = runInline("print(7 / 2, \", \", 7 ÷ 2, \", \", ⁜frac⏴3⏵⏴4⏵)");
         REQUIRE(rr.finished);
         REQUIRE_FALSE(rr.had_error);
         CHECK(rr.output == "3.5, 3.5, 0.75");
@@ -576,7 +576,7 @@ TEST_CASE("Inline arithmetic operators (-, unary -, *, implicit *, /, ÷, fracti
     {
         // Compile-time division by zero and type mismatches
         expectCompileError("print(1 / 0)");
-        expectCompileError("print(⁜f⏴1⏵⏴0⏵)");
+        expectCompileError("print(⁜frac⏴1⏵⏴0⏵)");
         expectCompileError("print(\"a\" - \"b\")");
         expectCompileError("print(\"a\" * 2)");
         expectCompileError("print(1 / \"a\")");

@@ -2,7 +2,7 @@ alg findRoot(f, x, tol=10⁜^⏴-12⏵, max_iter = 100, λ=10⁜^⏴-3⏵){
     for(iter ← 0; iter ≤ max_iter; iter ← iter + 1){
         r = f(x)
         if(‖r‖⁜^⏴2⏵ < tol) return x
-        J = ⁜f⏴∂f(x)⏵⏴∂x⏵ //Objective function Jacobian
+        J = ⁜frac⏴∂f(x)⏵⏴∂x⏵ //Objective function Jacobian
         x ← x - (J⁜^⏴⊤⏵J + λI)⁜^⏴-1⏵ J⁜^⏴⊤⏵r //Levenberg-Marquardt step
     }
     assert(false) //Fail to meet tolerance in allowed iterations

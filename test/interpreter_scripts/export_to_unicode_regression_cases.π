@@ -10,10 +10,10 @@ Expected: x², xⁿ, xⁱ, x⁽²⁺ⁿ⁺ⁱ⁾, A⁻¹, Aᵀ, Aᶧ
 >Matrix: ⁜[2x2]⏴1⏵⏴2⏵⏴3⏵⏴4⏵, ⁜[1x3]⏴1⏵⏴2⏵⏴3⏵, ⁜[3x1]⏴1⏵⏴2⏵⏴3⏵, A = ⁜[2x2]⏴A⁜_⏴1,1⏵⏵⏴A⁜_⏴1,2⏵⏵⏴A⁜_⏴2,1⏵⏵⏴A⁜_⏴2,2⏵⏵
 Expected: [1, 2; 3, 4], [1, 2, 3], [1; 2; 3], A = [A₁ˏ₁, A₁ˏ₂; A₂ˏ₁, A₂ˏ₂]
 
->Fraction: ⁜f⏴1⏵⏴2⏵, ⁜f⏴x⁜^⏴2⏵⏵⏴m⁜_⏴1,2⏵⏵
+>Fraction: ⁜frac⏴1⏵⏴2⏵, ⁜frac⏴x⁜^⏴2⏵⏵⏴m⁜_⏴1,2⏵⏵
 Expected: (1)/(2), (x²)/(m₁ˏ₂)
 
->Superscript fraction: x⁜^⏴⁜f⏴1⏵⏴2⏵⏵
+>Superscript fraction: x⁜^⏴⁜frac⏴1⏵⏴2⏵⏵
 Expected: x⁽¹⁾⸍⁽²⁾
 
 >Binomial: ⁜binom⏴n⏵⏴k⏵

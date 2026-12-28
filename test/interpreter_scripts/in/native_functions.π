@@ -1,4 +1,4 @@
-θ = ⁜f⏴π⏵⏴6⏵
+θ = ⁜frac⏴π⏵⏴6⏵
 print(cos(θ), "\n")
 print(sinθ, "\n")
 print(cos⁜^⏴2⏵θ + sin⁜^⏴2⏵θ, "\n")
