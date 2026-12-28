@@ -659,6 +659,64 @@ TEST_CASE("Inline Boolean algebra operators (¬, ∧, ∨) execute end-to-end", 
     }
 }
 
+TEST_CASE("Inline elementary math functions and typeset constructs execute end-to-end", "[scripts][exec][math]") {
+    auto runInline = [](const std::string& src) -> RunResult {
+        Typeset::Model* model = Typeset::Model::fromSerial(src);
+        model->updateLayout();
+        Project project;
+        project.openProject(*model);
+        waitForCompilation(project);
+        RunResult rr = runProjectAndCapture(project);
+        project.clear();
+        delete model;
+        return rr;
+    };
+
+    auto expectCompileError = [](const std::string& src) {
+        Typeset::Model* model = Typeset::Model::fromSerial(src);
+        model->updateLayout();
+        Project project;
+        project.openProject(*model);
+        waitForCompilation(project);
+        Module* mod = project.getModule(model);
+        REQUIRE(mod != nullptr);
+        CHECK((!mod->getErrors().empty() || mod->getModuleErrors() != nullptr));
+        CHECK(verifyErrorSelectionsAndPaint(mod));
+        project.clear();
+        delete model;
+    };
+
+    {
+        // Typeset roots, binomial, abs, floor, ceil, factorial, mod, sgn
+        RunResult rr = runInline(
+            "print(⁜sqrt⏴16⏵, \", \", ⁜nrt⏴3⏵⏴27⏵, \", \", ⁜binom⏴5⏵⏴2⏵, \", \", "
+            "|-7|, \", \", ⌊3.7⌋, \", \", ⌈3.2⌉, \", \", 5!, \", \", 17 % 5, \", \", sgn(-4))");
+        REQUIRE(rr.finished);
+        REQUIRE_FALSE(rr.had_error);
+        CHECK(rr.output == "4, 3, 10, 7, 3, 4, 120, 2, -1");
+    }
+    {
+        // Trig, inverse trig, exp, ln, log, log_b, and hyperbolic functions
+        RunResult rr = runInline(
+            "print(sin(0), \", \", cos(0), \", \", tan(0), \", \", arcsin(0), \", \", arccos(1), \", \", arctan(0), \", \", "
+            "exp(0), \", \", ln(1), \", \", log(100), \", \", log⁜_⏴2⏵(8), \", \", sinh(0), \", \", cosh(0), \", \", tanh(0))");
+        REQUIRE(rr.finished);
+        REQUIRE_FALSE(rr.had_error);
+        CHECK(rr.output == "0, 1, 0, 0, 0, 0, 1, 0, 2, 3, 0, 1, 0");
+    }
+    {
+        // Runtime evaluation via mutable let
+        RunResult rr = runInline("let x ← -9\nlet m ← 3\nprint(|x|, \", \", ⁜sqrt⏴|x|⏵, \", \", 5 % m)");
+        REQUIRE(rr.finished);
+        REQUIRE_FALSE(rr.had_error);
+        CHECK(rr.output == "9, 3, 2");
+    }
+    {
+        expectCompileError("print(⁜sqrt⏴\"a\"⏵)");
+        expectCompileError("print(1 % 0)");
+    }
+}
+
 TEST_CASE("WIP interpreter scripts execution (run manually with [.wip])", "[.wip][scripts][exec]") {
     const auto scripts = listScripts(BASE_TEST_DIR "/interpreter_scripts/in");
     const auto out_dir = utf8Path(BASE_TEST_DIR "/interpreter_scripts/out");

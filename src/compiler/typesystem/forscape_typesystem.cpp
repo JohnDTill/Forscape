@@ -243,6 +243,61 @@ TypeIndex TypeSystem::boolResultType(TypeIndex a, TypeIndex b) noexcept {
     }
 }
 
+TypeIndex TypeSystem::unaryMathResultType(Code::Op op, TypeIndex a) noexcept {
+    const TypeKindIndex kind = getTypeKindIndex(a);
+    if(kind == TKI_Unknown) return UNKNOWN;
+    if(kind != TKI_Scalar){
+        if(noError()){
+            error_msg = "Math function requires scalar operand, not \"";
+            writeType(a, error_msg);
+            error_msg += '"';
+        }
+        return ERROR;
+    }
+
+    const ScalarKindCastMask mask = getScalarKindMask(a);
+    switch(op){
+        case Code::OP_ABS:
+            return typeFromScalarKind(static_cast<ScalarKindCastMask>(mask | NOT_COMPLEX_BIT_MASK));
+        case Code::OP_CEIL:
+        case Code::OP_FACTORIAL:
+        case Code::OP_FLOOR:
+        case Code::OP_SIGN_FUNCTION:
+            return isSymbolic(mask) ? SYM_INT : INT;
+        default:
+            return typeFromScalarKind(static_cast<ScalarKindCastMask>(
+                mask & ~(INT_BIT_MASK | RATIONAL_BIT_MASK)));
+    }
+}
+
+TypeIndex TypeSystem::binaryMathResultType(Code::Op op, TypeIndex a, TypeIndex b) noexcept {
+    const TypeKindMask result_kind = lca(getTypeKindMask(a), getTypeKindMask(b));
+    switch(index(result_kind)){
+        case TKI_Unknown: return UNKNOWN;
+        case TKI_Scalar: {
+            const ScalarKindCastMask base = lca(getScalarKindMask(a), getScalarKindMask(b));
+            switch(op){
+                case Code::OP_BINOMIAL:
+                    return isSymbolic(base) ? SYM_INT : INT;
+                case Code::OP_MODULUS:
+                    return typeFromScalarKind(base);
+                default:
+                    return typeFromScalarKind(static_cast<ScalarKindCastMask>(
+                        base & ~(INT_BIT_MASK | RATIONAL_BIT_MASK)));
+            }
+        }
+        default:
+            if(noError()){
+                error_msg = "Math function requires scalar operands, not \"";
+                writeType(a, error_msg);
+                error_msg += "\" and \"";
+                writeType(b, error_msg);
+                error_msg += '"';
+            }
+            return ERROR;
+    }
+}
+
 constexpr TypeIndex TypeSystem::typeFromScalarKind(ScalarKindCastMask a) noexcept {
     switch(a){
         case SKCM_Int: return INT;

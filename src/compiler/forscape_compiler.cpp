@@ -490,8 +490,45 @@ void Compiler::typeExpr(ParseNode pn) {
     if(pn == nullptr) return;
 
     switch (ast.getOp(pn)) {
+        case Code::OP_ABS:
+        case Code::OP_ARCCOSECANT:
+        case Code::OP_ARCCOSINE:
+        case Code::OP_ARCCOTANGENT:
+        case Code::OP_ARCSECANT:
+        case Code::OP_ARCSINE:
+        case Code::OP_ARCTANGENT:
+        case Code::OP_CEIL:
+        case Code::OP_COSECANT:
+        case Code::OP_COSINE:
+        case Code::OP_COTANGENT:
+        case Code::OP_EXP:
+        case Code::OP_FACTORIAL:
+        case Code::OP_FLOOR:
+        case Code::OP_HYPERBOLIC_ARCCOSECANT:
+        case Code::OP_HYPERBOLIC_ARCCOSINE:
+        case Code::OP_HYPERBOLIC_ARCCOTANGENT:
+        case Code::OP_HYPERBOLIC_ARCSECANT:
+        case Code::OP_HYPERBOLIC_ARCSINE:
+        case Code::OP_HYPERBOLIC_ARCTANGENT:
+        case Code::OP_HYPERBOLIC_COSECANT:
+        case Code::OP_HYPERBOLIC_COSINE:
+        case Code::OP_HYPERBOLIC_COTANGENT:
+        case Code::OP_HYPERBOLIC_SECANT:
+        case Code::OP_HYPERBOLIC_SINE:
+        case Code::OP_HYPERBOLIC_TANGENT:
+        case Code::OP_LOGARITHM:
+        case Code::OP_NATURAL_LOG:
+        case Code::OP_SECANT:
+        case Code::OP_SIGN_FUNCTION:
+        case Code::OP_SINE:
+        case Code::OP_SQRT:
+        case Code::OP_TANGENT: typeUnaryMath(pn); break;
         case Code::OP_ACCESSED_VAR: typeIdentifier(pn); break;
         case Code::OP_ADDITION: typeAddition(pn); break;
+        case Code::OP_BINOMIAL:
+        case Code::OP_LOGARITHM_BASE:
+        case Code::OP_MODULUS:
+        case Code::OP_ROOT: typeBinaryMath(pn); break;
         case Code::OP_CALL: typeCall(pn); break;
         case Code::OP_DECIMAL_LITERAL: typeDecimal(pn); break;
         case Code::OP_DIVIDE:
@@ -1132,6 +1169,95 @@ void Compiler::typeLogicalNary(ParseNode pn) {
             ast.cancelNary();
         }
         expr_val_scratch.resize(val_start);
+    }
+}
+
+void Compiler::typeUnaryMath(ParseNode pn) {
+    const RationalConversionOption rat_opt = rsc().settings.getRationalConversionOption();
+    ast.setRationalConversionOption(pn, rat_opt);
+
+    ParseNode child_node = ast.child(pn);
+    if(child_node == nullptr) return;
+    typeExpr(child_node);
+
+    const TypeIndex child_type = ast.getInferredType(child_node);
+    ts.resetError();
+    const TypeIndex result_type = ts.unaryMathResultType(ast.getOp(pn), child_type);
+    if(result_type == TypeSystem::ERROR){
+        error(ast.getSelection(child_node), ts.errorMessage());
+        return;
+    }
+
+    ast.setInferredType(pn, result_type);
+
+    if(ts.getTypeKindIndex(result_type) == TKI_Scalar){
+        ParseNode eff = ast.getSimplification(child_node);
+        if(eff == nullptr) eff = child_node;
+        if(ast.getOp(eff) == Code::OP_VALUE){
+            const ValueIndex val = ast.getValueIndex(eff);
+            if(ast.getOp(pn) == Code::OP_FACTORIAL && vs.isNegativeNumeric(val)){
+                error(ast.getSelection(child_node), "Factorial requires non-negative operand");
+                return;
+            }
+            ValueIndex folded = vs.unaryScalarMath(ast.getOp(pn), val, rat_opt);
+            if(vs.isNan(folded)){
+                error(ast.getSelection(pn), "Math domain error");
+                return;
+            }
+            makeValue(pn, folded);
+        }
+    }
+}
+
+void Compiler::typeBinaryMath(ParseNode pn) {
+    const RationalConversionOption rat_opt = rsc().settings.getRationalConversionOption();
+    ast.setRationalConversionOption(pn, rat_opt);
+
+    ParseNode lhs_node = ast.lhs(pn);
+    ParseNode rhs_node = ast.rhs(pn);
+    if(lhs_node == nullptr || rhs_node == nullptr) return;
+    typeExpr(lhs_node);
+    typeExpr(rhs_node);
+
+    const Code::Op op = ast.getOp(pn);
+    ts.resetError();
+    const TypeIndex result_type = ts.binaryMathResultType(
+        op, ast.getInferredType(lhs_node), ast.getInferredType(rhs_node));
+    if(result_type == TypeSystem::ERROR){
+        error(ast.getSelection(pn), ts.errorMessage());
+        return;
+    }
+
+    ast.setInferredType(pn, result_type);
+
+    if(ts.getTypeKindIndex(result_type) == TKI_Scalar){
+        ParseNode lhs_eff = ast.getSimplification(lhs_node);
+        if(lhs_eff == nullptr) lhs_eff = lhs_node;
+        ParseNode rhs_eff = ast.getSimplification(rhs_node);
+        if(rhs_eff == nullptr) rhs_eff = rhs_node;
+
+        const bool lhs_val = (ast.getOp(lhs_eff) == Code::OP_VALUE);
+        const bool rhs_val = (ast.getOp(rhs_eff) == Code::OP_VALUE);
+        if(rhs_val && (op == Code::OP_MODULUS || op == Code::OP_ROOT)
+           && vs.isNumericZero(ast.getValueIndex(rhs_eff))){
+            error(ast.getSelection(rhs_node), "Division by zero");
+            return;
+        }
+        if(lhs_val && rhs_val){
+            if(op == Code::OP_BINOMIAL){
+                if(const char* dom_err = vs.checkBinomialDomain(ast.getValueIndex(lhs_eff), ast.getValueIndex(rhs_eff))){
+                    error(ast.getSelection(pn), dom_err);
+                    return;
+                }
+            }
+            ValueIndex folded = vs.binaryScalarMath(
+                op, ast.getValueIndex(lhs_eff), ast.getValueIndex(rhs_eff), rat_opt);
+            if(vs.isNan(folded)){
+                error(ast.getSelection(pn), "Math domain error");
+                return;
+            }
+            makeValue(pn, folded);
+        }
     }
 }
 

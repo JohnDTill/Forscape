@@ -36,6 +36,8 @@ private:
     void logicalNot(ParseNode pn);
     void logicalAnd(ParseNode pn);
     void logicalOr(ParseNode pn);
+    void unaryMath(ParseNode pn);
+    void binaryMath(ParseNode pn);
     void print(ParseNode pn);
     void readStack(ParseNode pn);
 

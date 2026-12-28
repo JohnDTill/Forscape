@@ -388,6 +388,67 @@ bool ValueSystem::isFalse(ValueIndex a) const noexcept {
     return getType(a) == VT_CasNode && readCasNode(a)->type == KiCAS2::Node::TypeLiteralFalse;
 }
 
+bool ValueSystem::isNan(ValueIndex a) const noexcept {
+    if(getType(a) != VT_CasNode) return false;
+    const KiCAS2::Node::Metadata* node = readCasNode(a);
+    if(node->type == KiCAS2::Node::TypeFloat)
+        return std::isnan(KiCAS2::Node::FloatNode::downcast(*node).payload);
+    return false;
+}
+
+bool ValueSystem::isNegativeNumeric(ValueIndex a) const noexcept {
+    if(getType(a) != VT_CasNode) return false;
+    const KiCAS2::Node::Metadata& node = *readCasNode(a);
+    switch(node.type){
+        case KiCAS2::Node::TypeIntNativeNeg:
+        case KiCAS2::Node::TypeRatNativeNeg:
+            return true;
+        case KiCAS2::Node::TypeIntBig:
+            return mpz_sgn(&KiCAS2::Node::BigIntegerNode::downcast(node).payload) < 0;
+        case KiCAS2::Node::TypeRatBig:
+            return mpq_sgn(&KiCAS2::Node::BigRationalNode::downcast(node).payload) < 0;
+        case KiCAS2::Node::TypeFloat:
+            return KiCAS2::Node::FloatNode::downcast(node).payload < static_cast<KiCAS2::FloatingPoint>(0.0);
+        default:
+            return false;
+    }
+}
+
+const char* ValueSystem::checkBinomialDomain(ValueIndex n, ValueIndex k) const noexcept {
+    if(getType(n) != VT_CasNode || getType(k) != VT_CasNode) return nullptr;
+    const KiCAS2::Node::Metadata& n_node = *readCasNode(n);
+    const KiCAS2::Node::Metadata& k_node = *readCasNode(k);
+
+    auto isNonPos = [](const KiCAS2::Node::Metadata& m) noexcept -> bool {
+        if(m.type == KiCAS2::Node::TypeZero || m.type == KiCAS2::Node::TypeIntNativeNeg) return true;
+        if(m.type == KiCAS2::Node::TypeIntBig)
+            return mpz_sgn(&KiCAS2::Node::BigIntegerNode::downcast(m).payload) <= 0;
+        return false;
+    };
+    auto isNeg = [](const KiCAS2::Node::Metadata& m) noexcept -> bool {
+        if(m.type == KiCAS2::Node::TypeIntNativeNeg) return true;
+        if(m.type == KiCAS2::Node::TypeIntBig)
+            return mpz_sgn(&KiCAS2::Node::BigIntegerNode::downcast(m).payload) < 0;
+        return false;
+    };
+
+    if(isNonPos(n_node)) return "Binomial coefficient requires n > 0";
+    if(isNeg(k_node)) return "Binomial coefficient requires k >= 0";
+
+    if(n_node.type == KiCAS2::Node::TypeIntNativePos && k_node.type == KiCAS2::Node::TypeIntNativePos){
+        if(KiCAS2::Node::NativeIntegerNode::downcast(k_node).payload >
+           KiCAS2::Node::NativeIntegerNode::downcast(n_node).payload)
+            return "Binomial coefficient requires k <= n";
+    }else if(n_node.type == KiCAS2::Node::TypeIntNativePos && k_node.type == KiCAS2::Node::TypeIntBig){
+        return "Binomial coefficient requires k <= n";
+    }else if(n_node.type == KiCAS2::Node::TypeIntBig && k_node.type == KiCAS2::Node::TypeIntBig){
+        if(mpz_cmp(&KiCAS2::Node::BigIntegerNode::downcast(k_node).payload,
+                   &KiCAS2::Node::BigIntegerNode::downcast(n_node).payload) > 0)
+            return "Binomial coefficient requires k <= n";
+    }
+    return nullptr;
+}
+
 size_t ValueSystem::hash(ValueIndex a) const noexcept {
     switch(getType(a)){
         case VT_AutoDim: return std::hash<size_t>{}(VT_AutoDim);
@@ -554,6 +615,68 @@ ValueIndex ValueSystem::logicalOr(std::span<const ValueIndex> vals) {
         frame.push(*readCasNode(v));
     }
     return wrapCasNode(&KiCAS2::Node::logicalOr(frame, getCasPool()));
+}
+
+ValueIndex ValueSystem::unaryScalarMath(Code::Op op, ValueIndex a, RationalConversionOption opt) {
+    assert(getType(a) == VT_CasNode);
+    const KiCAS2::Node::Metadata& arg = *readCasNode(a);
+    KiCAS2::Node::NodePool& pool = getCasPool();
+    KiCAS2::Node::NodeStack& stack = getCasStack();
+    KiCAS2::Node::NodeStack::ScopedRationalPolicy policy_guard(stack, toCasRationalPolicy(opt));
+
+    switch(op){
+        case Code::OP_ABS:                     return wrapCasNode(&KiCAS2::Node::scalarAbs(arg, stack, pool));
+        case Code::OP_ARCCOSECANT:             return wrapCasNode(&KiCAS2::Node::scalarArccsc(arg, stack, pool));
+        case Code::OP_ARCCOSINE:               return wrapCasNode(&KiCAS2::Node::scalarArccos(arg, stack, pool));
+        case Code::OP_ARCCOTANGENT:            return wrapCasNode(&KiCAS2::Node::scalarArccot(arg, stack, pool));
+        case Code::OP_ARCSECANT:               return wrapCasNode(&KiCAS2::Node::scalarArcsec(arg, stack, pool));
+        case Code::OP_ARCSINE:                 return wrapCasNode(&KiCAS2::Node::scalarArcsin(arg, stack, pool));
+        case Code::OP_ARCTANGENT:              return wrapCasNode(&KiCAS2::Node::scalarArctan(arg, stack, pool));
+        case Code::OP_CEIL:                    return wrapCasNode(&KiCAS2::Node::scalarCeil(arg, pool));
+        case Code::OP_COSECANT:                return wrapCasNode(&KiCAS2::Node::scalarCsc(arg, stack, pool));
+        case Code::OP_COSINE:                  return wrapCasNode(&KiCAS2::Node::scalarCos(arg, stack, pool));
+        case Code::OP_COTANGENT:               return wrapCasNode(&KiCAS2::Node::scalarCot(arg, stack, pool));
+        case Code::OP_EXP:                     return wrapCasNode(&KiCAS2::Node::scalarExp(arg, stack, pool));
+        case Code::OP_FACTORIAL:               return wrapCasNode(&KiCAS2::Node::scalarFactorial(arg, pool));
+        case Code::OP_FLOOR:                   return wrapCasNode(&KiCAS2::Node::scalarFloor(arg, pool));
+        case Code::OP_HYPERBOLIC_ARCCOSECANT:  return wrapCasNode(&KiCAS2::Node::scalarArccsch(arg, stack, pool));
+        case Code::OP_HYPERBOLIC_ARCCOSINE:    return wrapCasNode(&KiCAS2::Node::scalarArccosh(arg, stack, pool));
+        case Code::OP_HYPERBOLIC_ARCCOTANGENT: return wrapCasNode(&KiCAS2::Node::scalarArccoth(arg, stack, pool));
+        case Code::OP_HYPERBOLIC_ARCSECANT:    return wrapCasNode(&KiCAS2::Node::scalarArcsech(arg, stack, pool));
+        case Code::OP_HYPERBOLIC_ARCSINE:      return wrapCasNode(&KiCAS2::Node::scalarArcsinh(arg, stack, pool));
+        case Code::OP_HYPERBOLIC_ARCTANGENT:   return wrapCasNode(&KiCAS2::Node::scalarArctanh(arg, stack, pool));
+        case Code::OP_HYPERBOLIC_COSECANT:     return wrapCasNode(&KiCAS2::Node::scalarCsch(arg, stack, pool));
+        case Code::OP_HYPERBOLIC_COSINE:       return wrapCasNode(&KiCAS2::Node::scalarCosh(arg, stack, pool));
+        case Code::OP_HYPERBOLIC_COTANGENT:    return wrapCasNode(&KiCAS2::Node::scalarCoth(arg, stack, pool));
+        case Code::OP_HYPERBOLIC_SECANT:       return wrapCasNode(&KiCAS2::Node::scalarSech(arg, stack, pool));
+        case Code::OP_HYPERBOLIC_SINE:         return wrapCasNode(&KiCAS2::Node::scalarSinh(arg, stack, pool));
+        case Code::OP_HYPERBOLIC_TANGENT:      return wrapCasNode(&KiCAS2::Node::scalarTanh(arg, stack, pool));
+        case Code::OP_LOGARITHM:               return wrapCasNode(&KiCAS2::Node::scalarLog(arg, KiCAS2::Node::Integer::getStaticMemoisedPositive(10).metadata, stack, pool));
+        case Code::OP_NATURAL_LOG:             return wrapCasNode(&KiCAS2::Node::scalarLn(arg, stack, pool));
+        case Code::OP_SECANT:                  return wrapCasNode(&KiCAS2::Node::scalarSec(arg, stack, pool));
+        case Code::OP_SIGN_FUNCTION:           return wrapCasNode(&KiCAS2::Node::scalarSgn(arg, stack, pool));
+        case Code::OP_SINE:                    return wrapCasNode(&KiCAS2::Node::scalarSin(arg, stack, pool));
+        case Code::OP_SQRT:                    return wrapCasNode(&KiCAS2::Node::scalarSqrt(arg, stack, pool));
+        case Code::OP_TANGENT:                 return wrapCasNode(&KiCAS2::Node::scalarTan(arg, stack, pool));
+        default: assert(false); return UNKNOWN;
+    }
+}
+
+ValueIndex ValueSystem::binaryScalarMath(Code::Op op, ValueIndex a, ValueIndex b, RationalConversionOption opt) {
+    assert(getType(a) == VT_CasNode && getType(b) == VT_CasNode);
+    const KiCAS2::Node::Metadata& lhs = *readCasNode(a);
+    const KiCAS2::Node::Metadata& rhs = *readCasNode(b);
+    KiCAS2::Node::NodePool& pool = getCasPool();
+    KiCAS2::Node::NodeStack& stack = getCasStack();
+    KiCAS2::Node::NodeStack::ScopedRationalPolicy policy_guard(stack, toCasRationalPolicy(opt));
+
+    switch(op){
+        case Code::OP_BINOMIAL:       return wrapCasNode(&KiCAS2::Node::scalarBinomial(lhs, rhs, pool));
+        case Code::OP_LOGARITHM_BASE: return wrapCasNode(&KiCAS2::Node::scalarLog(lhs, rhs, stack, pool));
+        case Code::OP_MODULUS:        return wrapCasNode(&KiCAS2::Node::scalarMod(lhs, rhs, stack, pool));
+        case Code::OP_ROOT:           return wrapCasNode(&KiCAS2::Node::scalarPow(lhs, KiCAS2::Node::scalarReciprocal(rhs, stack, pool), stack, pool));
+        default: assert(false); return UNKNOWN;
+    }
 }
 
 ValueIndex ValueSystem::clone(const ValueSystem& other_vs, ValueIndex other_val) {

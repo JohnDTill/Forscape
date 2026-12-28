@@ -93,6 +93,9 @@ public:
     bool isOne(ValueIndex a) const noexcept;
     bool isTrue(ValueIndex a) const noexcept;
     bool isFalse(ValueIndex a) const noexcept;
+    bool isNan(ValueIndex a) const noexcept;
+    bool isNegativeNumeric(ValueIndex a) const noexcept;
+    const char* checkBinomialDomain(ValueIndex n, ValueIndex k) const noexcept;
     size_t hash(ValueIndex a) const noexcept;
 
     ValueIndex unifyDims(ValueIndex a, ValueIndex b) const noexcept;
@@ -119,6 +122,11 @@ public:
     ValueIndex logicalAnd(std::span<const ValueIndex> vals);
     ValueIndex logicalOr(ValueIndex a, ValueIndex b);
     ValueIndex logicalOr(std::span<const ValueIndex> vals);
+
+    ValueIndex unaryScalarMath(Code::Op op, ValueIndex a,
+                               RationalConversionOption opt = RationalConversionOption::ARBITRARY_PRECISION);
+    ValueIndex binaryScalarMath(Code::Op op, ValueIndex a, ValueIndex b,
+                                RationalConversionOption opt = RationalConversionOption::ARBITRARY_PRECISION);
 
     KiCAS2::Node::NodePool& getCasPool();
     KiCAS2::Node::NodeStack& getCasStack();

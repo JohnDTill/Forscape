@@ -147,8 +147,11 @@ void Module::resolveTooltip(QPoint pt, size_t index, Typeset::Editor* w) {
             }
 
             case TokenTypes::INTEGER:
+            case TokenTypes::TOKEN_BINOMIAL:
             case TokenTypes::TOKEN_FRACTION:
-            case TokenTypes::TOKEN_MATRIX: {
+            case TokenTypes::TOKEN_MATRIX:
+            case TokenTypes::TOKEN_NRT:
+            case TokenTypes::TOKEN_SQRT: {
                 ParseNode pn = token.pn;
                 if(pn == nullptr) return;
                 w->hovered_words.push_back(parseTree().getSelection(pn));
@@ -199,6 +202,7 @@ void Module::resolveTooltip(QPoint pt, size_t index, Typeset::Editor* w) {
             case TokenTypes::APPROX:
             case TokenTypes::CARET:
             case TokenTypes::DIVIDE:
+            case TokenTypes::EXCLAM:
             case TokenTypes::FORWARDSLASH:
             case TokenTypes::MEMBER:
             case TokenTypes::MINUS:
@@ -226,7 +230,6 @@ void Module::resolveTooltip(QPoint pt, size_t index, Typeset::Editor* w) {
                 return;
             }
 
-            case TokenTypes::EXCLAM:
             case TokenTypes::DOUBLEBAR:{
                 ParseNode pn = token.pn;
                 if(pn == nullptr) return;
@@ -243,15 +246,12 @@ void Module::resolveTooltip(QPoint pt, size_t index, Typeset::Editor* w) {
 
             case TokenTypes::DOUBLESTRUCK_D:
             case TokenTypes::PARTIAL:
-            case TokenTypes::TOKEN_BINOMIAL:
             case TokenTypes::TOKEN_BIGPROD2:
             case TokenTypes::TOKEN_BIGSUM2:
             case TokenTypes::TOKEN_CASES:
             case TokenTypes::TOKEN_INTEGRAL0:
             case TokenTypes::TOKEN_INTEGRAL2:
-            case TokenTypes::TOKEN_LIMIT:
-            case TokenTypes::TOKEN_NRT:
-            case TokenTypes::TOKEN_SQRT:{
+            case TokenTypes::TOKEN_LIMIT:{
                 ParseNode pn = token.pn;
                 if(pn == nullptr) return;
                 w->hovered_words.push_back(parseTree().getSelection(pn));

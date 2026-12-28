@@ -29,7 +29,44 @@ void VirtualMachine::execute(ParseNode pn) {
     assert(pn != nullptr);
 
     switch(ast.getOp(pn)){
+        case Code::OP_ABS:
+        case Code::OP_ARCCOSECANT:
+        case Code::OP_ARCCOSINE:
+        case Code::OP_ARCCOTANGENT:
+        case Code::OP_ARCSECANT:
+        case Code::OP_ARCSINE:
+        case Code::OP_ARCTANGENT:
+        case Code::OP_CEIL:
+        case Code::OP_COSECANT:
+        case Code::OP_COSINE:
+        case Code::OP_COTANGENT:
+        case Code::OP_EXP:
+        case Code::OP_FACTORIAL:
+        case Code::OP_FLOOR:
+        case Code::OP_HYPERBOLIC_ARCCOSECANT:
+        case Code::OP_HYPERBOLIC_ARCCOSINE:
+        case Code::OP_HYPERBOLIC_ARCCOTANGENT:
+        case Code::OP_HYPERBOLIC_ARCSECANT:
+        case Code::OP_HYPERBOLIC_ARCSINE:
+        case Code::OP_HYPERBOLIC_ARCTANGENT:
+        case Code::OP_HYPERBOLIC_COSECANT:
+        case Code::OP_HYPERBOLIC_COSINE:
+        case Code::OP_HYPERBOLIC_COTANGENT:
+        case Code::OP_HYPERBOLIC_SECANT:
+        case Code::OP_HYPERBOLIC_SINE:
+        case Code::OP_HYPERBOLIC_TANGENT:
+        case Code::OP_LOGARITHM:
+        case Code::OP_NATURAL_LOG:
+        case Code::OP_SECANT:
+        case Code::OP_SIGN_FUNCTION:
+        case Code::OP_SINE:
+        case Code::OP_SQRT:
+        case Code::OP_TANGENT: unaryMath(pn); break;
         case Code::OP_ADDITION: addition(pn); break;
+        case Code::OP_BINOMIAL:
+        case Code::OP_LOGARITHM_BASE:
+        case Code::OP_MODULUS:
+        case Code::OP_ROOT: binaryMath(pn); break;
         case Code::OP_BLOCK: for(size_t i = 0; i < ast.getNumArgs(pn); i++) execute(ast.arg(pn, i)); break;
         case Code::OP_DIVIDE:
         case Code::OP_FORWARDSLASH:
@@ -231,6 +268,45 @@ void VirtualMachine::logicalOr(ParseNode pn) {
             acc = vs.isFalse(acc) ? v : vs.logicalOr(acc, v);
     }
     stack.push_back(acc);
+}
+
+void VirtualMachine::unaryMath(ParseNode pn) {
+    execute(ast.child(pn));
+    const ValueIndex val = pop();
+
+    const TypeKindIndex kind = ts.getTypeKindIndex(ast.getInferredType(pn));
+    if(kind == TKI_Scalar || (kind == TKI_Unknown && vs.getType(val) == VT_CasNode)){
+        if(ast.getOp(pn) == Code::OP_FACTORIAL && vs.isNegativeNumeric(val))
+            error(ast.getSelection(pn), "Factorial requires non-negative operand");
+        const ValueIndex res = vs.unaryScalarMath(ast.getOp(pn), val, ast.getRationalConversionOption(pn));
+        if(vs.isNan(res)) error(ast.getSelection(pn), "Math domain error");
+        stack.push_back(res);
+    }else{
+        error(ast.getSelection(pn), "Runtime math function not implemented for this type");
+    }
+}
+
+void VirtualMachine::binaryMath(ParseNode pn) {
+    execute(ast.lhs(pn));
+    execute(ast.rhs(pn));
+    const ValueIndex rhs = pop();
+    const ValueIndex lhs = pop();
+
+    const Code::Op op = ast.getOp(pn);
+    const TypeKindIndex kind = ts.getTypeKindIndex(ast.getInferredType(pn));
+    if(kind == TKI_Scalar || (kind == TKI_Unknown && vs.getType(lhs) == VT_CasNode && vs.getType(rhs) == VT_CasNode)){
+        if((op == Code::OP_MODULUS || op == Code::OP_ROOT) && vs.isNumericZero(rhs))
+            error(ast.getSelection(pn), "Division by zero");
+        if(op == Code::OP_BINOMIAL){
+            if(const char* dom_err = vs.checkBinomialDomain(lhs, rhs))
+                error(ast.getSelection(pn), dom_err);
+        }
+        const ValueIndex res = vs.binaryScalarMath(op, lhs, rhs, ast.getRationalConversionOption(pn));
+        if(vs.isNan(res)) error(ast.getSelection(pn), "Math domain error");
+        stack.push_back(res);
+    }else{
+        error(ast.getSelection(pn), "Runtime math function not implemented for this type");
+    }
 }
 
 void VirtualMachine::print(ParseNode pn) {

@@ -1,6 +1,7 @@
 #ifndef FORSCAPE_TYPESYSTEM_H
 #define FORSCAPE_TYPESYSTEM_H
 
+#include "code_parsenode_ops.h"
 #include "forscape_common.h"
 #include "forscape_settings.h"
 #include "forscape_typekind.h"
@@ -39,6 +40,8 @@ public:
     TypeIndex mulResultType(TypeIndex a, TypeIndex b) noexcept;
     TypeIndex divResultType(TypeIndex a, TypeIndex b, RationalConversionOption rat_opt) noexcept;
     TypeIndex boolResultType(TypeIndex a, TypeIndex b) noexcept;
+    TypeIndex unaryMathResultType(Code::Op op, TypeIndex a) noexcept;
+    TypeIndex binaryMathResultType(Code::Op op, TypeIndex a, TypeIndex b) noexcept;
     static constexpr TypeIndex typeFromScalarKind(ScalarKindCastMask a) noexcept;
     static constexpr TypeIndex commonParent(ScalarKindCastMask a, ScalarKindCastMask b) noexcept;
     bool isSubtype(TypeIndex sub_candidate, TypeIndex sup_candidate) noexcept;
