@@ -107,6 +107,7 @@ private:
     bool request_refinement = false;
     std::vector<ValueIndex> col_dims;
     std::vector<ValueIndex> row_dims;
+    std::vector<ValueIndex> expr_val_scratch;
 
     std::vector<TypeIndex> fn_invocation_arg_types;
 

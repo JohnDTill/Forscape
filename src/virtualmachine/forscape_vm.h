@@ -28,6 +28,7 @@ public:
 private:
     void execute(ParseNode pn);
     void error(const Selection& sel, std::string str);
+    void addition(ParseNode pn);
     void print(ParseNode pn);
     void readStack(ParseNode pn);
 

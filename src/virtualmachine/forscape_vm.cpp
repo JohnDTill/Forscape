@@ -1,6 +1,8 @@
 #include "forscape_vm.h"
 #include "forscape_parse_tree.h"
+#include "forscape_typesystem.h"
 #include "forscape_valuesystem.h"
+#include <span>
 
 namespace Forscape {
 
@@ -27,8 +29,11 @@ void VirtualMachine::execute(ParseNode pn) {
     assert(pn != nullptr);
 
     switch(ast.getOp(pn)){
+        case Code::OP_ADDITION: addition(pn); break;
         case Code::OP_BLOCK: for(size_t i = 0; i < ast.getNumArgs(pn); i++) execute(ast.arg(pn, i)); break;
         case Code::OP_EQUAL: execute(ast.rhs(pn)); break;
+        case Code::OP_GROUP_PAREN:
+        case Code::OP_GROUP_BRACKET: execute(ast.child(pn)); break;
         case Code::OP_IDENTIFIER: readStack(pn); break;
         case Code::OP_PRINT: print(pn); break;
         case Code::OP_VALUE: stack.push_back(ast.getValueIndex(pn));
@@ -39,7 +44,8 @@ void VirtualMachine::execute(ParseNode pn) {
             }
             break;
 
-        case Code::OP_SETTINGS_UPDATE: break;  // EVENTUALLY: assert(false);
+        case Code::OP_SETTINGS_UPDATE:
+        case Code::OP_SYM: break;  // EVENTUALLY: assert(false);
 
         default: error(ast.getSelection(pn), "Interpretation not implemented for " + std::to_string(ast.getOp(pn)));
     }
@@ -48,6 +54,39 @@ void VirtualMachine::execute(ParseNode pn) {
 void VirtualMachine::error(const Typeset::Selection& sel, std::string str) {
     Error err(sel, str);
     data.terminateWithRuntimeError(err);
+}
+
+void VirtualMachine::addition(ParseNode pn) {
+    assert(ast.getOp(pn) == Code::OP_ADDITION);
+    const size_t nargs = ast.getNumArgs(pn);
+    assert(nargs >= 2);
+
+    const size_t base = stack.size();
+    for(size_t i = 0; i < nargs; i++) execute(ast.arg(pn, i));
+
+    std::span<const ValueIndex> vals(stack.data() + base, nargs);
+    const TypeKindIndex kind = ts.getTypeKindIndex(ast.getInferredType(pn));
+    ValueIndex result = ValueSystem::UNKNOWN;
+
+    if(kind == TKI_Scalar){
+        result = vs.addScalars(vals, ast.getRationalConversionOption(pn));
+    }else if(kind == TKI_String){
+        result = vs.concatStrings(vals);
+    }else if(kind == TKI_Unknown){
+        const ValueType vt = vs.getType(vals[0]);
+        if(vt == VT_CasNode){
+            result = vs.addScalars(vals, ast.getRationalConversionOption(pn));
+        }else if(vt == VT_String){
+            result = vs.concatStrings(vals);
+        }else{
+            error(ast.getSelection(pn), "Runtime '+' not implemented for this type");
+        }
+    }else{
+        error(ast.getSelection(pn), "Runtime '+' not implemented for this type");
+    }
+
+    stack.resize(base);
+    stack.push_back(result);
 }
 
 void VirtualMachine::print(ParseNode pn) {

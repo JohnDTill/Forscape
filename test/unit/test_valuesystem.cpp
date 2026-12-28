@@ -82,3 +82,50 @@ TEST_CASE("ValueSystem rationals, floats, and cross-pool clone") {
     dst.writeValue(dst_sum, out);
     REQUIRE(out == "2.25");
 }
+
+TEST_CASE("ValueSystem addScalars, RationalConversionOption, and concatStrings") {
+    ValueSystem vs;
+
+    // N-ary scalar addition with big-int overflow
+    ValueIndex a = vs.createInteger("123456789012345678901234567890");
+    ValueIndex b = vs.createInteger("10");
+    ValueIndex c = vs.createInteger("5");
+    ValueIndex args[3] = {a, b, c};
+    ValueIndex sum = vs.addScalars(args);
+    std::string out;
+    vs.writeValue(sum, out);
+    REQUIRE(out == "123,456,789,012,345,678,901,234,567,905");
+
+    // RationalConversionOption on rationals
+    ValueIndex r1 = vs.createRationalFromDecimal("0.25");
+    ValueIndex r2 = vs.createRationalFromDecimal("0.5");
+    ValueIndex exact_sum = vs.addScalar(r1, r2, RationalConversionOption::ARBITRARY_PRECISION);
+    out.clear();
+    vs.writeValue(exact_sum, out);
+    REQUIRE(out == "3/4");
+
+    ValueIndex float_sum = vs.addScalar(r1, r2, RationalConversionOption::CONVERT_TO_FLOAT);
+    out.clear();
+    vs.writeValue(float_sum, out);
+    REQUIRE(out == "0.75");
+
+    // Big rational overflows to float under CONVERT_ON_OVERFLOW, stays exact under ARBITRARY_PRECISION
+    ValueIndex big_r1 = vs.createRationalFromDecimal("0.12345678901234567890123456789");
+    ValueIndex big_r2 = vs.createRationalFromDecimal("0.5");
+    ValueIndex big_exact = vs.addScalar(big_r1, big_r2, RationalConversionOption::ARBITRARY_PRECISION);
+    ValueIndex big_overflow = vs.addScalar(big_r1, big_r2, RationalConversionOption::CONVERT_ON_OVERFLOW);
+    std::string exact_str;
+    vs.writeValue(big_exact, exact_str);
+    REQUIRE(exact_str.find('/') != std::string::npos);
+    out.clear();
+    vs.writeValue(big_overflow, out);
+    REQUIRE(out.find('/') == std::string::npos);
+
+    // String concatenation (binary and n-ary)
+    ValueIndex s1 = vs.createString("Hello, ");
+    ValueIndex s2 = vs.createString("Forscape");
+    ValueIndex s3 = vs.createString("!");
+    ValueIndex s_args[3] = {s1, s2, s3};
+    ValueIndex joined = vs.concatStrings(s_args);
+    REQUIRE(vs.readString(joined) == "Hello, Forscape!");
+}

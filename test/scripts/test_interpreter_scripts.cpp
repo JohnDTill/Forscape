@@ -411,6 +411,101 @@ TEST_CASE("Enabled interpreter_scripts/in/*.π execute and match out/*.π", "[sc
     }
 }
 
+TEST_CASE("Inline addition operator scripts execute end-to-end", "[scripts][exec][addition]") {
+    auto runInline = [](const std::string& src) -> RunResult {
+        Typeset::Model* model = Typeset::Model::fromSerial(src);
+        model->updateLayout();
+        Project project;
+        project.openProject(*model);
+        waitForCompilation(project);
+        RunResult rr = runProjectAndCapture(project);
+        project.clear();
+        delete model;
+        return rr;
+    };
+
+    {
+        RunResult rr = runInline("print(2 + 3 + 4)");
+        REQUIRE(rr.finished);
+        REQUIRE_FALSE(rr.had_error);
+        CHECK(rr.output == "9");
+    }
+    {
+        RunResult rr = runInline("x = 10\nprint(x + 32)");
+        REQUIRE(rr.finished);
+        REQUIRE_FALSE(rr.had_error);
+        CHECK(rr.output == "42");
+    }
+    {
+        RunResult rr = runInline("print(123456789012345678901234567890 + 1)");
+        REQUIRE(rr.finished);
+        REQUIRE_FALSE(rr.had_error);
+        CHECK(rr.output == "123,456,789,012,345,678,901,234,567,891");
+    }
+    {
+        RunResult rr = runInline("print(0.25 + 0.5)");
+        REQUIRE(rr.finished);
+        REQUIRE_FALSE(rr.had_error);
+        CHECK(rr.output == "0.75");
+    }
+    {
+        RunResult rr = runInline("print(\"Hello, \" + \"Forscape\" + \"!\")");
+        REQUIRE(rr.finished);
+        REQUIRE_FALSE(rr.had_error);
+        CHECK(rr.output == "Hello, Forscape!");
+    }
+    {
+        RunResult rr = runInline("x = 1\ny = 2\nprint((x + 3) + (y + 4))");
+        REQUIRE(rr.finished);
+        REQUIRE_FALSE(rr.had_error);
+        CHECK(rr.output == "10");
+    }
+    {
+        // Symbolic variable: 1 + 1 + x + x folds symbolically via KiCAS2 to 2x + 2
+        RunResult rr = runInline("sym x\nprint(1 + 1 + x + x)");
+        REQUIRE(rr.finished);
+        REQUIRE_FALSE(rr.had_error);
+        CHECK(rr.output == "2x + 2");
+    }
+    {
+        // Non-symbolic runtime variable: 1 + 1 + x + x simplifies in AST to x + x + 2 (3 args, not 2*x)
+        Typeset::Model* model = Typeset::Model::fromSerial("let x ← 5\ny = 1 + 1 + x + x");
+        model->updateLayout();
+        Project project;
+        project.openProject(*model);
+        waitForCompilation(project);
+        Module* mod = project.getModule(model);
+        REQUIRE(mod != nullptr);
+        CHECK(mod->getErrors().empty());
+        CHECK(mod->getModuleErrors() == nullptr);
+        const auto& pt = mod->getParseTree();
+        ParseNode root = pt.root;
+        REQUIRE(pt.getNumArgs(root) == 2);
+        ParseNode eq_stmt = pt.arg(root, 1);
+        ParseNode rhs = pt.rhs(eq_stmt);
+        ParseNode simp = pt.getSimplification(rhs);
+        REQUIRE(simp != nullptr);
+        CHECK(pt.getOp(simp) == Code::OP_ADDITION);
+        CHECK(pt.getNumArgs(simp) == 3);
+        project.clear();
+        delete model;
+    }
+    {
+        // Type mismatch must report a compile error cleanly without crashing
+        Typeset::Model* model = Typeset::Model::fromSerial("print(1 + \"a\")");
+        model->updateLayout();
+        Project project;
+        project.openProject(*model);
+        waitForCompilation(project);
+        Module* mod = project.getModule(model);
+        REQUIRE(mod != nullptr);
+        CHECK((!mod->getErrors().empty() || mod->getModuleErrors() != nullptr));
+        CHECK(verifyErrorSelectionsAndPaint(mod));
+        project.clear();
+        delete model;
+    }
+}
+
 TEST_CASE("WIP interpreter scripts execution (run manually with [.wip])", "[.wip][scripts][exec]") {
     const auto scripts = listScripts(BASE_TEST_DIR "/interpreter_scripts/in");
     const auto out_dir = utf8Path(BASE_TEST_DIR "/interpreter_scripts/out");

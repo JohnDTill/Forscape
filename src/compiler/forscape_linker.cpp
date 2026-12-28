@@ -89,6 +89,7 @@ ParseNode Linker::clone(ParseNode pn) {
         case Code::OP_SCOPE_ACCESS: return resolveScopeAccess(pn);
         case Code::OP_FROM_IMPORT: resolveFromImport(pn); return nullptr;
         case Code::OP_IMPORT: resolveImport(pn); return nullptr;
+        case Code::OP_SYM: return nullptr;
         case Code::OP_VALUE: return cloneValue(pn);
 
         case Code::OP_DECIMAL_LITERAL:
@@ -107,8 +108,12 @@ ParseNode Linker::clone(ParseNode pn) {
 
 ParseNode Linker::cloneDefault(ParseNode pn) {
     ParseNode simplification = m_ast->getSimplification(pn);
-    if(simplification != nullptr && simplification != pn && m_ast->getOp(simplification) == Code::OP_VALUE)
-        return cloneValue(simplification);
+    if(simplification != nullptr && simplification != pn){
+        if(m_ast->getOp(simplification) == Code::OP_VALUE) return cloneValue(simplification);
+        const Code::Op op = m_ast->getOp(pn);
+        if(op == Code::OP_ADDITION || op == Code::OP_GROUP_PAREN || op == Code::OP_GROUP_BRACKET)
+            return clone(simplification);
+    }
 
     ast.prepareNary();
     for(size_t i = 0; i < m_ast->getNumArgs(pn); i++)

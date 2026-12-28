@@ -4,6 +4,7 @@
 #include <code_parsenode_ops.h>
 #include "forscape_common.h"
 #include "forscape_monotonic_arena.h"
+#include "forscape_settings.h"
 #include "typeset_selection.h"
 #include <cassert>
 #include <limits>
@@ -44,6 +45,7 @@ enum class FlagTag : uint8_t {
     LocalSymbolIndex,
     ParserFlag,
     ErrorSelf,
+    RationalConversion,
 };
 
 /// Flat arena-allocated AST node with trailing ParseNode children immediately following `this + 1`.
@@ -259,6 +261,13 @@ public:
 
     size_t getLocalSymbolIndex(ParseNode pn) const noexcept { return getTaggedFlag(pn, FlagTag::LocalSymbolIndex); }
     void setLocalSymbolIndex(ParseNode pn, size_t idx) noexcept { setTaggedFlag(pn, idx, FlagTag::LocalSymbolIndex); }
+
+    RationalConversionOption getRationalConversionOption(ParseNode pn) const noexcept {
+        return static_cast<RationalConversionOption>(getTaggedFlag(pn, FlagTag::RationalConversion));
+    }
+    void setRationalConversionOption(ParseNode pn, RationalConversionOption opt) noexcept {
+        setTaggedFlag(pn, static_cast<size_t>(opt), FlagTag::RationalConversion);
+    }
 
     size_t getParserFlag(ParseNode pn) const noexcept { return getTaggedFlagOrNone(pn, FlagTag::ParserFlag); }
     void setParserFlag(ParseNode pn, size_t val) noexcept { setTaggedFlag(pn, val, FlagTag::ParserFlag); }

@@ -9,6 +9,15 @@
 
 namespace Forscape {
 
+static constexpr KiCAS2::RationalPolicy toCasRationalPolicy(RationalConversionOption opt) noexcept {
+    switch(opt){
+        case RationalConversionOption::ARBITRARY_PRECISION: return KiCAS2::RationalPolicy::ArbitraryPrecision;
+        case RationalConversionOption::CONVERT_ON_OVERFLOW: return KiCAS2::RationalPolicy::ConvertOnOverflow;
+        case RationalConversionOption::CONVERT_TO_FLOAT:    return KiCAS2::RationalPolicy::ConvertToFloat;
+    }
+    return KiCAS2::RationalPolicy::ArbitraryPrecision;
+}
+
 static bool isIntegerCasNode(const KiCAS2::Node::Metadata& node) noexcept {
     switch(node.type){
         case KiCAS2::Node::TypeZero:
@@ -78,20 +87,24 @@ ValueIndex ValueSystem::createRational(fmpq big_rat) {
     return wrapCasNode(&KiCAS2::Node::Rational::memoiseRatWithOwnership(*q, getCasPool()));
 }
 
-ValueIndex ValueSystem::createFloatFromDecimal(std::string_view str) {
-    KiCAS2::NativeRational rat;
-    if(KiCAS2::ckd_strdecimal2rat(&rat, str) == false)
-        return wrapCasNode(&KiCAS2::Node::Rational::memoiseRationalPositive(rat, getCasPool()));
+ValueIndex ValueSystem::createFloatFromDecimal(std::string_view str, RationalConversionOption opt) {
+    if(opt == RationalConversionOption::CONVERT_ON_OVERFLOW){
+        KiCAS2::NativeRational rat;
+        if(KiCAS2::ckd_strdecimal2rat(&rat, str) == false)
+            return wrapCasNode(&KiCAS2::Node::Rational::memoiseRationalPositive(rat, getCasPool()));
+    }
 
     auto parsed = KiCAS2::strdecimal2floatingpoint(str);
     assert(parsed.has_value());
     return wrapCasNode(&KiCAS2::Node::Float::memoiseFloat(*parsed, getCasPool()));
 }
 
-ValueIndex ValueSystem::createFloatFromScientificDecimal(std::string_view str) {
-    KiCAS2::NativeRational rat;
-    if(KiCAS2::ckd_strscientific2rat(&rat, str) == false)
-        return wrapCasNode(&KiCAS2::Node::Rational::memoiseRationalPositive(rat, getCasPool()));
+ValueIndex ValueSystem::createFloatFromScientificDecimal(std::string_view str, RationalConversionOption opt) {
+    if(opt == RationalConversionOption::CONVERT_ON_OVERFLOW){
+        KiCAS2::NativeRational rat;
+        if(KiCAS2::ckd_strscientific2rat(&rat, str) == false)
+            return wrapCasNode(&KiCAS2::Node::Rational::memoiseRationalPositive(rat, getCasPool()));
+    }
 
     auto parsed = KiCAS2::strdecimal2floatingpoint(str);
     assert(parsed.has_value());
@@ -114,15 +127,33 @@ ValueIndex ValueSystem::createString(std::string_view str) {
     return index;
 }
 
-ValueIndex ValueSystem::createString(const std::string& str) {
+ValueIndex ValueSystem::concatStrings(ValueIndex a, ValueIndex b) {
+    const ValueIndex pair[2] = {a, b};
+    return concatStrings(pair);
+}
+
+ValueIndex ValueSystem::concatStrings(std::span<const ValueIndex> vals) {
+    assert(!vals.empty());
+    if(vals.size() == 1) return vals[0];
+
+    size_t total_len = 0;
+    for(ValueIndex v : vals){
+        assert(getType(v) == VT_String);
+        total_len += data[v+2];
+    }
+
+    const size_t start = str_buffer.size();
+    str_buffer.reserve(start + total_len);
+    for(ValueIndex v : vals){
+        // Safe: reserve() guarantees str_buffer will not reallocate during append
+        str_buffer.append(str_buffer.data() + data[v+1], data[v+2]);
+    }
+
     const ValueIndex index = data.size();
     DEBUG_ONLY( valid_types.insert(index); )
     data.push_back(VT_String);
-    data.push_back(str_buffer.size());
-    data.push_back(str.size());
-
-    str_buffer += str;
-
+    data.push_back(start);
+    data.push_back(total_len);
     return index;
 }
 
@@ -330,6 +361,10 @@ bool ValueSystem::isEqual(ValueIndex a, ValueIndex b) const noexcept {
     return false;
 }
 
+bool ValueSystem::isZero(ValueIndex a) const noexcept {
+    return getType(a) == VT_CasNode && readCasNode(a)->type == KiCAS2::Node::TypeZero;
+}
+
 size_t ValueSystem::hash(ValueIndex a) const noexcept {
     switch(getType(a)){
         case VT_AutoDim: return std::hash<size_t>{}(VT_AutoDim);
@@ -380,14 +415,36 @@ ValueIndex ValueSystem::subDim(ValueIndex a, ValueIndex b) {
     return subScalar(a, b);
 }
 
-ValueIndex ValueSystem::addScalar(ValueIndex a, ValueIndex b) {
+ValueIndex ValueSystem::addScalar(ValueIndex a, ValueIndex b, RationalConversionOption opt) {
     assert(getType(a) == VT_CasNode && getType(b) == VT_CasNode);
-    return wrapCasNode(&KiCAS2::Node::scalarAdd(*readCasNode(a), *readCasNode(b), getCasStack(), getCasPool()));
+    KiCAS2::Node::NodeStack& stack = getCasStack();
+    KiCAS2::Node::NodeStack::ScopedRationalPolicy policy_guard(stack, toCasRationalPolicy(opt));
+    return wrapCasNode(&KiCAS2::Node::scalarAdd(*readCasNode(a), *readCasNode(b), stack, getCasPool()));
 }
 
-ValueIndex ValueSystem::subScalar(ValueIndex a, ValueIndex b) {
+ValueIndex ValueSystem::addScalars(std::span<const ValueIndex> vals, RationalConversionOption opt) {
+    assert(!vals.empty());
+    if(vals.size() == 1){
+        assert(getType(vals[0]) == VT_CasNode);
+        return vals[0];
+    }
+    if(vals.size() == 2) return addScalar(vals[0], vals[1], opt);
+
+    KiCAS2::Node::NodeStack& stack = getCasStack();
+    KiCAS2::Node::NodeStack::ScopedRationalPolicy policy_guard(stack, toCasRationalPolicy(opt));
+    KiCAS2::Node::NodeStack::Frame frame(stack);
+    for(ValueIndex v : vals){
+        assert(getType(v) == VT_CasNode);
+        frame.push(*readCasNode(v));
+    }
+    return wrapCasNode(&KiCAS2::Node::scalarAdd(frame, stack, getCasPool()));
+}
+
+ValueIndex ValueSystem::subScalar(ValueIndex a, ValueIndex b, RationalConversionOption opt) {
     assert(getType(a) == VT_CasNode && getType(b) == VT_CasNode);
-    return wrapCasNode(&KiCAS2::Node::scalarSub(*readCasNode(a), *readCasNode(b), getCasStack(), getCasPool()));
+    KiCAS2::Node::NodeStack& stack = getCasStack();
+    KiCAS2::Node::NodeStack::ScopedRationalPolicy policy_guard(stack, toCasRationalPolicy(opt));
+    return wrapCasNode(&KiCAS2::Node::scalarSub(*readCasNode(a), *readCasNode(b), stack, getCasPool()));
 }
 
 ValueIndex ValueSystem::clone(const ValueSystem& other_vs, ValueIndex other_val) {

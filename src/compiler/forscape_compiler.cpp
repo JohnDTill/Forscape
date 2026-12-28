@@ -496,6 +496,16 @@ void Compiler::typeExpr(ParseNode pn) {
         case Code::OP_DECIMAL_LITERAL: typeDecimal(pn); break;
         case Code::OP_EULERS_NUMBER: typeIrrationalValue<Code::OP_EULERS_NUMBER>(pn, M_E); break;
         case Code::OP_FALSE: ast.setInferredType(pn, TypeSystem::BOOLEAN); makeValue(pn, ValueSystem::FALSE); break;
+        case Code::OP_GROUP_PAREN:
+        case Code::OP_GROUP_BRACKET: {
+            ParseNode inner = ast.child(pn);
+            if(inner == nullptr) break;
+            typeExpr(inner);
+            ast.setInferredType(pn, ast.getInferredType(inner));
+            ParseNode simp = ast.getSimplification(inner);
+            ast.setSimplification(pn, simp != nullptr ? simp : inner);
+            break;
+        }
         case Code::OP_IDENTIFIER: typeIdentifier(pn); break;
         case Code::OP_IDENTITY_AUTOSIZE: typeIdentity(pn); break;
         case Code::OP_IMAGINARY: typeImaginary(pn); break;
@@ -521,6 +531,8 @@ void Compiler::typeExpr(ParseNode pn) {
 
 void Compiler::typeAddition(ParseNode pn) {
     assert(ast.getOp(pn) == Code::OP_ADDITION);
+    const RationalConversionOption rat_opt = rsc().settings.getRationalConversionOption();
+    ast.setRationalConversionOption(pn, rat_opt);
 
     const size_t nargs = ast.getNumArgs(pn);
     bool had_error = false;
@@ -552,17 +564,147 @@ void Compiler::typeAddition(ParseNode pn) {
 
     ast.setInferredType(pn, inferred_type);
 
-    // TODO: constant evaluation... how does it work?
-    ast.takeSimplifications(pn);
-    // Flatten '+'
-    // Fold constants
+    const TypeKindIndex result_kind = ts.getTypeKindIndex(inferred_type);
+    if(result_kind == TKI_Scalar){
+        // All operands are known scalars (never UNKNOWN or TKM_Object):
+        // flatten nested scalar '+' and fold all compile-time OP_VALUE operands
+        // (concrete numbers and symbolic values) via KiCAS2, while keeping runtime
+        // operands separate (e.g. 1 + 1 + x + x -> 2 + x + x for runtime x,
+        // vs 2 + 2x as a single OP_VALUE when x is a symbolic value).
+        const size_t val_start = expr_val_scratch.size();
+        ast.prepareNary();
+        size_t runtime_count = 0;
+        bool flattened = false;
+
+        auto collect = [&](auto&& self, ParseNode node) -> void {
+            ParseNode eff = ast.getSimplification(node);
+            if(eff == nullptr) eff = node;
+            if(ast.getOp(eff) == Code::OP_VALUE){
+                expr_val_scratch.push_back(ast.getValueIndex(eff));
+            }else if(ast.getOp(eff) == Code::OP_ADDITION
+                     && ts.getTypeKindIndex(ast.getInferredType(eff)) == TKI_Scalar){
+                flattened = true;
+                const size_t n = ast.getNumArgs(eff);
+                for(size_t i = 0; i < n; i++) self(self, ast.arg(eff, i));
+            }else{
+                ast.addNaryChild(eff);
+                ++runtime_count;
+            }
+        };
+        for(size_t i = 0; i < nargs; i++) collect(collect, ast.arg(pn, i));
+
+        const std::span<const ValueIndex> const_vals(
+            expr_val_scratch.data() + val_start,
+            expr_val_scratch.size() - val_start);
+
+        if(runtime_count == 0){
+            ast.cancelNary();
+            ValueIndex folded = vs.addScalars(const_vals, rat_opt);
+            makeValue(pn, folded);
+        }else{
+            ValueIndex folded_const = ValueSystem::UNKNOWN;
+            bool drop_const = false;
+            if(!const_vals.empty()){
+                folded_const = (const_vals.size() == 1)
+                    ? const_vals[0]
+                    : vs.addScalars(const_vals, rat_opt);
+                drop_const = vs.isZero(folded_const);
+            }
+
+            if(runtime_count == 1 && (const_vals.empty() || drop_const)){
+                ParseNode sole_runtime = ast.popNaryChild();
+                ast.cancelNary();
+                ast.setSimplification(pn, sole_runtime);
+            }else if(flattened || const_vals.size() >= 2 || drop_const){
+                if(!const_vals.empty() && !drop_const){
+                    ParseNode val_node = ast.addTerminal(Code::OP_VALUE, ast.getSelection(pn));
+                    ast.setValueIndex(val_node, folded_const);
+                    ast.setInferredType(val_node, inferred_type);
+                    ast.addNaryChild(val_node);
+                }
+                ParseNode simplified = ast.finishNary(Code::OP_ADDITION, ast.getSelection(pn));
+                ast.setInferredType(simplified, inferred_type);
+                ast.setRationalConversionOption(simplified, rat_opt);
+                ast.setSimplification(pn, simplified);
+            }else{
+                ast.cancelNary();
+            }
+        }
+        expr_val_scratch.resize(val_start);
+    }else if(result_kind == TKI_String){
+        // Known strings: associative (flatten & fold adjacent constants), NOT commutative.
+        const size_t val_start = expr_val_scratch.size();
+        ast.prepareNary();
+        size_t reduced_count = 0;
+        bool flattened = false;
+        bool folded_any = false;
+        ParseNode pending_str_node = nullptr;
+
+        auto flush_run = [&]() {
+            if(pending_str_node == nullptr) return;
+            const size_t run_len = expr_val_scratch.size() - val_start;
+            if(run_len == 0){
+                ast.addNaryChild(pending_str_node);
+            }else{
+                folded_any = true;
+                const std::span<const ValueIndex> run(expr_val_scratch.data() + val_start, run_len);
+                ValueIndex merged = vs.concatStrings(run);
+                ParseNode val_node = ast.addTerminal(Code::OP_VALUE, ast.getSelection(pn));
+                ast.setValueIndex(val_node, merged);
+                ast.setInferredType(val_node, TypeSystem::STRING);
+                ast.addNaryChild(val_node);
+                expr_val_scratch.resize(val_start);
+            }
+            pending_str_node = nullptr;
+            ++reduced_count;
+        };
+
+        auto collect = [&](auto&& self, ParseNode node) -> void {
+            ParseNode eff = ast.getSimplification(node);
+            if(eff == nullptr) eff = node;
+            if(ast.getOp(eff) == Code::OP_ADDITION
+               && ts.getTypeKindIndex(ast.getInferredType(eff)) == TKI_String){
+                flattened = true;
+                const size_t n = ast.getNumArgs(eff);
+                for(size_t i = 0; i < n; i++) self(self, ast.arg(eff, i));
+            }else if(ast.getOp(eff) == Code::OP_VALUE){
+                if(pending_str_node == nullptr){
+                    pending_str_node = eff;
+                }else{
+                    if(expr_val_scratch.size() == val_start)
+                        expr_val_scratch.push_back(ast.getValueIndex(pending_str_node));
+                    expr_val_scratch.push_back(ast.getValueIndex(eff));
+                }
+            }else{
+                flush_run();
+                ast.addNaryChild(eff);
+                ++reduced_count;
+            }
+        };
+        for(size_t i = 0; i < nargs; i++) collect(collect, ast.arg(pn, i));
+        flush_run();
+
+        if(reduced_count == 1){
+            ParseNode sole = ast.popNaryChild();
+            ast.cancelNary();
+            ast.setSimplification(pn, sole);
+        }else if(flattened || folded_any){
+            ParseNode simplified = ast.finishNary(Code::OP_ADDITION, ast.getSelection(pn));
+            ast.setInferredType(simplified, TypeSystem::STRING);
+            ast.setRationalConversionOption(simplified, rat_opt);
+            ast.setSimplification(pn, simplified);
+        }else{
+            ast.cancelNary();
+        }
+        expr_val_scratch.resize(val_start);
+    }
+    // UNKNOWN or TKM_Object: leave unfolded/unflattened to preserve operator-overload semantics.
 }
 
 void Compiler::typeDecimal(ParseNode pn) {
     assert(ast.getOp(pn) == Code::OP_DECIMAL_LITERAL);
-    const bool exact = (rsc().settings.getRationalConversionOption()
-                        == RationalConversionOption::ARBITRARY_PRECISION);
-    if(exact){
+    const RationalConversionOption opt = rsc().settings.getRationalConversionOption();
+    if(opt == RationalConversionOption::ARBITRARY_PRECISION){
         ast.setInferredType(pn, TypeSystem::RATIONAL);
 
         Typeset::Selection sel = ast.getSelection(pn);
@@ -571,7 +713,7 @@ void Compiler::typeDecimal(ParseNode pn) {
         ast.setInferredType(pn, TypeSystem::FLOAT);
 
         Typeset::Selection sel = ast.getSelection(pn);
-        makeValue(pn, vs.createFloatFromDecimal(sel.strView()));
+        makeValue(pn, vs.createFloatFromDecimal(sel.strView(), opt));
     }
 }
 
@@ -742,10 +884,9 @@ void Compiler::typeIrrationalValue(ParseNode pn, KiCAS2::FloatingPoint approx) {
 
 void Compiler::typeRationalScientificLiteral(ParseNode pn) {
     assert(ast.getOp(pn) == Code::OP_RATIONAL_SCIENTIFIC_LITERAL);
-    const bool exact = (rsc().settings.getRationalConversionOption()
-                        == RationalConversionOption::ARBITRARY_PRECISION);
+    const RationalConversionOption opt = rsc().settings.getRationalConversionOption();
 
-    if(exact){
+    if(opt == RationalConversionOption::ARBITRARY_PRECISION){
         ast.setInferredType(pn, TypeSystem::RATIONAL);
 
         Typeset::Selection sel = ast.getSelection(pn);
@@ -754,7 +895,7 @@ void Compiler::typeRationalScientificLiteral(ParseNode pn) {
         ast.setInferredType(pn, TypeSystem::FLOAT);
 
         Typeset::Selection sel = ast.getSelection(pn);
-        makeValue(pn, vs.createFloatFromScientificDecimal(sel.strView()));
+        makeValue(pn, vs.createFloatFromScientificDecimal(sel.strView(), opt));
     }
 }
 

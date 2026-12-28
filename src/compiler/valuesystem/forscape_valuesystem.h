@@ -2,11 +2,13 @@
 #define FORSCAPE_VALUESYSTEM_H
 
 #include <memory>
+#include <span>
 #include <stddef.h>
 #include <string_view>
 #include <vector>
 
 #include "code_parsenode_ops.h"
+#include "forscape_settings.h"
 #include "ki_cas_big_num_wrapper.h"
 #undef ulong
 #undef slong
@@ -60,12 +62,15 @@ public:
     ValueIndex createRationalFromScientificDecimal(std::string_view str);
     ValueIndex createRational(fmpq big_rat);
 
-    ValueIndex createFloatFromDecimal(std::string_view str);
-    ValueIndex createFloatFromScientificDecimal(std::string_view str);
+    ValueIndex createFloatFromDecimal(std::string_view str,
+                                      RationalConversionOption opt = RationalConversionOption::CONVERT_ON_OVERFLOW);
+    ValueIndex createFloatFromScientificDecimal(std::string_view str,
+                                                RationalConversionOption opt = RationalConversionOption::CONVERT_ON_OVERFLOW);
     ValueIndex createFloat(KiCAS2::FloatingPoint val);
 
     ValueIndex createString(std::string_view str);
-    ValueIndex createString(const std::string& str);
+    ValueIndex concatStrings(ValueIndex a, ValueIndex b);
+    ValueIndex concatStrings(std::span<const ValueIndex> vals);
     std::string_view readString(ValueIndex index) const noexcept;
 
     template<Code::Op op> ValueIndex createIrrationalNumber();
@@ -83,14 +88,19 @@ public:
     static void writeCommas(size_t start, std::string& out);
 
     bool isEqual(ValueIndex a, ValueIndex b) const noexcept;
+    bool isZero(ValueIndex a) const noexcept;
     size_t hash(ValueIndex a) const noexcept;
 
     ValueIndex unifyDims(ValueIndex a, ValueIndex b) const noexcept;
     ValueIndex addDim(ValueIndex a, ValueIndex b);
     ValueIndex subDim(ValueIndex a, ValueIndex b);
 
-    ValueIndex addScalar(ValueIndex a, ValueIndex b);
-    ValueIndex subScalar(ValueIndex a, ValueIndex b);
+    ValueIndex addScalar(ValueIndex a, ValueIndex b,
+                         RationalConversionOption opt = RationalConversionOption::ARBITRARY_PRECISION);
+    ValueIndex addScalars(std::span<const ValueIndex> vals,
+                          RationalConversionOption opt = RationalConversionOption::ARBITRARY_PRECISION);
+    ValueIndex subScalar(ValueIndex a, ValueIndex b,
+                         RationalConversionOption opt = RationalConversionOption::ARBITRARY_PRECISION);
 
     KiCAS2::Node::NodePool& getCasPool();
     KiCAS2::Node::NodeStack& getCasStack();
