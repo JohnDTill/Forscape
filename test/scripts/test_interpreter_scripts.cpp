@@ -203,19 +203,18 @@ static const std::set<std::string> kUncheckedErrorDiagnostics = {
 // Scripts whose full VM execution + output matches interpreter_scripts/out/*.π.
 // Move scripts here as VM opcodes, compiler stages, and language features land.
 //
-// Remaining worklist (66 scripts):
+// Remaining worklist (58 scripts):
 //   - Compile/type crashes (7, in kWipInScripts):
 //       approx, csg_ik, matrix_computation, sick_matrices,
 //       cursed_factorial, lexical_nested_closure, unsure_calls
 //   - VM OP_ADDITION / arithmetic / expressions (4):
 //       definite_integrals, precedence, script_identifiers, single_char_imp_mult
-//   - VM OP_ALGORITHM / OP_CALL / closures / lambdas (19):
-//       ambiguous_signature, bob_closure_a, bob_closure_b, call_before_declare,
-//       call_with_initialised_dependency, closed_default_arg, closure_instantiations,
-//       closure_ordering, conditional_value, hello_world, lazy_print,
+//   - VM OP_ALGORITHM / OP_CALL / closures / lambdas (11):
+//       ambiguous_signature, bob_closure_a, bob_closure_b,
+//       closed_default_arg, closure_instantiations,
+//       closure_ordering, conditional_value, lazy_print,
 //       multiple_instantiations_in_body, named_lambda, robotics_syntax,
-//       second_order_fun, switch, switch_empty, switch_fallthrough,
-//       switch_string, tricky_recursion_instantiation
+//       second_order_fun
 //   - VM control flow / scopes / assertions (3):
 //       ranged_for, settings_transpose_T_no_warn,
 //       settings_unused_var_no_warn
@@ -235,7 +234,10 @@ static const std::set<std::string> kUncheckedErrorDiagnostics = {
 //       slices, value_capture
 static const std::set<std::string> kEnabledExecScripts = {
     "binomial_coefficient.π",
+    "call_before_declare.π",
+    "call_with_initialised_dependency.π",
     "diacritic_string_and_comment.π",
+    "hello_world.π",
     "hello_world_basic.π",
     "inequalities.π",
     "lexical_scopes.π",
@@ -243,6 +245,11 @@ static const std::set<std::string> kEnabledExecScripts = {
     "native_functions.π",
     "print_escape_chars.π",
     "superscript_precedence_patch.π",
+    "switch.π",
+    "switch_empty.π",
+    "switch_fallthrough.π",
+    "switch_string.π",
+    "tricky_recursion_instantiation.π",
 };
 
 int main(int argc, char* argv[]) {
@@ -1186,6 +1193,61 @@ TEST_CASE("Big operators (summation and product) end-to-end", "[scripts][big_ops
         std::string err_msg;
         compileAndRun("print(⁜sum2⏴3⏵⏴i=1⏵\"a\")", compile_err, err_msg);
         CHECK(compile_err);
+    }
+}
+
+TEST_CASE("Direct functions (recursion, defaults, keyword args, return) end-to-end", "[scripts][functions]") {
+    auto compileAndRun = [](const std::string& src, bool& had_compile_errors, std::string& compile_err_msg) -> RunResult {
+        Typeset::Model* model = Typeset::Model::fromSerial(src);
+        model->updateLayout();
+        Project project;
+        project.openProject(*model);
+        waitForCompilation(project);
+        Module* mod = project.getModule(model);
+        had_compile_errors = (mod == nullptr) || !mod->getErrors().empty() || mod->getModuleErrors() != nullptr;
+        compile_err_msg.clear();
+        if(mod != nullptr){
+            for(const Error& e : mod->getErrors()){
+                if(!compile_err_msg.empty()) compile_err_msg += "; ";
+                compile_err_msg += e.getMessage();
+            }
+            for(const ModuleError* me = mod->getModuleErrors(); me != nullptr; me = me->getNext()){
+                if(!compile_err_msg.empty()) compile_err_msg += "; ";
+                compile_err_msg += me->getError().getMessage();
+            }
+        }
+        RunResult rr;
+        if(!had_compile_errors) rr = runProjectAndCapture(project);
+        project.clear();
+        delete model;
+        return rr;
+    };
+
+    // Recursion, default parameters, keyword arguments, early empty return
+    {
+        bool compile_err = false;
+        std::string err_msg;
+        RunResult rr = compileAndRun(
+            "alg fact(n) → ℤ{\n"
+            "    if(n ≤ 1) return 1\n"
+            "    return n * fact(n - 1)\n"
+            "}\n"
+            "alg linear(x, m = 2, b = 1){\n"
+            "    return m * x + b\n"
+            "}\n"
+            "alg maybePrint(flag){\n"
+            "    if(¬flag) return\n"
+            "    print(\"ok\")\n"
+            "}\n"
+            "print(fact(6), \", \", linear(3), \", \", linear(3, b = 10), \", \", linear(3, b = 4, m = 5), \", \")\n"
+            "maybePrint(false)\n"
+            "maybePrint(true)",
+            compile_err, err_msg);
+        INFO("Compile errors: " << err_msg);
+        CHECK_FALSE(compile_err);
+        CHECK(rr.finished);
+        CHECK_FALSE(rr.had_error);
+        CHECK(rr.output == "720, 7, 16, 19, ok");
     }
 }
 

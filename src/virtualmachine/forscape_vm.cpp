@@ -31,6 +31,7 @@ void VirtualMachine::execute(ParseNode pn) {
     switch(ast.getOp(pn)){
         case Code::OP_ABS: unaryMath(pn); break;
         case Code::OP_ADDITION: addition(pn); break;
+        case Code::OP_ALGORITHM: break;
         case Code::OP_ARCCOSECANT: unaryMath(pn); break;
         case Code::OP_ARCCOSINE: unaryMath(pn); break;
         case Code::OP_ARCCOTANGENT: unaryMath(pn); break;
@@ -41,6 +42,7 @@ void VirtualMachine::execute(ParseNode pn) {
         case Code::OP_BINOMIAL: binaryMath(pn); break;
         case Code::OP_BLOCK: block(pn); break;
         case Code::OP_BREAK: flow = ControlFlow::Break; break;
+        case Code::OP_CALL: call(pn); break;
         case Code::OP_CEIL: unaryMath(pn); break;
         case Code::OP_COMP_ERR_FUNC: unaryMath(pn); break;
         case Code::OP_CONTINUE: flow = ControlFlow::Continue; break;
@@ -53,6 +55,7 @@ void VirtualMachine::execute(ParseNode pn) {
         case Code::OP_EQUAL_TO: equality<true>(pn); break;
         case Code::OP_ERROR_FUNCTION: unaryMath(pn); break;
         case Code::OP_EXP: unaryMath(pn); break;
+        case Code::OP_EXPR_STMT: execute(ast.child(pn)); pop(); break;
         case Code::OP_FACTORIAL: unaryMath(pn); break;
         case Code::OP_FLOOR: unaryMath(pn); break;
         case Code::OP_FOR: forStmt(pn); break;
@@ -93,6 +96,8 @@ void VirtualMachine::execute(ParseNode pn) {
         case Code::OP_PRINT: print(pn); break;
         case Code::OP_PRODUCT: bigOp<false>(pn); break;
         case Code::OP_REASSIGN: reassign(pn); break;
+        case Code::OP_RETURN: returnStmt(pn); break;
+        case Code::OP_RETURN_EMPTY: return_value = ValueSystem::UNKNOWN; flow = ControlFlow::Return; break;
         case Code::OP_ROOT: binaryMath(pn); break;
         case Code::OP_SECANT: unaryMath(pn); break;
         case Code::OP_SETTINGS_UPDATE: break;  // EVENTUALLY: assert(false);
@@ -384,7 +389,7 @@ void VirtualMachine::reassign(ParseNode pn) {
     const ValueIndex val = pop();
     const ParseNode lhs = ast.lhs(pn);
     assert(ast.getOp(lhs) == Code::OP_IDENTIFIER);
-    const size_t slot = ast.getNumArgs(lhs);
+    const size_t slot = resolveSlot(lhs);
     assert(slot < stack.size());
     stack[slot] = val;
 }
@@ -427,6 +432,8 @@ void VirtualMachine::whileStmt(ParseNode pn) {
         }
         if(flow == ControlFlow::Continue){
             flow = ControlFlow::Normal;
+        }else if(flow == ControlFlow::Return){
+            break;
         }
     }
 }
@@ -451,6 +458,8 @@ void VirtualMachine::forStmt(ParseNode pn) {
         }
         if(flow == ControlFlow::Continue){
             flow = ControlFlow::Normal;
+        }else if(flow == ControlFlow::Return){
+            break;
         }
         execute(ast.arg<2>(pn));
     }
@@ -568,14 +577,99 @@ void VirtualMachine::print(ParseNode pn) {
     std::cout << "Printing " << *str << std::endl;
 }
 
+void VirtualMachine::call(ParseNode pn) {
+    assert(ast.getOp(pn) == Code::OP_CALL);
+    static constexpr size_t MAX_CALL_DEPTH = 1024;
+    if(call_depth >= MAX_CALL_DEPTH)
+        error(ast.getSelection(pn), "Maximum recursion depth exceeded");
+
+    ParseNode called = ast.arg<0>(pn);
+    ParseNode fn = (called != nullptr && ast.getOp(called) == Code::OP_IDENTIFIER)
+        ? ast.getNodeRef(called) : nullptr;
+    if(fn == nullptr || ast.getOp(fn) != Code::OP_ALGORITHM)
+        error(ast.getSelection(pn), "Indirect/closure function calls are not yet implemented");
+
+    ParseNode params = ast.paramList(fn);
+    const size_t nparams = (params != nullptr) ? ast.getNumArgs(params) : 0;
+    const size_t nargs = ast.getNumArgs(pn) - 1;
+    const size_t npos = ast.getNumPositionalArgs(pn);
+
+    std::vector<ValueIndex> bound(nparams, ValueSystem::UNKNOWN);
+
+    // Evaluate positional arguments in caller's frame
+    for(size_t i = 0; i < npos; i++){
+        execute(ast.arg(pn, i + 1));
+        bound[i] = pop();
+    }
+
+    // Evaluate keyword arguments in caller's frame
+    for(size_t i = npos; i < nargs; i++){
+        ParseNode kwarg = ast.arg(pn, i + 1);
+        assert(ast.getOp(kwarg) == Code::OP_EQUAL);
+        const Typeset::Selection& kw_sel = ast.getSelection(ast.lhs(kwarg));
+        execute(ast.rhs(kwarg));
+        const ValueIndex val = pop();
+
+        for(size_t j = npos; j < nparams; j++){
+            ParseNode id = ast.arg(params, j);
+            if(ast.getOp(id) == Code::OP_EQUAL) id = ast.lhs(id);
+            if(ast.getOp(id) == Code::OP_IN) id = ast.lhs(id);
+            if(ast.getSelection(id) == kw_sel){
+                bound[j] = val;
+                break;
+            }
+        }
+    }
+
+    // Fill remaining unbound parameters from defaults
+    for(size_t j = 0; j < nparams; j++){
+        if(bound[j] != ValueSystem::UNKNOWN) continue;
+        ParseNode param = ast.arg(params, j);
+        if(param == nullptr || ast.getOp(param) != Code::OP_EQUAL)
+            error(ast.getSelection(pn), "Missing required argument in function call");
+        execute(ast.rhs(param));
+        bound[j] = pop();
+    }
+
+    const size_t saved_frame_base = frame_base;
+    frame_base = stack.size();
+    for(ValueIndex v : bound) stack.push_back(v);
+
+    call_depth++;
+    execute(ast.body(fn));
+    call_depth--;
+
+    const ValueIndex ret = (flow == ControlFlow::Return) ? return_value : ValueSystem::UNKNOWN;
+    flow = ControlFlow::Normal;
+    return_value = ValueSystem::UNKNOWN;
+
+    stack.resize(frame_base);
+    frame_base = saved_frame_base;
+    stack.push_back(ret);
+}
+
+void VirtualMachine::returnStmt(ParseNode pn) {
+    assert(ast.getOp(pn) == Code::OP_RETURN);
+    execute(ast.child(pn));
+    return_value = pop();
+    flow = ControlFlow::Return;
+}
+
 void VirtualMachine::readStack(ParseNode pn) {
     assert(ast.getOp(pn) == Code::OP_IDENTIFIER);
-    const size_t slot = ast.getNumArgs(pn);
+    const size_t slot = resolveSlot(pn);
     assert(slot < stack.size());
 
     std::cout << "Read stack slot " << slot << std::endl;
 
     stack.push_back(stack[slot]);
+}
+
+size_t VirtualMachine::resolveSlot(ParseNode id) const noexcept {
+    const uint32_t encoded = static_cast<uint32_t>(ast.getNumArgs(id));
+    return (encoded & Code::ParseTree::LOCAL_SLOT_BIT)
+        ? (frame_base + (encoded & ~Code::ParseTree::LOCAL_SLOT_BIT))
+        : encoded;
 }
 
 ValueIndex VirtualMachine::pop() noexcept {

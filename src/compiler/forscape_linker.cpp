@@ -85,6 +85,7 @@ ParseNode Linker::clone(ParseNode pn) {
     if(pn == nullptr) return nullptr;
 
     switch(m_ast->getOp(pn)){
+        case Code::OP_ALGORITHM: return cloneAlgorithm(pn);
         case Code::OP_IDENTIFIER: return cloneSymbol(pn);
         case Code::OP_SCOPE_ACCESS: return resolveScopeAccess(pn);
         case Code::OP_FROM_IMPORT: resolveFromImport(pn); return nullptr;
@@ -104,6 +105,17 @@ ParseNode Linker::clone(ParseNode pn) {
 
         default: return cloneDefault(pn);
     }
+}
+
+ParseNode Linker::cloneAlgorithm(ParseNode pn) {
+    assert(m_ast->getOp(pn) == Code::OP_ALGORITHM);
+    ParseNode cloned = cloneDefault(pn);
+    ParseNode name = ast.algName(cloned);
+    if(name != nullptr && ast.getOp(name) == Code::OP_IDENTIFIER){
+        if(const Symbol* sym = ast.getSym(name))
+            cloned_algs[sym] = cloned;
+    }
+    return cloned;
 }
 
 ParseNode Linker::cloneDefault(ParseNode pn) {
@@ -208,15 +220,24 @@ void Linker::resolveFromImport(ParseNode pn) {
     resolveImport(pn);
 }
 
+size_t Linker::allocSlot(const Symbol* sym) noexcept {
+    const size_t raw = activeStackSize()++;
+    const size_t encoded = (function_depth > 0) ? (Code::ParseTree::LOCAL_SLOT_BIT | raw) : raw;
+    stack_slots[sym] = encoded;
+    return encoded;
+}
+
 void Linker::assignOffsets(ParseNode pn) noexcept {
     if(pn == nullptr) return;
 
     switch(ast.getOp(pn)){
+        case Code::OP_ALGORITHM: assignAlgorithmOffsets(pn); break;
+        case Code::OP_CALL: assignCallOffsets(pn); break;
         case Code::OP_EQUAL:{
             ParseNode lhs = ast.arg<0>(pn);
             if(lhs != nullptr && ast.getOp(lhs) == Code::OP_IDENTIFIER){
                 if(const Symbol* sym = ast.getSym(lhs))
-                    stack_slots[sym] = stack_size++;
+                    allocSlot(sym);
             }
             if(ast.getNumArgs(pn) > 1) assignOffsets(ast.arg<1>(pn));
             break;
@@ -227,45 +248,45 @@ void Linker::assignOffsets(ParseNode pn) noexcept {
             ParseNode lhs = ast.arg<0>(pn);
             if(lhs != nullptr && ast.getOp(lhs) == Code::OP_IDENTIFIER){
                 if(const Symbol* sym = ast.getSym(lhs))
-                    stack_slots[sym] = stack_size++;
+                    allocSlot(sym);
             }
             break;
         }
 
         case Code::OP_FOR:{
-            const size_t outer_stack = stack_size;
+            const size_t outer_stack = activeStackSize();
             assignOffsets(ast.arg<0>(pn));
             assignOffsets(ast.arg<1>(pn));
             assignOffsets(ast.arg<2>(pn));
-            const size_t body_stack = stack_size;
+            const size_t body_stack = activeStackSize();
             assignOffsets(ast.arg<3>(pn));
-            stack_size = body_stack;
-            stack_size = outer_stack;
+            activeStackSize() = body_stack;
+            activeStackSize() = outer_stack;
             break;
         }
 
         case Code::OP_IF:{
             assignOffsets(ast.arg<0>(pn));
-            const size_t saved_stack_size = stack_size;
+            const size_t saved_stack_size = activeStackSize();
             assignOffsets(ast.arg<1>(pn));
-            stack_size = saved_stack_size;
+            activeStackSize() = saved_stack_size;
             break;
         }
 
         case Code::OP_IF_ELSE:{
             assignOffsets(ast.arg<0>(pn));
-            const size_t saved_stack_size = stack_size;
+            const size_t saved_stack_size = activeStackSize();
             assignOffsets(ast.arg<1>(pn));
-            stack_size = saved_stack_size;
+            activeStackSize() = saved_stack_size;
             assignOffsets(ast.arg<2>(pn));
-            stack_size = saved_stack_size;
+            activeStackSize() = saved_stack_size;
             break;
         }
 
         case Code::OP_LEXICAL_SCOPE:{
-            const size_t saved_stack_size = stack_size;
+            const size_t saved_stack_size = activeStackSize();
             for(size_t i = 0; i < ast.getNumArgs(pn); i++) assignOffsets(ast.arg(pn, i));
-            stack_size = saved_stack_size;
+            activeStackSize() = saved_stack_size;
             break;
         }
 
@@ -278,18 +299,18 @@ void Linker::assignOffsets(ParseNode pn) noexcept {
                 ParseNode clause = ast.arg(pn, i);
                 if(clause == nullptr) continue;
                 if(ast.getOp(clause) == Code::OP_CASE) assignOffsets(ast.lhs(clause));
-                const size_t saved_stack_size = stack_size;
+                const size_t saved_stack_size = activeStackSize();
                 assignOffsets(ast.rhs(clause));
-                stack_size = saved_stack_size;
+                activeStackSize() = saved_stack_size;
             }
             break;
         }
 
         case Code::OP_WHILE:{
             assignOffsets(ast.arg<0>(pn));
-            const size_t saved_stack_size = stack_size;
+            const size_t saved_stack_size = activeStackSize();
             assignOffsets(ast.arg<1>(pn));
-            stack_size = saved_stack_size;
+            activeStackSize() = saved_stack_size;
             break;
         }
 
@@ -306,23 +327,84 @@ void Linker::assignOffsets(ParseNode pn) noexcept {
     }
 }
 
+void Linker::assignAlgorithmOffsets(ParseNode pn) noexcept {
+    assert(ast.getOp(pn) == Code::OP_ALGORITHM);
+    ParseNode params = ast.paramList(pn);
+    const size_t nparams = (params != nullptr) ? ast.getNumArgs(params) : 0;
+
+    // Default parameter expressions are evaluated in the enclosing scope
+    for(size_t i = 0; i < nparams; i++){
+        ParseNode param = ast.arg(params, i);
+        if(param != nullptr && ast.getOp(param) == Code::OP_EQUAL)
+            assignOffsets(ast.rhs(param));
+    }
+
+    const size_t saved_local_size = local_stack_size;
+    local_stack_size = 0;
+    function_depth++;
+
+    for(size_t i = 0; i < nparams; i++){
+        ParseNode param = ast.arg(params, i);
+        if(param == nullptr) continue;
+        if(ast.getOp(param) == Code::OP_EQUAL) param = ast.lhs(param);
+        if(param != nullptr && ast.getOp(param) == Code::OP_IN) param = ast.lhs(param);
+        if(param != nullptr && ast.getOp(param) == Code::OP_IDENTIFIER){
+            if(const Symbol* sym = ast.getSym(param)){
+                const size_t slot = allocSlot(sym);
+                ast.setNumArgs(param, slot);
+            }
+        }
+    }
+
+    assignOffsets(ast.body(pn));
+
+    function_depth--;
+    local_stack_size = saved_local_size;
+}
+
+void Linker::assignCallOffsets(ParseNode pn) noexcept {
+    assert(ast.getOp(pn) == Code::OP_CALL);
+    ParseNode called = ast.arg<0>(pn);
+    if(called != nullptr && ast.getOp(called) == Code::OP_IDENTIFIER){
+        if(const Symbol* sym = ast.getSym(called)){
+            auto it = cloned_algs.find(sym);
+            if(it != cloned_algs.end()){
+                ast.setNodeRef(called, it->second);
+            }else{
+                assignOffsets(called);
+            }
+        }
+    }else{
+        assignOffsets(called);
+    }
+
+    const size_t nargs = ast.getNumArgs(pn);
+    for(size_t i = 1; i < nargs; i++){
+        ParseNode arg = ast.arg(pn, i);
+        if(arg != nullptr && ast.getOp(arg) == Code::OP_EQUAL){
+            assignOffsets(ast.rhs(arg));
+        }else{
+            assignOffsets(arg);
+        }
+    }
+}
+
 void Linker::assignBigOpOffsets(ParseNode pn) noexcept {
     ParseNode assign = ast.arg<0>(pn);
     if(assign == nullptr || ast.getOp(assign) != Code::OP_ASSIGN) return;
     assignOffsets(ast.rhs(assign));
     assignOffsets(ast.arg<1>(pn));
 
-    const size_t saved_stack_size = stack_size;
+    const size_t saved_stack_size = activeStackSize();
     ParseNode id = ast.lhs(assign);
     if(id != nullptr && ast.getOp(id) == Code::OP_IDENTIFIER){
         if(const Symbol* sym = ast.getSym(id)){
-            const size_t slot = stack_size++;
-            stack_slots[sym] = slot;
+            const size_t slot = allocSlot(sym);
             ast.setNumArgs(id, slot);
         }
     }
     assignOffsets(ast.arg<2>(pn));
-    stack_size = saved_stack_size;
+    activeStackSize() = saved_stack_size;
 }
 
 }  // namespace Forscape

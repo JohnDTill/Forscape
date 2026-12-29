@@ -185,6 +185,7 @@ void Compiler::typeStmt(ParseNode pn) {
         case Code::OP_CLASS: typeClassDeclaration(pn); break;
         case Code::OP_CONTINUE: break;
         case Code::OP_EQUAL: typeConstDeclaration(pn); break;
+        case Code::OP_EXPR_STMT: typeExprTop(ast.child(pn)); break;
         case Code::OP_FOR: typeForStmt(pn); break;
         case Code::OP_FROM_IMPORT: typeFromImport(pn); break;
         case Code::OP_IF: typeIfStmt(pn); break;

@@ -21,6 +21,7 @@ public:
 private:
     std::vector<ModuleSharedResources*> module_resources;
     FORSCAPE_UNORDERED_MAP<const Symbol*, size_t> stack_slots;
+    FORSCAPE_UNORDERED_MAP<const Symbol*, ParseNode> cloned_algs;
     FORSCAPE_UNORDERED_SET<const ModuleSharedResources*> linked_modules;
 
     ModuleSharedResources* m = nullptr;
@@ -30,6 +31,8 @@ private:
 
     std::vector<ParseNode> global_stmt_stack;
     size_t stack_size = 0;
+    size_t local_stack_size = 0;
+    size_t function_depth = 0;
 
 public:
     Linker(
@@ -47,6 +50,7 @@ private:
     void linkGlobalAssignment(ParseNode pn);
 
     ParseNode clone(ParseNode pn);
+    ParseNode cloneAlgorithm(ParseNode pn);
     ParseNode cloneDefault(ParseNode pn);
     ParseNode cloneSymbol(ParseNode pn);
     ParseNode cloneValue(ParseNode pn);
@@ -60,7 +64,11 @@ private:
     void resolveFromImport(ParseNode pn);
 
     void assignOffsets(ParseNode pn) noexcept;
+    void assignAlgorithmOffsets(ParseNode pn) noexcept;
+    void assignCallOffsets(ParseNode pn) noexcept;
     void assignBigOpOffsets(ParseNode pn) noexcept;
+    size_t allocSlot(const Symbol* sym) noexcept;
+    size_t& activeStackSize() noexcept { return function_depth > 0 ? local_stack_size : stack_size; }
 };
 
 }  // namespace Forscape

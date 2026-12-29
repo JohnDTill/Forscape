@@ -160,6 +160,7 @@ static_assert(sizeof(MatrixMeta) % alignof(AstNode) == 0,
 
 class ParseTree {
 public:
+    static constexpr uint32_t LOCAL_SLOT_BIT = 1u << 31;
     #ifndef NDEBUG
     ParseTree();
     ~ParseTree();

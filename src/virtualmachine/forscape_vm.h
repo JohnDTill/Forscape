@@ -22,10 +22,14 @@ private:
         Normal,
         Break,
         Continue,
+        Return,
     };
 
     std::vector<ValueIndex> stack;
     ControlFlow flow = ControlFlow::Normal;
+    size_t frame_base = 0;
+    size_t call_depth = 0;
+    ValueIndex return_value = ValueSystem::UNKNOWN;
 
 public:
     VirtualMachine(Code::ParseTree& ast, TypeSystem& ts, ValueSystem& vs, ProgramData& data) noexcept;
@@ -56,9 +60,12 @@ private:
     void whileStmt(ParseNode pn);
     void forStmt(ParseNode pn);
     void switchStmt(ParseNode pn);
+    void call(ParseNode pn);
+    void returnStmt(ParseNode pn);
     void print(ParseNode pn);
     void readStack(ParseNode pn);
 
+    size_t resolveSlot(ParseNode id) const noexcept;
     ValueIndex pop() noexcept;
 };
 
