@@ -219,7 +219,7 @@ void Compiler::typeAlgorithmStmt(ParseNode pn) {
     const size_t nrefcap = rsc().symbol_table.numRefCap(ref_cap_frame);
 
     TypeIndex fn_type = ast.getInferredType(pn);
-    if(is_specialising_fn && (nvalcap > 0 || nrefcap > 0)){
+    if(ts.getTypeKindIndex(fn_type) != TKI_Function || (is_specialising_fn && (nvalcap > 0 || nrefcap > 0))){
         fn_type = ts.createFunction(pn, nvalcap, nrefcap);
         ts.setReturnType(fn_type, TypeSystem::ALG_NOT_COMPILED);
     }
@@ -676,6 +676,7 @@ void Compiler::typeExpr(ParseNode pn) {
         case Code::OP_ABS: typeUnaryMath(pn); break;
         case Code::OP_ACCESSED_VAR: typeIdentifier(pn); break;
         case Code::OP_ADDITION: typeAddition(pn); break;
+        case Code::OP_AMBIGUOUS_PARENTHETICAL: typeAmbiguousParenthetical(pn); break;
         case Code::OP_ARCCOSECANT: typeUnaryMath(pn); break;
         case Code::OP_ARCCOSINE: typeUnaryMath(pn); break;
         case Code::OP_ARCCOTANGENT: typeUnaryMath(pn); break;
@@ -743,6 +744,7 @@ void Compiler::typeExpr(ParseNode pn) {
         case Code::OP_SECANT: typeUnaryMath(pn); break;
         case Code::OP_SIGN_FUNCTION: typeUnaryMath(pn); break;
         case Code::OP_SINE: typeUnaryMath(pn); break;
+        case Code::OP_SINGLE_CHAR_MULT_PROXY: typeSingleCharMultProxy(pn); break;
         case Code::OP_SQRT: typeUnaryMath(pn); break;
         case Code::OP_STRING: typeString(pn); break;
         case Code::OP_SUBTRACTION: typeSubtraction(pn); break;
@@ -1919,8 +1921,26 @@ void Compiler::typeCall(ParseNode pn) {
         case TKI_Class: typeClassConstructorCall(pn, called_type); break;
         case TKI_Function: typeFunctionCall(pn, called_type); break;
         case TKI_FunctionSet: typeFunctionSetCall(pn, called_type); break;
-        case TKI_Unknown: break;
-        case TKI_Scalar:  // Implicit mult
+        case TKI_Scalar:
+            if(ast.getNumArgs(pn) == 2 && ast.getNumPositionalArgs(pn) == 1){
+                ParseNode rhs = ast.arg<1>(pn);
+                typeExpr(rhs);
+                typeImplicitMultBinary(pn, called, rhs);
+                break;
+            }
+            {
+                std::string err_msg = "call not implemented for type \"";
+                ts.writeType(called_type, err_msg);
+                err_msg += '"';
+                error(ast.getSelection(called), err_msg);
+            }
+            break;
+        case TKI_Unknown:
+            for(size_t i = 1; i < ast.getNumArgs(pn); i++){
+                ParseNode arg = ast.arg(pn, i);
+                typeExpr(ast.getOp(arg) == Code::OP_EQUAL ? ast.rhs(arg) : arg);
+            }
+            break;
 
         default:
             std::string err_msg = "call not implemented for type \"";
@@ -1929,6 +1949,87 @@ void Compiler::typeCall(ParseNode pn) {
             error(ast.getSelection(called), err_msg);
             // TODO: this should use lifted source for selection
     }
+}
+
+void Compiler::typeSingleCharMultProxy(ParseNode pn) {
+    assert(ast.getOp(pn) == Code::OP_SINGLE_CHAR_MULT_PROXY);
+    ParseNode mult = ast.getNodeRef(pn);
+    if(mult == nullptr) return;
+    typeExpr(mult);
+    ast.setInferredType(pn, ast.getInferredType(mult));
+    ast.setSimplification(pn, ast.getSimplification(mult));
+}
+
+void Compiler::typeImplicitMultBinary(ParseNode pn, ParseNode lhs, ParseNode rhs) {
+    const TypeIndex lhs_type = ast.getInferredType(lhs);
+    const TypeIndex rhs_type = ast.getInferredType(rhs);
+    ts.resetError();
+    const TypeIndex res_type = ts.mulResultType(lhs_type, rhs_type);
+    if(res_type == TypeSystem::ERROR){
+        error(ast.getSelection(pn), ts.errorMessage());
+        ast.setInferredType(pn, TypeSystem::UNKNOWN);
+        return;
+    }
+    ast.setInferredType(pn, res_type);
+
+    const RationalConversionOption rat_opt = rsc().settings.getRationalConversionOption();
+    const ValueIndex lv = getValue(lhs);
+    const ValueIndex rv = getValue(rhs);
+    if(ts.getTypeKindIndex(res_type) == TKI_Scalar &&
+       lv != ValueSystem::UNKNOWN && rv != ValueSystem::UNKNOWN){
+        ValueIndex vals[2] = {lv, rv};
+        makeValue(pn, vs.mulScalars(vals, rat_opt));
+    }
+}
+
+static ParseNode cloneSpineWithCall(
+        Code::ParseTree& ast, ParseNode post, ParseNode lhs, ParseNode& out_call) {
+    if(ast.getOp(post) == Code::OP_GROUP_PAREN){
+        ParseNode inner_arg = ast.child(post);
+        Typeset::Selection sel(ast.getLeft(lhs), ast.getRight(post));
+        out_call = ast.addNode<2>(Code::OP_CALL, sel, {lhs, inner_arg});
+        ast.setNumPositionalArgs(out_call, 1);
+        return out_call;
+    }
+
+    const size_t nargs = ast.getNumArgs(post);
+    assert(nargs >= 1);
+    ParseNode new_child0 = cloneSpineWithCall(ast, ast.arg<0>(post), lhs, out_call);
+    ast.prepareNary();
+    ast.addNaryChild(new_child0);
+    for(size_t i = 1; i < nargs; i++) ast.addNaryChild(ast.arg(post, i));
+    return ast.finishNary(ast.getOp(post), Typeset::Selection(ast.getLeft(lhs), ast.getRight(post)));
+}
+
+void Compiler::typeAmbiguousParenthetical(ParseNode pn) {
+    assert(ast.getOp(pn) == Code::OP_AMBIGUOUS_PARENTHETICAL);
+
+    ParseNode lhs = ast.arg<0>(pn);
+    ParseNode post = ast.arg<1>(pn);
+    if(lhs == nullptr || post == nullptr) return;
+
+    typeExpr(lhs);
+    const TypeIndex lhs_type = ast.getInferredType(lhs);
+    const TypeKindIndex lhs_kind = ts.getTypeKindIndex(lhs_type);
+
+    if(lhs_kind == TKI_Function || lhs_kind == TKI_FunctionSet || lhs_kind == TKI_Class){
+        ParseNode call_node = nullptr;
+        ParseNode resolved = cloneSpineWithCall(ast, post, lhs, call_node);
+        typeExpr(resolved);
+        ast.setNodeRef(pn, resolved);
+        ast.setInferredType(pn, ast.getInferredType(resolved));
+        ast.setSimplification(pn, ast.getSimplification(resolved));
+        return;
+    }
+
+    typeExpr(post);
+    ParseNode mult = ast.addNode<2>(Code::OP_IMPLICIT_MULTIPLY, ast.getSelection(pn), {lhs, post});
+    mult->flag = 0;
+    ast.setRationalConversionOption(mult, rsc().settings.getRationalConversionOption());
+    typeImplicitMultBinary(mult, lhs, post);
+    ast.setNodeRef(pn, mult);
+    ast.setInferredType(pn, ast.getInferredType(mult));
+    ast.setSimplification(pn, ast.getSimplification(mult));
 }
 
 void Compiler::typeClassConstructorCall(ParseNode pn, TypeIndex class_index) {
@@ -2615,7 +2716,7 @@ ParseNode Compiler::invoke(
         std::vector<DeferredNestedDecl> nested_decls;
         auto* prev_deferred = active_deferred_decls;
         active_deferred_decls = &nested_decls;
-        TypeIndex inferred_type = typeAlgBody(fn, return_constraint);
+        TypeIndex inferred_type = typeAlgBody(invoked_fn, return_constraint);
         active_deferred_decls = prev_deferred;
         current_fn_type = prev_fn_type;
         is_specialising_fn = was_specialising_fn;

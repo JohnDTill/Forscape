@@ -800,7 +800,7 @@ TypeIndex TypeSystem::unary(TypeKindMask type_kind_mask, TypeIndex child_type_in
     return type_index;
 }
 
-void TypeSystem::writeFunction(TypeIndex fn_index, std::string& out) const {
+void TypeSystem::writeFunction(TypeIndex, std::string& out) const {
     out += "Function";  // TODO: printing functions is not really working
     return;
 

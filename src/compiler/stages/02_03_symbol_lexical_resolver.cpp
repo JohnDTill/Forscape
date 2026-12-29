@@ -326,6 +326,19 @@ void SymbolLexicalResolver::resolveStmt(ParseNode pn) alloc_except {
 
 void SymbolLexicalResolver::resolveExpr(ParseNode pn) alloc_except {
     switch (parse_tree->getOp(pn)) {
+        case OP_AMBIGUOUS_PARENTHETICAL:
+            resolveExpr(parse_tree->arg<0>(pn));
+            resolveExpr(parse_tree->arg<1>(pn));
+            reassociateSingleCharMult(pn);
+            break;
+        case OP_FACTORIAL:
+        case OP_MAYBE_TRANSPOSE:
+        case OP_POWER:
+        case OP_PSEUDO_INVERSE:
+        case OP_TRANSPOSE:
+            resolveDefault(pn);
+            reassociateSingleCharMult(pn);
+            break;
         case OP_IDENTIFIER: resolveReference<true>(pn); break;
         case OP_LAMBDA: resolveAlgorithm<true>(pn); break;
         case OP_SUBSCRIPT_ACCESS: resolveSubscript(pn); break;
@@ -1030,6 +1043,32 @@ void Forscape::SymbolLexicalResolver::resolveCall(ParseNode pn) alloc_except {
     }
 
     parse_tree->setNumPositionalArgs(pn, num_positional_args);
+    reassociateSingleCharMult(pn);
+}
+
+void SymbolLexicalResolver::reassociateSingleCharMult(ParseNode pn) alloc_except {
+    if(parse_tree->getNumArgs(pn) == 0) return;
+    ParseNode lhs = parse_tree->arg<0>(pn);
+    if(lhs == nullptr || parse_tree->getOp(lhs) != OP_SINGLE_CHAR_MULT_PROXY) return;
+
+    ParseNode mult = parse_tree->getNodeRef(lhs);
+    if(mult == nullptr || parse_tree->getNumArgs(mult) < 2) return;
+
+    const size_t nfactors = parse_tree->getNumArgs(mult);
+    ParseNode last_factor = parse_tree->arg(mult, nfactors - 1);
+    const Op op = parse_tree->getOp(pn);
+    const size_t nargs = parse_tree->getNumArgs(pn);
+
+    parse_tree->prepareNary();
+    parse_tree->addNaryChild(last_factor);
+    for(size_t i = 1; i < nargs; i++)
+        parse_tree->addNaryChild(parse_tree->arg(pn, i));
+    ParseNode inner = parse_tree->finishNary(op, parse_tree->getSelection(pn));
+    if(op == OP_CALL) parse_tree->setNumPositionalArgs(inner, parse_tree->getNumPositionalArgs(pn));
+
+    parse_tree->setArg(mult, nfactors - 1, inner);
+    parse_tree->setOp(pn, OP_SINGLE_CHAR_MULT_PROXY);
+    parse_tree->setNodeRef(pn, mult);
 }
 
 void SymbolLexicalResolver::resolveClass(ParseNode pn) alloc_except {

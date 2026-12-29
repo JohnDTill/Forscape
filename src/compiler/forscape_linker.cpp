@@ -86,9 +86,25 @@ ParseNode Linker::clone(ParseNode pn) {
 
     switch(m_ast->getOp(pn)){
         case Code::OP_ALGORITHM: return cloneAlgorithm(pn);
+        case Code::OP_AMBIGUOUS_PARENTHETICAL: return clone(m_ast->getNodeRef(pn));
+        case Code::OP_CALL: {
+            if(m_ast->getNumArgs(pn) == 2 &&
+               m_ts->getTypeKindIndex(m_ast->getInferredType(m_ast->arg<0>(pn))) == TKI_Scalar){
+                ParseNode simp = m_ast->getSimplification(pn);
+                if(simp != nullptr && m_ast->getOp(simp) == Code::OP_VALUE) return cloneValue(simp);
+                ParseNode c0 = clone(m_ast->arg<0>(pn));
+                ParseNode c1 = clone(m_ast->arg<1>(pn));
+                ParseNode mult = ast.addNode<2>(Code::OP_IMPLICIT_MULTIPLY, m_ast->getSelection(pn), {c0, c1});
+                ast.setInferredType(mult, cloneType(*m_ts, m_ast->getInferredType(pn)));
+                ast.setRationalConversionOption(mult, m->settings.getRationalConversionOption());
+                return mult;
+            }
+            return cloneDefault(pn);
+        }
         case Code::OP_IDENTIFIER: return cloneSymbol(pn);
         case Code::OP_LAMBDA: return cloneAlgorithm(pn);
         case Code::OP_SCOPE_ACCESS: return resolveScopeAccess(pn);
+        case Code::OP_SINGLE_CHAR_MULT_PROXY: return clone(m_ast->getNodeRef(pn));
         case Code::OP_FROM_IMPORT: resolveFromImport(pn); return nullptr;
         case Code::OP_IMPORT: resolveImport(pn); return nullptr;
         case Code::OP_SYM: return nullptr;

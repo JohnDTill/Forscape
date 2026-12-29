@@ -1236,7 +1236,7 @@ ParseNode Parser::call_or_mult(ParseNode n) alloc_except {
         tokens[open_index].flag = index-1;
         tokens[index-1].flag = open_index;
 
-        return parse_tree->addRightUnary(OP_CALL, right, n);
+        return rightUnaryLowPrec(parse_tree->addRightUnary(OP_CALL, right, n));
     }
 
     ParseNode parenthetical = disjunction();
@@ -1247,11 +1247,16 @@ ParseNode Parser::call_or_mult(ParseNode n) alloc_except {
         tokens[open_index].flag = index-1;
         tokens[index-1].flag = open_index;
 
-        ParseNode post_high_prec = rightUnary(parenthetical);
-        Op op = (post_high_prec == parenthetical) ? OP_CALL : OP_AMBIGUOUS_PARENTHETICAL;
+        Typeset::Selection paren_sel(tokens[open_index].sel.left, right);
+        ParseNode grouped = parse_tree->addUnary(OP_GROUP_PAREN, paren_sel, parenthetical);
+        ParseNode post_high_prec = rightUnaryLowPrec(grouped);
+        if(post_high_prec == grouped){
+            Typeset::Selection sel(parse_tree->getLeft(n), right);
+            return parse_tree->addNode<2>(OP_CALL, sel, {n, parenthetical});
+        }
 
-        Typeset::Selection sel(parse_tree->getLeft(n), right);
-        return parse_tree->addNode<2>(op, sel, {n, post_high_prec});
+        Typeset::Selection sel(parse_tree->getLeft(n), parse_tree->getRight(post_high_prec));
+        return parse_tree->addNode<2>(OP_AMBIGUOUS_PARENTHETICAL, sel, {n, post_high_prec});
     }
 
     parse_tree->prepareNary();
@@ -1280,11 +1285,15 @@ ParseNode Parser::call_or_mult(ParseNode n) alloc_except {
     //  This depends on doing the work to resolve the called function, despite errors
 
     const Typeset::Marker right = rMarkPrev();
-    return parse_tree->finishNary(OP_CALL, Typeset::Selection(parse_tree->getLeft(n), right));
+    return rightUnaryLowPrec(parse_tree->finishNary(OP_CALL, Typeset::Selection(parse_tree->getLeft(n), right)));
 }
 
 ParseNode Parser::rightUnaryLowPrec() noexcept {
-    ParseNode n = rightUnary();
+    return rightUnaryLowPrec(rightUnary());
+}
+
+ParseNode Parser::rightUnaryLowPrec(ParseNode n) noexcept {
+    n = rightUnary(n);
 
     for(;;){
         switch (currentType()) {

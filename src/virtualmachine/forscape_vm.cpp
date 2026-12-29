@@ -648,6 +648,16 @@ void VirtualMachine::call(ParseNode pn) {
     if(fn == nullptr){
         execute(called);
         callee_closure = pop();
+        if(vs.getType(callee_closure) == VT_CasNode &&
+           ast.getNumArgs(pn) == 2 && ast.getNumPositionalArgs(pn) == 1){
+            execute(ast.arg<1>(pn));
+            const ValueIndex rhs = pop();
+            if(vs.getType(rhs) != VT_CasNode)
+                error(ast.getSelection(pn), "Runtime '*' not implemented for this type");
+            ValueIndex vals[2] = {callee_closure, rhs};
+            stack.push_back(vs.mulScalars(vals, RationalConversionOption::CONVERT_ON_OVERFLOW));
+            return;
+        }
         if(vs.getType(callee_closure) != VT_Closure)
             error(ast.getSelection(pn), "Attempted to call a non-function value");
         fn = const_cast<ParseNode>(static_cast<const Code::AstNode*>(vs.readClosure(callee_closure).fn));

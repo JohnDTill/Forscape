@@ -102,6 +102,9 @@ private:
     TypeIndex typeTypeSpecifier(ParseNode pn);
 
     void typeCall(ParseNode pn);
+    void typeAmbiguousParenthetical(ParseNode pn);
+    void typeSingleCharMultProxy(ParseNode pn);
+    void typeImplicitMultBinary(ParseNode pn, ParseNode lhs, ParseNode rhs);
     void typeClassConstructorCall(ParseNode pn, TypeIndex class_index);
     void typeFunctionCall(ParseNode pn, TypeIndex fn_index);
     void typeFunctionSetCall(ParseNode pn, TypeIndex fn_set);

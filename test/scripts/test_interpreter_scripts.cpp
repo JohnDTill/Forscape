@@ -198,13 +198,13 @@ static const std::set<std::string> kUncheckedErrorDiagnostics = {
 // Scripts whose full VM execution + output matches interpreter_scripts/out/*.π.
 // Move scripts here as VM opcodes, compiler stages, and language features land.
 //
-// Remaining worklist (42 scripts):
+// Remaining worklist (40 scripts):
 //   - Compile/type crashes (4, in kWipInScripts):
 //       approx, csg_ik, matrix_computation, sick_matrices
-//   - VM OP_ADDITION / arithmetic / expressions (4):
-//       definite_integrals, precedence, script_identifiers, single_char_imp_mult
-//   - VM OP_ALGORITHM / OP_CALL / closures / lambdas / piecewise (6):
-//       ambiguous_signature, conditional_value, lazy_print,
+//   - VM OP_ADDITION / arithmetic / expressions (3):
+//       definite_integrals, precedence, script_identifiers
+//   - VM OP_ALGORITHM / OP_CALL / closures / lambdas / piecewise (5):
+//       conditional_value, lazy_print,
 //       named_lambda, robotics_syntax, unsure_calls
 //   - VM control flow / scopes / assertions (3):
 //       ranged_for, settings_transpose_T_no_warn,
@@ -222,6 +222,7 @@ static const std::set<std::string> kUncheckedErrorDiagnostics = {
 //       elementwise_assignment, namespace_read, namespace_subscript_access,
 //       namespace_write, rk4, root_finding, root_finding_terse, slices
 static const std::set<std::string> kEnabledExecScripts = {
+    "ambiguous_signature.π",
     "binomial_coefficient.π",
     "bob_closure_a.π",
     "bob_closure_b.π",
@@ -248,6 +249,7 @@ static const std::set<std::string> kEnabledExecScripts = {
     "print_escape_chars.π",
     "second_order_fun.π",
     "shared_closure.π",
+    "single_char_imp_mult.π",
     "superscript_precedence_patch.π",
     "switch.π",
     "switch_empty.π",
@@ -1361,6 +1363,73 @@ TEST_CASE("Closures (shared ref capture and value capture isolation) end-to-end"
         CHECK_FALSE(rr.had_error);
         CHECK(rr.output == "10, 99");
     }
+}
+
+TEST_CASE("Implicit multiplication and ambiguous parenthetical precedence end-to-end", "[scripts][implicit_mult]") {
+    auto compileAndRun = [](const std::string& src, bool& had_compile_errors, std::string& compile_err_msg) -> RunResult {
+        Typeset::Model* model = Typeset::Model::fromSerial(src);
+        model->updateLayout();
+        Project project;
+        project.openProject(*model);
+        waitForCompilation(project);
+        Module* mod = project.getModule(model);
+        had_compile_errors = false;
+        compile_err_msg.clear();
+        if(mod){
+            for(const Error& e : mod->getErrors()){
+                had_compile_errors = true;
+                if(!compile_err_msg.empty()) compile_err_msg += "; ";
+                compile_err_msg += e.getMessage();
+            }
+            for(const ModuleError* me = mod->getModuleErrors(); me != nullptr; me = me->getNext()){
+                had_compile_errors = true;
+                if(!compile_err_msg.empty()) compile_err_msg += "; ";
+                compile_err_msg += me->getError().getMessage();
+            }
+        }
+        RunResult rr;
+        if(!had_compile_errors) rr = runProjectAndCapture(project);
+        project.clear();
+        delete model;
+        return rr;
+    };
+
+    bool compile_err = false;
+    std::string err_msg;
+    RunResult rr = compileAndRun(
+        "x = 2\n"
+        "x⁜^⏴*⏵ = 3\n"
+        "x⁜_⏴a⏵ = 3\n"
+        "assert(4/2x = 4/(2x))\n"
+        "assert(2x! = 2(x!))\n"
+        "alg h(a) return 3/a\n"
+        "assert(h(x)⁜^⏴2⏵ = (h(x))⁜^⏴2⏵)\n"
+        "assert(x(x)⁜^⏴2⏵ = x * x⁜^⏴2⏵)\n"
+        "assert(h(x)! = (h(x))!)\n"
+        "assert(x(x)! = x(x!))\n"
+        "assert(h(x)x = (h(x))*x)\n"
+        "assert(h(x) h(x) = h(x) * h(x))\n"
+        "assert(sin(x)⁜^⏴2⏵ = (sin(x))⁜^⏴2⏵)\n"
+        "assert(log(x)⁜^⏴2⏵ = (log(x))⁜^⏴2⏵)\n"
+        "assert(log⁜_⏴2⏵(x)⁜^⏴2⏵ = (log⁜_⏴2⏵(x))⁜^⏴2⏵)\n"
+        "assert(sin(x)x = sin(x)*x)\n"
+        "assert(xx⁜^⏴2⏵ = x x⁜^⏴2⏵)\n"
+        "assert(xx! = x (x!))\n"
+        "assert(xh(x) = x*h(x))\n"
+        "assert(xh(x)⁜^⏴2⏵ = x((h(x))^2))\n"
+        "assert(xx⁜^⏴*⏵(x)⁜^⏴2⏵ = x * x⁜^⏴*⏵ * x^2)\n"
+        "assert(xx⁜^⏴*⏵ = x x⁜^⏴*⏵)\n"
+        "assert(xx⁜_⏴a⏵ = x x⁜_⏴a⏵)\n"
+        "r⁜_⏴i⏵ = 5/π\n"
+        "r⁜_⏴o⏵ = 10/π\n"
+        "V = π(r⁜_⏴o⏵^2 - r⁜_⏴i⏵^2)π\n"
+        "print(V)",
+        compile_err, err_msg);
+    INFO("Compile errors: " << err_msg);
+    CHECK_FALSE(compile_err);
+    CHECK(rr.finished);
+    CHECK_FALSE(rr.had_error);
+    CHECK(rr.output == "75");
 }
 
 TEST_CASE("WIP interpreter scripts execution (run manually with [.wip])", "[.wip][scripts][exec]") {

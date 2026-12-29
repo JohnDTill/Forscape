@@ -112,6 +112,7 @@ private:
     ParseNode collectImplicitMult(ParseNode n) alloc_except;
     ParseNode call_or_mult(ParseNode n) alloc_except;
     ParseNode rightUnaryLowPrec() alloc_except;
+    ParseNode rightUnaryLowPrec(ParseNode n) alloc_except;
     ParseNode rightUnary() alloc_except;
     ParseNode rightUnary(ParseNode n) alloc_except;
     ParseNode primary() alloc_except;
