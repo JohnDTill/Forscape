@@ -227,7 +227,7 @@ ParseNode Linker::cloneDefault(ParseNode pn) {
 ParseNode Linker::cloneSymbol(ParseNode pn) {
     if(m_ast->getInferredType(pn) == TypeSystem::MODULE) return nullptr;
     Symbol* sym = m_ast->getSym(pn);
-    if(sym == nullptr || !m->symbol_table.isLocal(sym)) return nullptr;
+    if(sym == nullptr) return nullptr;
     Symbol* original_sym = sym->getOriginalSymbol();
     if(original_sym->type == TypeSystem::MODULE) return nullptr;
     if(original_sym->module_id >= module_resources.size()) return nullptr;

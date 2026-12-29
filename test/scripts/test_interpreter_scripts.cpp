@@ -198,7 +198,7 @@ static const std::set<std::string> kUncheckedErrorDiagnostics = {
 // Scripts whose full VM execution + output matches interpreter_scripts/out/*.π.
 // Move scripts here as VM opcodes, compiler stages, and language features land.
 //
-// Remaining worklist (34 scripts):
+// Remaining worklist (23 scripts):
 //   - Compile/type crashes (4, in kWipInScripts):
 //       approx, csg_ik, matrix_computation, sick_matrices
 //   - VM matrices / norms / slicing / ranged_for / settings (13):
@@ -208,12 +208,6 @@ static const std::set<std::string> kUncheckedErrorDiagnostics = {
 //       slices
 //   - Calculus / derivatives / integrals (3):
 //       definite_integrals, derivatives, root_finding_terse
-//   - Imports / modules / search path (11):
-//       hello_world_from, hello_world_from_as, hello_world_from_as_chained,
-//       hello_world_from_chained, hello_world_global_import, hello_world_import,
-//       hello_world_import_abs_path, hello_world_import_as,
-//       hello_world_import_chained, hello_world_import_dir_up,
-//       hello_world_import_symlink
 //   - Namespaces (3):
 //       namespace_read, namespace_subscript_access, namespace_write
 static const std::set<std::string> kEnabledExecScripts = {
@@ -236,6 +230,16 @@ static const std::set<std::string> kEnabledExecScripts = {
     "global_read_write.π",
     "hello_world.π",
     "hello_world_basic.π",
+    "hello_world_from.π",
+    "hello_world_from_as.π",
+    "hello_world_from_as_chained.π",
+    "hello_world_from_chained.π",
+    "hello_world_global_import.π",
+    "hello_world_import.π",
+    "hello_world_import_as.π",
+    "hello_world_import_chained.π",
+    "hello_world_import_dir_up.π",
+    "hello_world_import_symlink.π",
     "inequalities.π",
     "lazy_print.π",
     "lexical_nested_closure.π",
@@ -1484,6 +1488,46 @@ TEST_CASE("Attached comments resolve right-of-declaration then above", "[scripts
 
     project.clear();
     delete model;
+}
+
+TEST_CASE("Import by absolute path end-to-end", "[scripts][imports]") {
+    const auto target_path = std::filesystem::canonical(
+        utf8Path(BASE_TEST_DIR "/interpreter_scripts/in/hello_world.π"));
+    std::string target_str = toUtf8String(target_path);
+    std::replace(target_str.begin(), target_str.end(), '\\', '/');
+
+    const std::string src =
+        "import " + target_str + "\n"
+        "hello_world.helloWorld()";
+
+    Typeset::Model* model = Typeset::Model::fromSerial(src);
+    model->updateLayout();
+    Project project;
+    project.openProject(*model);
+    waitForCompilation(project);
+
+    Module* mod = project.getModule(model);
+    REQUIRE(mod != nullptr);
+    std::string compile_errs;
+    for(const Error& e : mod->getErrors()){
+        if(!compile_errs.empty()) compile_errs += "; ";
+        compile_errs += e.getMessage();
+    }
+    for(const ModuleError* me = mod->getModuleErrors(); me != nullptr; me = me->getNext()){
+        if(!compile_errs.empty()) compile_errs += "; ";
+        compile_errs += me->getError().getMessage();
+    }
+    INFO("Compile errors: " << compile_errs);
+    CHECK(compile_errs.empty());
+
+    RunResult rr = runProjectAndCapture(project);
+    project.clear();
+    delete model;
+
+    INFO("Runtime error: " << rr.error_msg);
+    CHECK(rr.finished);
+    CHECK_FALSE(rr.had_error);
+    CHECK(rr.output == "Hello world!Hello world!");
 }
 
 TEST_CASE("WIP interpreter scripts execution (run manually with [.wip])", "[.wip][scripts][exec]") {

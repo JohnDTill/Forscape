@@ -900,6 +900,10 @@ Module* Module::import(const Typeset::Selection& sel) {
     auto [result, module] = project.getImport(autocompleteDir(), path);
     switch (result) {
         case Success:
+            if(module == this){
+                error(sel, Code::SELF_IMPORT);
+                return nullptr;
+            }
             module->imported_by.insert(this);
             imports.insert(module);
             return module;

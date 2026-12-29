@@ -28,7 +28,7 @@ Project::~Project() {
 void Project::clear() noexcept {
     parse_counter->fetch_add(1, std::memory_order_acq_rel);
     // No need for cleanup - we can dump everything and start over
-    for(auto& it : loaded_modules) delete it.second;
+    for(Module* mod : all_modules) delete mod;
     loaded_modules.clear();
     modules_not_on_disk.clear();
     all_modules.clear();
@@ -394,7 +394,7 @@ std::pair<ImportResult, Module*> Project::getImport(
         const std::filesystem::path& callee_path, std::string_view import_str) {
     // Absolute path
     std::filesystem::path path = (callee_path / utf8ToPath(import_str)).lexically_normal();
-    if(!path.has_extension()) path.replace_extension(".π");
+    if(!path.has_extension()) path.replace_extension(utf8ToPath(".π"));
 
     auto [it, was_inserted] = loaded_modules.insert({path, nullptr});
     auto& module_map_entry = it->second;  // Do a one map operation, and use entry for the remainder of function
@@ -417,14 +417,15 @@ std::pair<ImportResult, Module*> Project::getImport(
     assert(path == path.lexically_normal());
     std::filesystem::path canonical_path = std::filesystem::canonical(path);
     auto canonical_it = it;
-    auto& canonical_module_map_entry = canonical_it->second;
     const bool followed_symlink = (canonical_path != path);
     if(followed_symlink){
-        auto [canonical_it, was_inserted] = loaded_modules.insert({canonical_path, nullptr});
-        if(!was_inserted){
+        auto [inserted_it, canon_inserted] = loaded_modules.insert({canonical_path, nullptr});
+        canonical_it = inserted_it;
+        if(!canon_inserted){
             // This file was already loaded using the canonical path
-            module_map_entry = canonical_module_map_entry;
-            return std::make_pair(Success, module_map_entry);
+            Module* existing = canonical_it->second;
+            loaded_modules[path] = existing;
+            return std::make_pair(Success, existing);
         }
     }
 
@@ -435,8 +436,8 @@ std::pair<ImportResult, Module*> Project::getImport(
     src.erase( std::remove(src.begin(), src.end(), '\r'), src.end() );
 
     if(!Forscape::isValidSerial(src)){
-        loaded_modules.erase(it);
-        if(followed_symlink) loaded_modules.erase(canonical_it);
+        loaded_modules.erase(path);
+        if(followed_symlink) loaded_modules.erase(canonical_path);
 
         return std::make_pair(FileCorrupted, nullptr);
     }else{
@@ -446,7 +447,8 @@ std::pair<ImportResult, Module*> Project::getImport(
         Module* module = new Module(*model, *this);
         registerModule(module);
         discovered_files.push_back(module);
-        module_map_entry = canonical_module_map_entry = module;
+        loaded_modules[path] = module;
+        if(followed_symlink) loaded_modules[canonical_path] = module;
 
         return std::make_pair(Success, module);
     }

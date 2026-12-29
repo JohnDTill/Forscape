@@ -35,12 +35,14 @@ void Compiler::compile(
 
 TypeIndex Compiler::cloneType(const TypeSystem& src_ts, TypeIndex src_type) {
     switch(src_ts.getTypeKindIndex(src_type)){
-        case TKI_Scalar: return src_type;
         case TKI_Bool: return TypeSystem::BOOLEAN;
-        case TKI_SymBool: return TypeSystem::SYMBOLIC_BOOL;
+        case TKI_List: return ts.list(cloneType(src_ts, src_ts.listElementType(src_type)));
+        case TKI_Module: return TypeSystem::MODULE;
+        case TKI_Scalar: return src_type;
         case TKI_String: return TypeSystem::STRING;
-        case TKI_Void: return TypeSystem::VOID;
+        case TKI_SymBool: return TypeSystem::SYMBOLIC_BOOL;
         case TKI_Unknown: return TypeSystem::UNKNOWN;
+        case TKI_Void: return TypeSystem::VOID;
         default: return TypeSystem::UNKNOWN;
     }
 }
