@@ -126,6 +126,7 @@ private:
 
     void refine(ParseNode pn, ValueIndex rows, ValueIndex cols);
     void refineMatrixLiteral(ParseNode pn, ValueIndex rows, ValueIndex cols);
+    void refreshAfterRefine(ParseNode pn);
 
     ValueIndex getValue(ParseNode pn) const noexcept;
     void makeValue(ParseNode pn, ValueIndex val);

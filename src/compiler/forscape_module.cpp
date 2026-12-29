@@ -993,6 +993,10 @@ void Module::error(const Typeset::Marker& marker, Code::ErrorCode code) {
     error(Typeset::Selection(marker, marker), code);
 }
 
+void Module::warn(const Typeset::Selection& sel, Code::ErrorCode code) {
+    warnings.push_back(Error(sel, code));
+}
+
 void Module::dispatchCompilerWarning(const Selection& sel, SettingId id, Code::ErrorCode code) {
     return dispatchCompilerWarning(Error(sel, code), id);
 }

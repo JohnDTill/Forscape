@@ -45,6 +45,7 @@ enum class FlagTag : uint8_t {
     ParserFlag,
     ErrorSelf,
     RationalConversion,
+    IrrationalConversion,
     MathOptions,
 };
 
@@ -257,6 +258,12 @@ public:
     }
     void setRationalConversionOption(ParseNode pn, RationalConversionOption opt) noexcept {
         setTaggedFlag(pn, static_cast<size_t>(opt), FlagTag::RationalConversion);
+    }
+    IrrationalConversionOption getIrrationalConversionOption(ParseNode pn) const noexcept {
+        return static_cast<IrrationalConversionOption>(getTaggedFlag(pn, FlagTag::IrrationalConversion));
+    }
+    void setIrrationalConversionOption(ParseNode pn, IrrationalConversionOption opt) noexcept {
+        setTaggedFlag(pn, static_cast<size_t>(opt), FlagTag::IrrationalConversion);
     }
 
     void setMathOptions(

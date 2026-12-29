@@ -140,6 +140,7 @@ private:
     // Report an error
     void error(const Typeset::Selection& sel, Code::ErrorCode code);
     void error(const Typeset::Marker& marker, Code::ErrorCode code);
+    void warn(const Typeset::Selection& sel, Code::ErrorCode code);
 
     // Report a compiler warning
     void dispatchCompilerWarning(const Selection& sel, SettingId id, Code::ErrorCode code);

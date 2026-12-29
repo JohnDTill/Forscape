@@ -1028,6 +1028,20 @@ static bool evalCasNodeToFloat(const KiCAS2::Node::Metadata& node, KiCAS2::Float
 }
 
 ValueIndex ValueSystem::convertIrrationalToFloat(ValueIndex a) {
+    if(getType(a) == VT_Matrix){
+        const size_t rows = readMatrix(a).rows;
+        const size_t cols = readMatrix(a).cols;
+        const size_t n = rows * cols;
+        std::vector<ValueIndex> elems(n);
+        bool changed = false;
+        for(size_t i = 0; i < n; i++){
+            const ValueIndex orig = readMatrix(a).elems[i];
+            const ValueIndex conv = convertIrrationalToFloat(orig);
+            elems[i] = conv;
+            if(conv != orig) changed = true;
+        }
+        return changed ? createMatrix(rows, cols, std::move(elems)) : a;
+    }
     if(getType(a) != VT_CasNode) return a;
     const KiCAS2::Node::Metadata& node = *readCasNode(a);
     if(KiCAS2::Node::isNumber(node.type)) return a;

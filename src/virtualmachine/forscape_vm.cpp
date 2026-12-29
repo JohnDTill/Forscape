@@ -840,11 +840,13 @@ void VirtualMachine::print(ParseNode pn) {
     const size_t nargs = ast.getNumArgs(pn);
     std::string* str = new std::string();
 
+    const bool convert_top = (ast.getIrrationalConversionOption(pn) == IrrationalConversionOption::CONVERT_TOP_EXPRESSION);
     for(size_t i = 0; i < nargs; i++){
         std::cout << "PRINTING " << ast.str(ast.arg(pn, i)) << std::endl;
         execute(ast.arg(pn, i));
 
         ValueIndex value = pop();
+        if(convert_top) value = vs.convertIrrationalToFloat(value);
         vs.writeValue(value, *str, ContextPrint);
     }
 

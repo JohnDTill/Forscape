@@ -214,6 +214,7 @@ private:
     TypeIndex unary(TypeKindMask type_kind_mask, TypeIndex child_type_index);
     TypeIndex unifyFunctions(TypeIndex a, TypeIndex b);
     void writeFunction(TypeIndex fn_index, std::string& out) const;
+    void writeMatDims(TypeIndex mat_index, std::string& out) const;
 };
 
 }  // namespace Forscape

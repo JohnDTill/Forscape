@@ -186,20 +186,18 @@ static const std::set<std::string> kWipErrorScripts = {
 // (still verified not to crash and to produce valid Selections).
 static const std::set<std::string> kUncheckedErrorDiagnostics = {
     "import_with_error.π",
-    "nested_matrix_dim_mismatch.π",  // Literal '1' auto-expands to 1_{2×2} in new block-matrix refinement
     "no_return_in_path.π",
     "number_hanging_decimal_point.π",
     "number_leading_zeros.π",
-    "settings_unused_var_error.π",
 };
 
 // Scripts whose full VM execution + output matches interpreter_scripts/out/*.π.
 // Move scripts here as VM opcodes, compiler stages, and language features land.
 //
-// Remaining worklist (14 scripts):
-//   - Matrix Stage 2 (indexing, slicing, lvalues, norms, ranged_for, elementwise) (11):
+// Remaining worklist (13 scripts):
+//   - Matrix Stage 2 (indexing, slicing, lvalues, norms, ranged_for, elementwise) (10):
 //       approx, big_symbols, csg_ik, elementwise_assignment, norms,
-//       precedence, ranged_for, rk4, robotics_syntax, root_finding, slices
+//       precedence, ranged_for, rk4, root_finding, slices
 //   - Calculus / derivatives / integrals (3):
 //       definite_integrals, derivatives, root_finding_terse
 static const std::set<std::string> kEnabledExecScripts = {
@@ -244,6 +242,7 @@ static const std::set<std::string> kEnabledExecScripts = {
     "named_lambda.π",
     "native_functions.π",
     "print_escape_chars.π",
+    "robotics_syntax.π",
     "rows_cols.π",
     "script_identifiers.π",
     "second_order_fun.π",
@@ -1620,6 +1619,19 @@ TEST_CASE("Matrices Stage 1 end-to-end and ScalarFrom1x1Matrix setting", "[scrip
         CHECK(rr.finished);
         CHECK_FALSE(rr.had_error);
         CHECK(rr.output == "7");
+    }
+
+    // Matrix multiplication dimension error message includes dimensions and spans both args
+    {
+        bool had_err = false, had_warn = false;
+        std::string err_msg;
+        compileAndRun(
+            "A = I⁜_⏴3×2⏵\n"
+            "B = I⁜_⏴3×3⏵\n"
+            "C = A * B",
+            had_err, err_msg, had_warn);
+        CHECK(had_err);
+        CHECK(err_msg.find("Cannot multiply 3×2 matrix by 3×3 matrix") != std::string::npos);
     }
 
     // ScalarFrom1X1Matrix = Error: compile error with settings tip

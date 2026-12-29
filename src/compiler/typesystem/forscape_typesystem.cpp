@@ -141,12 +141,16 @@ TypeIndex TypeSystem::addResultType(TypeIndex a, TypeIndex b) noexcept {
             const TypeIndex elem = addResultType(matEType(a), matEType(b));
             if(elem == ERROR) return ERROR;
             int64_t ra = 0, rb = 0, ca = 0, cb = 0;
-            if(vs.extractInt64(matRows(a), ra) && vs.extractInt64(matRows(b), rb) && ra != rb){
-                if(noError()) error_msg = "Matrix row mismatch in addition";
-                return ERROR;
-            }
-            if(vs.extractInt64(matCols(a), ca) && vs.extractInt64(matCols(b), cb) && ca != cb){
-                if(noError()) error_msg = "Matrix column mismatch in addition";
+            const bool row_bad = vs.extractInt64(matRows(a), ra) && vs.extractInt64(matRows(b), rb) && ra != rb;
+            const bool col_bad = vs.extractInt64(matCols(a), ca) && vs.extractInt64(matCols(b), cb) && ca != cb;
+            if(row_bad || col_bad){
+                if(noError()){
+                    error_msg = "Cannot add ";
+                    writeMatDims(a, error_msg);
+                    error_msg += " matrix and ";
+                    writeMatDims(b, error_msg);
+                    error_msg += " matrix";
+                }
                 return ERROR;
             }
             return matrix(elem, vs.unifyDims(matRows(a), matRows(b)), vs.unifyDims(matCols(a), matCols(b)), result_kind);
@@ -194,12 +198,16 @@ TypeIndex TypeSystem::subResultType(TypeIndex a, TypeIndex b) noexcept {
             const TypeIndex elem = subResultType(matEType(a), matEType(b));
             if(elem == ERROR) return ERROR;
             int64_t ra = 0, rb = 0, ca = 0, cb = 0;
-            if(vs.extractInt64(matRows(a), ra) && vs.extractInt64(matRows(b), rb) && ra != rb){
-                if(noError()) error_msg = "Matrix row mismatch in subtraction";
-                return ERROR;
-            }
-            if(vs.extractInt64(matCols(a), ca) && vs.extractInt64(matCols(b), cb) && ca != cb){
-                if(noError()) error_msg = "Matrix column mismatch in subtraction";
+            const bool row_bad = vs.extractInt64(matRows(a), ra) && vs.extractInt64(matRows(b), rb) && ra != rb;
+            const bool col_bad = vs.extractInt64(matCols(a), ca) && vs.extractInt64(matCols(b), cb) && ca != cb;
+            if(row_bad || col_bad){
+                if(noError()){
+                    error_msg = "Cannot subtract ";
+                    writeMatDims(b, error_msg);
+                    error_msg += " matrix from ";
+                    writeMatDims(a, error_msg);
+                    error_msg += " matrix";
+                }
                 return ERROR;
             }
             return matrix(elem, vs.unifyDims(matRows(a), matRows(b)), vs.unifyDims(matCols(a), matCols(b)), result_kind);
@@ -250,7 +258,13 @@ TypeIndex TypeSystem::mulResultType(TypeIndex a, TypeIndex b) noexcept {
             if(elem == ERROR) return ERROR;
             int64_t ca = 0, rb = 0;
             if(vs.extractInt64(matCols(a), ca) && vs.extractInt64(matRows(b), rb) && ca != rb){
-                if(noError()) error_msg = "Matrix dimension mismatch in multiplication";
+                if(noError()){
+                    error_msg = "Cannot multiply ";
+                    writeMatDims(a, error_msg);
+                    error_msg += " matrix by ";
+                    writeMatDims(b, error_msg);
+                    error_msg += " matrix";
+                }
                 return ERROR;
             }
             return matrix(elem, matRows(a), matCols(b), result_kind);
@@ -361,6 +375,16 @@ TypeIndex TypeSystem::divResultType(TypeIndex a, TypeIndex b, RationalConversion
     }
 }
 
+void TypeSystem::writeMatDims(TypeIndex mat_index, std::string& out) const {
+    ValueIndex r = matRows(mat_index);
+    ValueIndex c = matCols(mat_index);
+    if(vs.getType(r) == VT_DefaultDim) r = vs.dimDefaultValue(r);
+    if(vs.getType(c) == VT_DefaultDim) c = vs.dimDefaultValue(c);
+    vs.writeValue(r, out);
+    out += "×";
+    vs.writeValue(c, out);
+}
+
 bool TypeSystem::is1x1Matrix(TypeIndex index) const noexcept {
     return isMatrix(index) && vs.isOne(matRows(index)) && vs.isOne(matCols(index));
 }
@@ -398,7 +422,13 @@ TypeIndex TypeSystem::dotResultType(TypeIndex a, TypeIndex b) noexcept {
         if(vs.extractInt64(matRows(a), ra) && vs.extractInt64(matCols(a), ca) &&
            vs.extractInt64(matRows(b), rb) && vs.extractInt64(matCols(b), cb) &&
            (ra * ca != rb * cb)){
-            if(noError()) error_msg = "Dot product requires vectors of equal length";
+            if(noError()){
+                error_msg = "Cannot take dot product of ";
+                writeMatDims(a, error_msg);
+                error_msg += " and ";
+                writeMatDims(b, error_msg);
+                error_msg += " matrices";
+            }
             return ERROR;
         }
         return mulResultType(matEType(a), matEType(b));
@@ -419,12 +449,16 @@ TypeIndex TypeSystem::crossResultType(TypeIndex a, TypeIndex b) noexcept {
     if(ka == TKI_Unknown || kb == TKI_Unknown) return UNKNOWN;
     if(isMatrix(a) && isMatrix(b)){
         int64_t ra = 0, ca = 0, rb = 0, cb = 0;
-        if(vs.extractInt64(matRows(a), ra) && vs.extractInt64(matCols(a), ca) && ra * ca != 3){
-            if(noError()) error_msg = "Cross product requires 3D vectors";
-            return ERROR;
-        }
-        if(vs.extractInt64(matRows(b), rb) && vs.extractInt64(matCols(b), cb) && rb * cb != 3){
-            if(noError()) error_msg = "Cross product requires 3D vectors";
+        const bool a_bad = vs.extractInt64(matRows(a), ra) && vs.extractInt64(matCols(a), ca) && ra * ca != 3;
+        const bool b_bad = vs.extractInt64(matRows(b), rb) && vs.extractInt64(matCols(b), cb) && rb * cb != 3;
+        if(a_bad || b_bad){
+            if(noError()){
+                error_msg = "Cross product requires 3D vectors, found ";
+                writeMatDims(a, error_msg);
+                error_msg += " and ";
+                writeMatDims(b, error_msg);
+                error_msg += " matrices";
+            }
             return ERROR;
         }
         const TypeIndex elem = mulResultType(matEType(a), matEType(b));

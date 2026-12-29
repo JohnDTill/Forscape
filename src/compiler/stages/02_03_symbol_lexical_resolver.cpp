@@ -1609,6 +1609,9 @@ bool SymbolLexicalResolver::defineLocalScope(ParseNode pn, bool immutable, bool 
         }
     }
 
+    symbols->back()->use_level = static_cast<uint8_t>(
+        code_model.shared_resources->settings.getUnusedVariableOption());
+
     return true;
 }
 
@@ -1659,6 +1662,14 @@ void SymbolLexicalResolver::decreaseLexicalDepth(const Typeset::Marker& end) all
         for(auto it = begin; it < end; it++){
             const Symbol* sym = *it;
             assert(sym->declaration_lexical_depth == lexical_depth);
+
+            if(!sym->is_used && sym->parse_node != nullptr){
+                const UnusedVariableOption opt = static_cast<UnusedVariableOption>(sym->use_level);
+                if(opt == UnusedVariableOption::ERROR)
+                    error(sym->parse_node, UNUSED_VAR);
+                else if(opt == UnusedVariableOption::WARN)
+                    code_model.warn(parse_tree->getSelection(sym->parse_node), UNUSED_VAR);
+            }
 
             if(sym->shadowed_var == nullptr)
                 lexical_map->erase(sym->sel(*parse_tree)); //Much better to erase empty entries than check for them
