@@ -33,7 +33,6 @@ enum class FlagTag : uint8_t {
     None,
     SymbolPtr,
     ValueIndex,
-    CommentNode,
     ParseNodeRef,
     ScopeSegment,
     RefCapFrame,
@@ -219,22 +218,6 @@ public:
 
     ValueIndex getValueIndex(ParseNode pn) const noexcept { return getTaggedFlag(pn, FlagTag::ValueIndex); }
     void setValueIndex(ParseNode pn, ValueIndex v) noexcept { setTaggedFlag(pn, v, FlagTag::ValueIndex); }
-
-    ParseNode getCommentNode(ParseNode pn) const noexcept {
-        const AstNode* n = node(pn);
-        #ifndef NDEBUG
-        if(n->flag_tag != FlagTag::CommentNode) return nullptr;
-        return reinterpret_cast<ParseNode>(n->flag);
-        #else
-        if(n->flag == NONE) return nullptr;
-        ParseNode candidate = reinterpret_cast<ParseNode>(n->flag);
-        return owns(candidate) ? candidate : nullptr;
-        #endif
-    }
-    void setCommentNode(ParseNode pn, ParseNode comment_pn) noexcept {
-        if(comment_pn == nullptr) clearFlag(pn);
-        else setTaggedFlag(pn, reinterpret_cast<size_t>(comment_pn), FlagTag::CommentNode);
-    }
 
     ParseNode getNodeRef(ParseNode pn) const noexcept {
         const size_t raw = getTaggedFlagOrNone(pn, FlagTag::ParseNodeRef);

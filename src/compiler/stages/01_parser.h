@@ -33,8 +33,6 @@ private:
     size_t loop_depth;
     bool parsing_dims;
 
-    ParseNode comment;
-
     Token prev;
     Token current;
     Token next;
@@ -64,7 +62,6 @@ private:
     ParseNode promoteError(const Typeset::Selection& sel);
     ParseNode makeTerminalNode(Code::Op type);
     ParseNode terminalAndAdvance(Code::Op type);
-    ParseNode leadingComment();
     void parseModuleDocstring();
     ParseNode liftSource(ParseNode pn);
 

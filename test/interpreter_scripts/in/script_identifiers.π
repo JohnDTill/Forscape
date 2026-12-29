@@ -1,6 +1,11 @@
-//Volume of a (very conveniently dimensioned) hollow cylinder
+// Volume of a (very conveniently dimensioned) hollow cylinder
 r⁜_⏴i⏵ = 5/π
 r⁜_⏴o⏵ = 10/π
 h = π
 V = π(r⁜_⏴o⏵^2 - r⁜_⏴i⏵^2)h
 print("Volume: ", V, "\n")
+
+// "Knot" variable
+x = 2
+x⁜^⏴*⏵ = 1
+print(x - x⁜^⏴*⏵)

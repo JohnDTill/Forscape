@@ -198,31 +198,29 @@ static const std::set<std::string> kUncheckedErrorDiagnostics = {
 // Scripts whose full VM execution + output matches interpreter_scripts/out/*.π.
 // Move scripts here as VM opcodes, compiler stages, and language features land.
 //
-// Remaining worklist (40 scripts):
+// Remaining worklist (37 scripts):
 //   - Compile/type crashes (4, in kWipInScripts):
 //       approx, csg_ik, matrix_computation, sick_matrices
-//   - VM OP_ADDITION / arithmetic / expressions (3):
-//       definite_integrals, precedence, script_identifiers
-//   - VM OP_ALGORITHM / OP_CALL / closures / lambdas / piecewise (5):
-//       conditional_value, lazy_print,
-//       named_lambda, robotics_syntax, unsure_calls
-//   - VM control flow / scopes / assertions (3):
-//       ranged_for, settings_transpose_T_no_warn,
-//       settings_unused_var_no_warn
-//   - VM matrices / norms / rows & cols (3):
-//       ambiguous_transpose, norms, rows_cols
+//   - Conditional / piecewise values (3):
+//       conditional_value, named_lambda, unsure_calls
+//   - VM matrices / norms / slicing / ranged_for / settings (11):
+//       ambiguous_transpose, big_symbols, elementwise_assignment, norms,
+//       precedence, ranged_for, rk4, robotics_syntax, root_finding,
+//       rows_cols, settings_transpose_T_no_warn, settings_unused_var_no_warn,
+//       slices
+//   - Calculus / derivatives / integrals (3):
+//       definite_integrals, derivatives, root_finding_terse
 //   - Imports / modules / search path (11):
 //       hello_world_from, hello_world_from_as, hello_world_from_as_chained,
 //       hello_world_from_chained, hello_world_global_import, hello_world_import,
 //       hello_world_import_abs_path, hello_world_import_as,
 //       hello_world_import_chained, hello_world_import_dir_up,
 //       hello_world_import_symlink
-//   - Legacy syntax / mutable assignment / namespaces / comments (11):
-//       attached_comments, big_symbols, derivatives,
-//       elementwise_assignment, namespace_read, namespace_subscript_access,
-//       namespace_write, rk4, root_finding, root_finding_terse, slices
+//   - Namespaces (3):
+//       namespace_read, namespace_subscript_access, namespace_write
 static const std::set<std::string> kEnabledExecScripts = {
     "ambiguous_signature.π",
+    "attached_comments.π",
     "binomial_coefficient.π",
     "bob_closure_a.π",
     "bob_closure_b.π",
@@ -240,6 +238,7 @@ static const std::set<std::string> kEnabledExecScripts = {
     "hello_world.π",
     "hello_world_basic.π",
     "inequalities.π",
+    "lazy_print.π",
     "lexical_nested_closure.π",
     "lexical_scopes.π",
     "limerick.π",
@@ -247,6 +246,7 @@ static const std::set<std::string> kEnabledExecScripts = {
     "multiple_instantiations_in_body.π",
     "native_functions.π",
     "print_escape_chars.π",
+    "script_identifiers.π",
     "second_order_fun.π",
     "shared_closure.π",
     "single_char_imp_mult.π",
@@ -1430,6 +1430,59 @@ TEST_CASE("Implicit multiplication and ambiguous parenthetical precedence end-to
     CHECK(rr.finished);
     CHECK_FALSE(rr.had_error);
     CHECK(rr.output == "75");
+}
+
+TEST_CASE("Attached comments resolve right-of-declaration then above", "[scripts][comments]") {
+    const std::string src =
+        "//Multiply two numbers\n"
+        "alg mul(\n"
+        "    x, //The left-hand side\n"
+        "    y  //The right-hand side\n"
+        "){\n"
+        "    //Line 1 above\n"
+        "    //Line 2 above\n"
+        "    let ans ← x * y\n"
+        "    return ans\n"
+        "}\n"
+        "//Above a\n"
+        "a = 1 //Right of a\n"
+        "b = 2\n";
+
+    Typeset::Model* model = Typeset::Model::fromSerial(src);
+    model->updateLayout();
+    Project project;
+    project.openProject(*model);
+    waitForCompilation(project);
+    Module* mod = project.getModule(model);
+    REQUIRE(mod != nullptr);
+
+    const auto& pt = mod->getParseTree();
+    auto findComment = [&](std::string_view name) -> std::string {
+        std::string found = "<missing>";
+        auto visit = [&](auto& self, ParseNode pn) -> void {
+            if(pn == nullptr || found != "<missing>") return;
+            if(const Symbol* sym = pt.getSym(pn)){
+                if(sym->parse_node == pn && pt.getSelection(pn).str() == name){
+                    const Typeset::Selection* c = sym->getComment();
+                    found = c ? c->str() : std::string();
+                    return;
+                }
+            }
+            for(size_t i = 0; i < pt.getNumArgs(pn); i++) self(self, pt.arg(pn, i));
+        };
+        visit(visit, pt.root);
+        return found;
+    };
+
+    CHECK(findComment("mul") == "//Multiply two numbers");
+    CHECK(findComment("x") == "//The left-hand side");
+    CHECK(findComment("y") == "//The right-hand side");
+    CHECK(findComment("ans") == "//Line 1 above\n    //Line 2 above");
+    CHECK(findComment("a") == "//Right of a");
+    CHECK(findComment("b").empty());
+
+    project.clear();
+    delete model;
 }
 
 TEST_CASE("WIP interpreter scripts execution (run manually with [.wip])", "[.wip][scripts][exec]") {

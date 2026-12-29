@@ -169,7 +169,7 @@ Symbol* ParseTree::getSym(ParseNode pn) const noexcept {
 
     const AstNode* n = node(pn);
     #ifndef NDEBUG
-    if(n->flag_tag == FlagTag::None || n->flag_tag == FlagTag::CommentNode) return nullptr;
+    if(n->flag_tag == FlagTag::None) return nullptr;
     assert(n->flag_tag == FlagTag::SymbolPtr);
     #endif
     if(n->flag == NONE) return nullptr;

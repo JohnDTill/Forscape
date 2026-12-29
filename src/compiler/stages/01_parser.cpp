@@ -25,7 +25,6 @@ void Parser::parse(ParseTree& pt) {
     // Reset
     index = 0;
     error_pending = nullptr;
-    comment = nullptr;
     parsing_dims = false;
     loop_depth = 0;
 
@@ -201,23 +200,6 @@ ParseNode Parser::terminalAndAdvance(Code::Op type) {
     return pn;
 }
 
-ParseNode Parser::leadingComment() {
-    if(prev.type != COMMENT) return nullptr;
-    const Typeset::Marker comment_end = rMarkPrev();
-    assert(index != 0);
-    const size_t end = index - 1;
-    size_t start = end;
-    while(start != 0){
-        start--;
-        if(tokens[start].type == COMMENT) continue;
-        start++;
-        break;
-    }
-    const Typeset::Marker comment_start = tokens[start].sel.left;
-
-    return parse_tree->addTerminal(OP_COMMENT, Typeset::Selection(comment_start, comment_end));
-}
-
 void Parser::parseModuleDocstring() {
     if(!match(COMMENT)) return;
     code_model.docstring = selectionPrev().str();
@@ -241,7 +223,6 @@ ParseNode Parser::checkedStatement() alloc_except {
 
 ParseNode Parser::statement() alloc_except {
     skipNewlines();
-    comment = leadingComment();
 
     switch (currentType()) {
         case ALGORITHM: return algStatement();
@@ -385,10 +366,7 @@ ParseNode Parser::letStatement() noexcept {
         t = type();
     CONSUME(LEFTARROW);
 
-    ParseNode pn = parse_tree->addNode<3>(OP_LET, {id, t, expression()});
-    if(match(COMMENT)) comment = parse_tree->addTerminal(OP_COMMENT, selectionPrev());
-    parse_tree->setCommentNode(id, comment);
-    return pn;
+    return parse_tree->addNode<3>(OP_LET, {id, t, expression()});
 }
 
 ParseNode Parser::symbolStatement() alloc_except {
@@ -399,10 +377,7 @@ ParseNode Parser::symbolStatement() alloc_except {
     if(match(MEMBER) || match(COLON))
         t = complexType();
 
-    ParseNode pn = parse_tree->addNode<2>(OP_SYM, Typeset::Selection(start, rMarkPrev()), {id, t});
-    if(match(COMMENT)) comment = parse_tree->addTerminal(OP_COMMENT, selectionPrev());
-    parse_tree->setCommentNode(id, comment);
-    return pn;
+    return parse_tree->addNode<2>(OP_SYM, Typeset::Selection(start, rMarkPrev()), {id, t});
 }
 
 ParseNode Parser::enumStatement() alloc_except {
@@ -640,11 +615,6 @@ ParseNode Parser::algStatement() alloc_except {
     if(!peek(LEFTPAREN) && !peek(LEFTBRACE))
         return error(EXPECT_LPAREN);
 
-    if(comment == nullptr && match(COMMENT)){
-        // DO THIS: update comment
-    }
-    parse_tree->setCommentNode(id, comment);
-
     ParseNode val_captures = match(LEFTBRACE) ? captureList() : nullptr;
 
     ParseNode ref_upvalues = nullptr;
@@ -813,11 +783,6 @@ ParseNode Parser::classStatement() alloc_except {
     Typeset::Marker bracket_left = lMark();
     CONSUME(LEFTBRACKET);
 
-    if(comment == nullptr && match(COMMENT)){
-        // DO THIS: update comment
-    }
-    parse_tree->setCommentNode(name, comment);
-
     skipNewlines();
 
     parse_tree->prepareNary();
@@ -948,10 +913,7 @@ ParseNode Parser::namedLambdaStmt(ParseNode call) alloc_except {
 
 ParseNode Parser::assignment(ParseNode lhs) alloc_except {
     advance();
-    ParseNode pn = parse_tree->addNode<2>(OP_ASSIGN, {lhs, expression()});
-    if(match(COMMENT)) comment = parse_tree->addTerminal(OP_COMMENT, selectionPrev());
-    parse_tree->setCommentNode(lhs, comment);
-    return pn;
+    return parse_tree->addNode<2>(OP_ASSIGN, {lhs, expression()});
 }
 
 ParseNode Parser::expression() alloc_except {
@@ -999,11 +961,7 @@ ParseNode Parser::nary(ParseNode n) {
 }
 
 ParseNode Parser::equality(ParseNode lhs) alloc_except {
-    ParseNode pn = nary<OP_EQUAL, EQUALS, &Parser::expression>(lhs);
-    if(match(COMMENT)) comment = parse_tree->addTerminal(OP_COMMENT, selectionPrev());
-    parse_tree->setCommentNode(lhs, comment);
-
-    return pn;
+    return nary<OP_EQUAL, EQUALS, &Parser::expression>(lhs);
 }
 
 ParseNode Parser::disjunction() alloc_except {
@@ -1618,23 +1576,12 @@ ParseNode Parser::paramList() alloc_except {
     ParseNode p = param();
     parse_tree->addNaryChild(p);
     while(match(COMMA) && noErrors()){
-        if(peek(COMMENT)){
-            ParseNode comment = parse_tree->addTerminal(OP_COMMENT, selection());
-            parse_tree->setCommentNode(p, comment);
-            advance();
-            CONSUME(NEWLINE);
-        }
-        match(NEWLINE);
+        skipNewlines();
         p = param();
         parse_tree->addNaryChild(p);
         match(NEWLINE);
     }
-    if(peek(COMMENT)){
-        ParseNode comment = parse_tree->addTerminal(OP_COMMENT, selection());
-        parse_tree->setCommentNode(p, comment);
-        advance();
-        CONSUME_NARY(NEWLINE);
-    }
+    skipNewlines();
     CONSUME_NARY(RIGHTPAREN);
     Typeset::Selection sel(left, rMarkPrev());
 

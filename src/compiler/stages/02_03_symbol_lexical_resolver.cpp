@@ -37,7 +37,10 @@ void SymbolLexicalResolver::resolveLocal(Code::ParseTree& pt, Code::SymbolTable&
     successful_lookup_maybe_member_refs.clear();
 
     // Note: symbol resolution runs DESPITE parse errors, because the editor needs it
-    if(!parse_tree->empty()) resolveBlock(parse_tree->root);
+    if(!parse_tree->empty()){
+        resolveBlock(parse_tree->root);
+        attachComments();
+    }
 }
 
 void SymbolLexicalResolver::resolveGlobal() noexcept {
@@ -1069,6 +1072,83 @@ void SymbolLexicalResolver::reassociateSingleCharMult(ParseNode pn) alloc_except
     parse_tree->setArg(mult, nfactors - 1, inner);
     parse_tree->setOp(pn, OP_SINGLE_CHAR_MULT_PROXY);
     parse_tree->setNodeRef(pn, mult);
+}
+
+void SymbolLexicalResolver::attachComments() alloc_except {
+    if(symbol_table->symbols.empty()) return;
+
+    FORSCAPE_UNORDERED_MAP<ParseNode, Symbol*> decl_map;
+    decl_map.reserve(symbol_table->symbols.size());
+    for(Symbol* sym : symbol_table->symbols){
+        if(sym->parse_node != nullptr && sym->comment == nullptr)
+            decl_map.emplace(sym->parse_node, sym);
+    }
+    if(decl_map.empty()) return;
+
+    const auto& tokens = code_model.tokens;
+    const size_t ntokens = tokens.size();
+
+    auto isStandaloneComment = [&](size_t idx) noexcept -> bool {
+        if(idx >= ntokens || tokens[idx].type != TokenTypes::COMMENT) return false;
+        if(idx == 0) return true;
+        const TokenTypes::TokenType prev_type = tokens[idx - 1].type;
+        return prev_type == TokenTypes::NEWLINE || prev_type == TokenTypes::COMMENT;
+    };
+
+    for(size_t i = 0; i < ntokens; i++){
+        ParseNode pn = tokens[i].pn;
+        if(pn == nullptr) continue;
+        auto it = decl_map.find(pn);
+        if(it == decl_map.end()) continue;
+        Symbol* sym = it->second;
+        if(sym->comment != nullptr) continue;
+
+        // 1. Prefer a trailing comment to the right of this declaration on the same line.
+        size_t paren_depth = 0;
+        for(size_t j = i + 1; j < ntokens; j++){
+            const TokenTypes::TokenType t = tokens[j].type;
+            if(t == TokenTypes::NEWLINE || t == TokenTypes::ENDOFFILE) break;
+            if(t == TokenTypes::COMMENT){
+                sym->comment = &tokens[j].sel;
+                break;
+            }
+            if(t == TokenTypes::LEFTPAREN){
+                paren_depth++;
+            }else if(t == TokenTypes::RIGHTPAREN){
+                if(paren_depth == 0) break;
+                paren_depth--;
+            }else if(paren_depth == 0){
+                if(t == TokenTypes::SEMICOLON) break;
+                if(t == TokenTypes::COMMA){
+                    if(j + 1 < ntokens && tokens[j + 1].type == TokenTypes::COMMENT)
+                        sym->comment = &tokens[j + 1].sel;
+                    break;
+                }
+            }
+        }
+        if(sym->comment != nullptr) continue;
+
+        // 2. Otherwise, attach contiguous standalone comment lines immediately above.
+        size_t line_start = i;
+        while(line_start > 0){
+            const TokenTypes::TokenType prev_t = tokens[line_start - 1].type;
+            if(prev_t == TokenTypes::NEWLINE || prev_t == TokenTypes::COMMENT) break;
+            line_start--;
+        }
+        if(line_start == 0 || !isStandaloneComment(line_start - 1)) continue;
+
+        const size_t end = line_start - 1;
+        size_t start = end;
+        while(start > 0 && isStandaloneComment(start - 1)) start--;
+
+        if(start == end){
+            sym->comment = &tokens[end].sel;
+        }else{
+            ParseNode comment_pn = parse_tree->addTerminal(
+                OP_COMMENT, Typeset::Selection(tokens[start].sel.left, tokens[end].sel.right));
+            sym->comment = &parse_tree->getSelection(comment_pn);
+        }
+    }
 }
 
 void SymbolLexicalResolver::resolveClass(ParseNode pn) alloc_except {

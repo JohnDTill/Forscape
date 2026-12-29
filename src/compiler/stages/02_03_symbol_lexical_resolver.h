@@ -127,6 +127,7 @@ private:
     template<bool is_lambda> void resolveAlgorithm(ParseNode pn) alloc_except;
     void resolveCall(ParseNode pn) alloc_except;
     void reassociateSingleCharMult(ParseNode pn) alloc_except;
+    void attachComments() alloc_except;
     void resolveClass(ParseNode pn) alloc_except;
     void resolveSubscript(ParseNode pn) alloc_except;
     void resolveBig(ParseNode pn) alloc_except;

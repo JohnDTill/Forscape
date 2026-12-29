@@ -10,6 +10,22 @@ VirtualMachine::VirtualMachine(Code::ParseTree& ast, TypeSystem& ts, ValueSystem
     : ast(ast), ts(ts), vs(vs), data(data) {}
 
 void VirtualMachine::run() {
+    if(ast.getOp(ast.root) == Code::OP_BLOCK &&
+       ast.getNumArgs(ast.root) == 1 &&
+       ast.getOp(ast.arg<0>(ast.root)) == Code::OP_EXPR_STMT){
+        execute(ast.child(ast.arg<0>(ast.root)));
+        const ValueIndex val = pop();
+        if(val != ValueSystem::UNKNOWN){
+            auto* str = new std::string();
+            vs.writeValue(val, *str, ContextPrint);
+            Message msg;
+            msg.type = MT_Print;
+            msg.payload.str = str;
+            data.msg_queue.enqueue(msg);
+        }
+        std::cout << "VM ran" << std::endl;
+        return;
+    }
     execute(ast.root);
     std::cout << "VM ran" << std::endl;
 }
