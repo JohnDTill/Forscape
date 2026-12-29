@@ -187,6 +187,7 @@ void Compiler::typeStmt(ParseNode pn) {
         case Code::OP_IF_ELSE: typeIfElseStmt(pn); break;
         case Code::OP_IMPORT: break;
         case Code::OP_LET: typeLetDeclaration(pn); break;
+        case Code::OP_LEXICAL_SCOPE: typeBlockStmt(pn); break;
         case Code::OP_PRINT: typePrintStmt(pn); break;
         case Code::OP_REASSIGN: typeReassignment(pn); break;
         case Code::OP_RETURN: typeReturnStmt(pn); break;
@@ -290,7 +291,7 @@ void Compiler::typeAlgorithmStmt(ParseNode pn) {
 }
 
 void Compiler::typeBlockStmt(ParseNode pn) {
-    assert(ast.getOp(pn) == Code::OP_BLOCK);
+    assert(ast.getOp(pn) == Code::OP_BLOCK || ast.getOp(pn) == Code::OP_LEXICAL_SCOPE);
     increaseLexicalDepth();
     const size_t nargs = ast.getNumArgs(pn);
     for(size_t i = 0; i < nargs; i++) typeStmt(ast.arg(pn, i));

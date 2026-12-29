@@ -203,7 +203,7 @@ static const std::set<std::string> kUncheckedErrorDiagnostics = {
 // Scripts whose full VM execution + output matches interpreter_scripts/out/*.π.
 // Move scripts here as VM opcodes, compiler stages, and language features land.
 //
-// Remaining worklist (71 scripts):
+// Remaining worklist (70 scripts):
 //   - Compile/type crashes (7, in kWipInScripts):
 //       approx, csg_ik, matrix_computation, sick_matrices,
 //       cursed_factorial, lexical_nested_closure, unsure_calls
@@ -217,8 +217,8 @@ static const std::set<std::string> kUncheckedErrorDiagnostics = {
 //       multiple_instantiations_in_body, named_lambda, robotics_syntax,
 //       second_order_fun, switch, switch_empty, switch_fallthrough,
 //       switch_string, tricky_recursion_instantiation
-//   - VM control flow / scopes / assertions (5):
-//       inequalities, lexical_scopes, ranged_for, settings_transpose_T_no_warn,
+//   - VM control flow / scopes / assertions (4):
+//       inequalities, ranged_for, settings_transpose_T_no_warn,
 //       settings_unused_var_no_warn
 //   - VM matrices / norms / rows & cols (3):
 //       ambiguous_transpose, norms, rows_cols
@@ -238,6 +238,7 @@ static const std::set<std::string> kEnabledExecScripts = {
     "binomial_coefficient.π",
     "diacritic_string_and_comment.π",
     "hello_world_basic.π",
+    "lexical_scopes.π",
     "print_escape_chars.π",
 };
 

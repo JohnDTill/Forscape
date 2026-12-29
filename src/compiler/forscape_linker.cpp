@@ -231,6 +231,13 @@ void Linker::assignOffsets(ParseNode pn) noexcept {
             break;
         }
 
+        case Code::OP_LEXICAL_SCOPE:{
+            const size_t saved_stack_size = stack_size;
+            for(size_t i = 0; i < ast.getNumArgs(pn); i++) assignOffsets(ast.arg(pn, i));
+            stack_size = saved_stack_size;
+            break;
+        }
+
         case Code::OP_IDENTIFIER:{
             if(const Symbol* sym = ast.getSym(pn)){
                 auto it = stack_slots.find(sym);

@@ -1,4 +1,4 @@
-⁜settings⏴SHADOWING=ERROR⏵
+⁜settings⏴ScopeShadowing=Error⏵
 x = 2
 {
     x = 2

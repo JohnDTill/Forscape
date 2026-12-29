@@ -78,6 +78,7 @@ void VirtualMachine::execute(ParseNode pn) {
         case Code::OP_IMPLICIT_MULTIPLY:
         case Code::OP_MULTIPLICATION: multiplication(pn); break;
         case Code::OP_LET: if(ast.arg<2>(pn) != nullptr) execute(ast.arg<2>(pn)); break;
+        case Code::OP_LEXICAL_SCOPE: lexicalScope(pn); break;
         case Code::OP_LOGICAL_AND: logicalAnd(pn); break;
         case Code::OP_LOGICAL_NOT: logicalNot(pn); break;
         case Code::OP_LOGICAL_OR: logicalOr(pn); break;
@@ -307,6 +308,13 @@ void VirtualMachine::binaryMath(ParseNode pn) {
     }else{
         error(ast.getSelection(pn), "Runtime math function not implemented for this type");
     }
+}
+
+void VirtualMachine::lexicalScope(ParseNode pn) {
+    assert(ast.getOp(pn) == Code::OP_LEXICAL_SCOPE);
+    const size_t base = stack.size();
+    for(size_t i = 0; i < ast.getNumArgs(pn); i++) execute(ast.arg(pn, i));
+    stack.resize(base);
 }
 
 void VirtualMachine::print(ParseNode pn) {

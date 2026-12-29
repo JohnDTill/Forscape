@@ -38,6 +38,7 @@ private:
     void logicalOr(ParseNode pn);
     void unaryMath(ParseNode pn);
     void binaryMath(ParseNode pn);
+    void lexicalScope(ParseNode pn);
     void print(ParseNode pn);
     void readStack(ParseNode pn);
 
