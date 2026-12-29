@@ -244,7 +244,8 @@ void Module::resolveTooltip(QPoint pt, size_t index, Typeset::Editor* w) {
             case TokenTypes::TAN:
             case TokenTypes::TANH:
             case TokenTypes::TOKEN_BIGPROD2:
-            case TokenTypes::TOKEN_BIGSUM2:{
+            case TokenTypes::TOKEN_BIGSUM2:
+            case TokenTypes::TOKEN_CASES:{
                 ParseNode pn = token.pn;
                 if(pn == nullptr) return;
                 w->hovered_words.push_back(parseTree().getSelection(pn));
@@ -279,7 +280,6 @@ void Module::resolveTooltip(QPoint pt, size_t index, Typeset::Editor* w) {
 
             case TokenTypes::DOUBLESTRUCK_D:
             case TokenTypes::PARTIAL:
-            case TokenTypes::TOKEN_CASES:
             case TokenTypes::TOKEN_INTEGRAL0:
             case TokenTypes::TOKEN_INTEGRAL2:
             case TokenTypes::TOKEN_LIMIT:{

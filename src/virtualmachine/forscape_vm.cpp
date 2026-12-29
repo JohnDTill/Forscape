@@ -59,6 +59,7 @@ void VirtualMachine::execute(ParseNode pn) {
         case Code::OP_BLOCK: block(pn); break;
         case Code::OP_BREAK: flow = ControlFlow::Break; break;
         case Code::OP_CALL: call(pn); break;
+        case Code::OP_CASES: casesExpr(pn); break;
         case Code::OP_CEIL: unaryMath(pn); break;
         case Code::OP_COMP_ERR_FUNC: unaryMath(pn); break;
         case Code::OP_CONTINUE: flow = ControlFlow::Continue; break;
@@ -378,6 +379,23 @@ void VirtualMachine::bigOp(ParseNode pn) {
     }
     stack.resize(base);
     stack.push_back(acc);
+}
+
+void VirtualMachine::casesExpr(ParseNode pn) {
+    assert(ast.getOp(pn) == Code::OP_CASES);
+    const size_t nargs = ast.getNumArgs(pn);
+    for(size_t i = 0; i + 1 < nargs; i += 2){
+        ParseNode cond_pn = ast.arg(pn, i + 1);
+        execute(cond_pn);
+        const ValueIndex cond = pop();
+        if(vs.isTrue(cond)){
+            execute(ast.arg(pn, i));
+            return;
+        }
+        if(!vs.isFalse(cond))
+            error(ast.getSelection(cond_pn), "Conditional value condition did not evaluate to Boolean");
+    }
+    error(ast.getSelection(pn), "No condition satisfied in conditional value");
 }
 
 void VirtualMachine::block(ParseNode pn) {

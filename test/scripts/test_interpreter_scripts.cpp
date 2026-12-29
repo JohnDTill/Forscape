@@ -198,12 +198,10 @@ static const std::set<std::string> kUncheckedErrorDiagnostics = {
 // Scripts whose full VM execution + output matches interpreter_scripts/out/*.π.
 // Move scripts here as VM opcodes, compiler stages, and language features land.
 //
-// Remaining worklist (37 scripts):
+// Remaining worklist (34 scripts):
 //   - Compile/type crashes (4, in kWipInScripts):
 //       approx, csg_ik, matrix_computation, sick_matrices
-//   - Conditional / piecewise values (3):
-//       conditional_value, named_lambda, unsure_calls
-//   - VM matrices / norms / slicing / ranged_for / settings (11):
+//   - VM matrices / norms / slicing / ranged_for / settings (13):
 //       ambiguous_transpose, big_symbols, elementwise_assignment, norms,
 //       precedence, ranged_for, rk4, robotics_syntax, root_finding,
 //       rows_cols, settings_transpose_T_no_warn, settings_unused_var_no_warn,
@@ -230,6 +228,7 @@ static const std::set<std::string> kEnabledExecScripts = {
     "closure_instantiations.π",
     "closure_ordering.π",
     "codependency.π",
+    "conditional_value.π",
     "cursed_factorial.π",
     "diacritic_string_and_comment.π",
     "factorial.π",
@@ -244,6 +243,7 @@ static const std::set<std::string> kEnabledExecScripts = {
     "limerick.π",
     "mixed_signature_recursion.π",
     "multiple_instantiations_in_body.π",
+    "named_lambda.π",
     "native_functions.π",
     "print_escape_chars.π",
     "script_identifiers.π",
@@ -256,6 +256,7 @@ static const std::set<std::string> kEnabledExecScripts = {
     "switch_fallthrough.π",
     "switch_string.π",
     "tricky_recursion_instantiation.π",
+    "unsure_calls.π",
     "value_capture.π",
 };
 

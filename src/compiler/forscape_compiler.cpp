@@ -685,6 +685,7 @@ void Compiler::typeExpr(ParseNode pn) {
         case Code::OP_ARCTANGENT: typeUnaryMath(pn); break;
         case Code::OP_BINOMIAL: typeBinaryMath(pn); break;
         case Code::OP_CALL: typeCall(pn); break;
+        case Code::OP_CASES: typeCases(pn); break;
         case Code::OP_CEIL: typeUnaryMath(pn); break;
         case Code::OP_COMP_ERR_FUNC: typeUnaryMath(pn); break;
         case Code::OP_COSECANT: typeUnaryMath(pn); break;
@@ -1651,6 +1652,107 @@ void Compiler::typeDecimal(ParseNode pn) {
 
         Typeset::Selection sel = ast.getSelection(pn);
         makeValue(pn, vs.createFloatFromDecimal(sel.strView(), opt));
+    }
+}
+
+static bool exprReferencesSymbol(const Code::ParseTree& ast, ParseNode pn, const Symbol* target) noexcept {
+    if(pn == nullptr || target == nullptr) return false;
+    if(ast.getOp(pn) == Code::OP_IDENTIFIER && ast.getSym(pn) == target) return true;
+    const size_t nargs = ast.getNumArgs(pn);
+    for(size_t i = 0; i < nargs; i++){
+        if(exprReferencesSymbol(ast, ast.arg(pn, i), target)) return true;
+    }
+    return false;
+}
+
+void Compiler::typeCases(ParseNode pn) {
+    assert(ast.getOp(pn) == Code::OP_CASES);
+    const size_t nargs = ast.getNumArgs(pn);
+    const size_t nrows = nargs / 2;
+    if(nrows == 0){
+        ast.setInferredType(pn, TypeSystem::UNKNOWN);
+        return;
+    }
+
+    // 1. Type-check all conditions and detect any statically selected branch
+    size_t static_true_row = NONE;
+    bool all_prior_false = true;
+    for(size_t r = 0; r < nrows; r++){
+        ParseNode cond = ast.arg(pn, 2 * r + 1);
+        typeExpr(cond);
+        const TypeIndex cond_type = ast.getInferredType(cond);
+        const TypeKindIndex cond_kind = ts.getTypeKindIndex(cond_type);
+        if(cond_kind != TKI_Bool && cond_kind != TKI_SymBool && cond_kind != TKI_Unknown){
+            std::string err_msg = "Conditional value condition must be Boolean, not type \"";
+            ts.writeType(cond_type, err_msg);
+            err_msg += '"';
+            error(ast.getSelection(cond), err_msg);
+        }
+        if(all_prior_false){
+            const ValueIndex cv = getValue(cond);
+            if(vs.isTrue(cv)){
+                static_true_row = r;
+                all_prior_false = false;
+            }else if(!vs.isFalse(cv)){
+                all_prior_false = false;
+            }
+        }
+    }
+
+    if(all_prior_false){
+        error(ast.getSelection(pn), "No condition satisfied in conditional value");
+    }
+
+    // 2. When deducing a recursive function's return type, type non-recursive branches first
+    const Symbol* current_fn_sym = nullptr;
+    if(current_fn_type != TypeSystem::INVALID &&
+       ts.getReturnType(current_fn_type) == TypeSystem::UNINITIALISED){
+        ParseNode fn_node = ts.getFuncNode(current_fn_type);
+        if(fn_node != nullptr && ast.getOp(fn_node) == Code::OP_ALGORITHM)
+            current_fn_sym = ast.getSym(ast.algName(fn_node));
+    }
+
+    TypeIndex unified = TypeSystem::INVALID;
+    auto unifyBranch = [&](ParseNode val) {
+        typeExpr(val);
+        const TypeIndex val_type = ast.getInferredType(val);
+        if(unified == TypeSystem::INVALID){
+            unified = val_type;
+        }else{
+            ts.resetError();
+            unified = ts.commonParent(unified, val_type);
+            if(unified == TypeSystem::ERROR){
+                error(ast.getSelection(pn), ts.errorMessage());
+                unified = TypeSystem::UNKNOWN;
+            }
+        }
+    };
+
+    if(current_fn_sym != nullptr){
+        std::vector<size_t> deferred_rows;
+        for(size_t r = 0; r < nrows; r++){
+            ParseNode val = ast.arg(pn, 2 * r);
+            if(exprReferencesSymbol(ast, val, current_fn_sym)){
+                deferred_rows.push_back(r);
+            }else{
+                unifyBranch(val);
+            }
+        }
+        if(unified != TypeSystem::INVALID && unified != TypeSystem::ERROR)
+            ts.setReturnType(current_fn_type, unified);
+        for(size_t r : deferred_rows)
+            unifyBranch(ast.arg(pn, 2 * r));
+    }else{
+        for(size_t r = 0; r < nrows; r++)
+            unifyBranch(ast.arg(pn, 2 * r));
+    }
+
+    if(unified == TypeSystem::INVALID) unified = TypeSystem::UNKNOWN;
+    ast.setInferredType(pn, unified);
+
+    if(static_true_row != NONE){
+        const ValueIndex v = getValue(ast.arg(pn, 2 * static_true_row));
+        if(v != ValueSystem::UNKNOWN) makeValue(pn, v);
     }
 }
 
