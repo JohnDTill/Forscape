@@ -330,7 +330,10 @@ void Module::resolveTooltipSymbol(QPoint pt, size_t index, Typeset::Editor* w, c
             resolveTooltipSymbol(pt, parseTree().getSym(pn), pn, w, bounds);
             return;
 
-        case Code::OP_IDENTITY_AUTOSIZE:{
+        case Code::OP_IDENTITY_AUTOSIZE:
+        case Code::OP_IDENTITY_MATRIX:
+        case Code::OP_UNIT_VECTOR:
+        case Code::OP_UNIT_VECTOR_AUTOSIZE:{
             w->hovered_words.push_back(parseTree().getSelection(pn));
             if(!shared_resources->isCompiled()) return;
 
@@ -340,7 +343,6 @@ void Module::resolveTooltipSymbol(QPoint pt, size_t index, Typeset::Editor* w, c
             shared_resources->writeValueTooltip(pn, out);
             Typeset::Tooltip::showText(pt, out, w, bounds);
 
-            // EVENTUALLY: get the value
             w->update();
 
             return;

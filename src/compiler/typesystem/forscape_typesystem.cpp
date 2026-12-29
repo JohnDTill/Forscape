@@ -325,17 +325,26 @@ TypeIndex TypeSystem::mulResultType(TypeIndex a, TypeIndex b) noexcept {
 }
 
 TypeIndex TypeSystem::divResultType(TypeIndex a, TypeIndex b, RationalConversionOption rat_opt) noexcept {
+    if(is1x1Matrix(b)){
+        b = matEType(b);
+    }else if(isMatrix(b)){
+        int64_t rb = 0, cb = 0;
+        const bool row_not_one = vs.extractInt64(matRows(b), rb) && rb != 1;
+        const bool col_not_one = vs.extractInt64(matCols(b), cb) && cb != 1;
+        if(!row_not_one && !col_not_one){
+            b = matEType(b);
+        }else{
+            if(noError()){
+                error_msg = "division by matrix type \"";
+                writeType(b, error_msg);
+                error_msg += "\" is not supported";
+            }
+            return ERROR;
+        }
+    }
+
     const TypeKindMask ma = getTypeKindMask(a);
     const TypeKindMask mb = getTypeKindMask(b);
-
-    if(mb & MATRIX_BIT_MASK){
-        if(noError()){
-            error_msg = "division by matrix type \"";
-            writeType(b, error_msg);
-            error_msg += "\" is not supported";
-        }
-        return ERROR;
-    }
 
     const TypeKindMask result_kind = lca(ma, mb);
     switch(index(result_kind)){
@@ -641,6 +650,7 @@ bool TypeSystem::isSubtype(TypeIndex sub_candidate, TypeIndex sup_candidate) noe
     // TODO: this should be a const method, but the current implementation could spuriously create nodes
 
     if(sub_candidate == UNKNOWN) return true;
+    if(isMatrix(sub_candidate) && matEType(sub_candidate) == UNKNOWN && isMatrix(sup_candidate)) return true;
     const TypeIndex parent = commonParent(sub_candidate, sup_candidate);
     return parent != ERROR && isEqual(parent, sup_candidate);
 }

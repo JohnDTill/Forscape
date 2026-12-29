@@ -378,8 +378,6 @@ void Project::registerModule(Module* module) noexcept {
     modules_list.push_back(module);
     const auto [it, success] = all_modules.insert(module);
     assert(success);
-
-    std::cout << "Registered " << pathToUtf8(module->path()) << std::endl;
 }
 
 std::vector<Module*> Project::identifyDependentModules(const std::vector<Module*>& edited_modules) const {

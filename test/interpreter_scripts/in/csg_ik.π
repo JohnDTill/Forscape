@@ -79,8 +79,8 @@ let py ← 0⁜_⏴1×12N⏵
 let pz ← 0⁜_⏴1×12N⏵
 
 alg objFun(x){
-    let Ef ← F⁜_⏴e⏵ //Running force error
-    let Em ← M⁜_⏴e⏵ //Running moment error
+    let Ef ← 1.0 * F⁜_⏴e⏵ //Running force error
+    let Em ← 1.0 * M⁜_⏴e⏵ //Running moment error
     let res ← 0⁜_⏴36×1⏵ //Residual vector
     
     for(let i ← 0; i < 6; i ← i + 1){

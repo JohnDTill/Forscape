@@ -1883,6 +1883,7 @@ ParseNode Parser::identifierFollowOn(ParseNode id) alloc_except {
             return id;
         case TOKEN_DUALSCRIPT:
             if(parse_tree->str(id) == "e"){
+                const size_t base_index = index - 1;
                 Typeset::Selection c(lMarkPrev(), rMark());
                 advance();
                 parsing_dims = true;
@@ -1893,6 +1894,7 @@ ParseNode Parser::identifierFollowOn(ParseNode id) alloc_except {
                 ParseNode elem = expression();
                 if(!match(ARGCLOSE)) return error(UNRECOGNIZED_EXPR, Typeset::Selection(rMarkPrev(), rMarkPrev()));
                 ParseNode n = parse_tree->addNode<3>(OP_UNIT_VECTOR, c, {elem, dim0, dim1});
+                tokens[base_index].pn = n;
                 parsing_dims = false;
                 return n;
             }
@@ -2327,16 +2329,20 @@ ParseNode Parser::definiteIntegral() alloc_except {
 }
 
 ParseNode Parser::oneDim(Op type) alloc_except {
+    const size_t base_index = index - 1;
     Typeset::Selection c(lMarkPrev(), rMark());
     advance();
     parsing_dims = true;
     ParseNode child = expression();
     parsing_dims = false;
     CONSUME_CONSTRUCT(ARGCLOSE, c);
-    return parse_tree->addUnary(type, c, child);
+    ParseNode pn = parse_tree->addUnary(type, c, child);
+    tokens[base_index].pn = pn;
+    return pn;
 }
 
 ParseNode Parser::twoDims(Op type) alloc_except {
+    const size_t base_index = index - 1;
     Typeset::Selection c(lMarkPrev(), rMark());
     advance();
     parsing_dims = true;
@@ -2353,7 +2359,9 @@ ParseNode Parser::twoDims(Op type) alloc_except {
         return promoteError(c);
     }
 
-    return parse_tree->addNode<2>(type, c, {lhs, rhs});
+    ParseNode pn = parse_tree->addNode<2>(type, c, {lhs, rhs});
+    tokens[base_index].pn = pn;
+    return pn;
 }
 
 ParseNode Parser::trig(Op type) alloc_except {

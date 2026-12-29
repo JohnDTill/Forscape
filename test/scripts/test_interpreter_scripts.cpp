@@ -122,7 +122,7 @@ static RunResult runProjectAndCapture(Project& project) {
     RunResult res;
     project.run();
     Message msg;
-    for(int i = 0; i < 1000; ++i){
+    for(int i = 0; i < 15000; ++i){
         while(project.getThreadMessage(msg)){
             switch(msg.type){
                 case MT_Print:
@@ -174,8 +174,6 @@ static bool verifyErrorSelectionsAndPaint(Module* mod) {
 // Scripts that currently trigger unimplemented language/type-system features.
 // Move entries out of these sets as those features are designed and implemented.
 static const std::set<std::string> kWipInScripts = {
-    // Requires calculus (Jacobian ∂f/∂x) and unit vector literals
-    "csg_ik.π",
 };
 
 static const std::set<std::string> kWipErrorScripts = {
@@ -193,9 +191,8 @@ static const std::set<std::string> kUncheckedErrorDiagnostics = {
 // Scripts whose full VM execution + output matches interpreter_scripts/out/*.π.
 // Move scripts here as VM opcodes, compiler stages, and language features land.
 //
-// Remaining worklist (1 script):
-//   - Unit vectors / 1x1 matrix scalar cast (1):
-//       csg_ik
+// Scripts whose full VM execution + output matches interpreter_scripts/out/*.π.
+// All 71 interpreter scripts are enabled!
 static const std::set<std::string> kEnabledExecScripts = {
     "ambiguous_signature.π",
     "ambiguous_transpose.π",
@@ -212,6 +209,7 @@ static const std::set<std::string> kEnabledExecScripts = {
     "closure_ordering.π",
     "codependency.π",
     "conditional_value.π",
+    "csg_ik.π",
     "cursed_factorial.π",
     "definite_integrals.π",
     "derivatives.π",

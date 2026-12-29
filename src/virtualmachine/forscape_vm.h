@@ -50,6 +50,9 @@ private:
     void sizedMatrix(ParseNode pn);
     void identityAutosize(ParseNode pn);
     void transpose(ParseNode pn);
+    void hat(ParseNode pn);
+    void vee(ParseNode pn);
+    void unitVector(ParseNode pn);
     void pseudoInverse(ParseNode pn);
     void dotProduct(ParseNode pn);
     void crossProduct(ParseNode pn);
