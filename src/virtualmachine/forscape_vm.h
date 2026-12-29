@@ -48,6 +48,7 @@ private:
     void assertStmt(ParseNode pn);
     void unaryMath(ParseNode pn);
     void binaryMath(ParseNode pn);
+    template<bool IsSum> void bigOp(ParseNode pn);
     void block(ParseNode pn);
     void lexicalScope(ParseNode pn);
     void reassign(ParseNode pn);

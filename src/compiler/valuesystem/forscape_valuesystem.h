@@ -57,6 +57,7 @@ public:
     ValueIndex createInteger(std::string_view str);
     ValueIndex createIntegerScientific(std::string_view str);
     ValueIndex createInteger(fmpz big_int);
+    ValueIndex createInt64(int64_t val);
 
     ValueIndex createRationalFromDecimal(std::string_view str);
     ValueIndex createRationalFromScientificDecimal(std::string_view str);
@@ -96,6 +97,7 @@ public:
     bool isNan(ValueIndex a) const noexcept;
     bool isNegativeNumeric(ValueIndex a) const noexcept;
     bool isNonNegativeIntegerNumeric(ValueIndex a) const noexcept;
+    bool extractInt64(ValueIndex a, int64_t& out) const noexcept;
     const char* checkBinomialDomain(ValueIndex n, ValueIndex k) const noexcept;
     const char* checkUnaryMathDomain(Code::Op op, ValueIndex a, ComplexSupportOption complex_opt) const noexcept;
     const char* checkBinaryMathDomain(

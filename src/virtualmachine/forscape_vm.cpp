@@ -91,6 +91,7 @@ void VirtualMachine::execute(ParseNode pn) {
         case Code::OP_NOT_EQUAL: equality<false>(pn); break;
         case Code::OP_POWER: binaryMath(pn); break;
         case Code::OP_PRINT: print(pn); break;
+        case Code::OP_PRODUCT: bigOp<false>(pn); break;
         case Code::OP_REASSIGN: reassign(pn); break;
         case Code::OP_ROOT: binaryMath(pn); break;
         case Code::OP_SECANT: unaryMath(pn); break;
@@ -99,6 +100,7 @@ void VirtualMachine::execute(ParseNode pn) {
         case Code::OP_SINE: unaryMath(pn); break;
         case Code::OP_SQRT: unaryMath(pn); break;
         case Code::OP_SUBTRACTION: subtraction(pn); break;
+        case Code::OP_SUMMATION: bigOp<true>(pn); break;
         case Code::OP_SWITCH: switchStmt(pn); break;
         case Code::OP_SYM: break;  // EVENTUALLY: assert(false);
         case Code::OP_TANGENT: unaryMath(pn); break;
@@ -325,6 +327,35 @@ void VirtualMachine::binaryMath(ParseNode pn) {
     }else{
         error(ast.getSelection(pn), "Runtime math function not implemented for this type");
     }
+}
+
+template<bool IsSum>
+void VirtualMachine::bigOp(ParseNode pn) {
+    assert(ast.getOp(pn) == (IsSum ? Code::OP_SUMMATION : Code::OP_PRODUCT));
+    ParseNode assign = ast.arg<0>(pn);
+    execute(ast.rhs(assign));
+    const ValueIndex start_val = pop();
+    execute(ast.arg<1>(pn));
+    const ValueIndex stop_val = pop();
+
+    int64_t start = 0, stop = 0;
+    if(!vs.extractInt64(start_val, start) || !vs.extractInt64(stop_val, stop))
+        error(ast.getSelection(pn), IsSum ? "Summation bounds must be integers" : "Product bounds must be integers");
+
+    const RationalConversionOption rat_opt = ast.getRationalConversionOption(pn);
+    ValueIndex acc = IsSum ? vs.createInt64(0) : ValueSystem::ONE;
+
+    const size_t base = stack.size();
+    stack.push_back(start_val);
+    for(int64_t i = start; i <= stop; i++){
+        stack[base] = vs.createInt64(i);
+        execute(ast.arg<2>(pn));
+        const ValueIndex term = pop();
+        acc = IsSum ? vs.addScalar(acc, term, rat_opt) : vs.mulScalar(acc, term, rat_opt);
+        if(i == stop) break;
+    }
+    stack.resize(base);
+    stack.push_back(acc);
 }
 
 void VirtualMachine::block(ParseNode pn) {

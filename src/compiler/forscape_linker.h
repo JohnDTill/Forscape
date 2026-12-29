@@ -60,6 +60,7 @@ private:
     void resolveFromImport(ParseNode pn);
 
     void assignOffsets(ParseNode pn) noexcept;
+    void assignBigOpOffsets(ParseNode pn) noexcept;
 };
 
 }  // namespace Forscape

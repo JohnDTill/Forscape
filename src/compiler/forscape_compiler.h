@@ -84,6 +84,7 @@ private:
     template<bool IsGreater> void typeOrdering(ParseNode pn);
     void typeUnaryMath(ParseNode pn);
     void typeBinaryMath(ParseNode pn);
+    template<bool IsSum> void typeBigOp(ParseNode pn);
     void typeDecimal(ParseNode pn);
     void typeIdentifier(ParseNode pn);
     void typeIdentity(ParseNode pn);

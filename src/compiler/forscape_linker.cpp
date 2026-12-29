@@ -269,6 +269,9 @@ void Linker::assignOffsets(ParseNode pn) noexcept {
             break;
         }
 
+        case Code::OP_PRODUCT: assignBigOpOffsets(pn); break;
+        case Code::OP_SUMMATION: assignBigOpOffsets(pn); break;
+
         case Code::OP_SWITCH:{
             assignOffsets(ast.arg<0>(pn));
             for(size_t i = 1; i < ast.getNumArgs(pn); i++){
@@ -301,6 +304,25 @@ void Linker::assignOffsets(ParseNode pn) noexcept {
 
         default: for(size_t i = 0; i < ast.getNumArgs(pn); i++) assignOffsets(ast.arg(pn, i));
     }
+}
+
+void Linker::assignBigOpOffsets(ParseNode pn) noexcept {
+    ParseNode assign = ast.arg<0>(pn);
+    if(assign == nullptr || ast.getOp(assign) != Code::OP_ASSIGN) return;
+    assignOffsets(ast.rhs(assign));
+    assignOffsets(ast.arg<1>(pn));
+
+    const size_t saved_stack_size = stack_size;
+    ParseNode id = ast.lhs(assign);
+    if(id != nullptr && ast.getOp(id) == Code::OP_IDENTIFIER){
+        if(const Symbol* sym = ast.getSym(id)){
+            const size_t slot = stack_size++;
+            stack_slots[sym] = slot;
+            ast.setNumArgs(id, slot);
+        }
+    }
+    assignOffsets(ast.arg<2>(pn));
+    stack_size = saved_stack_size;
 }
 
 }  // namespace Forscape

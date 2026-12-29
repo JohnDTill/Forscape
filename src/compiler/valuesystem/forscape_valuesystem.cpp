@@ -72,6 +72,13 @@ ValueIndex ValueSystem::createInteger(fmpz big_int) {
     return wrapCasNode(&node);
 }
 
+ValueIndex ValueSystem::createInt64(int64_t val) {
+    KiCAS2::Node::NodePool& pool = getCasPool();
+    if(val >= 0) return wrapCasNode(&KiCAS2::Node::Integer::memoiseIntPositive(static_cast<uint64_t>(val), pool).metadata);
+    const uint64_t mag = static_cast<uint64_t>(-(val + 1)) + 1u;
+    return wrapCasNode(&KiCAS2::Node::Integer::memoiseIntNegative(mag, pool).metadata);
+}
+
 ValueIndex ValueSystem::createRationalFromDecimal(std::string_view str) {
     return createRational(KiCAS2::fmpq_from_decimal_str(str));
 }
@@ -422,6 +429,34 @@ bool ValueSystem::isNonNegativeIntegerNumeric(ValueIndex a) const noexcept {
         case KiCAS2::Node::TypeIntBig: return mpz_sgn(&KiCAS2::Node::BigIntegerNode::downcast(node).payload) >= 0;
         case KiCAS2::Node::TypeIntNativePos: return true;
         case KiCAS2::Node::TypeZero: return true;
+        default: return false;
+    }
+}
+
+bool ValueSystem::extractInt64(ValueIndex a, int64_t& out) const noexcept {
+    if(getType(a) != VT_CasNode) return false;
+    const KiCAS2::Node::Metadata& node = *readCasNode(a);
+    switch(node.type){
+        case KiCAS2::Node::TypeIntBig: {
+            const __mpz_struct& z = KiCAS2::Node::BigIntegerNode::downcast(node).payload;
+            if(!mpz_fits_slong_p(&z)) return false;
+            out = static_cast<int64_t>(mpz_get_si(&z));
+            return true;
+        }
+        case KiCAS2::Node::TypeIntNativeNeg: {
+            const uint64_t mag = KiCAS2::Node::NativeIntegerNode::downcast(node).payload;
+            constexpr uint64_t max_neg_mag = static_cast<uint64_t>(std::numeric_limits<int64_t>::max()) + 1u;
+            if(mag > max_neg_mag) return false;
+            out = (mag == max_neg_mag) ? std::numeric_limits<int64_t>::min() : -static_cast<int64_t>(mag);
+            return true;
+        }
+        case KiCAS2::Node::TypeIntNativePos: {
+            const uint64_t mag = KiCAS2::Node::NativeIntegerNode::downcast(node).payload;
+            if(mag > static_cast<uint64_t>(std::numeric_limits<int64_t>::max())) return false;
+            out = static_cast<int64_t>(mag);
+            return true;
+        }
+        case KiCAS2::Node::TypeZero: out = 0; return true;
         default: return false;
     }
 }

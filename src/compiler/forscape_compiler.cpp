@@ -709,6 +709,7 @@ void Compiler::typeExpr(ParseNode pn) {
         case Code::OP_NOT_EQUAL: typeEquality<false>(pn); break;
         case Code::OP_PI: typeIrrationalValue<Code::OP_PI>(pn, M_PI); break;
         case Code::OP_POWER: typeBinaryMath(pn); break;
+        case Code::OP_PRODUCT: typeBigOp<false>(pn); break;
         case Code::OP_RATIONAL_SCIENTIFIC_LITERAL: typeRationalScientificLiteral(pn); break;
         case Code::OP_ROOT: typeBinaryMath(pn); break;
         case Code::OP_SCOPE_ACCESS: typeAccess(pn); break;
@@ -718,6 +719,7 @@ void Compiler::typeExpr(ParseNode pn) {
         case Code::OP_SQRT: typeUnaryMath(pn); break;
         case Code::OP_STRING: typeString(pn); break;
         case Code::OP_SUBTRACTION: typeSubtraction(pn); break;
+        case Code::OP_SUMMATION: typeBigOp<true>(pn); break;
         case Code::OP_SYMBOLIC_VAR: typeSymImplicitDeclaration(pn); break;
         case Code::OP_TANGENT: typeUnaryMath(pn); break;
         case Code::OP_TRUE: ast.setInferredType(pn, TypeSystem::BOOLEAN); makeValue(pn, ValueSystem::TRUE); break;
@@ -1546,6 +1548,64 @@ void Compiler::typeBinaryMath(ParseNode pn) {
             }
             makeValue(pn, folded);
         }
+    }
+}
+
+template<bool IsSum>
+void Compiler::typeBigOp(ParseNode pn) {
+    assert(ast.getOp(pn) == (IsSum ? Code::OP_SUMMATION : Code::OP_PRODUCT));
+    const RationalConversionOption rat_opt = rsc().settings.getRationalConversionOption();
+    ast.setRationalConversionOption(pn, rat_opt);
+
+    ParseNode assign = ast.arg<0>(pn);
+    ParseNode stop = ast.arg<1>(pn);
+    ParseNode body = ast.arg<2>(pn);
+    if(assign == nullptr || ast.getOp(assign) != Code::OP_ASSIGN) return;
+
+    ParseNode id = ast.lhs(assign);
+    ParseNode start = ast.rhs(assign);
+
+    auto checkIntBound = [&](ParseNode bound) {
+        if(bound == nullptr) return;
+        typeExpr(bound);
+        const TypeIndex t = ast.getInferredType(bound);
+        const TypeKindIndex kind = ts.getTypeKindIndex(t);
+        if(kind == TKI_Unknown || t == TypeSystem::INVALID) return;
+        if(kind != TKI_Scalar || !ts.isSubtype(t, TypeSystem::INT)){
+            std::string err_msg = IsSum ? "Summation bound must be an integer, not type \""
+                                        : "Product bound must be an integer, not type \"";
+            ts.writeType(t, err_msg);
+            err_msg += '"';
+            error(ast.getSelection(bound), err_msg);
+        }
+    };
+
+    checkIntBound(start);
+    checkIntBound(stop);
+
+    if(id != nullptr){
+        if(Symbol* sym = ast.getSym(id)){
+            sym->type = TypeSystem::INT;
+            sym->value = ValueSystem::UNKNOWN;
+        }
+        ast.setInferredType(id, TypeSystem::INT);
+    }
+
+    increaseLexicalDepth();
+    if(body != nullptr) typeExpr(body);
+    decreaseLexicalDepth();
+
+    if(body == nullptr) return;
+    const TypeIndex body_type = ast.getInferredType(body);
+    const TypeKindIndex body_kind = ts.getTypeKindIndex(body_type);
+    if(body_kind == TKI_Scalar || body_kind == TKI_Unknown){
+        ast.setInferredType(pn, body_type);
+    }else if(body_type != TypeSystem::INVALID){
+        std::string err_msg = IsSum ? "Summation body must be scalar, not type \""
+                                    : "Product body must be scalar, not type \"";
+        ts.writeType(body_type, err_msg);
+        err_msg += '"';
+        error(ast.getSelection(body), err_msg);
     }
 }
 

@@ -1128,6 +1128,67 @@ TEST_CASE("Control flow (if/else, while, for, break/continue, switch, reassign) 
     }
 }
 
+TEST_CASE("Big operators (summation and product) end-to-end", "[scripts][big_ops]") {
+    auto compileAndRun = [](const std::string& src, bool& had_compile_errors, std::string& compile_err_msg) -> RunResult {
+        Typeset::Model* model = Typeset::Model::fromSerial(src);
+        model->updateLayout();
+        Project project;
+        project.openProject(*model);
+        waitForCompilation(project);
+        Module* mod = project.getModule(model);
+        had_compile_errors = (mod == nullptr) || !mod->getErrors().empty() || mod->getModuleErrors() != nullptr;
+        compile_err_msg.clear();
+        if(mod != nullptr){
+            for(const Error& e : mod->getErrors()){
+                if(!compile_err_msg.empty()) compile_err_msg += "; ";
+                compile_err_msg += e.getMessage();
+            }
+            for(const ModuleError* me = mod->getModuleErrors(); me != nullptr; me = me->getNext()){
+                if(!compile_err_msg.empty()) compile_err_msg += "; ";
+                compile_err_msg += me->getError().getMessage();
+            }
+        }
+        RunResult rr;
+        if(!had_compile_errors) rr = runProjectAndCapture(project);
+        project.clear();
+        delete model;
+        return rr;
+    };
+
+    // Inclusive sum, inclusive product, empty range identities, dynamic bounds, and nested sums
+    {
+        bool compile_err = false;
+        std::string err_msg;
+        RunResult rr = compileAndRun(
+            "let n ← 5\n"
+            "print(⁜sum2⏴n⏵⏴i=1⏵i, \", \", "
+            "⁜prod2⏴n⏵⏴i=1⏵i, \", \", "
+            "⁜sum2⏴0⏵⏴i=1⏵i, \", \", "
+            "⁜prod2⏴0⏵⏴i=1⏵i, \", \", "
+            "⁜sum2⏴3⏵⏴i=1⏵⁜sum2⏴i⏵⏴j=1⏵(i*j))",
+            compile_err, err_msg);
+        INFO("Compile errors: " << err_msg);
+        CHECK_FALSE(compile_err);
+        CHECK(rr.finished);
+        CHECK_FALSE(rr.had_error);
+        CHECK(rr.output == "15, 120, 0, 1, 25");
+    }
+
+    // Non-integer bound and non-scalar body are compile errors
+    {
+        bool compile_err = false;
+        std::string err_msg;
+        compileAndRun("print(⁜sum2⏴3.5⏵⏴i=1⏵i)", compile_err, err_msg);
+        CHECK(compile_err);
+    }
+    {
+        bool compile_err = false;
+        std::string err_msg;
+        compileAndRun("print(⁜sum2⏴3⏵⏴i=1⏵\"a\")", compile_err, err_msg);
+        CHECK(compile_err);
+    }
+}
+
 TEST_CASE("WIP interpreter scripts execution (run manually with [.wip])", "[.wip][scripts][exec]") {
     const auto scripts = listScripts(BASE_TEST_DIR "/interpreter_scripts/in");
     const auto out_dir = utf8Path(BASE_TEST_DIR "/interpreter_scripts/out");
