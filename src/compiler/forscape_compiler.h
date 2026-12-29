@@ -83,6 +83,8 @@ private:
     void typeDot(ParseNode pn);
     void typeDivision(ParseNode pn);
     void typeTranspose(ParseNode pn);
+    void typeHat(ParseNode pn);
+    void typeVee(ParseNode pn);
     void typePseudoInverse(ParseNode pn);
     void typeMatrixDimQuery(ParseNode pn);
     void typeDefiniteIntegral(ParseNode pn);
@@ -113,6 +115,7 @@ private:
     void typeReassignment(ParseNode pn);
     void typeString(ParseNode pn);
     void typeUnitVector(ParseNode pn);
+    void typeUnitVectorExplicit(ParseNode pn);
 
     TypeIndex typeTypeSpecifier(ParseNode pn);
 

@@ -130,7 +130,7 @@ ValueIndex ValueSystem::createFloat(KiCAS2::FloatingPoint val) {
 
 ValueIndex ValueSystem::createString(std::string_view str) {
     const ValueIndex index = data.size();
-    DEBUG_ONLY( valid_types.insert(index); )
+    DEBUG_ONLY( markValidType(index); )
     data.push_back(VT_String);
     data.push_back(str_buffer.size());
     data.push_back(str.size());
@@ -163,7 +163,7 @@ ValueIndex ValueSystem::concatStrings(std::span<const ValueIndex> vals) {
     }
 
     const ValueIndex index = data.size();
-    DEBUG_ONLY( valid_types.insert(index); )
+    DEBUG_ONLY( markValidType(index); )
     data.push_back(VT_String);
     data.push_back(start);
     data.push_back(total_len);
@@ -178,7 +178,7 @@ std::string_view ValueSystem::readString(ValueIndex index) const noexcept {
 ValueIndex ValueSystem::createClosure(
         const void* fn, std::vector<ValueIndex> val_caps, std::vector<size_t> ref_cells) {
     const ValueIndex index = data.size();
-    DEBUG_ONLY( valid_types.insert(index); )
+    DEBUG_ONLY( markValidType(index); )
     data.push_back(VT_Closure);
     data.push_back(closures.size());
     closures.push_back(ClosureData{fn, std::move(val_caps), std::move(ref_cells)});
@@ -208,7 +208,7 @@ ValueIndex ValueSystem::createSymbol(const std::string_view id) {
 ValueIndex ValueSystem::wrapCasNode(const KiCAS2::Node::Metadata* cas_node) {
     assert(cas_node != nullptr);
     const ValueIndex index = data.size();
-    DEBUG_ONLY( valid_types.insert(index); )
+    DEBUG_ONLY( markValidType(index); )
     data.push_back(VT_CasNode);
     data.push_back(reinterpret_cast<size_t>(cas_node));
 
@@ -222,7 +222,7 @@ const KiCAS2::Node::Metadata* ValueSystem::readCasNode(ValueIndex index) const n
 
 ValueIndex ValueSystem::createDefaultDim(ValueIndex default_value) {
     const ValueIndex index = data.size();
-    DEBUG_ONLY( valid_types.insert(index); )
+    DEBUG_ONLY( markValidType(index); )
     data.push_back(VT_DefaultDim);
     data.push_back(default_value);
 
@@ -251,9 +251,10 @@ void ValueSystem::writeValue(ValueIndex index, std::string& out, ValStringContex
                 out += 'x';
                 KiCAS2::write_native_int(out, m.cols);
                 out += ']';
+                const ValStringContext elem_ctx = (context == ContextTooltip) ? ContextOther : context;
                 for(ValueIndex e : m.elems){
                     out += "⏴";
-                    writeValue(e, out, context);
+                    writeValue(e, out, elem_ctx);
                     out += "⏵";
                 }
             }
@@ -1318,7 +1319,7 @@ ValueIndex ValueSystem::createMatrix(size_t rows, size_t cols, std::vector<Value
     assert(elems.size() == rows * cols);
     const ValueIndex index = data.size();
     #ifndef NDEBUG
-    valid_types.insert(index);
+    markValidType(index);
     #endif
     const size_t mat_idx = matrices.size();
     matrices.push_back(MatrixData{rows, cols, std::move(elems)});
@@ -1794,10 +1795,10 @@ ValueIndex ValueSystem::normMatrix(ValueIndex a, Code::Op norm_op, ValueIndex p_
 }
 
 ValueIndex ValueSystem::createDual(ValueIndex val, ValueIndex dot) {
-    if(isZero(dot)) return val;
+    if(isNumericZero(dot)) return val;
     const ValueIndex index = data.size();
     #ifndef NDEBUG
-    valid_types.insert(index);
+    markValidType(index);
     #endif
     const size_t dual_idx = duals.size();
     duals.push_back(DualData{val, dot});
@@ -1837,7 +1838,7 @@ ValueIndex ValueSystem::extractTangent(ValueIndex index) {
 ValueIndex ValueSystem::createAutoIdentity(ValueIndex scale) {
     const ValueIndex index = data.size();
     #ifndef NDEBUG
-    valid_types.insert(index);
+    markValidType(index);
     #endif
     data.push_back(VT_AutoIdentity);
     data.push_back(scale);

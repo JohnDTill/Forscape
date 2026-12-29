@@ -25,11 +25,9 @@ void VirtualMachine::run() {
             msg.payload.str = str;
             data.msg_queue.enqueue(msg);
         }
-        std::cout << "VM ran" << std::endl;
         return;
     }
     execute(ast.root);
-    std::cout << "VM ran" << std::endl;
 }
 
 void VirtualMachine::runProgram(std::shared_ptr<ProgramData> program_data) {
@@ -48,6 +46,7 @@ void VirtualMachine::execute(ParseNode pn) {
 
     switch(ast.getOp(pn)){
         case Code::OP_ABS: unaryMath(pn); break;
+        case Code::OP_ACCENT_HAT: hat(pn); break;
         case Code::OP_ADDITION: addition(pn); break;
         case Code::OP_ALGORITHM: algDecl(pn); break;
         case Code::OP_APPROX: approxComparison<true>(pn); break;
@@ -58,6 +57,7 @@ void VirtualMachine::execute(ParseNode pn) {
         case Code::OP_ARCSINE: unaryMath(pn); break;
         case Code::OP_ARCTANGENT: unaryMath(pn); break;
         case Code::OP_ASSERT: assertStmt(pn); break;
+        case Code::OP_BIJECTIVE_MAPPING: vee(pn); break;
         case Code::OP_BINOMIAL: binaryMath(pn); break;
         case Code::OP_BLOCK: block(pn); break;
         case Code::OP_BREAK: flow = ControlFlow::Break; break;
@@ -152,13 +152,8 @@ void VirtualMachine::execute(ParseNode pn) {
         case Code::OP_TANGENT: unaryMath(pn); break;
         case Code::OP_TRANSPOSE: transpose(pn); break;
         case Code::OP_UNARY_MINUS: negate(pn); break;
-        case Code::OP_VALUE: stack.push_back(ast.getValueIndex(pn));
-            {
-                std::string str;
-                vs.writeValue(ast.getValueIndex(pn), str);
-                std::cout << "Push " << str << " on slot " << stack.size()-1 << " from " << ast.getSelection(pn).str() << std::endl;
-            }
-            break;
+        case Code::OP_UNIT_VECTOR: unitVector(pn); break;
+        case Code::OP_VALUE: stack.push_back(ast.getValueIndex(pn)); break;
         case Code::OP_WHILE: whileStmt(pn); break;
         case Code::OP_ZERO_MATRIX: sizedMatrix(pn); break;
 
@@ -454,6 +449,77 @@ void VirtualMachine::transpose(ParseNode pn) {
     if(vs.getType(val) == VT_Matrix) stack.push_back(vs.transposeMatrix(val));
     else if(vs.getType(val) == VT_CasNode) stack.push_back(val);
     else error(ast.getSelection(pn), "Runtime transpose not implemented for this type");
+}
+
+void VirtualMachine::hat(ParseNode pn) {
+    assert(ast.getOp(pn) == Code::OP_ACCENT_HAT);
+    execute(ast.child(pn));
+    const ValueIndex val = pop();
+    if(vs.getType(val) != VT_Matrix) error(ast.getSelection(pn), "Hat operator requires a 3D or 6D vector");
+    const auto& m = vs.readMatrix(val);
+    const size_t n = m.elems.size();
+    const ValueIndex zero = vs.createInt64(0);
+    if((m.rows == 1 || m.cols == 1) && n == 3){
+        const ValueIndex v0 = m.elems[0], v1 = m.elems[1], v2 = m.elems[2];
+        const ValueIndex nv0 = vs.negScalar(v0), nv1 = vs.negScalar(v1), nv2 = vs.negScalar(v2);
+        stack.push_back(vs.createMatrix(3, 3, {
+            zero, nv2,  v1,
+            v2,   zero, nv0,
+            nv1,  v0,   zero
+        }));
+    }else if((m.rows == 1 || m.cols == 1) && n == 6){
+        const ValueIndex u0 = m.elems[0], u1 = m.elems[1], u2 = m.elems[2];
+        const ValueIndex w0 = m.elems[3], w1 = m.elems[4], w2 = m.elems[5];
+        const ValueIndex nw0 = vs.negScalar(w0), nw1 = vs.negScalar(w1), nw2 = vs.negScalar(w2);
+        stack.push_back(vs.createMatrix(4, 4, {
+            zero, nw2,  w1,   u0,
+            w2,   zero, nw0,  u1,
+            nw1,  w0,   zero, u2,
+            zero, zero, zero, zero
+        }));
+    }else{
+        error(ast.getSelection(pn), "Hat operator requires a 3D or 6D vector");
+    }
+}
+
+void VirtualMachine::vee(ParseNode pn) {
+    assert(ast.getOp(pn) == Code::OP_BIJECTIVE_MAPPING);
+    execute(ast.child(pn));
+    const ValueIndex val = pop();
+    if(vs.getType(val) != VT_Matrix) error(ast.getSelection(pn), "Inverse hat (vee) operator requires a 3×3 or 4×4 matrix");
+    const auto& m = vs.readMatrix(val);
+    if(m.rows == 3 && m.cols == 3){
+        stack.push_back(vs.createMatrix(3, 1, { m.elems[7], m.elems[2], m.elems[3] }));
+    }else if(m.rows == 4 && m.cols == 4){
+        stack.push_back(vs.createMatrix(6, 1, {
+            m.elems[3], m.elems[7], m.elems[11], m.elems[9], m.elems[2], m.elems[4]
+        }));
+    }else{
+        error(ast.getSelection(pn), "Inverse hat (vee) operator requires a 3×3 or 4×4 matrix");
+    }
+}
+
+void VirtualMachine::unitVector(ParseNode pn) {
+    assert(ast.getOp(pn) == Code::OP_UNIT_VECTOR);
+    execute(ast.arg<0>(pn));
+    const ValueIndex e_val = pop();
+    execute(ast.arg<1>(pn));
+    const ValueIndex r_val = pop();
+    execute(ast.arg<2>(pn));
+    const ValueIndex c_val = pop();
+
+    int64_t idx = 0, r = 0, c = 0;
+    if(!vs.extractInt64(e_val, idx) || !vs.extractInt64(r_val, r) || !vs.extractInt64(c_val, c))
+        error(ast.getSelection(pn), "Unit vector dimensions and index must be integers");
+    if(r <= 0 || c <= 0 || (r != 1 && c != 1))
+        error(ast.getSelection(pn), "Unit vector must be a positive row or column vector");
+    const int64_t len = r * c;
+    if(idx < 0 || idx >= len)
+        error(ast.getSelection(pn), "Unit vector index out of range");
+
+    std::vector<ValueIndex> elems(static_cast<size_t>(len), vs.createInt64(0));
+    elems[static_cast<size_t>(idx)] = ValueSystem::ONE;
+    stack.push_back(vs.createMatrix(static_cast<size_t>(r), static_cast<size_t>(c), std::move(elems)));
 }
 
 void VirtualMachine::pseudoInverse(ParseNode pn) {
@@ -1496,7 +1562,6 @@ void VirtualMachine::print(ParseNode pn) {
 
     const bool convert_top = (ast.getIrrationalConversionOption(pn) == IrrationalConversionOption::CONVERT_TOP_EXPRESSION);
     for(size_t i = 0; i < nargs; i++){
-        std::cout << "PRINTING " << ast.str(ast.arg(pn, i)) << std::endl;
         execute(ast.arg(pn, i));
 
         ValueIndex value = pop();
@@ -1508,8 +1573,6 @@ void VirtualMachine::print(ParseNode pn) {
     msg.type = MT_Print;
     msg.payload.str = str;
     data.msg_queue.enqueue(msg);
-
-    std::cout << "Printing " << *str << std::endl;
 }
 
 ValueIndex VirtualMachine::makeClosure(ParseNode pn) {

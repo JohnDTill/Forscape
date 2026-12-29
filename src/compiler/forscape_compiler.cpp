@@ -718,6 +718,7 @@ void Compiler::typeExpr(ParseNode pn) {
 
     switch (ast.getOp(pn)) {
         case Code::OP_ABS: typeUnaryMath(pn); break;
+        case Code::OP_ACCENT_HAT: typeHat(pn); break;
         case Code::OP_ACCESSED_VAR: typeIdentifier(pn); break;
         case Code::OP_ADDITION: typeAddition(pn); break;
         case Code::OP_AMBIGUOUS_PARENTHETICAL: typeAmbiguousParenthetical(pn); break;
@@ -728,6 +729,7 @@ void Compiler::typeExpr(ParseNode pn) {
         case Code::OP_ARCSECANT: typeUnaryMath(pn); break;
         case Code::OP_ARCSINE: typeUnaryMath(pn); break;
         case Code::OP_ARCTANGENT: typeUnaryMath(pn); break;
+        case Code::OP_BIJECTIVE_MAPPING: typeVee(pn); break;
         case Code::OP_BINOMIAL: typeBinaryMath(pn); break;
         case Code::OP_CALL: typeCall(pn); break;
         case Code::OP_CASES: typeCases(pn); break;
@@ -818,6 +820,7 @@ void Compiler::typeExpr(ParseNode pn) {
         case Code::OP_TRANSPOSE: typeTranspose(pn); break;
         case Code::OP_TRUE: ast.setInferredType(pn, TypeSystem::BOOLEAN); makeValue(pn, ValueSystem::TRUE); break;
         case Code::OP_UNARY_MINUS: typeUnaryMinus(pn); break;
+        case Code::OP_UNIT_VECTOR: typeUnitVectorExplicit(pn); break;
         case Code::OP_UNIT_VECTOR_AUTOSIZE: typeUnitVector(pn); break;
         case Code::OP_VALUE:
             assert(ast.getValueIndex(pn) != ValueSystem::UNKNOWN);
@@ -2853,10 +2856,118 @@ void Compiler::typeString(ParseNode pn) {
     makeValue(pn, val);
 }
 
+void Compiler::typeHat(ParseNode pn) {
+    assert(ast.getOp(pn) == Code::OP_ACCENT_HAT);
+    ParseNode child = ast.child(pn);
+    if(child == nullptr) return;
+    typeExpr(child);
+
+    const TypeIndex ct = ast.getInferredType(child);
+    if(ct == TypeSystem::UNKNOWN){
+        ast.setInferredType(pn, TypeSystem::UNKNOWN);
+        return;
+    }
+    if(!ts.isMatrix(ct)){
+        std::string err = "Hat operator requires a 3D or 6D vector, not type \"";
+        ts.writeType(ct, err);
+        err += '"';
+        error(ast.getSelection(child), err);
+        return;
+    }
+
+    int64_t r = 0, c = 0;
+    if(vs.extractInt64(ts.matRows(ct), r) && vs.extractInt64(ts.matCols(ct), c)){
+        const int64_t len = r * c;
+        if((r == 1 || c == 1) && len == 3){
+            ast.setInferredType(pn, ts.matrix(ts.matEType(ct), vs.createInt64(3), vs.createInt64(3)));
+            return;
+        }
+        if((r == 1 || c == 1) && len == 6){
+            ast.setInferredType(pn, ts.matrix(ts.matEType(ct), vs.createInt64(4), vs.createInt64(4)));
+            return;
+        }
+        error(ast.getSelection(child), "Hat operator requires a 3D or 6D vector");
+        return;
+    }
+    ast.setInferredType(pn, ts.matrix(ts.matEType(ct), ValueSystem::UNKNOWN, ValueSystem::UNKNOWN));
+}
+
+void Compiler::typeVee(ParseNode pn) {
+    assert(ast.getOp(pn) == Code::OP_BIJECTIVE_MAPPING);
+    ParseNode child = ast.child(pn);
+    if(child == nullptr) return;
+    typeExpr(child);
+
+    const TypeIndex ct = ast.getInferredType(child);
+    if(ct == TypeSystem::UNKNOWN){
+        ast.setInferredType(pn, TypeSystem::UNKNOWN);
+        return;
+    }
+    if(!ts.isMatrix(ct)){
+        std::string err = "Inverse hat (vee) operator requires a 3×3 or 4×4 matrix, not type \"";
+        ts.writeType(ct, err);
+        err += '"';
+        error(ast.getSelection(child), err);
+        return;
+    }
+
+    int64_t r = 0, c = 0;
+    if(vs.extractInt64(ts.matRows(ct), r) && vs.extractInt64(ts.matCols(ct), c)){
+        if(r == 3 && c == 3){
+            ast.setInferredType(pn, ts.matrix(ts.matEType(ct), vs.createInt64(3), ValueSystem::ONE));
+            return;
+        }
+        if(r == 4 && c == 4){
+            ast.setInferredType(pn, ts.matrix(ts.matEType(ct), vs.createInt64(6), ValueSystem::ONE));
+            return;
+        }
+        error(ast.getSelection(child), "Inverse hat (vee) operator requires a 3×3 or 4×4 matrix");
+        return;
+    }
+    ast.setInferredType(pn, ts.matrix(ts.matEType(ct), ValueSystem::UNKNOWN, ValueSystem::ONE));
+}
+
 void Compiler::typeUnitVector(ParseNode pn) {
     assert(ast.getOp(pn) == Code::OP_UNIT_VECTOR_AUTOSIZE);
     ast.setInferredType(pn, ts.matrix(TypeSystem::INT, ValueSystem::AUTODIM, ValueSystem::AUTODIM));
     request_refinement = true;
+}
+
+void Compiler::typeUnitVectorExplicit(ParseNode pn) {
+    assert(ast.getOp(pn) == Code::OP_UNIT_VECTOR);
+    ParseNode elem = ast.arg<0>(pn);
+    ParseNode r_node = ast.arg<1>(pn);
+    ParseNode c_node = ast.arg<2>(pn);
+    if(elem != nullptr) typeExprTop(elem);
+    if(r_node != nullptr) typeExprTop(r_node);
+    if(c_node != nullptr) typeExprTop(c_node);
+
+    const ValueIndex r_val = (r_node != nullptr) ? getValue(r_node) : ValueSystem::UNKNOWN;
+    const ValueIndex c_val = (c_node != nullptr) ? getValue(c_node) : ValueSystem::UNKNOWN;
+    const ValueIndex e_val = (elem != nullptr) ? getValue(elem) : ValueSystem::UNKNOWN;
+
+    int64_t r = 0, c = 0, idx = 0;
+    const bool has_r = (r_val != ValueSystem::UNKNOWN) && vs.extractInt64(r_val, r);
+    const bool has_c = (c_val != ValueSystem::UNKNOWN) && vs.extractInt64(c_val, c);
+    if(has_r && r <= 0){ error(ast.getSelection(r_node), "Matrix row count must be positive"); return; }
+    if(has_c && c <= 0){ error(ast.getSelection(c_node), "Matrix column count must be positive"); return; }
+    if(has_r && has_c && r != 1 && c != 1){
+        error(ast.getSelection(pn), "Unit vector must be a row or column vector");
+        return;
+    }
+
+    ast.setInferredType(pn, ts.matrix(TypeSystem::INT, r_val, c_val));
+
+    if(has_r && has_c && e_val != ValueSystem::UNKNOWN && vs.extractInt64(e_val, idx)){
+        const int64_t len = r * c;
+        if(idx < 0 || idx >= len){
+            error(ast.getSelection(elem), "Unit vector index out of range");
+            return;
+        }
+        std::vector<ValueIndex> elems(static_cast<size_t>(len), vs.createInt64(0));
+        elems[static_cast<size_t>(idx)] = ValueSystem::ONE;
+        makeValue(pn, vs.createMatrix(static_cast<size_t>(r), static_cast<size_t>(c), std::move(elems)));
+    }
 }
 
 TypeIndex Compiler::typeTypeSpecifier(ParseNode pn) {
@@ -3853,7 +3964,11 @@ void Compiler::refineMatrixLiteral(ParseNode pn, ValueIndex rows, ValueIndex col
             ValueIndex found_rows = blockRows(arg);
             ValueIndex found_cols = blockCols(arg);
 
-            if(!vs.isEqual(found_rows, row_frame[i]) || !vs.isEqual(found_cols, col_frame[j])){
+            const bool row_bad = (found_rows != ValueSystem::UNKNOWN && row_frame[i] != ValueSystem::UNKNOWN &&
+                                  !vs.isEqual(found_rows, row_frame[i]));
+            const bool col_bad = (found_cols != ValueSystem::UNKNOWN && col_frame[j] != ValueSystem::UNKNOWN &&
+                                  !vs.isEqual(found_cols, col_frame[j]));
+            if(row_bad || col_bad){
                 std::string err = "Dimension error: expected ";
                 vs.writeValue(row_frame[i], err);
                 err += "×";

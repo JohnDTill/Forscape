@@ -21,10 +21,6 @@ struct NodePool;
 struct NodeStack;
 }
 
-#ifndef NDEBUG
-#include <unordered_set>
-#endif
-
 namespace Forscape {
 
 typedef size_t ValueIndex;
@@ -241,15 +237,21 @@ private:
     std::vector<DualData> duals;
 
     #ifndef NDEBUG
-    std::unordered_set<ValueIndex> valid_types = {
-        UNKNOWN,
-        FALSE,
-        TRUE,
-        AUTODIM,
-        ONE,
-        DEFAULT_SCALAR_DIM,
-    };
-    bool isValidType(ValueIndex index) const noexcept { return valid_types.find(index) != valid_types.cend(); }
+    std::vector<uint8_t> valid_types = [](){
+        std::vector<uint8_t> v;
+        for(ValueIndex idx : {UNKNOWN, FALSE, TRUE, AUTODIM, ONE, DEFAULT_SCALAR_DIM}){
+            if(idx >= v.size()) v.resize(idx + 1, 0);
+            v[idx] = 1;
+        }
+        return v;
+    }();
+    void markValidType(ValueIndex index) {
+        if(index >= valid_types.size()) valid_types.resize(index + 1, 0);
+        valid_types[index] = 1;
+    }
+    bool isValidType(ValueIndex index) const noexcept {
+        return index < valid_types.size() && valid_types[index] != 0;
+    }
     #endif
 
     std::shared_ptr<KiCAS2::Node::NodePool> cas_pool;
