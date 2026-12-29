@@ -40,6 +40,11 @@ public:
     TypeIndex subResultType(TypeIndex a, TypeIndex b) noexcept;
     TypeIndex mulResultType(TypeIndex a, TypeIndex b) noexcept;
     TypeIndex divResultType(TypeIndex a, TypeIndex b, RationalConversionOption rat_opt) noexcept;
+    TypeIndex transposeResultType(TypeIndex a) noexcept;
+    TypeIndex pseudoInverseResultType(TypeIndex a) noexcept;
+    TypeIndex dotResultType(TypeIndex a, TypeIndex b) noexcept;
+    TypeIndex crossResultType(TypeIndex a, TypeIndex b) noexcept;
+    bool is1x1Matrix(TypeIndex index) const noexcept;
     TypeIndex boolResultType(TypeIndex a, TypeIndex b) noexcept;
     TypeIndex unaryMathResultType(
         Code::Op op, TypeIndex a,
@@ -209,6 +214,7 @@ private:
     TypeIndex unary(TypeKindMask type_kind_mask, TypeIndex child_type_index);
     TypeIndex unifyFunctions(TypeIndex a, TypeIndex b);
     void writeFunction(TypeIndex fn_index, std::string& out) const;
+    void writeMatDims(TypeIndex mat_index, std::string& out) const;
 };
 
 }  // namespace Forscape

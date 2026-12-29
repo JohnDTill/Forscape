@@ -38,8 +38,9 @@ public:
 
 private:
     void importSymbolTypeAndValue(const Symbol* orig, TypeIndex& out_type, ValueIndex& out_val);
-    TypeIndex cloneType(const TypeSystem& src_ts, TypeIndex src_type);
+    TypeIndex cloneType(const TypeSystem& src_ts, const ValueSystem& src_vs, TypeIndex src_type);
     void error(const Typeset::Selection& selection, const std::string& msg);
+    bool checkScalarFrom1x1Matrix(ParseNode pn);
 
     void increaseLexicalDepth();
     void decreaseLexicalDepth();
@@ -77,7 +78,13 @@ private:
     void typeUnaryMinus(ParseNode pn);
     void typeMultiplication(ParseNode pn);
     void typeCross(ParseNode pn);
+    void typeDot(ParseNode pn);
     void typeDivision(ParseNode pn);
+    void typeTranspose(ParseNode pn);
+    void typePseudoInverse(ParseNode pn);
+    void typeMatrixDimQuery(ParseNode pn);
+    void typeSizedMatrix(ParseNode pn);
+    template<bool IsApprox> void typeApprox(ParseNode pn);
     void typeLogicalNot(ParseNode pn);
     template<bool IsAnd> void typeLogicalNary(ParseNode pn);
     template<bool IsEqual> void typeEquality(ParseNode pn);
@@ -119,6 +126,7 @@ private:
 
     void refine(ParseNode pn, ValueIndex rows, ValueIndex cols);
     void refineMatrixLiteral(ParseNode pn, ValueIndex rows, ValueIndex cols);
+    void refreshAfterRefine(ParseNode pn);
 
     ValueIndex getValue(ParseNode pn) const noexcept;
     void makeValue(ParseNode pn, ValueIndex val);

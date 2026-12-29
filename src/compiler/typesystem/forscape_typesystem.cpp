@@ -70,9 +70,37 @@ TypeIndex TypeSystem::commonParent(TypeIndex a, TypeIndex b) noexcept {
             }
             return ERROR;
 
-        // TODO: these need the element type to be the scalar result type, and there is dimension checking
-        case TKI_Numeric:
-            assert(false); return UNKNOWN;
+        case TKI_DenseMatrix:
+        case TKI_SparseMatrix:
+        case TKI_SymMatrix: {
+            const TypeIndex elem = commonParent(matEType(a), matEType(b));
+            if(elem == ERROR) return ERROR;
+            int64_t ra = 0, rb = 0, ca = 0, cb = 0;
+            if(vs.extractInt64(matRows(a), ra) && vs.extractInt64(matRows(b), rb) && ra != rb){
+                if(noError()) error_msg = "Matrix row dimension mismatch";
+                return ERROR;
+            }
+            if(vs.extractInt64(matCols(a), ca) && vs.extractInt64(matCols(b), cb) && ca != cb){
+                if(noError()) error_msg = "Matrix column dimension mismatch";
+                return ERROR;
+            }
+            return matrix(elem, vs.unifyDims(matRows(a), matRows(b)), vs.unifyDims(matCols(a), matCols(b)), result_kind);
+        }
+
+        case TKI_Numeric: {
+            if(is1x1Matrix(a) && getTypeKindIndex(b) == TKI_Scalar)
+                return commonParent(matEType(a), b);
+            if(is1x1Matrix(b) && getTypeKindIndex(a) == TKI_Scalar)
+                return commonParent(a, matEType(b));
+            if(noError()){
+                error_msg = "cannot unify types \"";
+                writeType(a, error_msg);
+                error_msg += "\" and \"";
+                writeType(b, error_msg);
+                error_msg += '"';
+            }
+            return ERROR;
+        }
 
         case TKI_Function: return unifyFunctions(a, b);
         case TKI_FunctionSet: return unifyFunctions(a, b);
@@ -107,9 +135,41 @@ TypeIndex TypeSystem::addResultType(TypeIndex a, TypeIndex b) noexcept {
             }
             return ERROR;
 
-        // TODO: these need the element type to be the scalar result type, and there is dimension checking
-        case TKI_Numeric:
-            assert(false); return UNKNOWN;
+        case TKI_DenseMatrix:
+        case TKI_SparseMatrix:
+        case TKI_SymMatrix: {
+            const TypeIndex elem = addResultType(matEType(a), matEType(b));
+            if(elem == ERROR) return ERROR;
+            int64_t ra = 0, rb = 0, ca = 0, cb = 0;
+            const bool row_bad = vs.extractInt64(matRows(a), ra) && vs.extractInt64(matRows(b), rb) && ra != rb;
+            const bool col_bad = vs.extractInt64(matCols(a), ca) && vs.extractInt64(matCols(b), cb) && ca != cb;
+            if(row_bad || col_bad){
+                if(noError()){
+                    error_msg = "Cannot add ";
+                    writeMatDims(a, error_msg);
+                    error_msg += " matrix and ";
+                    writeMatDims(b, error_msg);
+                    error_msg += " matrix";
+                }
+                return ERROR;
+            }
+            return matrix(elem, vs.unifyDims(matRows(a), matRows(b)), vs.unifyDims(matCols(a), matCols(b)), result_kind);
+        }
+
+        case TKI_Numeric: {
+            if(is1x1Matrix(a) && getTypeKindIndex(b) == TKI_Scalar)
+                return addResultType(matEType(a), b);
+            if(is1x1Matrix(b) && getTypeKindIndex(a) == TKI_Scalar)
+                return addResultType(a, matEType(b));
+            if(noError()){
+                error_msg = "cannot add types \"";
+                writeType(a, error_msg);
+                error_msg += "\" and \"";
+                writeType(b, error_msg);
+                error_msg += '"';
+            }
+            return ERROR;
+        }
 
         case TKI_Function:
         case TKI_FunctionSet:
@@ -132,6 +192,37 @@ TypeIndex TypeSystem::subResultType(TypeIndex a, TypeIndex b) noexcept {
     const TypeKindMask result_kind = lca(getTypeKindMask(a), getTypeKindMask(b));
 
     switch(index(result_kind)){
+        case TKI_DenseMatrix:
+        case TKI_SparseMatrix:
+        case TKI_SymMatrix: {
+            const TypeIndex elem = subResultType(matEType(a), matEType(b));
+            if(elem == ERROR) return ERROR;
+            int64_t ra = 0, rb = 0, ca = 0, cb = 0;
+            const bool row_bad = vs.extractInt64(matRows(a), ra) && vs.extractInt64(matRows(b), rb) && ra != rb;
+            const bool col_bad = vs.extractInt64(matCols(a), ca) && vs.extractInt64(matCols(b), cb) && ca != cb;
+            if(row_bad || col_bad){
+                if(noError()){
+                    error_msg = "Cannot subtract ";
+                    writeMatDims(b, error_msg);
+                    error_msg += " matrix from ";
+                    writeMatDims(a, error_msg);
+                    error_msg += " matrix";
+                }
+                return ERROR;
+            }
+            return matrix(elem, vs.unifyDims(matRows(a), matRows(b)), vs.unifyDims(matCols(a), matCols(b)), result_kind);
+        }
+        case TKI_Numeric:
+            if(is1x1Matrix(a) && getTypeKindIndex(b) == TKI_Scalar) return subResultType(matEType(a), b);
+            if(is1x1Matrix(b) && getTypeKindIndex(a) == TKI_Scalar) return subResultType(a, matEType(b));
+            if(noError()){
+                error_msg = "cannot subtract types \"";
+                writeType(a, error_msg);
+                error_msg += "\" and \"";
+                writeType(b, error_msg);
+                error_msg += '"';
+            }
+            return ERROR;
         case TKI_Scalar: return commonParent(getScalarKindMask(a), getScalarKindMask(b));
         case TKI_Unknown: return UNKNOWN;
         case TKI_Object:
@@ -160,6 +251,44 @@ TypeIndex TypeSystem::mulResultType(TypeIndex a, TypeIndex b) noexcept {
     const TypeKindMask result_kind = lca(getTypeKindMask(a), getTypeKindMask(b));
 
     switch(index(result_kind)){
+        case TKI_DenseMatrix:
+        case TKI_SparseMatrix:
+        case TKI_SymMatrix: {
+            const TypeIndex elem = mulResultType(matEType(a), matEType(b));
+            if(elem == ERROR) return ERROR;
+            int64_t ca = 0, rb = 0;
+            if(vs.extractInt64(matCols(a), ca) && vs.extractInt64(matRows(b), rb) && ca != rb){
+                if(noError()){
+                    error_msg = "Cannot multiply ";
+                    writeMatDims(a, error_msg);
+                    error_msg += " matrix by ";
+                    writeMatDims(b, error_msg);
+                    error_msg += " matrix";
+                }
+                return ERROR;
+            }
+            return matrix(elem, matRows(a), matCols(b), result_kind);
+        }
+        case TKI_Numeric: {
+            if(isMatrix(a) && getTypeKindIndex(b) == TKI_Scalar){
+                const TypeIndex elem = mulResultType(matEType(a), b);
+                if(elem == ERROR) return ERROR;
+                return matrix(elem, matRows(a), matCols(a), getTypeKindMask(a));
+            }
+            if(getTypeKindIndex(a) == TKI_Scalar && isMatrix(b)){
+                const TypeIndex elem = mulResultType(a, matEType(b));
+                if(elem == ERROR) return ERROR;
+                return matrix(elem, matRows(b), matCols(b), getTypeKindMask(b));
+            }
+            if(noError()){
+                error_msg = "cannot multiply types \"";
+                writeType(a, error_msg);
+                error_msg += "\" and \"";
+                writeType(b, error_msg);
+                error_msg += '"';
+            }
+            return ERROR;
+        }
         case TKI_Scalar: return commonParent(getScalarKindMask(a), getScalarKindMask(b));
         case TKI_Unknown: return UNKNOWN;
         case TKI_Object:
@@ -199,6 +328,20 @@ TypeIndex TypeSystem::divResultType(TypeIndex a, TypeIndex b, RationalConversion
 
     const TypeKindMask result_kind = lca(ma, mb);
     switch(index(result_kind)){
+        case TKI_Numeric:
+            if(isMatrix(a) && getTypeKindIndex(b) == TKI_Scalar){
+                const TypeIndex elem = divResultType(matEType(a), b, rat_opt);
+                if(elem == ERROR) return ERROR;
+                return matrix(elem, matRows(a), matCols(a), ma);
+            }
+            if(noError()){
+                error_msg = "cannot divide types \"";
+                writeType(a, error_msg);
+                error_msg += "\" and \"";
+                writeType(b, error_msg);
+                error_msg += '"';
+            }
+            return ERROR;
         case TKI_Scalar: {
             ScalarKindCastMask base = lca(getScalarKindMask(a), getScalarKindMask(b));
             if(rat_opt == RationalConversionOption::ARBITRARY_PRECISION){
@@ -230,6 +373,106 @@ TypeIndex TypeSystem::divResultType(TypeIndex a, TypeIndex b, RationalConversion
             }
             return ERROR;
     }
+}
+
+void TypeSystem::writeMatDims(TypeIndex mat_index, std::string& out) const {
+    ValueIndex r = matRows(mat_index);
+    ValueIndex c = matCols(mat_index);
+    if(vs.getType(r) == VT_DefaultDim) r = vs.dimDefaultValue(r);
+    if(vs.getType(c) == VT_DefaultDim) c = vs.dimDefaultValue(c);
+    vs.writeValue(r, out);
+    out += "×";
+    vs.writeValue(c, out);
+}
+
+bool TypeSystem::is1x1Matrix(TypeIndex index) const noexcept {
+    return isMatrix(index) && vs.isOne(matRows(index)) && vs.isOne(matCols(index));
+}
+
+TypeIndex TypeSystem::transposeResultType(TypeIndex a) noexcept {
+    if(isMatrix(a)) return matrix(matEType(a), matCols(a), matRows(a), getTypeKindMask(a));
+    if(getTypeKindIndex(a) == TKI_Scalar || getTypeKindIndex(a) == TKI_Unknown) return a;
+    if(noError()){
+        error_msg = "Transpose not supported for type \"";
+        writeType(a, error_msg);
+        error_msg += '"';
+    }
+    return ERROR;
+}
+
+TypeIndex TypeSystem::pseudoInverseResultType(TypeIndex a) noexcept {
+    if(isMatrix(a)) return matrix(FLOAT, matCols(a), matRows(a), TKM_DenseMatrix);
+    if(getTypeKindIndex(a) == TKI_Scalar) return FLOAT;
+    if(getTypeKindIndex(a) == TKI_Unknown) return UNKNOWN;
+    if(noError()){
+        error_msg = "Pseudoinverse not supported for type \"";
+        writeType(a, error_msg);
+        error_msg += '"';
+    }
+    return ERROR;
+}
+
+TypeIndex TypeSystem::dotResultType(TypeIndex a, TypeIndex b) noexcept {
+    const TypeKindIndex ka = getTypeKindIndex(a);
+    const TypeKindIndex kb = getTypeKindIndex(b);
+    if(ka == TKI_Unknown || kb == TKI_Unknown) return UNKNOWN;
+    if(ka == TKI_Scalar && kb == TKI_Scalar) return mulResultType(a, b);
+    if(isMatrix(a) && isMatrix(b)){
+        int64_t ra = 0, ca = 0, rb = 0, cb = 0;
+        if(vs.extractInt64(matRows(a), ra) && vs.extractInt64(matCols(a), ca) &&
+           vs.extractInt64(matRows(b), rb) && vs.extractInt64(matCols(b), cb) &&
+           (ra * ca != rb * cb)){
+            if(noError()){
+                error_msg = "Cannot take dot product of ";
+                writeMatDims(a, error_msg);
+                error_msg += " and ";
+                writeMatDims(b, error_msg);
+                error_msg += " matrices";
+            }
+            return ERROR;
+        }
+        return mulResultType(matEType(a), matEType(b));
+    }
+    if(noError()){
+        error_msg = "Dot product not supported for types \"";
+        writeType(a, error_msg);
+        error_msg += "\" and \"";
+        writeType(b, error_msg);
+        error_msg += '"';
+    }
+    return ERROR;
+}
+
+TypeIndex TypeSystem::crossResultType(TypeIndex a, TypeIndex b) noexcept {
+    const TypeKindIndex ka = getTypeKindIndex(a);
+    const TypeKindIndex kb = getTypeKindIndex(b);
+    if(ka == TKI_Unknown || kb == TKI_Unknown) return UNKNOWN;
+    if(isMatrix(a) && isMatrix(b)){
+        int64_t ra = 0, ca = 0, rb = 0, cb = 0;
+        const bool a_bad = vs.extractInt64(matRows(a), ra) && vs.extractInt64(matCols(a), ca) && ra * ca != 3;
+        const bool b_bad = vs.extractInt64(matRows(b), rb) && vs.extractInt64(matCols(b), cb) && rb * cb != 3;
+        if(a_bad || b_bad){
+            if(noError()){
+                error_msg = "Cross product requires 3D vectors, found ";
+                writeMatDims(a, error_msg);
+                error_msg += " and ";
+                writeMatDims(b, error_msg);
+                error_msg += " matrices";
+            }
+            return ERROR;
+        }
+        const TypeIndex elem = mulResultType(matEType(a), matEType(b));
+        if(elem == ERROR) return ERROR;
+        return matrix(elem, matRows(a), matCols(a), lca(getTypeKindMask(a), getTypeKindMask(b)));
+    }
+    if(noError()){
+        error_msg = "Cross product not supported for types \"";
+        writeType(a, error_msg);
+        error_msg += "\" and \"";
+        writeType(b, error_msg);
+        error_msg += '"';
+    }
+    return ERROR;
 }
 
 TypeIndex TypeSystem::boolResultType(TypeIndex a, TypeIndex b) noexcept {

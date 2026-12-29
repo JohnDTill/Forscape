@@ -46,6 +46,15 @@ private:
     void negate(ParseNode pn);
     void multiplication(ParseNode pn);
     void division(ParseNode pn);
+    void matrixLiteral(ParseNode pn);
+    void sizedMatrix(ParseNode pn);
+    void identityAutosize(ParseNode pn);
+    void transpose(ParseNode pn);
+    void pseudoInverse(ParseNode pn);
+    void dotProduct(ParseNode pn);
+    void crossProduct(ParseNode pn);
+    void matrixDimQuery(ParseNode pn);
+    template<bool IsApprox> void approxComparison(ParseNode pn);
     void logicalNot(ParseNode pn);
     void logicalAnd(ParseNode pn);
     void logicalOr(ParseNode pn);

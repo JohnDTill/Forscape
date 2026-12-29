@@ -6,6 +6,8 @@
 #include "ki_cas_native_float.h"
 #include "ki_cas_native_integer.h"
 #include "ki_cas_native_rational.h"
+#include <Eigen/Dense>
+#include <cmath>
 #include <numbers>
 
 namespace Forscape {
@@ -44,6 +46,8 @@ ValueSystem::ValueSystem() noexcept
 ValueSystem::ValueSystem(const ValueSystem& other)
     : data(other.data),
       str_buffer(other.str_buffer),
+      closures(other.closures),
+      matrices(other.matrices),
       #ifndef NDEBUG
       valid_types(other.valid_types),
       #endif
@@ -236,6 +240,24 @@ void ValueSystem::writeValue(ValueIndex index, std::string& out, ValStringContex
         case VT_Closure: out += "Function"; break;
         case VT_DefaultDim: out += "Default<"; writeValue(dimDefaultValue(index), out); out += '>'; break;
         case VT_DynamicDim: out += "DynamicDim"; break;
+        case VT_Matrix: {
+            const MatrixData& m = readMatrix(index);
+            if(m.rows == 1 && m.cols == 1 && context == ContextPrint){
+                writeValue(m.elems[0], out, context);
+            }else{
+                out += "⁜[";
+                KiCAS2::write_native_int(out, m.rows);
+                out += 'x';
+                KiCAS2::write_native_int(out, m.cols);
+                out += ']';
+                for(ValueIndex e : m.elems){
+                    out += "⏴";
+                    writeValue(e, out, context);
+                    out += "⏵";
+                }
+            }
+            break;
+        }
         case VT_String:
             if(context == ContextPrint){
                 removeEscapes(readString(index), out);
@@ -381,6 +403,15 @@ bool ValueSystem::isEqual(ValueIndex a, ValueIndex b) const noexcept {
         case VT_DefaultDim: return isEqual(dimDefaultValue(a), dimDefaultValue(b));
         case VT_DynamicDim: return true;
         case VT_CasNode: return readCasNode(a) == readCasNode(b);
+        case VT_Matrix: {
+            const MatrixData& ma = readMatrix(a);
+            const MatrixData& mb = readMatrix(b);
+            if(ma.rows != mb.rows || ma.cols != mb.cols) return false;
+            for(size_t i = 0; i < ma.elems.size(); i++){
+                if(!isEqual(ma.elems[i], mb.elems[i])) return false;
+            }
+            return true;
+        }
         case VT_String: return readString(a) == readString(b);
         case VT_Unknown: return true;
     }
@@ -636,6 +667,12 @@ size_t ValueSystem::hash(ValueIndex a) const noexcept {
         case VT_DefaultDim: return std::hash<size_t>{}(VT_DefaultDim) ^ hash(dimDefaultValue(a));
         case VT_DynamicDim: return std::hash<size_t>{}(VT_DynamicDim);
         case VT_CasNode: return std::hash<const KiCAS2::Node::Metadata*>{}(readCasNode(a));
+        case VT_Matrix: {
+            const MatrixData& m = readMatrix(a);
+            size_t h = (m.rows * 1315423911uLL) ^ (m.cols * 2654435761uLL);
+            for(ValueIndex e : m.elems) h ^= (h << 5) ^ (h >> 2) ^ hash(e);
+            return h;
+        }
         case VT_String: return std::hash<std::string_view>{}(readString(a));
         case VT_Unknown: return std::hash<size_t>{}(VT_Unknown);
     }
@@ -991,6 +1028,20 @@ static bool evalCasNodeToFloat(const KiCAS2::Node::Metadata& node, KiCAS2::Float
 }
 
 ValueIndex ValueSystem::convertIrrationalToFloat(ValueIndex a) {
+    if(getType(a) == VT_Matrix){
+        const size_t rows = readMatrix(a).rows;
+        const size_t cols = readMatrix(a).cols;
+        const size_t n = rows * cols;
+        std::vector<ValueIndex> elems(n);
+        bool changed = false;
+        for(size_t i = 0; i < n; i++){
+            const ValueIndex orig = readMatrix(a).elems[i];
+            const ValueIndex conv = convertIrrationalToFloat(orig);
+            elems[i] = conv;
+            if(conv != orig) changed = true;
+        }
+        return changed ? createMatrix(rows, cols, std::move(elems)) : a;
+    }
     if(getType(a) != VT_CasNode) return a;
     const KiCAS2::Node::Metadata& node = *readCasNode(a);
     if(KiCAS2::Node::isNumber(node.type)) return a;
@@ -1058,6 +1109,27 @@ ValueIndex ValueSystem::compareEquality(ValueIndex a, ValueIndex b, bool is_equa
         const bool eq = (cmp == 0);
         return (eq == is_equal) ? TRUE : FALSE;
     }
+    if(ta == VT_Matrix && tb == VT_Matrix){
+        const MatrixData& ma = readMatrix(a);
+        const MatrixData& mb = readMatrix(b);
+        if(ma.rows != mb.rows || ma.cols != mb.cols) return is_equal ? FALSE : TRUE;
+        for(size_t i = 0; i < ma.elems.size(); i++){
+            const ValueIndex eq = compareEquality(ma.elems[i], mb.elems[i], true);
+            if(eq == UNKNOWN) return UNKNOWN;
+            if(eq == FALSE) return is_equal ? FALSE : TRUE;
+        }
+        return is_equal ? TRUE : FALSE;
+    }
+    if(ta == VT_Matrix && tb == VT_CasNode){
+        const MatrixData& ma = readMatrix(a);
+        if(ma.rows == 1 && ma.cols == 1) return compareEquality(ma.elems[0], b, is_equal);
+        return is_equal ? FALSE : TRUE;
+    }
+    if(ta == VT_CasNode && tb == VT_Matrix){
+        const MatrixData& mb = readMatrix(b);
+        if(mb.rows == 1 && mb.cols == 1) return compareEquality(a, mb.elems[0], is_equal);
+        return is_equal ? FALSE : TRUE;
+    }
     return UNKNOWN;
 }
 
@@ -1076,6 +1148,13 @@ ValueIndex ValueSystem::clone(const ValueSystem& other_vs, ValueIndex other_val)
         case VT_CasNode:
             return wrapCasNode(&KiCAS2::Node::importNode(*other_vs.readCasNode(other_val), getCasPool()));
         case VT_String: return createString(other_vs.readString(other_val));
+        case VT_Matrix: {
+            const MatrixData& src = other_vs.readMatrix(other_val);
+            std::vector<ValueIndex> cloned_elems;
+            cloned_elems.reserve(src.elems.size());
+            for(ValueIndex e : src.elems) cloned_elems.push_back(clone(other_vs, e));
+            return createMatrix(src.rows, src.cols, std::move(cloned_elems));
+        }
         case VT_AutoDim: return AUTODIM;
         case VT_DefaultDim: return createDefaultDim(clone(other_vs, other_vs.dimDefaultValue(other_val)));
         case VT_DynamicDim: return UNKNOWN;
@@ -1104,6 +1183,306 @@ const KiCAS2::Node::Metadata& ValueSystem::fmpzToCasNode(fmpz val) {
     mpz_init(tmp);
     fmpz_get_mpz(tmp, &val);
     return KiCAS2::Node::Integer::memoiseIntWithOwnership(*tmp, pool);
+}
+
+ValueIndex ValueSystem::createMatrix(size_t rows, size_t cols, std::vector<ValueIndex> elems) {
+    assert(elems.size() == rows * cols);
+    const ValueIndex index = data.size();
+    #ifndef NDEBUG
+    valid_types.insert(index);
+    #endif
+    const size_t mat_idx = matrices.size();
+    matrices.push_back(MatrixData{rows, cols, std::move(elems)});
+    data.push_back(VT_Matrix);
+    data.push_back(mat_idx);
+    return index;
+}
+
+ValueIndex ValueSystem::createIdentityMatrix(size_t rows, size_t cols) {
+    const ValueIndex zero = createInt64(0);
+    std::vector<ValueIndex> elems(rows * cols, zero);
+    const size_t diag = std::min(rows, cols);
+    for(size_t i = 0; i < diag; i++) elems[i * cols + i] = ONE;
+    return createMatrix(rows, cols, std::move(elems));
+}
+
+ValueIndex ValueSystem::createZeroMatrix(size_t rows, size_t cols) {
+    const ValueIndex zero = createInt64(0);
+    return createMatrix(rows, cols, std::vector<ValueIndex>(rows * cols, zero));
+}
+
+ValueIndex ValueSystem::createBlockMatrix(size_t grid_rows, size_t grid_cols, std::span<const ValueIndex> blocks) {
+    assert(blocks.size() == grid_rows * grid_cols);
+    std::vector<size_t> row_heights(grid_rows, 1);
+    std::vector<size_t> col_widths(grid_cols, 1);
+    for(size_t r = 0; r < grid_rows; r++){
+        for(size_t c = 0; c < grid_cols; c++){
+            const ValueIndex b = blocks[r * grid_cols + c];
+            if(getType(b) == VT_Matrix){
+                const MatrixData& bm = readMatrix(b);
+                row_heights[r] = std::max(row_heights[r], bm.rows);
+                col_widths[c] = std::max(col_widths[c], bm.cols);
+            }
+        }
+    }
+
+    size_t total_rows = 0, total_cols = 0;
+    for(size_t h : row_heights) total_rows += h;
+    for(size_t w : col_widths) total_cols += w;
+
+    const ValueIndex zero = createInt64(0);
+    std::vector<ValueIndex> elems(total_rows * total_cols, zero);
+    size_t r_off = 0;
+    for(size_t r = 0; r < grid_rows; r++){
+        size_t c_off = 0;
+        for(size_t c = 0; c < grid_cols; c++){
+            const ValueIndex b = blocks[r * grid_cols + c];
+            if(getType(b) == VT_Matrix){
+                const MatrixData& bm = readMatrix(b);
+                for(size_t br = 0; br < bm.rows; br++){
+                    for(size_t bc = 0; bc < bm.cols; bc++){
+                        elems[(r_off + br) * total_cols + (c_off + bc)] = bm.elems[br * bm.cols + bc];
+                    }
+                }
+            }else{
+                for(size_t br = 0; br < row_heights[r]; br++){
+                    for(size_t bc = 0; bc < col_widths[c]; bc++){
+                        elems[(r_off + br) * total_cols + (c_off + bc)] = b;
+                    }
+                }
+            }
+            c_off += col_widths[c];
+        }
+        r_off += row_heights[r];
+    }
+    return createMatrix(total_rows, total_cols, std::move(elems));
+}
+
+const ValueSystem::MatrixData& ValueSystem::readMatrix(ValueIndex index) const noexcept {
+    assert(getType(index) == VT_Matrix);
+    return matrices[data[index + 1]];
+}
+
+ValueIndex ValueSystem::addMatrix(ValueIndex a, ValueIndex b, RationalConversionOption opt) {
+    const size_t rows = readMatrix(a).rows;
+    const size_t cols = readMatrix(a).cols;
+    if(readMatrix(b).rows != rows || readMatrix(b).cols != cols) return UNKNOWN;
+    const size_t n = rows * cols;
+    std::vector<ValueIndex> elems(n);
+    for(size_t i = 0; i < n; i++)
+        elems[i] = addScalar(readMatrix(a).elems[i], readMatrix(b).elems[i], opt);
+    return createMatrix(rows, cols, std::move(elems));
+}
+
+ValueIndex ValueSystem::subMatrix(ValueIndex a, ValueIndex b, RationalConversionOption opt) {
+    const size_t rows = readMatrix(a).rows;
+    const size_t cols = readMatrix(a).cols;
+    if(readMatrix(b).rows != rows || readMatrix(b).cols != cols) return UNKNOWN;
+    const size_t n = rows * cols;
+    std::vector<ValueIndex> elems(n);
+    for(size_t i = 0; i < n; i++)
+        elems[i] = subScalar(readMatrix(a).elems[i], readMatrix(b).elems[i], opt);
+    return createMatrix(rows, cols, std::move(elems));
+}
+
+ValueIndex ValueSystem::negMatrix(ValueIndex a, RationalConversionOption opt) {
+    const size_t rows = readMatrix(a).rows;
+    const size_t cols = readMatrix(a).cols;
+    const size_t n = rows * cols;
+    std::vector<ValueIndex> elems(n);
+    for(size_t i = 0; i < n; i++)
+        elems[i] = negScalar(readMatrix(a).elems[i], opt);
+    return createMatrix(rows, cols, std::move(elems));
+}
+
+ValueIndex ValueSystem::mulMatrix(ValueIndex a, ValueIndex b, RationalConversionOption opt) {
+    const size_t m = readMatrix(a).rows;
+    const size_t k = readMatrix(a).cols;
+    const size_t n = readMatrix(b).cols;
+    if(readMatrix(b).rows != k) return UNKNOWN;
+    std::vector<ValueIndex> elems(m * n);
+    std::vector<ValueIndex> products(k);
+    for(size_t i = 0; i < m; i++){
+        for(size_t j = 0; j < n; j++){
+            for(size_t p = 0; p < k; p++)
+                products[p] = mulScalar(readMatrix(a).elems[i * k + p], readMatrix(b).elems[p * n + j], opt);
+            elems[i * n + j] = (k == 1) ? products[0] : addScalars(products, opt);
+        }
+    }
+    return createMatrix(m, n, std::move(elems));
+}
+
+ValueIndex ValueSystem::mulScalarMatrix(ValueIndex scalar, ValueIndex mat, RationalConversionOption opt) {
+    const size_t rows = readMatrix(mat).rows;
+    const size_t cols = readMatrix(mat).cols;
+    const size_t n = rows * cols;
+    std::vector<ValueIndex> elems(n);
+    for(size_t i = 0; i < n; i++)
+        elems[i] = mulScalar(scalar, readMatrix(mat).elems[i], opt);
+    return createMatrix(rows, cols, std::move(elems));
+}
+
+ValueIndex ValueSystem::divMatrixScalar(ValueIndex mat, ValueIndex scalar, RationalConversionOption opt) {
+    const size_t rows = readMatrix(mat).rows;
+    const size_t cols = readMatrix(mat).cols;
+    const size_t n = rows * cols;
+    std::vector<ValueIndex> elems(n);
+    for(size_t i = 0; i < n; i++)
+        elems[i] = divScalar(readMatrix(mat).elems[i], scalar, opt);
+    return createMatrix(rows, cols, std::move(elems));
+}
+
+ValueIndex ValueSystem::transposeMatrix(ValueIndex a) {
+    const MatrixData& ma = readMatrix(a);
+    const size_t rows = ma.rows;
+    const size_t cols = ma.cols;
+    std::vector<ValueIndex> elems(rows * cols);
+    for(size_t r = 0; r < rows; r++){
+        for(size_t c = 0; c < cols; c++)
+            elems[c * rows + r] = ma.elems[r * cols + c];
+    }
+    return createMatrix(cols, rows, std::move(elems));
+}
+
+ValueIndex ValueSystem::dotMatrix(ValueIndex a, ValueIndex b, RationalConversionOption opt) {
+    const size_t na = readMatrix(a).elems.size();
+    const size_t nb = readMatrix(b).elems.size();
+    if(na != nb || na == 0) return UNKNOWN;
+    std::vector<ValueIndex> products(na);
+    for(size_t i = 0; i < na; i++)
+        products[i] = mulScalar(readMatrix(a).elems[i], readMatrix(b).elems[i], opt);
+    return (na == 1) ? products[0] : addScalars(products, opt);
+}
+
+ValueIndex ValueSystem::crossMatrix(ValueIndex a, ValueIndex b, RationalConversionOption opt) {
+    const size_t ra = readMatrix(a).rows;
+    const size_t ca = readMatrix(a).cols;
+    const size_t rb = readMatrix(b).rows;
+    const size_t cb = readMatrix(b).cols;
+    if(ra * ca != 3 || rb * cb != 3) return UNKNOWN;
+    const ValueIndex a0 = readMatrix(a).elems[0], a1 = readMatrix(a).elems[1], a2 = readMatrix(a).elems[2];
+    const ValueIndex b0 = readMatrix(b).elems[0], b1 = readMatrix(b).elems[1], b2 = readMatrix(b).elems[2];
+    const ValueIndex c0 = subScalar(mulScalar(a1, b2, opt), mulScalar(a2, b1, opt), opt);
+    const ValueIndex c1 = subScalar(mulScalar(a2, b0, opt), mulScalar(a0, b2, opt), opt);
+    const ValueIndex c2 = subScalar(mulScalar(a0, b1, opt), mulScalar(a1, b0, opt), opt);
+    return createMatrix(ra, ca, {c0, c1, c2});
+}
+
+ValueIndex ValueSystem::invertMatrix(ValueIndex a, RationalConversionOption opt) {
+    const size_t n = readMatrix(a).rows;
+    if(n == 0 || readMatrix(a).cols != n) return UNKNOWN;
+
+    if(n == 1){
+        const ValueIndex e0 = readMatrix(a).elems[0];
+        if(isNumericZero(e0)) return UNKNOWN;
+        return createMatrix(1, 1, {divScalar(ONE, e0, opt)});
+    }
+    if(n == 2){
+        const ValueIndex m00 = readMatrix(a).elems[0];
+        const ValueIndex m01 = readMatrix(a).elems[1];
+        const ValueIndex m10 = readMatrix(a).elems[2];
+        const ValueIndex m11 = readMatrix(a).elems[3];
+        const ValueIndex det = subScalar(mulScalar(m00, m11, opt), mulScalar(m01, m10, opt), opt);
+        if(isNumericZero(det)) return UNKNOWN;
+        return createMatrix(2, 2, {
+            divScalar(m11, det, opt),
+            divScalar(negScalar(m01, opt), det, opt),
+            divScalar(negScalar(m10, opt), det, opt),
+            divScalar(m00, det, opt),
+        });
+    }
+
+    Eigen::MatrixXd mat(static_cast<Eigen::Index>(n), static_cast<Eigen::Index>(n));
+    for(size_t r = 0; r < n; r++){
+        for(size_t c = 0; c < n; c++){
+            KiCAS2::FloatingPoint v = 0.0;
+            if(!evalCasNodeToFloat(*readCasNode(readMatrix(a).elems[r * n + c]), v)) return UNKNOWN;
+            mat(static_cast<Eigen::Index>(r), static_cast<Eigen::Index>(c)) = static_cast<double>(v);
+        }
+    }
+    Eigen::FullPivLU<Eigen::MatrixXd> lu(mat);
+    if(!lu.isInvertible()) return UNKNOWN;
+    const Eigen::MatrixXd inv = lu.inverse();
+    std::vector<ValueIndex> elems(n * n);
+    for(size_t r = 0; r < n; r++){
+        for(size_t c = 0; c < n; c++){
+            elems[r * n + c] = createFloat(inv(static_cast<Eigen::Index>(r), static_cast<Eigen::Index>(c)));
+        }
+    }
+    return createMatrix(n, n, std::move(elems));
+}
+
+ValueIndex ValueSystem::pseudoInverseMatrix(ValueIndex a) {
+    const size_t rows = readMatrix(a).rows;
+    const size_t cols = readMatrix(a).cols;
+    if(rows == 0 || cols == 0) return UNKNOWN;
+
+    Eigen::MatrixXd mat(static_cast<Eigen::Index>(rows), static_cast<Eigen::Index>(cols));
+    for(size_t r = 0; r < rows; r++){
+        for(size_t c = 0; c < cols; c++){
+            KiCAS2::FloatingPoint v = 0.0;
+            if(!evalCasNodeToFloat(*readCasNode(readMatrix(a).elems[r * cols + c]), v)) return UNKNOWN;
+            mat(static_cast<Eigen::Index>(r), static_cast<Eigen::Index>(c)) = static_cast<double>(v);
+        }
+    }
+    const Eigen::MatrixXd pinv = mat.completeOrthogonalDecomposition().pseudoInverse();
+    std::vector<ValueIndex> elems(cols * rows);
+    for(size_t r = 0; r < cols; r++){
+        for(size_t c = 0; c < rows; c++){
+            elems[r * rows + c] = createFloat(pinv(static_cast<Eigen::Index>(r), static_cast<Eigen::Index>(c)));
+        }
+    }
+    return createMatrix(cols, rows, std::move(elems));
+}
+
+ValueIndex ValueSystem::powerMatrix(ValueIndex a, int64_t exp, RationalConversionOption opt) {
+    const size_t n = readMatrix(a).rows;
+    if(n == 0 || readMatrix(a).cols != n) return UNKNOWN;
+    if(exp == 0) return createIdentityMatrix(n, n);
+    if(exp == 1) return a;
+
+    ValueIndex base = a;
+    uint64_t e = 0;
+    if(exp < 0){
+        base = invertMatrix(a, opt);
+        if(base == UNKNOWN) return UNKNOWN;
+        if(exp == -1) return base;
+        e = static_cast<uint64_t>(-(exp + 1)) + 1u;
+    }else{
+        e = static_cast<uint64_t>(exp);
+    }
+
+    ValueIndex result = createIdentityMatrix(n, n);
+    while(e > 0){
+        if(e & 1u) result = mulMatrix(result, base, opt);
+        e >>= 1u;
+        if(e > 0) base = mulMatrix(base, base, opt);
+    }
+    return result;
+}
+
+ValueIndex ValueSystem::compareApprox(ValueIndex a, ValueIndex b, bool is_approx, double tol) {
+    const ValueType ta = getType(a);
+    const ValueType tb = getType(b);
+    if(ta == VT_CasNode && tb == VT_CasNode){
+        KiCAS2::FloatingPoint fa = 0.0, fb = 0.0;
+        if(!evalCasNodeToFloat(*readCasNode(a), fa) || !evalCasNodeToFloat(*readCasNode(b), fb))
+            return UNKNOWN;
+        const bool eq = std::abs(static_cast<double>(fa) - static_cast<double>(fb)) <= tol;
+        return (eq == is_approx) ? TRUE : FALSE;
+    }
+    if(ta == VT_Matrix && tb == VT_Matrix){
+        const MatrixData& ma = readMatrix(a);
+        const MatrixData& mb = readMatrix(b);
+        if(ma.rows != mb.rows || ma.cols != mb.cols) return is_approx ? FALSE : TRUE;
+        for(size_t i = 0; i < ma.elems.size(); i++){
+            const ValueIndex eq = compareApprox(ma.elems[i], mb.elems[i], true, tol);
+            if(eq == UNKNOWN) return UNKNOWN;
+            if(eq == FALSE) return is_approx ? FALSE : TRUE;
+        }
+        return is_approx ? TRUE : FALSE;
+    }
+    return UNKNOWN;
 }
 
 }  // namespace Forscape

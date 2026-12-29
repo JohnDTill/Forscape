@@ -76,6 +76,7 @@ public:
     const std::vector<Error>& getErrors() const noexcept;
     const std::vector<Error>& getWarnings() const noexcept;
     const ModuleError* getModuleErrors() const noexcept;
+    const ModuleError* getModuleWarnings() const noexcept;
     const std::vector<Token>& getTokens() const noexcept { return tokens; }
     const Code::ParseTree& getParseTree() const noexcept { return parseTree(); }
     const Symbol& fileSymbol() const noexcept;
@@ -139,6 +140,7 @@ private:
     // Report an error
     void error(const Typeset::Selection& sel, Code::ErrorCode code);
     void error(const Typeset::Marker& marker, Code::ErrorCode code);
+    void warn(const Typeset::Selection& sel, Code::ErrorCode code);
 
     // Report a compiler warning
     void dispatchCompilerWarning(const Selection& sel, SettingId id, Code::ErrorCode code);

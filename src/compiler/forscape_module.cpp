@@ -704,6 +704,10 @@ const ModuleError* Module::getModuleErrors() const noexcept {
     return shared_resources->error_list.getHead();
 }
 
+const ModuleError* Module::getModuleWarnings() const noexcept {
+    return shared_resources->warning_list.getHead();
+}
+
 const Symbol& Module::fileSymbol() const noexcept {
     return symTable().file_entry;
 }
@@ -987,6 +991,10 @@ void Module::error(const Typeset::Selection& sel, Code::ErrorCode code) {
 
 void Module::error(const Typeset::Marker& marker, Code::ErrorCode code) {
     error(Typeset::Selection(marker, marker), code);
+}
+
+void Module::warn(const Typeset::Selection& sel, Code::ErrorCode code) {
+    warnings.push_back(Error(sel, code));
 }
 
 void Module::dispatchCompilerWarning(const Selection& sel, SettingId id, Code::ErrorCode code) {

@@ -35,6 +35,7 @@ enum ValueType {
     VT_CasNode,     // const KiCAS2::Node::Metadata* (scalars, Booleans, matrices — concrete & symbolic)
     VT_String,
     VT_Closure,
+    VT_Matrix,
 
     VT_AutoDim,     // The dimension is entirely dependent on the context
     VT_DefaultDim,  // The dimension has a default which will yield to the context needs
@@ -82,6 +83,41 @@ public:
     };
     ValueIndex createClosure(const void* fn, std::vector<ValueIndex> val_caps, std::vector<size_t> ref_cells);
     const ClosureData& readClosure(ValueIndex index) const noexcept;
+
+    struct MatrixData {
+        size_t rows = 0;
+        size_t cols = 0;
+        std::vector<ValueIndex> elems;
+    };
+    ValueIndex createMatrix(size_t rows, size_t cols, std::vector<ValueIndex> elems);
+    ValueIndex createIdentityMatrix(size_t rows, size_t cols);
+    ValueIndex createZeroMatrix(size_t rows, size_t cols);
+    ValueIndex createBlockMatrix(size_t grid_rows, size_t grid_cols, std::span<const ValueIndex> blocks);
+    const MatrixData& readMatrix(ValueIndex index) const noexcept;
+
+    ValueIndex addMatrix(ValueIndex a, ValueIndex b,
+                         RationalConversionOption opt = RationalConversionOption::ARBITRARY_PRECISION);
+    ValueIndex subMatrix(ValueIndex a, ValueIndex b,
+                         RationalConversionOption opt = RationalConversionOption::ARBITRARY_PRECISION);
+    ValueIndex negMatrix(ValueIndex a,
+                         RationalConversionOption opt = RationalConversionOption::ARBITRARY_PRECISION);
+    ValueIndex mulMatrix(ValueIndex a, ValueIndex b,
+                         RationalConversionOption opt = RationalConversionOption::ARBITRARY_PRECISION);
+    ValueIndex mulScalarMatrix(ValueIndex scalar, ValueIndex mat,
+                               RationalConversionOption opt = RationalConversionOption::ARBITRARY_PRECISION);
+    ValueIndex divMatrixScalar(ValueIndex mat, ValueIndex scalar,
+                               RationalConversionOption opt = RationalConversionOption::ARBITRARY_PRECISION);
+    ValueIndex transposeMatrix(ValueIndex a);
+    ValueIndex dotMatrix(ValueIndex a, ValueIndex b,
+                         RationalConversionOption opt = RationalConversionOption::ARBITRARY_PRECISION);
+    ValueIndex crossMatrix(ValueIndex a, ValueIndex b,
+                           RationalConversionOption opt = RationalConversionOption::ARBITRARY_PRECISION);
+    ValueIndex invertMatrix(ValueIndex a,
+                            RationalConversionOption opt = RationalConversionOption::ARBITRARY_PRECISION);
+    ValueIndex pseudoInverseMatrix(ValueIndex a);
+    ValueIndex powerMatrix(ValueIndex a, int64_t exp,
+                           RationalConversionOption opt = RationalConversionOption::ARBITRARY_PRECISION);
+    ValueIndex compareApprox(ValueIndex a, ValueIndex b, bool is_approx, double tol = 1e-6);
 
     template<Code::Op op> ValueIndex createIrrationalNumber();
     ValueIndex createSymbol(const std::string_view id);
@@ -166,6 +202,7 @@ private:
     std::vector<size_t> data;
     std::string str_buffer;
     std::vector<ClosureData> closures;
+    std::vector<MatrixData> matrices;
 
     #ifndef NDEBUG
     std::unordered_set<ValueIndex> valid_types = {

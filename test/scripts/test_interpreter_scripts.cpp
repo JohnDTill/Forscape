@@ -174,16 +174,12 @@ static bool verifyErrorSelectionsAndPaint(Module* mod) {
 // Scripts that currently trigger unimplemented language/type-system features.
 // Move entries out of these sets as those features are designed and implemented.
 static const std::set<std::string> kWipInScripts = {
-    // Unimplemented matrix / symbolic ValueSystem & TypeSystem operations
+    // Unimplemented matrix indexing/slicing (Stage 2)
     "approx.π",
     "csg_ik.π",
-    "matrix_computation.π",
-    "sick_matrices.π",
 };
 
 static const std::set<std::string> kWipErrorScripts = {
-    // Unimplemented matrix ValueSystem operation (forscape_valuesystem.cpp:305)
-    "nested_matrix_dim_mismatch.π",
 };
 
 // Error scripts whose diagnostic check is not yet implemented in the new compiler
@@ -198,18 +194,15 @@ static const std::set<std::string> kUncheckedErrorDiagnostics = {
 // Scripts whose full VM execution + output matches interpreter_scripts/out/*.π.
 // Move scripts here as VM opcodes, compiler stages, and language features land.
 //
-// Remaining worklist (20 scripts):
-//   - Compile/type crashes (4, in kWipInScripts):
-//       approx, csg_ik, matrix_computation, sick_matrices
-//   - VM matrices / norms / slicing / ranged_for / settings (13):
-//       ambiguous_transpose, big_symbols, elementwise_assignment, norms,
-//       precedence, ranged_for, rk4, robotics_syntax, root_finding,
-//       rows_cols, settings_transpose_T_no_warn, settings_unused_var_no_warn,
-//       slices
+// Remaining worklist (13 scripts):
+//   - Matrix Stage 2 (indexing, slicing, lvalues, norms, ranged_for, elementwise) (10):
+//       approx, big_symbols, csg_ik, elementwise_assignment, norms,
+//       precedence, ranged_for, rk4, root_finding, slices
 //   - Calculus / derivatives / integrals (3):
 //       definite_integrals, derivatives, root_finding_terse
 static const std::set<std::string> kEnabledExecScripts = {
     "ambiguous_signature.π",
+    "ambiguous_transpose.π",
     "attached_comments.π",
     "binomial_coefficient.π",
     "bob_closure_a.π",
@@ -243,14 +236,20 @@ static const std::set<std::string> kEnabledExecScripts = {
     "lexical_nested_closure.π",
     "lexical_scopes.π",
     "limerick.π",
+    "matrix_computation.π",
     "mixed_signature_recursion.π",
     "multiple_instantiations_in_body.π",
     "named_lambda.π",
     "native_functions.π",
     "print_escape_chars.π",
+    "robotics_syntax.π",
+    "rows_cols.π",
     "script_identifiers.π",
     "second_order_fun.π",
+    "settings_transpose_T_no_warn.π",
+    "settings_unused_var_no_warn.π",
     "shared_closure.π",
+    "sick_matrices.π",
     "single_char_imp_mult.π",
     "superscript_precedence_patch.π",
     "switch.π",
@@ -1009,9 +1008,12 @@ TEST_CASE("Exponentiation and Complex Support policy end-to-end", "[scripts][pow
     {
         bool compile_err = false;
         std::string err_msg;
-        compileAndRun("print(⁜[3x1]⏴1⏵⏴0⏵⏴0⏵ × ⁜[3x1]⏴0⏵⏴1⏵⏴0⏵)", compile_err, err_msg);
-        CHECK(compile_err);
-        CHECK(err_msg.find("Cross product not yet implemented for matrices") != std::string::npos);
+        RunResult rr = compileAndRun("print(⁜[3x1]⏴1⏵⏴0⏵⏴0⏵ × ⁜[3x1]⏴0⏵⏴1⏵⏴0⏵)", compile_err, err_msg);
+        INFO("Compile errors: " << err_msg);
+        CHECK_FALSE(compile_err);
+        CHECK(rr.finished);
+        CHECK_FALSE(rr.had_error);
+        CHECK(rr.output == "⁜[3x1]⏴0⏵⏴0⏵⏴1⏵");
     }
 }
 
@@ -1526,6 +1528,125 @@ TEST_CASE("Import by absolute path end-to-end", "[scripts][imports]") {
     CHECK(rr.finished);
     CHECK_FALSE(rr.had_error);
     CHECK(rr.output == "Hello world!Hello world!");
+}
+
+TEST_CASE("Matrices Stage 1 end-to-end and ScalarFrom1x1Matrix setting", "[scripts][matrices]") {
+    auto compileAndRun = [](const std::string& src, bool& had_errors, std::string& err_msg, bool& had_warnings) -> RunResult {
+        Typeset::Model* model = Typeset::Model::fromSerial(src);
+        model->updateLayout();
+        Project project;
+        project.openProject(*model);
+        waitForCompilation(project);
+        Module* mod = project.getModule(model);
+        had_errors = (mod == nullptr) || !mod->getErrors().empty() || mod->getModuleErrors() != nullptr;
+        had_warnings = (mod != nullptr) && (!mod->getWarnings().empty() || mod->getModuleWarnings() != nullptr);
+        err_msg.clear();
+        if(mod != nullptr){
+            for(const Error& e : mod->getErrors()){
+                if(!err_msg.empty()) err_msg += "; ";
+                err_msg += e.getMessage();
+            }
+            for(const ModuleError* me = mod->getModuleErrors(); me != nullptr; me = me->getNext()){
+                if(!err_msg.empty()) err_msg += "; ";
+                err_msg += me->getError().getMessage();
+            }
+        }
+        RunResult rr;
+        if(!had_errors) rr = runProjectAndCapture(project);
+        project.clear();
+        delete model;
+        return rr;
+    };
+
+    // Matrix arithmetic, powers, pseudoinverse, approx, block matrices, zeros/ones/identity
+    {
+        bool had_err = false, had_warn = false;
+        std::string err_msg;
+        RunResult rr = compileAndRun(
+            "A = ⁜[2x2]⏴1⏵⏴2⏵⏴3⏵⏴4⏵\n"
+            "B = ⁜[2x2]⏴5⏵⏴6⏵⏴7⏵⏴8⏵\n"
+            "assert(A + B = ⁜[2x2]⏴6⏵⏴8⏵⏴10⏵⏴12⏵)\n"
+            "assert(B - A = ⁜[2x2]⏴4⏵⏴4⏵⏴4⏵⏴4⏵)\n"
+            "assert(-A = ⁜[2x2]⏴-1⏵⏴-2⏵⏴-3⏵⏴-4⏵)\n"
+            "assert(2 * A = ⁜[2x2]⏴2⏵⏴4⏵⏴6⏵⏴8⏵)\n"
+            "assert(A / 2 = ⁜[2x2]⏴0.5⏵⏴1⏵⏴1.5⏵⏴2⏵)\n"
+            "assert(A⁜^⏴0⏵ = I⁜_⏴2×2⏵)\n"
+            "assert(A⁜^⏴2⏵ = ⁜[2x2]⏴7⏵⏴10⏵⏴15⏵⏴22⏵)\n"
+            "assert(A⁜^⏴-1⏵ * A ≈ I⁜_⏴2×2⏵)\n"
+            "assert(A⁜^⏴+⏵ * A ≈ I⁜_⏴2×2⏵)\n"
+            "assert(0⁜_⏴2×2⏵ + 1⁜_⏴2×2⏵ = ⁜[2x2]⏴1⏵⏴1⏵⏴1⏵⏴1⏵)\n"
+            "v = ⁜[1x3]⏴1⏵⏴2⏵⏴3⏵\n"
+            "assert(len(v) = 3)\n"
+            "C = ⁜[2x2]⏴I⁜_⏴2×2⏵⏵⏴I⏵⏴0⏵⏴I⁜_⏴2×2⏵⏵\n"
+            "assert(rows(C) = 4 ∧ cols(C) = 4)\n"
+            "print(\"ok\")",
+            had_err, err_msg, had_warn);
+        INFO("Compile errors: " << err_msg);
+        CHECK_FALSE(had_err);
+        CHECK(rr.finished);
+        CHECK_FALSE(rr.had_error);
+        CHECK(rr.output == "ok");
+    }
+
+    // ScalarFrom1x1Matrix = Ignore (default): silent cast
+    {
+        bool had_err = false, had_warn = false;
+        std::string err_msg;
+        RunResult rr = compileAndRun(
+            "m = I⁜_⏴1×1⏵ * 5\n"
+            "print(m + 2)",
+            had_err, err_msg, had_warn);
+        INFO("Compile errors: " << err_msg);
+        CHECK_FALSE(had_err);
+        CHECK_FALSE(had_warn);
+        CHECK(rr.finished);
+        CHECK_FALSE(rr.had_error);
+        CHECK(rr.output == "7");
+    }
+
+    // ScalarFrom1X1Matrix = Warn: emits warning, still executes
+    {
+        bool had_err = false, had_warn = false;
+        std::string err_msg;
+        RunResult rr = compileAndRun(
+            "⁜settings⏴ScalarFrom1X1Matrix=Warn⏵\n"
+            "m = I⁜_⏴1×1⏵ * 5\n"
+            "print(m + 2)",
+            had_err, err_msg, had_warn);
+        INFO("Compile errors: " << err_msg);
+        CHECK_FALSE(had_err);
+        CHECK(had_warn);
+        CHECK(rr.finished);
+        CHECK_FALSE(rr.had_error);
+        CHECK(rr.output == "7");
+    }
+
+    // Matrix multiplication dimension error message includes dimensions and spans both args
+    {
+        bool had_err = false, had_warn = false;
+        std::string err_msg;
+        compileAndRun(
+            "A = I⁜_⏴3×2⏵\n"
+            "B = I⁜_⏴3×3⏵\n"
+            "C = A * B",
+            had_err, err_msg, had_warn);
+        CHECK(had_err);
+        CHECK(err_msg.find("Cannot multiply 3×2 matrix by 3×3 matrix") != std::string::npos);
+    }
+
+    // ScalarFrom1X1Matrix = Error: compile error with settings tip
+    {
+        bool had_err = false, had_warn = false;
+        std::string err_msg;
+        compileAndRun(
+            "⁜settings⏴ScalarFrom1X1Matrix=Error⏵\n"
+            "m = I⁜_⏴1×1⏵ * 5\n"
+            "print(m + 2)",
+            had_err, err_msg, had_warn);
+        CHECK(had_err);
+        CHECK(err_msg.find("Implicit conversion from 1×1 matrix to scalar") != std::string::npos);
+        CHECK(err_msg.find("\n(Choose setting") != std::string::npos);
+    }
 }
 
 TEST_CASE("WIP interpreter scripts execution (run manually with [.wip])", "[.wip][scripts][exec]") {

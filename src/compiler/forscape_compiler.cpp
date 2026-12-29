@@ -33,14 +33,17 @@ void Compiler::compile(
     this->cancel_counter = nullptr;
 }
 
-TypeIndex Compiler::cloneType(const TypeSystem& src_ts, TypeIndex src_type) {
+TypeIndex Compiler::cloneType(const TypeSystem& src_ts, const ValueSystem& src_vs, TypeIndex src_type) {
     switch(src_ts.getTypeKindIndex(src_type)){
         case TKI_Bool: return TypeSystem::BOOLEAN;
-        case TKI_List: return ts.list(cloneType(src_ts, src_ts.listElementType(src_type)));
+        case TKI_DenseMatrix: return ts.matrix(cloneType(src_ts, src_vs, src_ts.matEType(src_type)), vs.clone(src_vs, src_ts.matRows(src_type)), vs.clone(src_vs, src_ts.matCols(src_type)), TKM_DenseMatrix);
+        case TKI_List: return ts.list(cloneType(src_ts, src_vs, src_ts.listElementType(src_type)));
         case TKI_Module: return TypeSystem::MODULE;
         case TKI_Scalar: return src_type;
+        case TKI_SparseMatrix: return ts.matrix(cloneType(src_ts, src_vs, src_ts.matEType(src_type)), vs.clone(src_vs, src_ts.matRows(src_type)), vs.clone(src_vs, src_ts.matCols(src_type)), TKM_SparseMatrix);
         case TKI_String: return TypeSystem::STRING;
         case TKI_SymBool: return TypeSystem::SYMBOLIC_BOOL;
+        case TKI_SymMatrix: return ts.matrix(cloneType(src_ts, src_vs, src_ts.matEType(src_type)), vs.clone(src_vs, src_ts.matRows(src_type)), vs.clone(src_vs, src_ts.matCols(src_type)), TKM_SymMatrix);
         case TKI_Unknown: return TypeSystem::UNKNOWN;
         case TKI_Void: return TypeSystem::VOID;
         default: return TypeSystem::UNKNOWN;
@@ -62,13 +65,30 @@ void Compiler::importSymbolTypeAndValue(const Symbol* orig, TypeIndex& out_type,
     ModuleSharedResources* orig_rsc = (*module_resources)[orig->module_id];
     if(orig_rsc == nullptr) return;
 
-    out_type = cloneType(orig_rsc->ts, orig->type);
+    out_type = cloneType(orig_rsc->ts, orig_rsc->vs, orig->type);
     if(orig->value != ValueSystem::UNKNOWN)
         out_val = vs.clone(orig_rsc->vs, orig->value);
 }
 
 void Compiler::error(const Typeset::Selection& selection, const std::string& msg) {
     rsc().addThreadsafeError(Error(selection, msg));
+}
+
+bool Compiler::checkScalarFrom1x1Matrix(ParseNode pn) {
+    const ScalarFrom1X1MatrixOption opt = rsc().settings.getScalarFrom1X1MatrixOption();
+    if(opt == ScalarFrom1X1MatrixOption::IGNORE) return true;
+    if(opt == ScalarFrom1X1MatrixOption::WARN){
+        rsc().addThreadsafeWarning(Error(
+            ast.getSelection(pn),
+            "Implicit conversion from 1×1 matrix to scalar\n"
+            "(Choose setting \"Scalar from 1x1 matrix\" as \"Ignore\" to allow without warning.)"));
+        return true;
+    }
+    error(
+        ast.getSelection(pn),
+        "Implicit conversion from 1×1 matrix to scalar\n"
+        "(Choose setting \"Scalar from 1x1 matrix\" as \"Ignore\" or \"Warn\" to allow.)");
+    return false;
 }
 
 void Compiler::increaseLexicalDepth() {
@@ -166,9 +186,15 @@ TypeIndex Compiler::typeTypeSpecWithDimensions(TypeIndex base_type, ParseNode pn
 }
 
 void Compiler::typeCheck(ParseNode pn, TypeIndex parent) {
-    typeExpr(pn);
+    typeExprTop(pn);
     TypeIndex node_type = ast.getInferredType(pn);
     if(ts.isSubtype(node_type, parent)) return;
+    if(ts.is1x1Matrix(node_type) &&
+       ts.getTypeKindIndex(parent) == TKI_Scalar &&
+       ts.isSubtype(ts.matEType(node_type), parent)){
+        checkScalarFrom1x1Matrix(pn);
+        return;
+    }
     ts.resetError();
     std::string err_msg = "type \"";
     ts.writeType(node_type, err_msg);
@@ -328,7 +354,7 @@ void Compiler::typeAssertStmt(ParseNode pn) {
     assert(ast.getOp(pn) == Code::OP_ASSERT);
     ParseNode expr = ast.child(pn);
     if(expr == nullptr) return;
-    typeExpr(expr);
+    typeExprTop(expr);
 
     const TypeIndex cond_type = ast.getInferredType(expr);
     const TypeKindIndex kind = ts.getTypeKindIndex(cond_type);
@@ -544,8 +570,7 @@ void Compiler::typeLetDeclaration(ParseNode pn) {
         type_index = typeTypeSpec(type_node);
         if(initialiser != nullptr) typeCheck(initialiser, type_index);
     }else if(initialiser != nullptr){
-        typeExpr(initialiser);
-        applyTopLevelIrrationalConversion(initialiser);
+        typeExprTop(initialiser);
         type_index = ast.getInferredType(initialiser);
     }
 
@@ -559,11 +584,11 @@ void Compiler::typeLetDeclaration(ParseNode pn) {
 
 void Compiler::typePrintStmt(ParseNode pn) {
     assert(ast.getOp(pn) == Code::OP_PRINT);
+    ast.setIrrationalConversionOption(pn, rsc().settings.getIrrationalConversionOption());
     const size_t nargs = ast.getNumArgs(pn);
     for(size_t i = 0; i < nargs; i++){
         ParseNode arg_node = ast.arg(pn, i);
-        typeExpr(arg_node);
-        applyTopLevelIrrationalConversion(arg_node);
+        typeExprTop(arg_node);
     }
 }
 
@@ -653,7 +678,9 @@ void Compiler::applyTopLevelIrrationalConversion(ParseNode pn) {
     if(rsc().settings.getIrrationalConversionOption() != IrrationalConversionOption::CONVERT_TOP_EXPRESSION) return;
 
     const TypeIndex t = ast.getInferredType(pn);
-    if(ts.getTypeKindIndex(t) != TKI_Scalar || ts.isSymbolic(t)) return;
+    const bool is_non_sym_scalar = (ts.getTypeKindIndex(t) == TKI_Scalar && !ts.isSymbolic(t));
+    const bool is_non_sym_matrix = (ts.isMatrix(t) && !ts.isSymbolic(ts.matEType(t)));
+    if(!is_non_sym_scalar && !is_non_sym_matrix) return;
 
     ParseNode eff = ast.getSimplification(pn);
     if(eff == nullptr) eff = pn;
@@ -666,7 +693,8 @@ void Compiler::applyTopLevelIrrationalConversion(ParseNode pn) {
     if(vs.isNan(approx)){
         error(ast.getSelection(pn), "Math domain error");
     }else{
-        ast.setInferredType(pn, TypeSystem::FLOAT);
+        if(is_non_sym_scalar) ast.setInferredType(pn, TypeSystem::FLOAT);
+        else ast.setInferredType(pn, ts.matrix(TypeSystem::FLOAT, ts.matRows(t), ts.matCols(t)));
         makeValue(pn, approx);
     }
 }
@@ -679,6 +707,7 @@ void Compiler::typeExpr(ParseNode pn) {
         case Code::OP_ACCESSED_VAR: typeIdentifier(pn); break;
         case Code::OP_ADDITION: typeAddition(pn); break;
         case Code::OP_AMBIGUOUS_PARENTHETICAL: typeAmbiguousParenthetical(pn); break;
+        case Code::OP_APPROX: typeApprox<true>(pn); break;
         case Code::OP_ARCCOSECANT: typeUnaryMath(pn); break;
         case Code::OP_ARCCOSINE: typeUnaryMath(pn); break;
         case Code::OP_ARCCOTANGENT: typeUnaryMath(pn); break;
@@ -689,6 +718,7 @@ void Compiler::typeExpr(ParseNode pn) {
         case Code::OP_CALL: typeCall(pn); break;
         case Code::OP_CASES: typeCases(pn); break;
         case Code::OP_CEIL: typeUnaryMath(pn); break;
+        case Code::OP_COLS: typeMatrixDimQuery(pn); break;
         case Code::OP_COMP_ERR_FUNC: typeUnaryMath(pn); break;
         case Code::OP_COSECANT: typeUnaryMath(pn); break;
         case Code::OP_COSINE: typeUnaryMath(pn); break;
@@ -696,6 +726,7 @@ void Compiler::typeExpr(ParseNode pn) {
         case Code::OP_CROSS: typeCross(pn); break;
         case Code::OP_DECIMAL_LITERAL: typeDecimal(pn); break;
         case Code::OP_DIVIDE: typeDivision(pn); break;
+        case Code::OP_DOT: typeDot(pn); break;
         case Code::OP_EQUAL_TO: typeEquality<true>(pn); break;
         case Code::OP_ERROR_FUNCTION: typeUnaryMath(pn); break;
         case Code::OP_EULERS_NUMBER: typeIrrationalValue<Code::OP_EULERS_NUMBER>(pn, M_E); break;
@@ -722,11 +753,13 @@ void Compiler::typeExpr(ParseNode pn) {
         case Code::OP_HYPERBOLIC_TANGENT: typeUnaryMath(pn); break;
         case Code::OP_IDENTIFIER: typeIdentifier(pn); break;
         case Code::OP_IDENTITY_AUTOSIZE: typeIdentity(pn); break;
+        case Code::OP_IDENTITY_MATRIX: typeSizedMatrix(pn); break;
         case Code::OP_IMAGINARY: typeImaginary(pn); break;
         case Code::OP_IMPLICIT_MULTIPLY: typeMultiplication(pn); break;
         case Code::OP_INTEGER_LITERAL: typeInt(pn); break;
         case Code::OP_INTEGER_SCIENTIFIC_LITERAL: typeIntegerScientificLiteral(pn); break;
         case Code::OP_LAMBDA: typeAlgorithmStmt(pn); break;
+        case Code::OP_LENGTH: typeMatrixDimQuery(pn); break;
         case Code::OP_LESS: typeOrdering<false>(pn); break;
         case Code::OP_LOGARITHM: typeUnaryMath(pn); break;
         case Code::OP_LOGARITHM_BASE: typeBinaryMath(pn); break;
@@ -737,12 +770,16 @@ void Compiler::typeExpr(ParseNode pn) {
         case Code::OP_MODULUS: typeBinaryMath(pn); break;
         case Code::OP_MULTIPLICATION: typeMultiplication(pn); break;
         case Code::OP_NATURAL_LOG: typeUnaryMath(pn); break;
+        case Code::OP_NOT_APPROX: typeApprox<false>(pn); break;
         case Code::OP_NOT_EQUAL: typeEquality<false>(pn); break;
+        case Code::OP_ONES_MATRIX: typeSizedMatrix(pn); break;
         case Code::OP_PI: typeIrrationalValue<Code::OP_PI>(pn, M_PI); break;
         case Code::OP_POWER: typeBinaryMath(pn); break;
         case Code::OP_PRODUCT: typeBigOp<false>(pn); break;
+        case Code::OP_PSEUDO_INVERSE: typePseudoInverse(pn); break;
         case Code::OP_RATIONAL_SCIENTIFIC_LITERAL: typeRationalScientificLiteral(pn); break;
         case Code::OP_ROOT: typeBinaryMath(pn); break;
+        case Code::OP_ROWS: typeMatrixDimQuery(pn); break;
         case Code::OP_SCOPE_ACCESS: typeAccess(pn); break;
         case Code::OP_SECANT: typeUnaryMath(pn); break;
         case Code::OP_SIGN_FUNCTION: typeUnaryMath(pn); break;
@@ -754,6 +791,7 @@ void Compiler::typeExpr(ParseNode pn) {
         case Code::OP_SUMMATION: typeBigOp<true>(pn); break;
         case Code::OP_SYMBOLIC_VAR: typeSymImplicitDeclaration(pn); break;
         case Code::OP_TANGENT: typeUnaryMath(pn); break;
+        case Code::OP_TRANSPOSE: typeTranspose(pn); break;
         case Code::OP_TRUE: ast.setInferredType(pn, TypeSystem::BOOLEAN); makeValue(pn, ValueSystem::TRUE); break;
         case Code::OP_UNARY_MINUS: typeUnaryMinus(pn); break;
         case Code::OP_UNIT_VECTOR_AUTOSIZE: typeUnitVector(pn); break;
@@ -761,6 +799,7 @@ void Compiler::typeExpr(ParseNode pn) {
             assert(ast.getValueIndex(pn) != ValueSystem::UNKNOWN);
             assert(ts.getTypeKindIndex(ast.getInferredType(pn)) != TKI_Unknown);
             break;
+        case Code::OP_ZERO_MATRIX: typeSizedMatrix(pn); break;
         default: error(ast.getSelection(pn),
                   "type checking not implemented for this expr " + std::to_string(ast.getOp(pn)));
             // TODO: this should use lifted source for selection
@@ -801,9 +840,13 @@ void Compiler::typeAddition(ParseNode pn) {
     for(size_t i = 1; i < nargs; i++){
         ParseNode child_node = ast.arg(pn, i);
         TypeIndex child_type = ast.getInferredType(child_node);
+        ts.resetError();
         TypeIndex result_type = ts.addResultType(inferred_type, child_type);
         if(result_type == TypeSystem::ERROR){
-            error(ast.getSelection(child_node), ts.errorMessage());
+            const Typeset::Selection span(
+                ast.getSelection(ast.arg(pn, i - 1)).left,
+                ast.getSelection(child_node).right);
+            error(span, ts.errorMessage());
             return;
         }
         inferred_type = result_type;
@@ -813,6 +856,11 @@ void Compiler::typeAddition(ParseNode pn) {
 
     const TypeKindIndex result_kind = ts.getTypeKindIndex(inferred_type);
     if(result_kind == TKI_Scalar){
+        for(size_t i = 0; i < nargs; i++){
+            ParseNode child_node = ast.arg(pn, i);
+            if(ts.is1x1Matrix(ast.getInferredType(child_node)) && !checkScalarFrom1x1Matrix(child_node))
+                return;
+        }
         // All operands are known scalars (never UNKNOWN or TKM_Object):
         // flatten nested scalar '+' and fold all compile-time OP_VALUE operands
         // (concrete numbers and symbolic values) via KiCAS2, while keeping runtime
@@ -827,7 +875,10 @@ void Compiler::typeAddition(ParseNode pn) {
             ParseNode eff = ast.getSimplification(node);
             if(eff == nullptr) eff = node;
             if(ast.getOp(eff) == Code::OP_VALUE){
-                expr_val_scratch.push_back(ast.getValueIndex(eff));
+                ValueIndex v = ast.getValueIndex(eff);
+                if(vs.getType(v) == VT_Matrix && vs.readMatrix(v).rows == 1 && vs.readMatrix(v).cols == 1)
+                    v = vs.readMatrix(v).elems[0];
+                expr_val_scratch.push_back(v);
             }else if(ast.getOp(eff) == Code::OP_ADDITION
                      && ts.getTypeKindIndex(ast.getInferredType(eff)) == TKI_Scalar){
                 flattened = true;
@@ -944,6 +995,17 @@ void Compiler::typeAddition(ParseNode pn) {
             ast.cancelNary();
         }
         expr_val_scratch.resize(val_start);
+    }else if(ts.isMatrix(inferred_type)){
+        ValueIndex acc = getValue(ast.arg<0>(pn));
+        if(acc != ValueSystem::UNKNOWN){
+            for(size_t i = 1; i < nargs; i++){
+                ValueIndex v = getValue(ast.arg(pn, i));
+                if(v == ValueSystem::UNKNOWN){ acc = ValueSystem::UNKNOWN; break; }
+                acc = vs.addMatrix(acc, v, rat_opt);
+                if(acc == ValueSystem::UNKNOWN) break;
+            }
+            if(acc != ValueSystem::UNKNOWN) makeValue(pn, acc);
+        }
     }
     // UNKNOWN or TKM_Object: leave unfolded/unflattened to preserve operator-overload semantics.
 }
@@ -978,6 +1040,10 @@ void Compiler::typeUnaryMinus(ParseNode pn) {
             ParseNode inner_eff = ast.getSimplification(inner);
             ast.setSimplification(pn, inner_eff != nullptr ? inner_eff : inner);
         }
+    }else if(ts.isMatrix(child_type)){
+        const ValueIndex v = getValue(child_node);
+        if(v != ValueSystem::UNKNOWN && vs.getType(v) == VT_Matrix)
+            makeValue(pn, vs.negMatrix(v, rat_opt));
     }
 }
 
@@ -1021,6 +1087,9 @@ void Compiler::typeSubtraction(ParseNode pn) {
     ast.setInferredType(pn, result_type);
 
     if(ts.getTypeKindIndex(result_type) == TKI_Scalar){
+        if(ts.is1x1Matrix(lhs_type) && !checkScalarFrom1x1Matrix(lhs_node)) return;
+        if(ts.is1x1Matrix(rhs_type) && !checkScalarFrom1x1Matrix(rhs_node)) return;
+
         ParseNode lhs_eff = ast.getSimplification(lhs_node);
         if(lhs_eff == nullptr) lhs_eff = lhs_node;
         ParseNode rhs_eff = ast.getSimplification(rhs_node);
@@ -1028,15 +1097,27 @@ void Compiler::typeSubtraction(ParseNode pn) {
 
         const bool lhs_val = (ast.getOp(lhs_eff) == Code::OP_VALUE);
         const bool rhs_val = (ast.getOp(rhs_eff) == Code::OP_VALUE);
+        auto unwrap1x1 = [&](ValueIndex v) noexcept {
+            if(vs.getType(v) == VT_Matrix && vs.readMatrix(v).rows == 1 && vs.readMatrix(v).cols == 1)
+                return vs.readMatrix(v).elems[0];
+            return v;
+        };
         if(lhs_val && rhs_val){
-            makeValue(pn, vs.subScalar(ast.getValueIndex(lhs_eff), ast.getValueIndex(rhs_eff), rat_opt));
-        }else if(rhs_val && vs.isZero(ast.getValueIndex(rhs_eff))){
+            makeValue(pn, vs.subScalar(unwrap1x1(ast.getValueIndex(lhs_eff)), unwrap1x1(ast.getValueIndex(rhs_eff)), rat_opt));
+        }else if(rhs_val && vs.isZero(unwrap1x1(ast.getValueIndex(rhs_eff)))){
             ast.setSimplification(pn, lhs_eff);
-        }else if(lhs_val && vs.isZero(ast.getValueIndex(lhs_eff))){
+        }else if(lhs_val && vs.isZero(unwrap1x1(ast.getValueIndex(lhs_eff)))){
             ParseNode neg_node = ast.addUnary(Code::OP_UNARY_MINUS, ast.getSelection(pn), rhs_eff);
             ast.setInferredType(neg_node, result_type);
             ast.setRationalConversionOption(neg_node, rat_opt);
             ast.setSimplification(pn, neg_node);
+        }
+    }else if(ts.isMatrix(result_type)){
+        const ValueIndex lv = getValue(lhs_node);
+        const ValueIndex rv = getValue(rhs_node);
+        if(lv != ValueSystem::UNKNOWN && rv != ValueSystem::UNKNOWN){
+            const ValueIndex folded = vs.subMatrix(lv, rv, rat_opt);
+            if(folded != ValueSystem::UNKNOWN) makeValue(pn, folded);
         }
     }
 }
@@ -1051,26 +1132,280 @@ void Compiler::typeCross(ParseNode pn) {
         typeExpr(child);
         if(ts.isMatrix(ast.getInferredType(child))) has_matrix = true;
     }
-    if(has_matrix){
-        error(ast.getSelection(pn), "Cross product not yet implemented for matrices");
+    if(!has_matrix){
+        typeMultiplication(pn);
         return;
     }
-    typeMultiplication(pn);
+
+    const RationalConversionOption rat_opt = rsc().settings.getRationalConversionOption();
+    ast.setRationalConversionOption(pn, rat_opt);
+
+    assert(nargs >= 2);
+    ts.resetError();
+    TypeIndex inferred = ast.getInferredType(ast.arg<0>(pn));
+    for(size_t i = 1; i < nargs; i++){
+        ParseNode child = ast.arg(pn, i);
+        TypeIndex res = ts.crossResultType(inferred, ast.getInferredType(child));
+        if(res == TypeSystem::ERROR){
+            error(ast.getSelection(pn), ts.errorMessage());
+            return;
+        }
+        inferred = res;
+    }
+    ast.setInferredType(pn, inferred);
+
+    ValueIndex acc = getValue(ast.arg<0>(pn));
+    if(acc != ValueSystem::UNKNOWN){
+        for(size_t i = 1; i < nargs; i++){
+            ValueIndex v = getValue(ast.arg(pn, i));
+            if(v == ValueSystem::UNKNOWN){ acc = ValueSystem::UNKNOWN; break; }
+            acc = vs.crossMatrix(acc, v, rat_opt);
+            if(acc == ValueSystem::UNKNOWN) break;
+        }
+        if(acc != ValueSystem::UNKNOWN) makeValue(pn, acc);
+    }
 }
 
-void Compiler::typeMultiplication(ParseNode pn) {
-    assert(ast.getOp(pn) == Code::OP_MULTIPLICATION ||
-           ast.getOp(pn) == Code::OP_IMPLICIT_MULTIPLY ||
-           ast.getOp(pn) == Code::OP_CROSS);
+void Compiler::typeDot(ParseNode pn) {
+    assert(ast.getOp(pn) == Code::OP_DOT);
     const RationalConversionOption rat_opt = rsc().settings.getRationalConversionOption();
     ast.setRationalConversionOption(pn, rat_opt);
 
     const size_t nargs = ast.getNumArgs(pn);
     bool had_error = false;
     for(size_t i = 0; i < nargs; i++){
+        ParseNode child = ast.arg(pn, i);
+        if(child == nullptr){ had_error = true; continue; }
+        typeExpr(child);
+    }
+    if(had_error || nargs < 2) return;
+
+    ts.resetError();
+    TypeIndex inferred = ast.getInferredType(ast.arg<0>(pn));
+    for(size_t i = 1; i < nargs; i++){
+        ParseNode child = ast.arg(pn, i);
+        TypeIndex res = ts.dotResultType(inferred, ast.getInferredType(child));
+        if(res == TypeSystem::ERROR){
+            error(ast.getSelection(pn), ts.errorMessage());
+            return;
+        }
+        inferred = res;
+    }
+    ast.setInferredType(pn, inferred);
+
+    ValueIndex acc = getValue(ast.arg<0>(pn));
+    if(acc != ValueSystem::UNKNOWN){
+        for(size_t i = 1; i < nargs; i++){
+            ValueIndex v = getValue(ast.arg(pn, i));
+            if(v == ValueSystem::UNKNOWN){ acc = ValueSystem::UNKNOWN; break; }
+            if(vs.getType(acc) == VT_Matrix && vs.getType(v) == VT_Matrix)
+                acc = vs.dotMatrix(acc, v, rat_opt);
+            else if(vs.getType(acc) == VT_CasNode && vs.getType(v) == VT_CasNode)
+                acc = vs.mulScalar(acc, v, rat_opt);
+            else
+                acc = ValueSystem::UNKNOWN;
+            if(acc == ValueSystem::UNKNOWN) break;
+        }
+        if(acc != ValueSystem::UNKNOWN) makeValue(pn, acc);
+    }
+}
+
+void Compiler::typeTranspose(ParseNode pn) {
+    assert(ast.getOp(pn) == Code::OP_TRANSPOSE);
+    if(ast.getNumArgs(pn) == 0){
+        error(ast.getSelection(pn), "Transpose symbol 'T' can only be used as an exponent");
+        return;
+    }
+    ParseNode child = ast.child(pn);
+    if(child == nullptr) return;
+    typeExpr(child);
+
+    ts.resetError();
+    const TypeIndex res = ts.transposeResultType(ast.getInferredType(child));
+    if(res == TypeSystem::ERROR){
+        error(ast.getSelection(pn), ts.errorMessage());
+        return;
+    }
+    ast.setInferredType(pn, res);
+
+    const ValueIndex v = getValue(child);
+    if(v != ValueSystem::UNKNOWN){
+        if(vs.getType(v) == VT_Matrix) makeValue(pn, vs.transposeMatrix(v));
+        else if(vs.getType(v) == VT_CasNode) makeValue(pn, v);
+    }
+}
+
+void Compiler::typePseudoInverse(ParseNode pn) {
+    assert(ast.getOp(pn) == Code::OP_PSEUDO_INVERSE);
+    ParseNode child = ast.child(pn);
+    if(child == nullptr) return;
+    typeExpr(child);
+
+    ts.resetError();
+    const TypeIndex res = ts.pseudoInverseResultType(ast.getInferredType(child));
+    if(res == TypeSystem::ERROR){
+        error(ast.getSelection(pn), ts.errorMessage());
+        return;
+    }
+    ast.setInferredType(pn, res);
+
+    const ValueIndex v = getValue(child);
+    if(v != ValueSystem::UNKNOWN && vs.getType(v) == VT_Matrix){
+        const ValueIndex folded = vs.pseudoInverseMatrix(v);
+        if(folded != ValueSystem::UNKNOWN) makeValue(pn, folded);
+    }
+}
+
+void Compiler::typeMatrixDimQuery(ParseNode pn) {
+    const Code::Op op = ast.getOp(pn);
+    assert(op == Code::OP_ROWS || op == Code::OP_COLS || op == Code::OP_LENGTH);
+    ParseNode child = ast.child(pn);
+    if(child == nullptr) return;
+    typeExpr(child);
+
+    const TypeIndex child_type = ast.getInferredType(child);
+    ast.setInferredType(pn, TypeSystem::INT);
+
+    if(ts.isMatrix(child_type)){
+        const ValueIndex r = ts.matRows(child_type);
+        const ValueIndex c = ts.matCols(child_type);
+        if(op == Code::OP_ROWS){
+            if(vs.getType(r) == VT_CasNode) makeValue(pn, r);
+        }else if(op == Code::OP_COLS){
+            if(vs.getType(c) == VT_CasNode) makeValue(pn, c);
+        }else{
+            int64_t ri = 0, ci = 0;
+            if(vs.extractInt64(r, ri) && vs.extractInt64(c, ci)){
+                if(ri > 1 && ci > 1){
+                    error(ast.getSelection(pn), "Length is only defined for vectors, not matrices");
+                    return;
+                }
+                makeValue(pn, vs.createInt64(std::max(ri, ci)));
+            }
+        }
+    }else if(op == Code::OP_LENGTH && ts.getTypeKindIndex(child_type) == TKI_String){
+        const ValueIndex v = getValue(child);
+        if(v != ValueSystem::UNKNOWN && vs.getType(v) == VT_String)
+            makeValue(pn, vs.createInt64(static_cast<int64_t>(vs.readString(v).size())));
+    }else if(ts.getTypeKindIndex(child_type) != TKI_Unknown && child_type != TypeSystem::INVALID){
+        std::string err_msg = "Expected matrix operand, found type \"";
+        ts.writeType(child_type, err_msg);
+        err_msg += '"';
+        error(ast.getSelection(child), err_msg);
+    }
+}
+
+void Compiler::typeSizedMatrix(ParseNode pn) {
+    const Code::Op op = ast.getOp(pn);
+    assert(op == Code::OP_IDENTITY_MATRIX || op == Code::OP_ZERO_MATRIX || op == Code::OP_ONES_MATRIX);
+    ParseNode rows_pn = ast.lhs(pn);
+    ParseNode cols_pn = ast.rhs(pn);
+    if(rows_pn == nullptr || cols_pn == nullptr) return;
+    typeExpr(rows_pn);
+    typeExpr(cols_pn);
+
+    auto checkDimInt = [&](ParseNode dim_pn) -> bool {
+        const TypeIndex t = ast.getInferredType(dim_pn);
+        if(ts.getTypeKindIndex(t) == TKI_Unknown || t == TypeSystem::INVALID) return true;
+        if(!ts.isInteger(t)){
+            std::string err_msg = "Matrix dimension must be an integer, found type \"";
+            ts.writeType(t, err_msg);
+            err_msg += '"';
+            error(ast.getSelection(dim_pn), err_msg);
+            return false;
+        }
+        return true;
+    };
+    if(!checkDimInt(rows_pn) || !checkDimInt(cols_pn)) return;
+
+    const ValueIndex r_val = getValue(rows_pn);
+    const ValueIndex c_val = getValue(cols_pn);
+    ast.setInferredType(pn, ts.matrix(TypeSystem::INT, r_val, c_val));
+
+    int64_t r = 0, c = 0;
+    if(vs.extractInt64(r_val, r) && vs.extractInt64(c_val, c)){
+        if(r < 1 || c < 1){
+            error(ast.getSelection(pn), "Matrix dimension must be at least 1");
+            return;
+        }
+        const size_t ur = static_cast<size_t>(r);
+        const size_t uc = static_cast<size_t>(c);
+        ValueIndex folded = ValueSystem::UNKNOWN;
+        if(op == Code::OP_IDENTITY_MATRIX) folded = vs.createIdentityMatrix(ur, uc);
+        else if(op == Code::OP_ZERO_MATRIX) folded = vs.createZeroMatrix(ur, uc);
+        else folded = vs.createMatrix(ur, uc, std::vector<ValueIndex>(ur * uc, ValueSystem::ONE));
+        makeValue(pn, folded);
+    }
+}
+
+template<bool IsApprox>
+void Compiler::typeApprox(ParseNode pn) {
+    assert(ast.getOp(pn) == (IsApprox ? Code::OP_APPROX : Code::OP_NOT_APPROX));
+    ParseNode lhs_node = ast.lhs(pn);
+    ParseNode rhs_node = ast.rhs(pn);
+    if(lhs_node == nullptr || rhs_node == nullptr) return;
+    typeExpr(lhs_node);
+    typeExpr(rhs_node);
+
+    const TypeIndex lhs_type = ast.getInferredType(lhs_node);
+    const TypeIndex rhs_type = ast.getInferredType(rhs_node);
+    if(lhs_type == TypeSystem::INVALID || rhs_type == TypeSystem::INVALID) return;
+
+    auto isApproxComparable = [&](TypeIndex t) noexcept {
+        const TypeKindIndex k = ts.getTypeKindIndex(t);
+        return k == TKI_Scalar || k == TKI_Unknown || ts.isMatrix(t);
+    };
+    if(!isApproxComparable(lhs_type) || !isApproxComparable(rhs_type)){
+        std::string err_msg = "Cannot approximately compare types \"";
+        ts.writeType(lhs_type, err_msg);
+        err_msg += "\" and \"";
+        ts.writeType(rhs_type, err_msg);
+        err_msg += '"';
+        error(ast.getSelection(pn), err_msg);
+        return;
+    }
+
+    ast.setInferredType(pn, TypeSystem::BOOLEAN);
+    const ValueIndex lv = getValue(lhs_node);
+    const ValueIndex rv = getValue(rhs_node);
+    if(lv != ValueSystem::UNKNOWN && rv != ValueSystem::UNKNOWN){
+        const ValueIndex res = vs.compareApprox(lv, rv, IsApprox);
+        if(res != ValueSystem::UNKNOWN) makeValue(pn, res);
+    }
+}
+
+void Compiler::typeMultiplication(ParseNode pn) {
+    assert(ast.getOp(pn) == Code::OP_MULTIPLICATION ||
+           ast.getOp(pn) == Code::OP_IMPLICIT_MULTIPLY ||
+           ast.getOp(pn) == Code::OP_CROSS);
+    const size_t nargs = ast.getNumArgs(pn);
+
+    size_t start_idx = 0;
+    if(ast.getOp(pn) == Code::OP_IMPLICIT_MULTIPLY && nargs == 2){
+        ParseNode lhs = ast.arg<0>(pn);
+        if(lhs != nullptr){
+            typeExpr(lhs);
+            start_idx = 1;
+            const TypeIndex lhs_type = ast.getInferredType(lhs);
+            const TypeKindIndex lhs_kind = ts.getTypeKindIndex(lhs_type);
+            if(lhs_kind == TKI_Function || lhs_kind == TKI_FunctionSet){
+                ast.setOp(pn, Code::OP_CALL);
+                ast.setNumPositionalArgs(pn, 1);
+                if(lhs_kind == TKI_Function) typeFunctionCall(pn, lhs_type);
+                else typeFunctionSetCall(pn, lhs_type);
+                return;
+            }
+        }
+    }
+
+    const RationalConversionOption rat_opt = rsc().settings.getRationalConversionOption();
+    ast.setRationalConversionOption(pn, rat_opt);
+
+    bool had_error = false;
+    for(size_t i = 0; i < nargs; i++){
         ParseNode child_node = ast.arg(pn, i);
         if(child_node == nullptr){ had_error = true; continue; }
-        typeExpr(child_node);
+        if(i >= start_idx) typeExpr(child_node);
         if(ts.supportsNumericOperator(ast.getInferredType(child_node))) continue;
         had_error = true;
         std::string err_msg = "Type \"";
@@ -1087,7 +1422,10 @@ void Compiler::typeMultiplication(ParseNode pn) {
         ParseNode child_node = ast.arg(pn, i);
         TypeIndex result_type = ts.mulResultType(inferred_type, ast.getInferredType(child_node));
         if(result_type == TypeSystem::ERROR){
-            error(ast.getSelection(child_node), ts.errorMessage());
+            const Typeset::Selection span(
+                ast.getSelection(ast.arg(pn, i - 1)).left,
+                ast.getSelection(child_node).right);
+            error(span, ts.errorMessage());
             return;
         }
         inferred_type = result_type;
@@ -1096,6 +1434,11 @@ void Compiler::typeMultiplication(ParseNode pn) {
     ast.setInferredType(pn, inferred_type);
 
     if(ts.getTypeKindIndex(inferred_type) == TKI_Scalar){
+        for(size_t i = 0; i < nargs; i++){
+            ParseNode child_node = ast.arg(pn, i);
+            if(ts.is1x1Matrix(ast.getInferredType(child_node)) && !checkScalarFrom1x1Matrix(child_node))
+                return;
+        }
         const size_t val_start = expr_val_scratch.size();
         ast.prepareNary();
         size_t runtime_count = 0;
@@ -1106,7 +1449,10 @@ void Compiler::typeMultiplication(ParseNode pn) {
             if(eff == nullptr) eff = node;
             const Code::Op eff_op = ast.getOp(eff);
             if(eff_op == Code::OP_VALUE){
-                expr_val_scratch.push_back(ast.getValueIndex(eff));
+                ValueIndex v = ast.getValueIndex(eff);
+                if(vs.getType(v) == VT_Matrix && vs.readMatrix(v).rows == 1 && vs.readMatrix(v).cols == 1)
+                    v = vs.readMatrix(v).elems[0];
+                expr_val_scratch.push_back(v);
             }else if((eff_op == Code::OP_MULTIPLICATION || eff_op == Code::OP_IMPLICIT_MULTIPLY)
                      && ts.getTypeKindIndex(ast.getInferredType(eff)) == TKI_Scalar){
                 flattened = true;
@@ -1157,6 +1503,23 @@ void Compiler::typeMultiplication(ParseNode pn) {
             }
         }
         expr_val_scratch.resize(val_start);
+    }else if(ts.isMatrix(inferred_type)){
+        ValueIndex acc = getValue(ast.arg<0>(pn));
+        if(acc != ValueSystem::UNKNOWN){
+            for(size_t i = 1; i < nargs; i++){
+                ValueIndex v = getValue(ast.arg(pn, i));
+                if(v == ValueSystem::UNKNOWN){ acc = ValueSystem::UNKNOWN; break; }
+                const ValueType at = vs.getType(acc);
+                const ValueType vt = vs.getType(v);
+                if(at == VT_Matrix && vt == VT_Matrix) acc = vs.mulMatrix(acc, v, rat_opt);
+                else if(at == VT_CasNode && vt == VT_Matrix) acc = vs.mulScalarMatrix(acc, v, rat_opt);
+                else if(at == VT_Matrix && vt == VT_CasNode) acc = vs.mulScalarMatrix(v, acc, rat_opt);
+                else if(at == VT_CasNode && vt == VT_CasNode) acc = vs.mulScalar(acc, v, rat_opt);
+                else acc = ValueSystem::UNKNOWN;
+                if(acc == ValueSystem::UNKNOWN) break;
+            }
+            if(acc != ValueSystem::UNKNOWN) makeValue(pn, acc);
+        }
     }
 }
 
@@ -1202,21 +1565,45 @@ void Compiler::typeDivision(ParseNode pn) {
     ast.setInferredType(pn, result_type);
 
     if(ts.getTypeKindIndex(result_type) == TKI_Scalar){
+        if(ts.is1x1Matrix(lhs_type) && !checkScalarFrom1x1Matrix(lhs_node)) return;
+        if(ts.is1x1Matrix(rhs_type) && !checkScalarFrom1x1Matrix(rhs_node)) return;
+
         ParseNode lhs_eff = ast.getSimplification(lhs_node);
         if(lhs_eff == nullptr) lhs_eff = lhs_node;
         ParseNode rhs_eff = ast.getSimplification(rhs_node);
         if(rhs_eff == nullptr) rhs_eff = rhs_node;
 
+        auto unwrap1x1 = [&](ValueIndex v) noexcept {
+            if(vs.getType(v) == VT_Matrix && vs.readMatrix(v).rows == 1 && vs.readMatrix(v).cols == 1)
+                return vs.readMatrix(v).elems[0];
+            return v;
+        };
         const bool lhs_val = (ast.getOp(lhs_eff) == Code::OP_VALUE);
         const bool rhs_val = (ast.getOp(rhs_eff) == Code::OP_VALUE);
-        if(rhs_val && vs.isNumericZero(ast.getValueIndex(rhs_eff))){
+        if(rhs_val && vs.isNumericZero(unwrap1x1(ast.getValueIndex(rhs_eff)))){
             error(ast.getSelection(rhs_node), "Division by zero");
             return;
         }
         if(lhs_val && rhs_val){
-            makeValue(pn, vs.divScalar(ast.getValueIndex(lhs_eff), ast.getValueIndex(rhs_eff), rat_opt));
-        }else if(rhs_val && vs.isOne(ast.getValueIndex(rhs_eff))){
+            makeValue(pn, vs.divScalar(unwrap1x1(ast.getValueIndex(lhs_eff)), unwrap1x1(ast.getValueIndex(rhs_eff)), rat_opt));
+        }else if(rhs_val && vs.isOne(unwrap1x1(ast.getValueIndex(rhs_eff)))){
             ast.setSimplification(pn, lhs_eff);
+        }
+    }else if(ts.isMatrix(result_type)){
+        if(ts.is1x1Matrix(rhs_type) && !checkScalarFrom1x1Matrix(rhs_node)) return;
+        const ValueIndex lv = getValue(lhs_node);
+        ValueIndex rv = getValue(rhs_node);
+        if(rv != ValueSystem::UNKNOWN){
+            if(vs.getType(rv) == VT_Matrix && vs.readMatrix(rv).rows == 1 && vs.readMatrix(rv).cols == 1)
+                rv = vs.readMatrix(rv).elems[0];
+            if(vs.isNumericZero(rv)){
+                error(ast.getSelection(rhs_node), "Division by zero");
+                return;
+            }
+            if(lv != ValueSystem::UNKNOWN && vs.getType(lv) == VT_Matrix){
+                const ValueIndex folded = vs.divMatrixScalar(lv, rv, rat_opt);
+                if(folded != ValueSystem::UNKNOWN) makeValue(pn, folded);
+            }
         }
     }
 }
@@ -1408,11 +1795,13 @@ void Compiler::typeEquality(ParseNode pn) {
     if(lhs_type == TypeSystem::INVALID || rhs_type == TypeSystem::INVALID) return;
 
     auto isConcreteComparable = [](TypeKindIndex k) noexcept {
-        return k == TKI_Scalar || k == TKI_Bool || k == TKI_String || k == TKI_Unknown;
+        return k == TKI_Scalar || k == TKI_Bool || k == TKI_String || k == TKI_Unknown ||
+               k == TKI_DenseMatrix || k == TKI_SparseMatrix || k == TKI_SymMatrix;
     };
+    const bool both_matrix = ts.isMatrix(lhs_type) && ts.isMatrix(rhs_type);
 
     if(!isConcreteComparable(lhs_kind) || !isConcreteComparable(rhs_kind) ||
-       (lhs_kind != TKI_Unknown && rhs_kind != TKI_Unknown && lhs_kind != rhs_kind)){
+       (lhs_kind != TKI_Unknown && rhs_kind != TKI_Unknown && lhs_kind != rhs_kind && !both_matrix)){
         std::string err_msg = "Cannot compare types \"";
         ts.writeType(lhs_type, err_msg);
         err_msg += "\" and \"";
@@ -1537,6 +1926,25 @@ void Compiler::typeBinaryMath(ParseNode pn) {
     ParseNode lhs_node = ast.lhs(pn);
     ParseNode rhs_node = ast.rhs(pn);
     if(lhs_node == nullptr || rhs_node == nullptr) return;
+
+    const Code::Op op = ast.getOp(pn);
+    if(op == Code::OP_POWER && ast.getOp(rhs_node) == Code::OP_TRANSPOSE && ast.getNumArgs(rhs_node) == 0){
+        typeExpr(lhs_node);
+        ts.resetError();
+        const TypeIndex res = ts.transposeResultType(ast.getInferredType(lhs_node));
+        if(res == TypeSystem::ERROR){
+            error(ast.getSelection(pn), ts.errorMessage());
+            return;
+        }
+        ast.setInferredType(pn, res);
+        const ValueIndex v = getValue(lhs_node);
+        if(v != ValueSystem::UNKNOWN){
+            if(vs.getType(v) == VT_Matrix) makeValue(pn, vs.transposeMatrix(v));
+            else if(vs.getType(v) == VT_CasNode) makeValue(pn, v);
+        }
+        return;
+    }
+
     typeExpr(lhs_node);
     typeExpr(rhs_node);
 
@@ -1548,10 +1956,50 @@ void Compiler::typeBinaryMath(ParseNode pn) {
     const bool rhs_val = (ast.getOp(rhs_eff) == Code::OP_VALUE);
     const bool rhs_is_nonneg_int = rhs_val && vs.isNonNegativeIntegerNumeric(ast.getValueIndex(rhs_eff));
 
-    const Code::Op op = ast.getOp(pn);
+    const TypeIndex lhs_type = ast.getInferredType(lhs_node);
+    const TypeIndex rhs_type = ast.getInferredType(rhs_node);
+    if(op == Code::OP_POWER && ts.isMatrix(lhs_type)){
+        if(ts.getTypeKindIndex(rhs_type) != TKI_Unknown && !ts.isInteger(rhs_type)){
+            std::string err_msg = "Matrix exponent must be an integer, found type \"";
+            ts.writeType(rhs_type, err_msg);
+            err_msg += '"';
+            error(ast.getSelection(rhs_node), err_msg);
+            return;
+        }
+        const ValueIndex r = ts.matRows(lhs_type);
+        const ValueIndex c = ts.matCols(lhs_type);
+        if(r != ValueSystem::UNKNOWN && c != ValueSystem::UNKNOWN &&
+           r != ValueSystem::AUTODIM && c != ValueSystem::AUTODIM &&
+           !vs.isEqual(r, c)){
+            error(ast.getSelection(pn), "Matrix power requires a square matrix");
+            return;
+        }
+        TypeIndex elem_type = ts.matEType(lhs_type);
+        if(!rhs_is_nonneg_int){
+            const TypeIndex promoted = (rat_opt == RationalConversionOption::ARBITRARY_PRECISION)
+                ? TypeSystem::RATIONAL : TypeSystem::FLOAT;
+            elem_type = ts.commonParent(elem_type, promoted);
+        }
+        ast.setInferredType(pn, ts.matrix(elem_type, r, c));
+        if(lhs_val && rhs_val){
+            const ValueIndex lv = ast.getValueIndex(lhs_eff);
+            const ValueIndex rv = ast.getValueIndex(rhs_eff);
+            int64_t exp = 0;
+            if(vs.getType(lv) == VT_Matrix && vs.extractInt64(rv, exp)){
+                const ValueIndex folded = vs.powerMatrix(lv, exp, rat_opt);
+                if(folded == ValueSystem::UNKNOWN){
+                    error(ast.getSelection(pn), "Matrix is singular and cannot be inverted");
+                    return;
+                }
+                makeValue(pn, folded);
+            }
+        }
+        return;
+    }
+
     ts.resetError();
     const TypeIndex result_type = ts.binaryMathResultType(
-        op, ast.getInferredType(lhs_node), ast.getInferredType(rhs_node),
+        op, lhs_type, rhs_type,
         complex_opt, rat_opt, rhs_is_nonneg_int);
     if(result_type == TypeSystem::ERROR){
         error(ast.getSelection(pn), ts.errorMessage());
@@ -1872,7 +2320,7 @@ void Compiler::typeMatrix(ParseNode pn) {
             row_count = vs.unifyDims(row_count, elem_row_count);
         }
 
-        row_dims[i] = row_count;
+        row_dims[row_frame_start + i] = row_count;
     }
 
     // Within a column, each entry must have the same col count
@@ -1887,7 +2335,7 @@ void Compiler::typeMatrix(ParseNode pn) {
             col_count = vs.unifyDims(col_count, elem_col_count);
         }
 
-        col_dims[i] = col_count;
+        col_dims[col_frame_start + i] = col_count;
     }
 
     // Result rows is sum of row count over rows
@@ -1948,7 +2396,7 @@ void Compiler::typeReassignment(ParseNode pn) {
     if(sym == nullptr) return;
     TypeIndex expected = sym->type;
     if(expected == TypeSystem::UNINITIALISED || expected == TypeSystem::INVALID){
-        typeExpr(ast.rhs(pn));
+        typeExprTop(ast.rhs(pn));
         sym->type = ast.getInferredType(ast.rhs(pn));
         ast.setInferredType(id, sym->type);
         return;
@@ -1956,7 +2404,7 @@ void Compiler::typeReassignment(ParseNode pn) {
 
     const TypeKindIndex expected_kind = ts.getTypeKindIndex(expected);
     if(expected_kind == TKI_Function || expected_kind == TKI_FunctionSet){
-        typeExpr(ast.rhs(pn));
+        typeExprTop(ast.rhs(pn));
         const TypeIndex rhs_type = ast.getInferredType(ast.rhs(pn));
         const TypeKindIndex rhs_kind = ts.getTypeKindIndex(rhs_type);
         if(rhs_kind == TKI_Function || rhs_kind == TKI_FunctionSet){
@@ -2495,12 +2943,32 @@ void Compiler::typeObjectAccess(ParseNode pn, ParseNode field, TypeIndex obj_ind
 void Compiler::refine(ParseNode pn, ValueIndex rows, ValueIndex cols){
     if(pn == nullptr) return;
     switch(ast.getOp(pn)){
-        case Code::OP_MATRIX: refineMatrixLiteral(pn, rows, cols); break;
+        case Code::OP_ADDITION:
+            for(size_t i = 0; i < ast.getNumArgs(pn); i++) refine(ast.arg(pn, i), rows, cols);
+            refreshAfterRefine(pn);
+            return;
+
+        case Code::OP_DIVIDE:
+        case Code::OP_FORWARDSLASH:
+        case Code::OP_FRACTION:
+            refine(ast.lhs(pn), rows, cols);
+            refine(ast.rhs(pn), ValueSystem::AUTODIM, ValueSystem::AUTODIM);
+            refreshAfterRefine(pn);
+            return;
+
+        case Code::OP_GROUP_BRACKET:
+        case Code::OP_GROUP_PAREN:
+            refine(ast.child(pn), rows, cols);
+            refreshAfterRefine(pn);
+            return;
 
         case Code::OP_IDENTITY_AUTOSIZE:{
             TypeIndex type_index = ast.getInferredType(pn);
             ts.setMatRows(type_index, rows);
             ts.setMatCols(type_index, cols);
+            int64_t r = 0, c = 0;
+            if(vs.extractInt64(rows, r) && vs.extractInt64(cols, c) && r >= 0 && c >= 0)
+                makeValue(pn, vs.createIdentityMatrix(static_cast<size_t>(r), static_cast<size_t>(c)));
             return;
         }
 
@@ -2514,14 +2982,295 @@ void Compiler::refine(ParseNode pn, ValueIndex rows, ValueIndex cols){
             }else{
                 ast.setInferredType(pn, ts.matrix(TypeSystem::INT, rows, cols));
                 rsc().deferred_formats.push_back({sel, SEM_NUMBERBOLD});
+                int64_t r = 0, c = 0;
+                if(vs.extractInt64(rows, r) && vs.extractInt64(cols, c) && r >= 0 && c >= 0){
+                    const size_t ur = static_cast<size_t>(r);
+                    const size_t uc = static_cast<size_t>(c);
+                    makeValue(pn, sel.left.charRight() == '0'
+                        ? vs.createZeroMatrix(ur, uc)
+                        : vs.createMatrix(ur, uc, std::vector<ValueIndex>(ur * uc, ValueSystem::ONE)));
+                }
             }
             return;
         }
 
-        default:
+        case Code::OP_MATRIX: refineMatrixLiteral(pn, rows, cols); return;
+
+        case Code::OP_POWER:
+            if(ast.getOp(ast.rhs(pn)) == Code::OP_TRANSPOSE && ast.getNumArgs(ast.rhs(pn)) == 0){
+                refine(ast.lhs(pn), cols, rows);
+            }else{
+                refine(ast.lhs(pn), rows, cols);
+                refine(ast.rhs(pn), ValueSystem::AUTODIM, ValueSystem::AUTODIM);
+            }
+            refreshAfterRefine(pn);
+            return;
+
+        case Code::OP_SUBTRACTION:
+            refine(ast.lhs(pn), rows, cols);
+            refine(ast.rhs(pn), rows, cols);
+            refreshAfterRefine(pn);
+            return;
+
+        case Code::OP_TRANSPOSE:
+            if(ast.getNumArgs(pn) == 1){
+                refine(ast.child(pn), cols, rows);
+                refreshAfterRefine(pn);
+            }
+            return;
+
+        case Code::OP_UNARY_MINUS:
+            refine(ast.child(pn), rows, cols);
+            refreshAfterRefine(pn);
+            return;
+
+        default: {
             const size_t nargs = ast.getNumArgs(pn);
             for(size_t i = 0; i < nargs; i++)
-                refine(ast.arg(pn, i), ValueSystem::ONE, ValueSystem::ONE);
+                refine(ast.arg(pn, i), ValueSystem::AUTODIM, ValueSystem::AUTODIM);
+            refreshAfterRefine(pn);
+            return;
+        }
+    }
+}
+
+void Compiler::refreshAfterRefine(ParseNode pn) {
+    if(pn == nullptr) return;
+    const Code::Op op = ast.getOp(pn);
+    switch(op){
+        case Code::OP_ADDITION: {
+            const size_t nargs = ast.getNumArgs(pn);
+            if(nargs < 2) return;
+            const TypeIndex t = ast.getInferredType(pn);
+            if(!ts.isMatrix(t)) return;
+            TypeIndex refreshed = ast.getInferredType(ast.arg<0>(pn));
+            for(size_t i = 1; i < nargs; i++)
+                refreshed = ts.addResultType(refreshed, ast.getInferredType(ast.arg(pn, i)));
+            if(refreshed != TypeSystem::ERROR) ast.setInferredType(pn, refreshed);
+            if(getValue(pn) != ValueSystem::UNKNOWN) return;
+            const RationalConversionOption rat_opt = ast.getRationalConversionOption(pn);
+            ValueIndex acc = getValue(ast.arg<0>(pn));
+            if(acc == ValueSystem::UNKNOWN) return;
+            for(size_t i = 1; i < nargs; i++){
+                const ValueIndex v = getValue(ast.arg(pn, i));
+                if(v == ValueSystem::UNKNOWN) return;
+                acc = vs.addMatrix(acc, v, rat_opt);
+                if(acc == ValueSystem::UNKNOWN) return;
+            }
+            makeValue(pn, acc);
+            return;
+        }
+
+        case Code::OP_APPROX:
+        case Code::OP_NOT_APPROX: {
+            if(getValue(pn) != ValueSystem::UNKNOWN) return;
+            const ValueIndex lv = getValue(ast.lhs(pn));
+            const ValueIndex rv = getValue(ast.rhs(pn));
+            if(lv == ValueSystem::UNKNOWN || rv == ValueSystem::UNKNOWN) return;
+            const ValueIndex res = vs.compareApprox(lv, rv, op == Code::OP_APPROX);
+            if(res != ValueSystem::UNKNOWN) makeValue(pn, res);
+            return;
+        }
+
+        case Code::OP_COLS:
+        case Code::OP_LENGTH:
+        case Code::OP_ROWS: {
+            if(getValue(pn) != ValueSystem::UNKNOWN) return;
+            const TypeIndex ct = ast.getInferredType(ast.child(pn));
+            if(!ts.isMatrix(ct)) return;
+            const ValueIndex r = ts.matRows(ct);
+            const ValueIndex c = ts.matCols(ct);
+            if(op == Code::OP_ROWS && vs.getType(r) == VT_CasNode) makeValue(pn, r);
+            else if(op == Code::OP_COLS && vs.getType(c) == VT_CasNode) makeValue(pn, c);
+            else if(op == Code::OP_LENGTH){
+                int64_t ri = 0, ci = 0;
+                if(vs.extractInt64(r, ri) && vs.extractInt64(c, ci) && (ri <= 1 || ci <= 1))
+                    makeValue(pn, vs.createInt64(std::max(ri, ci)));
+            }
+            return;
+        }
+
+        case Code::OP_CROSS: {
+            const size_t nargs = ast.getNumArgs(pn);
+            if(nargs < 2 || !ts.isMatrix(ast.getInferredType(pn))) return;
+            TypeIndex refreshed = ast.getInferredType(ast.arg<0>(pn));
+            for(size_t i = 1; i < nargs; i++)
+                refreshed = ts.crossResultType(refreshed, ast.getInferredType(ast.arg(pn, i)));
+            if(refreshed != TypeSystem::ERROR) ast.setInferredType(pn, refreshed);
+            if(getValue(pn) != ValueSystem::UNKNOWN) return;
+            const RationalConversionOption rat_opt = ast.getRationalConversionOption(pn);
+            ValueIndex acc = getValue(ast.arg<0>(pn));
+            if(acc == ValueSystem::UNKNOWN) return;
+            for(size_t i = 1; i < nargs; i++){
+                const ValueIndex v = getValue(ast.arg(pn, i));
+                if(v == ValueSystem::UNKNOWN) return;
+                acc = vs.crossMatrix(acc, v, rat_opt);
+                if(acc == ValueSystem::UNKNOWN) return;
+            }
+            makeValue(pn, acc);
+            return;
+        }
+
+        case Code::OP_DIVIDE:
+        case Code::OP_FORWARDSLASH:
+        case Code::OP_FRACTION: {
+            const TypeIndex t = ast.getInferredType(pn);
+            if(!ts.isMatrix(t)) return;
+            const RationalConversionOption rat_opt = ast.getRationalConversionOption(pn);
+            const TypeIndex refreshed = ts.divResultType(ast.getInferredType(ast.lhs(pn)), ast.getInferredType(ast.rhs(pn)), rat_opt);
+            if(refreshed != TypeSystem::ERROR) ast.setInferredType(pn, refreshed);
+            if(getValue(pn) != ValueSystem::UNKNOWN) return;
+            const ValueIndex lv = getValue(ast.lhs(pn));
+            ValueIndex rv = getValue(ast.rhs(pn));
+            if(lv == ValueSystem::UNKNOWN || rv == ValueSystem::UNKNOWN) return;
+            if(vs.getType(rv) == VT_Matrix && vs.readMatrix(rv).rows == 1 && vs.readMatrix(rv).cols == 1)
+                rv = vs.readMatrix(rv).elems[0];
+            if(vs.getType(lv) == VT_Matrix && !vs.isNumericZero(rv)){
+                const ValueIndex folded = vs.divMatrixScalar(lv, rv, rat_opt);
+                if(folded != ValueSystem::UNKNOWN) makeValue(pn, folded);
+            }
+            return;
+        }
+
+        case Code::OP_DOT: {
+            const size_t nargs = ast.getNumArgs(pn);
+            if(nargs < 2 || getValue(pn) != ValueSystem::UNKNOWN) return;
+            const RationalConversionOption rat_opt = ast.getRationalConversionOption(pn);
+            ValueIndex acc = getValue(ast.arg<0>(pn));
+            if(acc == ValueSystem::UNKNOWN) return;
+            for(size_t i = 1; i < nargs; i++){
+                const ValueIndex v = getValue(ast.arg(pn, i));
+                if(v == ValueSystem::UNKNOWN) return;
+                if(vs.getType(acc) == VT_Matrix && vs.getType(v) == VT_Matrix)
+                    acc = vs.dotMatrix(acc, v, rat_opt);
+                else if(vs.getType(acc) == VT_CasNode && vs.getType(v) == VT_CasNode)
+                    acc = vs.mulScalar(acc, v, rat_opt);
+                else return;
+                if(acc == ValueSystem::UNKNOWN) return;
+            }
+            makeValue(pn, acc);
+            return;
+        }
+
+        case Code::OP_EQUAL_TO:
+        case Code::OP_NOT_EQUAL: {
+            if(getValue(pn) != ValueSystem::UNKNOWN) return;
+            const ValueIndex lv = getValue(ast.lhs(pn));
+            const ValueIndex rv = getValue(ast.rhs(pn));
+            if(lv == ValueSystem::UNKNOWN || rv == ValueSystem::UNKNOWN) return;
+            const ValueIndex res = vs.compareEquality(lv, rv, op == Code::OP_EQUAL_TO);
+            if(res != ValueSystem::UNKNOWN) makeValue(pn, res);
+            return;
+        }
+
+        case Code::OP_GROUP_BRACKET:
+        case Code::OP_GROUP_PAREN: {
+            ParseNode inner = ast.child(pn);
+            if(inner == nullptr) return;
+            ast.setInferredType(pn, ast.getInferredType(inner));
+            ParseNode simp = ast.getSimplification(inner);
+            ast.setSimplification(pn, simp != nullptr ? simp : inner);
+            return;
+        }
+
+        case Code::OP_IMPLICIT_MULTIPLY:
+        case Code::OP_MULTIPLICATION: {
+            const size_t nargs = ast.getNumArgs(pn);
+            if(nargs < 2 || !ts.isMatrix(ast.getInferredType(pn))) return;
+            TypeIndex refreshed = ast.getInferredType(ast.arg<0>(pn));
+            for(size_t i = 1; i < nargs; i++)
+                refreshed = ts.mulResultType(refreshed, ast.getInferredType(ast.arg(pn, i)));
+            if(refreshed != TypeSystem::ERROR) ast.setInferredType(pn, refreshed);
+            if(getValue(pn) != ValueSystem::UNKNOWN) return;
+            const RationalConversionOption rat_opt = ast.getRationalConversionOption(pn);
+            ValueIndex acc = getValue(ast.arg<0>(pn));
+            if(acc == ValueSystem::UNKNOWN) return;
+            for(size_t i = 1; i < nargs; i++){
+                const ValueIndex v = getValue(ast.arg(pn, i));
+                if(v == ValueSystem::UNKNOWN) return;
+                const ValueType at = vs.getType(acc);
+                const ValueType vt = vs.getType(v);
+                if(at == VT_Matrix && vt == VT_Matrix) acc = vs.mulMatrix(acc, v, rat_opt);
+                else if(at == VT_CasNode && vt == VT_Matrix) acc = vs.mulScalarMatrix(acc, v, rat_opt);
+                else if(at == VT_Matrix && vt == VT_CasNode) acc = vs.mulScalarMatrix(v, acc, rat_opt);
+                else if(at == VT_CasNode && vt == VT_CasNode) acc = vs.mulScalar(acc, v, rat_opt);
+                else return;
+                if(acc == ValueSystem::UNKNOWN) return;
+            }
+            makeValue(pn, acc);
+            return;
+        }
+
+        case Code::OP_POWER: {
+            ParseNode lhs = ast.lhs(pn);
+            ParseNode rhs = ast.rhs(pn);
+            if(ast.getOp(rhs) == Code::OP_TRANSPOSE && ast.getNumArgs(rhs) == 0){
+                const TypeIndex refreshed = ts.transposeResultType(ast.getInferredType(lhs));
+                if(refreshed != TypeSystem::ERROR) ast.setInferredType(pn, refreshed);
+                if(getValue(pn) != ValueSystem::UNKNOWN) return;
+                const ValueIndex v = getValue(lhs);
+                if(v != ValueSystem::UNKNOWN && vs.getType(v) == VT_Matrix) makeValue(pn, vs.transposeMatrix(v));
+                return;
+            }
+            if(!ts.isMatrix(ast.getInferredType(lhs))) return;
+            if(getValue(pn) != ValueSystem::UNKNOWN) return;
+            const ValueIndex lv = getValue(lhs);
+            const ValueIndex rv = getValue(rhs);
+            int64_t exp = 0;
+            if(lv != ValueSystem::UNKNOWN && rv != ValueSystem::UNKNOWN &&
+               vs.getType(lv) == VT_Matrix && vs.extractInt64(rv, exp)){
+                const ValueIndex folded = vs.powerMatrix(lv, exp, ast.getMathRationalOption(pn));
+                if(folded != ValueSystem::UNKNOWN) makeValue(pn, folded);
+            }
+            return;
+        }
+
+        case Code::OP_PSEUDO_INVERSE: {
+            const TypeIndex refreshed = ts.pseudoInverseResultType(ast.getInferredType(ast.child(pn)));
+            if(refreshed != TypeSystem::ERROR) ast.setInferredType(pn, refreshed);
+            if(getValue(pn) != ValueSystem::UNKNOWN) return;
+            const ValueIndex v = getValue(ast.child(pn));
+            if(v != ValueSystem::UNKNOWN && vs.getType(v) == VT_Matrix){
+                const ValueIndex folded = vs.pseudoInverseMatrix(v);
+                if(folded != ValueSystem::UNKNOWN) makeValue(pn, folded);
+            }
+            return;
+        }
+
+        case Code::OP_SUBTRACTION: {
+            if(!ts.isMatrix(ast.getInferredType(pn))) return;
+            const TypeIndex refreshed = ts.subResultType(ast.getInferredType(ast.lhs(pn)), ast.getInferredType(ast.rhs(pn)));
+            if(refreshed != TypeSystem::ERROR) ast.setInferredType(pn, refreshed);
+            if(getValue(pn) != ValueSystem::UNKNOWN) return;
+            const ValueIndex lv = getValue(ast.lhs(pn));
+            const ValueIndex rv = getValue(ast.rhs(pn));
+            if(lv == ValueSystem::UNKNOWN || rv == ValueSystem::UNKNOWN) return;
+            const ValueIndex folded = vs.subMatrix(lv, rv, ast.getRationalConversionOption(pn));
+            if(folded != ValueSystem::UNKNOWN) makeValue(pn, folded);
+            return;
+        }
+
+        case Code::OP_TRANSPOSE: {
+            if(ast.getNumArgs(pn) != 1) return;
+            const TypeIndex refreshed = ts.transposeResultType(ast.getInferredType(ast.child(pn)));
+            if(refreshed != TypeSystem::ERROR) ast.setInferredType(pn, refreshed);
+            if(getValue(pn) != ValueSystem::UNKNOWN) return;
+            const ValueIndex v = getValue(ast.child(pn));
+            if(v != ValueSystem::UNKNOWN && vs.getType(v) == VT_Matrix) makeValue(pn, vs.transposeMatrix(v));
+            return;
+        }
+
+        case Code::OP_UNARY_MINUS: {
+            if(!ts.isMatrix(ast.getInferredType(pn))) return;
+            ast.setInferredType(pn, ast.getInferredType(ast.child(pn)));
+            if(getValue(pn) != ValueSystem::UNKNOWN) return;
+            const ValueIndex v = getValue(ast.child(pn));
+            if(v != ValueSystem::UNKNOWN && vs.getType(v) == VT_Matrix)
+                makeValue(pn, vs.negMatrix(v, ast.getRationalConversionOption(pn)));
+            return;
+        }
+
+        default: return;
     }
 }
 
@@ -2660,10 +3409,11 @@ void Compiler::refineMatrixLiteral(ParseNode pn, ValueIndex rows, ValueIndex col
         for(size_t i = flex_col + 1; i < ncols; i++) flex_col_dims = vs.subDim(flex_col_dims, col_frame[i]);
         col_frame[flex_col] = flex_col_dims;
 
-        ts.setMatRows(propogated_type, cols);
+        ts.setMatCols(propogated_type, cols);
     }
 
     // Visit child nodes
+    bool all_values = true;
     for(size_t i = 0; i < nrows; i++){
         for(size_t j = 0; j < ncols; j++){
             ParseNode arg = ast.arg(pn, j + i*ncols);
@@ -2671,19 +3421,31 @@ void Compiler::refineMatrixLiteral(ParseNode pn, ValueIndex rows, ValueIndex col
             ValueIndex found_rows = blockRows(arg);
             ValueIndex found_cols = blockCols(arg);
 
-            if(vs.isEqual(found_rows, row_frame[i]) && vs.isEqual(found_cols, col_frame[j])) continue;
-
-            std::string err = "Dimension error: expected ";
-            vs.writeValue(row_frame[i], err);
-            err += "×";
-            vs.writeValue(col_frame[j], err);
-            err += ", but found ";
-            vs.writeValue(found_rows, err);
-            err += "×";
-            vs.writeValue(found_cols, err);
-            error(ast.getSelection(arg), err);
-            return;
+            if(!vs.isEqual(found_rows, row_frame[i]) || !vs.isEqual(found_cols, col_frame[j])){
+                std::string err = "Dimension error: expected ";
+                vs.writeValue(row_frame[i], err);
+                err += "×";
+                vs.writeValue(col_frame[j], err);
+                err += ", but found ";
+                vs.writeValue(found_rows, err);
+                err += "×";
+                vs.writeValue(found_cols, err);
+                error(ast.getSelection(arg), err);
+                return;
+            }
+            if(getValue(arg) == ValueSystem::UNKNOWN) all_values = false;
         }
+    }
+
+    if(all_values){
+        const size_t val_start = expr_val_scratch.size();
+        for(size_t i = 0; i < nargs; i++)
+            expr_val_scratch.push_back(getValue(ast.arg(pn, i)));
+        const ValueIndex folded = vs.createBlockMatrix(
+            nrows, ncols,
+            std::span<const ValueIndex>(expr_val_scratch.data() + val_start, nargs));
+        expr_val_scratch.resize(val_start);
+        if(folded != ValueSystem::UNKNOWN) makeValue(pn, folded);
     }
 }
 

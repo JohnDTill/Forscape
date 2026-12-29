@@ -48,6 +48,7 @@ void VirtualMachine::execute(ParseNode pn) {
         case Code::OP_ABS: unaryMath(pn); break;
         case Code::OP_ADDITION: addition(pn); break;
         case Code::OP_ALGORITHM: algDecl(pn); break;
+        case Code::OP_APPROX: approxComparison<true>(pn); break;
         case Code::OP_ARCCOSECANT: unaryMath(pn); break;
         case Code::OP_ARCCOSINE: unaryMath(pn); break;
         case Code::OP_ARCCOTANGENT: unaryMath(pn); break;
@@ -61,13 +62,15 @@ void VirtualMachine::execute(ParseNode pn) {
         case Code::OP_CALL: call(pn); break;
         case Code::OP_CASES: casesExpr(pn); break;
         case Code::OP_CEIL: unaryMath(pn); break;
+        case Code::OP_COLS: matrixDimQuery(pn); break;
         case Code::OP_COMP_ERR_FUNC: unaryMath(pn); break;
         case Code::OP_CONTINUE: flow = ControlFlow::Continue; break;
         case Code::OP_COSECANT: unaryMath(pn); break;
         case Code::OP_COSINE: unaryMath(pn); break;
         case Code::OP_COTANGENT: unaryMath(pn); break;
-        case Code::OP_CROSS: multiplication(pn); break;
+        case Code::OP_CROSS: crossProduct(pn); break;
         case Code::OP_DIVIDE: division(pn); break;
+        case Code::OP_DOT: dotProduct(pn); break;
         case Code::OP_EQUAL: equalDecl(pn); break;
         case Code::OP_EQUAL_TO: equality<true>(pn); break;
         case Code::OP_ERROR_FUNCTION: unaryMath(pn); break;
@@ -94,10 +97,13 @@ void VirtualMachine::execute(ParseNode pn) {
         case Code::OP_HYPERBOLIC_SINE: unaryMath(pn); break;
         case Code::OP_HYPERBOLIC_TANGENT: unaryMath(pn); break;
         case Code::OP_IDENTIFIER: readStack(pn); break;
+        case Code::OP_IDENTITY_AUTOSIZE: identityAutosize(pn); break;
+        case Code::OP_IDENTITY_MATRIX: sizedMatrix(pn); break;
         case Code::OP_IF: ifStmt(pn); break;
         case Code::OP_IF_ELSE: ifStmt(pn); break;
         case Code::OP_IMPLICIT_MULTIPLY: multiplication(pn); break;
         case Code::OP_LAMBDA: lambdaExpr(pn); break;
+        case Code::OP_LENGTH: matrixDimQuery(pn); break;
         case Code::OP_LESS: ordering<false>(pn); break;
         case Code::OP_LET: letDecl(pn); break;
         case Code::OP_LEXICAL_SCOPE: lexicalScope(pn); break;
@@ -106,17 +112,22 @@ void VirtualMachine::execute(ParseNode pn) {
         case Code::OP_LOGICAL_AND: logicalAnd(pn); break;
         case Code::OP_LOGICAL_NOT: logicalNot(pn); break;
         case Code::OP_LOGICAL_OR: logicalOr(pn); break;
+        case Code::OP_MATRIX: matrixLiteral(pn); break;
         case Code::OP_MODULUS: binaryMath(pn); break;
         case Code::OP_MULTIPLICATION: multiplication(pn); break;
         case Code::OP_NATURAL_LOG: unaryMath(pn); break;
+        case Code::OP_NOT_APPROX: approxComparison<false>(pn); break;
         case Code::OP_NOT_EQUAL: equality<false>(pn); break;
+        case Code::OP_ONES_MATRIX: sizedMatrix(pn); break;
         case Code::OP_POWER: binaryMath(pn); break;
         case Code::OP_PRINT: print(pn); break;
         case Code::OP_PRODUCT: bigOp<false>(pn); break;
+        case Code::OP_PSEUDO_INVERSE: pseudoInverse(pn); break;
         case Code::OP_REASSIGN: reassign(pn); break;
         case Code::OP_RETURN: returnStmt(pn); break;
         case Code::OP_RETURN_EMPTY: return_value = ValueSystem::UNKNOWN; flow = ControlFlow::Return; break;
         case Code::OP_ROOT: binaryMath(pn); break;
+        case Code::OP_ROWS: matrixDimQuery(pn); break;
         case Code::OP_SECANT: unaryMath(pn); break;
         case Code::OP_SETTINGS_UPDATE: break;  // EVENTUALLY: assert(false);
         case Code::OP_SIGN_FUNCTION: unaryMath(pn); break;
@@ -127,6 +138,7 @@ void VirtualMachine::execute(ParseNode pn) {
         case Code::OP_SWITCH: switchStmt(pn); break;
         case Code::OP_SYM: break;  // EVENTUALLY: assert(false);
         case Code::OP_TANGENT: unaryMath(pn); break;
+        case Code::OP_TRANSPOSE: transpose(pn); break;
         case Code::OP_UNARY_MINUS: negate(pn); break;
         case Code::OP_VALUE: stack.push_back(ast.getValueIndex(pn));
             {
@@ -136,6 +148,7 @@ void VirtualMachine::execute(ParseNode pn) {
             }
             break;
         case Code::OP_WHILE: whileStmt(pn); break;
+        case Code::OP_ZERO_MATRIX: sizedMatrix(pn); break;
 
         default: error(ast.getSelection(pn), "Interpretation not implemented for " + std::to_string(ast.getOp(pn)));
     }
@@ -154,20 +167,40 @@ void VirtualMachine::addition(ParseNode pn) {
     const size_t base = stack.size();
     for(size_t i = 0; i < nargs; i++) execute(ast.arg(pn, i));
 
-    std::span<const ValueIndex> vals(stack.data() + base, nargs);
-    const TypeKindIndex kind = ts.getTypeKindIndex(ast.getInferredType(pn));
+    const RationalConversionOption rat_opt = ast.getRationalConversionOption(pn);
+    const TypeIndex inferred = ast.getInferredType(pn);
+    const TypeKindIndex kind = ts.getTypeKindIndex(inferred);
     ValueIndex result = ValueSystem::UNKNOWN;
 
+    auto unwrap1x1 = [&](ValueIndex v) noexcept {
+        if(vs.getType(v) == VT_Matrix && vs.readMatrix(v).rows == 1 && vs.readMatrix(v).cols == 1)
+            return vs.readMatrix(v).elems[0];
+        return v;
+    };
+
     if(kind == TKI_Scalar){
-        result = vs.addScalars(vals, ast.getRationalConversionOption(pn));
+        for(size_t i = 0; i < nargs; i++) stack[base + i] = unwrap1x1(stack[base + i]);
+        result = vs.addScalars(std::span<const ValueIndex>(stack.data() + base, nargs), rat_opt);
     }else if(kind == TKI_String){
-        result = vs.concatStrings(vals);
+        result = vs.concatStrings(std::span<const ValueIndex>(stack.data() + base, nargs));
+    }else if(ts.isMatrix(inferred) || (kind == TKI_Unknown && vs.getType(stack[base]) == VT_Matrix)){
+        result = stack[base];
+        for(size_t i = 1; i < nargs; i++){
+            const ValueIndex rhs = stack[base + i];
+            if(vs.getType(result) == VT_Matrix && vs.getType(rhs) == VT_Matrix){
+                result = vs.addMatrix(result, rhs, rat_opt);
+                if(result == ValueSystem::UNKNOWN) error(ast.getSelection(pn), "Matrix dimension mismatch in '+'");
+            }else{
+                result = vs.addScalar(unwrap1x1(result), unwrap1x1(rhs), rat_opt);
+            }
+        }
     }else if(kind == TKI_Unknown){
-        const ValueType vt = vs.getType(vals[0]);
+        const ValueType vt = vs.getType(stack[base]);
         if(vt == VT_CasNode){
-            result = vs.addScalars(vals, ast.getRationalConversionOption(pn));
+            for(size_t i = 0; i < nargs; i++) stack[base + i] = unwrap1x1(stack[base + i]);
+            result = vs.addScalars(std::span<const ValueIndex>(stack.data() + base, nargs), rat_opt);
         }else if(vt == VT_String){
-            result = vs.concatStrings(vals);
+            result = vs.concatStrings(std::span<const ValueIndex>(stack.data() + base, nargs));
         }else{
             error(ast.getSelection(pn), "Runtime '+' not implemented for this type");
         }
@@ -185,10 +218,24 @@ void VirtualMachine::subtraction(ParseNode pn) {
     execute(ast.rhs(pn));
     const ValueIndex rhs = pop();
     const ValueIndex lhs = pop();
+    const RationalConversionOption rat_opt = ast.getRationalConversionOption(pn);
 
-    const TypeKindIndex kind = ts.getTypeKindIndex(ast.getInferredType(pn));
-    if(kind == TKI_Scalar || (kind == TKI_Unknown && vs.getType(lhs) == VT_CasNode && vs.getType(rhs) == VT_CasNode)){
-        stack.push_back(vs.subScalar(lhs, rhs, ast.getRationalConversionOption(pn)));
+    auto unwrap1x1 = [&](ValueIndex v) noexcept {
+        if(vs.getType(v) == VT_Matrix && vs.readMatrix(v).rows == 1 && vs.readMatrix(v).cols == 1)
+            return vs.readMatrix(v).elems[0];
+        return v;
+    };
+
+    const TypeIndex inferred = ast.getInferredType(pn);
+    const TypeKindIndex kind = ts.getTypeKindIndex(inferred);
+    if(kind == TKI_Scalar){
+        stack.push_back(vs.subScalar(unwrap1x1(lhs), unwrap1x1(rhs), rat_opt));
+    }else if(vs.getType(lhs) == VT_Matrix && vs.getType(rhs) == VT_Matrix){
+        const ValueIndex res = vs.subMatrix(lhs, rhs, rat_opt);
+        if(res == ValueSystem::UNKNOWN) error(ast.getSelection(pn), "Matrix dimension mismatch in '-'");
+        stack.push_back(res);
+    }else if(kind == TKI_Unknown && vs.getType(unwrap1x1(lhs)) == VT_CasNode && vs.getType(unwrap1x1(rhs)) == VT_CasNode){
+        stack.push_back(vs.subScalar(unwrap1x1(lhs), unwrap1x1(rhs), rat_opt));
     }else{
         error(ast.getSelection(pn), "Runtime '-' not implemented for this type");
     }
@@ -198,10 +245,12 @@ void VirtualMachine::negate(ParseNode pn) {
     assert(ast.getOp(pn) == Code::OP_UNARY_MINUS);
     execute(ast.child(pn));
     const ValueIndex val = pop();
+    const RationalConversionOption rat_opt = ast.getRationalConversionOption(pn);
 
-    const TypeKindIndex kind = ts.getTypeKindIndex(ast.getInferredType(pn));
-    if(kind == TKI_Scalar || (kind == TKI_Unknown && vs.getType(val) == VT_CasNode)){
-        stack.push_back(vs.negScalar(val, ast.getRationalConversionOption(pn)));
+    if(vs.getType(val) == VT_Matrix){
+        stack.push_back(vs.negMatrix(val, rat_opt));
+    }else if(vs.getType(val) == VT_CasNode){
+        stack.push_back(vs.negScalar(val, rat_opt));
     }else{
         error(ast.getSelection(pn), "Runtime unary '-' not implemented for this type");
     }
@@ -217,14 +266,38 @@ void VirtualMachine::multiplication(ParseNode pn) {
     const size_t base = stack.size();
     for(size_t i = 0; i < nargs; i++) execute(ast.arg(pn, i));
 
-    std::span<const ValueIndex> vals(stack.data() + base, nargs);
-    const TypeKindIndex kind = ts.getTypeKindIndex(ast.getInferredType(pn));
-    ValueIndex result = ValueSystem::UNKNOWN;
+    const RationalConversionOption rat_opt = ast.getRationalConversionOption(pn);
+    bool has_matrix = false;
+    for(size_t i = 0; i < nargs; i++){
+        if(vs.getType(stack[base + i]) == VT_Matrix){ has_matrix = true; break; }
+    }
 
-    if(kind == TKI_Scalar || (kind == TKI_Unknown && vs.getType(vals[0]) == VT_CasNode)){
-        result = vs.mulScalars(vals, ast.getRationalConversionOption(pn));
+    ValueIndex result = ValueSystem::UNKNOWN;
+    if(!has_matrix){
+        if(vs.getType(stack[base]) == VT_CasNode){
+            result = vs.mulScalars(std::span<const ValueIndex>(stack.data() + base, nargs), rat_opt);
+        }else{
+            error(ast.getSelection(pn), "Runtime '*' not implemented for this type");
+        }
     }else{
-        error(ast.getSelection(pn), "Runtime '*' not implemented for this type");
+        result = stack[base];
+        for(size_t i = 1; i < nargs; i++){
+            const ValueIndex rhs = stack[base + i];
+            const ValueType lt = vs.getType(result);
+            const ValueType rt = vs.getType(rhs);
+            if(lt == VT_Matrix && rt == VT_Matrix){
+                result = vs.mulMatrix(result, rhs, rat_opt);
+                if(result == ValueSystem::UNKNOWN) error(ast.getSelection(pn), "Matrix dimension mismatch in '*'");
+            }else if(lt == VT_CasNode && rt == VT_Matrix){
+                result = vs.mulScalarMatrix(result, rhs, rat_opt);
+            }else if(lt == VT_Matrix && rt == VT_CasNode){
+                result = vs.mulScalarMatrix(rhs, result, rat_opt);
+            }else if(lt == VT_CasNode && rt == VT_CasNode){
+                result = vs.mulScalar(result, rhs, rat_opt);
+            }else{
+                error(ast.getSelection(pn), "Runtime '*' not implemented for this type");
+            }
+        }
     }
 
     stack.resize(base);
@@ -237,16 +310,169 @@ void VirtualMachine::division(ParseNode pn) {
            ast.getOp(pn) == Code::OP_FRACTION);
     execute(ast.lhs(pn));
     execute(ast.rhs(pn));
-    const ValueIndex rhs = pop();
-    const ValueIndex lhs = pop();
+    ValueIndex rhs = pop();
+    ValueIndex lhs = pop();
+    const RationalConversionOption rat_opt = ast.getRationalConversionOption(pn);
 
-    const TypeKindIndex kind = ts.getTypeKindIndex(ast.getInferredType(pn));
-    if(kind == TKI_Scalar || (kind == TKI_Unknown && vs.getType(lhs) == VT_CasNode && vs.getType(rhs) == VT_CasNode)){
+    if(vs.getType(rhs) == VT_Matrix && vs.readMatrix(rhs).rows == 1 && vs.readMatrix(rhs).cols == 1)
+        rhs = vs.readMatrix(rhs).elems[0];
+
+    if(vs.getType(lhs) == VT_Matrix && vs.getType(rhs) == VT_CasNode){
         if(vs.isNumericZero(rhs)) error(ast.getSelection(pn), "Division by zero");
-        stack.push_back(vs.divScalar(lhs, rhs, ast.getRationalConversionOption(pn)));
+        stack.push_back(vs.divMatrixScalar(lhs, rhs, rat_opt));
+    }else if(vs.getType(lhs) == VT_CasNode && vs.getType(rhs) == VT_CasNode){
+        if(vs.isNumericZero(rhs)) error(ast.getSelection(pn), "Division by zero");
+        stack.push_back(vs.divScalar(lhs, rhs, rat_opt));
     }else{
         error(ast.getSelection(pn), "Runtime '/' not implemented for this type");
     }
+}
+
+void VirtualMachine::matrixLiteral(ParseNode pn) {
+    assert(ast.getOp(pn) == Code::OP_MATRIX);
+    const size_t nrows = ast.matrixRows(pn);
+    const size_t ncols = ast.matrixCols(pn);
+    const size_t nargs = nrows * ncols;
+    assert(nargs == ast.getNumArgs(pn));
+
+    const size_t base = stack.size();
+    for(size_t i = 0; i < nargs; i++) execute(ast.arg(pn, i));
+
+    const ValueIndex result = vs.createBlockMatrix(
+        nrows, ncols, std::span<const ValueIndex>(stack.data() + base, nargs));
+    stack.resize(base);
+    if(result == ValueSystem::UNKNOWN)
+        error(ast.getSelection(pn), "Block matrix dimension mismatch");
+    stack.push_back(result);
+}
+
+void VirtualMachine::sizedMatrix(ParseNode pn) {
+    const Code::Op op = ast.getOp(pn);
+    assert(op == Code::OP_IDENTITY_MATRIX || op == Code::OP_ZERO_MATRIX || op == Code::OP_ONES_MATRIX);
+    execute(ast.lhs(pn));
+    execute(ast.rhs(pn));
+    const ValueIndex c_val = pop();
+    const ValueIndex r_val = pop();
+
+    int64_t r = 0, c = 0;
+    if(!vs.extractInt64(r_val, r) || !vs.extractInt64(c_val, c) || r < 1 || c < 1)
+        error(ast.getSelection(pn), "Matrix dimensions must be positive integers");
+
+    const size_t ur = static_cast<size_t>(r);
+    const size_t uc = static_cast<size_t>(c);
+    if(op == Code::OP_IDENTITY_MATRIX) stack.push_back(vs.createIdentityMatrix(ur, uc));
+    else if(op == Code::OP_ZERO_MATRIX) stack.push_back(vs.createZeroMatrix(ur, uc));
+    else stack.push_back(vs.createMatrix(ur, uc, std::vector<ValueIndex>(ur * uc, ValueSystem::ONE)));
+}
+
+void VirtualMachine::identityAutosize(ParseNode pn) {
+    assert(ast.getOp(pn) == Code::OP_IDENTITY_AUTOSIZE);
+    const TypeIndex t = ast.getInferredType(pn);
+    int64_t r = 0, c = 0;
+    if(ts.isMatrix(t) && vs.extractInt64(ts.matRows(t), r) && vs.extractInt64(ts.matCols(t), c) && r >= 0 && c >= 0){
+        stack.push_back(vs.createIdentityMatrix(static_cast<size_t>(r), static_cast<size_t>(c)));
+    }else{
+        error(ast.getSelection(pn), "Autosized identity matrix dimensions unresolved");
+    }
+}
+
+void VirtualMachine::transpose(ParseNode pn) {
+    assert(ast.getOp(pn) == Code::OP_TRANSPOSE);
+    execute(ast.child(pn));
+    const ValueIndex val = pop();
+    if(vs.getType(val) == VT_Matrix) stack.push_back(vs.transposeMatrix(val));
+    else if(vs.getType(val) == VT_CasNode) stack.push_back(val);
+    else error(ast.getSelection(pn), "Runtime transpose not implemented for this type");
+}
+
+void VirtualMachine::pseudoInverse(ParseNode pn) {
+    assert(ast.getOp(pn) == Code::OP_PSEUDO_INVERSE);
+    execute(ast.child(pn));
+    const ValueIndex val = pop();
+    if(vs.getType(val) != VT_Matrix) error(ast.getSelection(pn), "Pseudoinverse requires a matrix");
+    const ValueIndex res = vs.pseudoInverseMatrix(val);
+    if(res == ValueSystem::UNKNOWN) error(ast.getSelection(pn), "Failed to compute pseudoinverse");
+    stack.push_back(res);
+}
+
+void VirtualMachine::dotProduct(ParseNode pn) {
+    assert(ast.getOp(pn) == Code::OP_DOT);
+    const size_t nargs = ast.getNumArgs(pn);
+    assert(nargs >= 2);
+    const RationalConversionOption rat_opt = ast.getRationalConversionOption(pn);
+
+    execute(ast.arg<0>(pn));
+    ValueIndex acc = pop();
+    for(size_t i = 1; i < nargs; i++){
+        execute(ast.arg(pn, i));
+        const ValueIndex rhs = pop();
+        if(vs.getType(acc) == VT_Matrix && vs.getType(rhs) == VT_Matrix){
+            acc = vs.dotMatrix(acc, rhs, rat_opt);
+            if(acc == ValueSystem::UNKNOWN) error(ast.getSelection(pn), "Vector dimension mismatch in dot product");
+        }else if(vs.getType(acc) == VT_CasNode && vs.getType(rhs) == VT_CasNode){
+            acc = vs.mulScalar(acc, rhs, rat_opt);
+        }else{
+            error(ast.getSelection(pn), "Runtime dot product not implemented for this type");
+        }
+    }
+    stack.push_back(acc);
+}
+
+void VirtualMachine::crossProduct(ParseNode pn) {
+    assert(ast.getOp(pn) == Code::OP_CROSS);
+    const size_t nargs = ast.getNumArgs(pn);
+    assert(nargs >= 2);
+    const size_t base = stack.size();
+    for(size_t i = 0; i < nargs; i++) execute(ast.arg(pn, i));
+
+    const RationalConversionOption rat_opt = ast.getRationalConversionOption(pn);
+    if(vs.getType(stack[base]) == VT_Matrix){
+        ValueIndex acc = stack[base];
+        for(size_t i = 1; i < nargs; i++){
+            acc = vs.crossMatrix(acc, stack[base + i], rat_opt);
+            if(acc == ValueSystem::UNKNOWN) error(ast.getSelection(pn), "Cross product requires 3D vectors");
+        }
+        stack.resize(base);
+        stack.push_back(acc);
+        return;
+    }
+
+    ValueIndex res = vs.mulScalars(std::span<const ValueIndex>(stack.data() + base, nargs), rat_opt);
+    stack.resize(base);
+    stack.push_back(res);
+}
+
+void VirtualMachine::matrixDimQuery(ParseNode pn) {
+    const Code::Op op = ast.getOp(pn);
+    assert(op == Code::OP_ROWS || op == Code::OP_COLS || op == Code::OP_LENGTH);
+    execute(ast.child(pn));
+    const ValueIndex val = pop();
+    if(vs.getType(val) == VT_Matrix){
+        const auto& m = vs.readMatrix(val);
+        if(op == Code::OP_LENGTH && m.rows > 1 && m.cols > 1)
+            error(ast.getSelection(pn), "Length is only defined for vectors, not matrices");
+        const size_t dim = (op == Code::OP_ROWS) ? m.rows
+                         : (op == Code::OP_COLS) ? m.cols
+                         : std::max(m.rows, m.cols);
+        stack.push_back(vs.createInt64(static_cast<int64_t>(dim)));
+    }else if(op == Code::OP_LENGTH && vs.getType(val) == VT_String){
+        stack.push_back(vs.createInt64(static_cast<int64_t>(vs.readString(val).size())));
+    }else{
+        error(ast.getSelection(pn), "Expected matrix operand");
+    }
+}
+
+template<bool IsApprox>
+void VirtualMachine::approxComparison(ParseNode pn) {
+    assert(ast.getOp(pn) == (IsApprox ? Code::OP_APPROX : Code::OP_NOT_APPROX));
+    execute(ast.lhs(pn));
+    execute(ast.rhs(pn));
+    const ValueIndex rhs = pop();
+    const ValueIndex lhs = pop();
+    const ValueIndex res = vs.compareApprox(lhs, rhs, IsApprox);
+    if(res == ValueSystem::UNKNOWN)
+        error(ast.getSelection(pn), "Runtime approximate comparison not implemented for these types");
+    stack.push_back(res);
 }
 
 void VirtualMachine::logicalNot(ParseNode pn) {
@@ -332,12 +558,32 @@ void VirtualMachine::unaryMath(ParseNode pn) {
 }
 
 void VirtualMachine::binaryMath(ParseNode pn) {
+    const Code::Op op = ast.getOp(pn);
+    if(op == Code::OP_POWER && ast.getOp(ast.rhs(pn)) == Code::OP_TRANSPOSE && ast.getNumArgs(ast.rhs(pn)) == 0){
+        execute(ast.lhs(pn));
+        const ValueIndex val = pop();
+        if(vs.getType(val) == VT_Matrix) stack.push_back(vs.transposeMatrix(val));
+        else if(vs.getType(val) == VT_CasNode) stack.push_back(val);
+        else error(ast.getSelection(pn), "Runtime transpose not implemented for this type");
+        return;
+    }
+
     execute(ast.lhs(pn));
     execute(ast.rhs(pn));
     const ValueIndex rhs = pop();
     const ValueIndex lhs = pop();
 
-    const Code::Op op = ast.getOp(pn);
+    if(op == Code::OP_POWER && vs.getType(lhs) == VT_Matrix){
+        int64_t exp = 0;
+        if(!vs.extractInt64(rhs, exp))
+            error(ast.getSelection(pn), "Matrix exponent must be an integer");
+        const ValueIndex res = vs.powerMatrix(lhs, exp, ast.getMathRationalOption(pn));
+        if(res == ValueSystem::UNKNOWN)
+            error(ast.getSelection(pn), "Matrix is singular and cannot be inverted");
+        stack.push_back(res);
+        return;
+    }
+
     const TypeKindIndex kind = ts.getTypeKindIndex(ast.getInferredType(pn));
     if(kind == TKI_Scalar || (kind == TKI_Unknown && vs.getType(lhs) == VT_CasNode && vs.getType(rhs) == VT_CasNode)){
         const ComplexSupportOption complex_opt = ast.getMathComplexOption(pn);
@@ -594,11 +840,13 @@ void VirtualMachine::print(ParseNode pn) {
     const size_t nargs = ast.getNumArgs(pn);
     std::string* str = new std::string();
 
+    const bool convert_top = (ast.getIrrationalConversionOption(pn) == IrrationalConversionOption::CONVERT_TOP_EXPRESSION);
     for(size_t i = 0; i < nargs; i++){
         std::cout << "PRINTING " << ast.str(ast.arg(pn, i)) << std::endl;
         execute(ast.arg(pn, i));
 
         ValueIndex value = pop();
+        if(convert_top) value = vs.convertIrrationalToFloat(value);
         vs.writeValue(value, *str, ContextPrint);
     }
 

@@ -22,6 +22,10 @@ void ModuleSharedResources::addThreadsafeError(const Error& err) {
     error_list.addError(err);
 }
 
+void ModuleSharedResources::addThreadsafeWarning(const Error& err) {
+    warning_list.addError(err);
+}
+
 std::string_view ModuleSharedResources::getSource(ParseNode pn) const noexcept {
     return lifted_source_views[parse_tree.getLiftedSourceIndex(pn)];
 }

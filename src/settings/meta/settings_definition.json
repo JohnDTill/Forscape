@@ -88,6 +88,13 @@
             "long": "A superscript letter 'T' is ambiguous since it may refer to the transpose operation, or exponentiation by a variable 'T'. Prefer transpose by the symbol '⊤' (\\top) instead.",
             "categories": ["warnings", "math", "matrix"]
         },
+        "scalar from 1x1 matrix": {
+            "options": ["ignore", "warn", "error"],
+            "default": "ignore",
+            "brief": "Implicit cast from 1×1 matrix to scalar",
+            "long": "Operations such as inner products (x⊤y) produce a 1×1 matrix. This setting controls whether implicitly treating a 1×1 matrix as a scalar is ignored, warned, or an error.",
+            "categories": ["warnings", "math", "matrix"]
+        },
         "implicit symbol declaration": {
             "options": ["allow", "error"],
             "default": "error",
