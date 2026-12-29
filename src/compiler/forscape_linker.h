@@ -59,7 +59,7 @@ private:
     ParseNode resolveScopeAccess(ParseNode pn);
 
     void setSimplification(ParseNode pn, ValueIndex v);
-    TypeIndex cloneType(const TypeSystem& src_ts, TypeIndex src_type);
+    TypeIndex cloneType(const TypeSystem& src_ts, const ValueSystem& src_vs, TypeIndex src_type);
 
     void resolveImport(ParseNode pn);
     void resolveFromImport(ParseNode pn);

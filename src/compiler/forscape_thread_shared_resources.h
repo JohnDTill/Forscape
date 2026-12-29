@@ -35,6 +35,7 @@ public:
     const std::vector<Symbol*>& symbols() noexcept;
 
     void addThreadsafeError(const Error& err);
+    void addThreadsafeWarning(const Error& err);
 
     Code::ParseTree parse_tree;
     Code::SymbolTable symbol_table;
@@ -43,6 +44,7 @@ public:
     // Any number literal strings need to be parsed / lifted (probably lifted)
 
     ModuleErrorList error_list;
+    ModuleErrorList warning_list;
     const Error* first_error = nullptr;
 
     Module* module;  // Always valid for the GUI, not necessarily for the runtime

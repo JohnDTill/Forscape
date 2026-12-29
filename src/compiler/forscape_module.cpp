@@ -704,6 +704,10 @@ const ModuleError* Module::getModuleErrors() const noexcept {
     return shared_resources->error_list.getHead();
 }
 
+const ModuleError* Module::getModuleWarnings() const noexcept {
+    return shared_resources->warning_list.getHead();
+}
+
 const Symbol& Module::fileSymbol() const noexcept {
     return symTable().file_entry;
 }

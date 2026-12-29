@@ -95,7 +95,7 @@ ParseNode Linker::clone(ParseNode pn) {
                 ParseNode c0 = clone(m_ast->arg<0>(pn));
                 ParseNode c1 = clone(m_ast->arg<1>(pn));
                 ParseNode mult = ast.addNode<2>(Code::OP_IMPLICIT_MULTIPLY, m_ast->getSelection(pn), {c0, c1});
-                ast.setInferredType(mult, cloneType(*m_ts, m_ast->getInferredType(pn)));
+                ast.setInferredType(mult, cloneType(*m_ts, *m_vs, m_ast->getInferredType(pn)));
                 ast.setRationalConversionOption(mult, m->settings.getRationalConversionOption());
                 return mult;
             }
@@ -189,7 +189,7 @@ ParseNode Linker::cloneAlgorithm(ParseNode pn) {
         ast.addNaryChild(cloned_name);
     }
     ParseNode cloned = ast.finishNary(op, m_ast->getSelection(pn));
-    ast.setInferredType(cloned, cloneType(*m_ts, m_ast->getInferredType(pn)));
+    ast.setInferredType(cloned, cloneType(*m_ts, *m_vs, m_ast->getInferredType(pn)));
 
     if(cloned_name != nullptr && ast.getOp(cloned_name) == Code::OP_IDENTIFIER){
         if(const Symbol* sym = ast.getSym(cloned_name))
@@ -219,7 +219,7 @@ ParseNode Linker::cloneDefault(ParseNode pn) {
         ? ast.finishMatrix(m_ast->matrixRows(pn), m_ast->matrixCols(pn), m_ast->getSelection(pn))
         : ast.finishNary(m_ast->getOp(pn), m_ast->getSelection(pn));
     ast.copyFlag(cloned, *m_ast, pn);
-    ast.setInferredType(cloned, cloneType(*m_ts, m_ast->getInferredType(pn)));
+    ast.setInferredType(cloned, cloneType(*m_ts, *m_vs, m_ast->getInferredType(pn)));
 
     return cloned;
 }
@@ -236,7 +236,7 @@ ParseNode Linker::cloneSymbol(ParseNode pn) {
 
     ParseNode cloned = ast.addTerminal(Code::OP_IDENTIFIER, m_ast->getSelection(pn));
     ast.setSym(cloned, original_sym);
-    ast.setInferredType(cloned, cloneType(orig_rsc->ts, original_sym->type));
+    ast.setInferredType(cloned, cloneType(orig_rsc->ts, orig_rsc->vs, original_sym->type));
     if(original_sym->value != ValueSystem::UNKNOWN)
         setSimplification(cloned, vs.clone(orig_rsc->vs, original_sym->value));
 
@@ -245,7 +245,7 @@ ParseNode Linker::cloneSymbol(ParseNode pn) {
 
 ParseNode Linker::cloneValue(ParseNode pn) {
     ParseNode cloned = ast.addTerminal(Code::OP_VALUE, m_ast->getSelection(pn));
-    ast.setInferredType(cloned, cloneType(*m_ts, m_ast->getInferredType(pn)));
+    ast.setInferredType(cloned, cloneType(*m_ts, *m_vs, m_ast->getInferredType(pn)));
     ast.setValueIndex(cloned, vs.clone(*m_vs, m_ast->getValueIndex(pn)));
 
     return cloned;
@@ -271,14 +271,17 @@ void Linker::setSimplification(ParseNode pn, ValueIndex v) {
     ast.setSimplification(pn, v_node);
 }
 
-TypeIndex Linker::cloneType(const TypeSystem& src_ts, TypeIndex src_type) {
+TypeIndex Linker::cloneType(const TypeSystem& src_ts, const ValueSystem& src_vs, TypeIndex src_type) {
     switch(src_ts.getTypeKindIndex(src_type)){
-        case TKI_Scalar: return src_type;
         case TKI_Bool: return TypeSystem::BOOLEAN;
-        case TKI_SymBool: return TypeSystem::SYMBOLIC_BOOL;
+        case TKI_DenseMatrix: return ts.matrix(cloneType(src_ts, src_vs, src_ts.matEType(src_type)), vs.clone(src_vs, src_ts.matRows(src_type)), vs.clone(src_vs, src_ts.matCols(src_type)), TKM_DenseMatrix);
+        case TKI_Scalar: return src_type;
+        case TKI_SparseMatrix: return ts.matrix(cloneType(src_ts, src_vs, src_ts.matEType(src_type)), vs.clone(src_vs, src_ts.matRows(src_type)), vs.clone(src_vs, src_ts.matCols(src_type)), TKM_SparseMatrix);
         case TKI_String: return TypeSystem::STRING;
-        case TKI_Void: return TypeSystem::VOID;
+        case TKI_SymBool: return TypeSystem::SYMBOLIC_BOOL;
+        case TKI_SymMatrix: return ts.matrix(cloneType(src_ts, src_vs, src_ts.matEType(src_type)), vs.clone(src_vs, src_ts.matRows(src_type)), vs.clone(src_vs, src_ts.matCols(src_type)), TKM_SymMatrix);
         case TKI_Unknown: return TypeSystem::UNKNOWN;
+        case TKI_Void: return TypeSystem::VOID;
         default: return TypeSystem::UNKNOWN;
     }
 }
