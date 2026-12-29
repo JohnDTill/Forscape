@@ -1,5 +1,5 @@
 alg refCap(){
-    x ← 2
+    let x ← 2
     
     alg mid(){
         alg inner(){
@@ -13,12 +13,12 @@ alg refCap(){
     return mid
 }
 
-f ← refCap()
-h ← f()
+let f ← refCap()
+let h ← f()
 print("Capture by reference: ", h(), "\n")
 
 alg valCap(){
-    x ← 2
+    let x ← 2
     
     alg mid[x](){
         alg inner(){

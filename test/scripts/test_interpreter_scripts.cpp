@@ -198,14 +198,14 @@ static const std::set<std::string> kUncheckedErrorDiagnostics = {
 // Scripts whose full VM execution + output matches interpreter_scripts/out/*.π.
 // Move scripts here as VM opcodes, compiler stages, and language features land.
 //
-// Remaining worklist (49 scripts):
+// Remaining worklist (42 scripts):
 //   - Compile/type crashes (4, in kWipInScripts):
 //       approx, csg_ik, matrix_computation, sick_matrices
 //   - VM OP_ADDITION / arithmetic / expressions (4):
 //       definite_integrals, precedence, script_identifiers, single_char_imp_mult
-//   - VM OP_ALGORITHM / OP_CALL / closures / lambdas (5):
+//   - VM OP_ALGORITHM / OP_CALL / closures / lambdas / piecewise (6):
 //       ambiguous_signature, conditional_value, lazy_print,
-//       named_lambda, robotics_syntax
+//       named_lambda, robotics_syntax, unsure_calls
 //   - VM control flow / scopes / assertions (3):
 //       ranged_for, settings_transpose_T_no_warn,
 //       settings_unused_var_no_warn
@@ -217,12 +217,10 @@ static const std::set<std::string> kUncheckedErrorDiagnostics = {
 //       hello_world_import_abs_path, hello_world_import_as,
 //       hello_world_import_chained, hello_world_import_dir_up,
 //       hello_world_import_symlink
-//   - Legacy syntax / mutable assignment / namespaces / comments (19):
-//       attached_comments, big_symbols, codependency, derivatives,
-//       elementwise_assignment, factorial, fibonacci, global_read_write,
-//       mixed_signature_recursion, namespace_read, namespace_subscript_access,
-//       namespace_write, rk4, root_finding, root_finding_terse, shared_closure,
-//       slices, unsure_calls, value_capture
+//   - Legacy syntax / mutable assignment / namespaces / comments (11):
+//       attached_comments, big_symbols, derivatives,
+//       elementwise_assignment, namespace_read, namespace_subscript_access,
+//       namespace_write, rk4, root_finding, root_finding_terse, slices
 static const std::set<std::string> kEnabledExecScripts = {
     "binomial_coefficient.π",
     "bob_closure_a.π",
@@ -232,24 +230,31 @@ static const std::set<std::string> kEnabledExecScripts = {
     "closed_default_arg.π",
     "closure_instantiations.π",
     "closure_ordering.π",
+    "codependency.π",
     "cursed_factorial.π",
     "diacritic_string_and_comment.π",
+    "factorial.π",
+    "fibonacci.π",
+    "global_read_write.π",
     "hello_world.π",
     "hello_world_basic.π",
     "inequalities.π",
     "lexical_nested_closure.π",
     "lexical_scopes.π",
     "limerick.π",
+    "mixed_signature_recursion.π",
     "multiple_instantiations_in_body.π",
     "native_functions.π",
     "print_escape_chars.π",
     "second_order_fun.π",
+    "shared_closure.π",
     "superscript_precedence_patch.π",
     "switch.π",
     "switch_empty.π",
     "switch_fallthrough.π",
     "switch_string.π",
     "tricky_recursion_instantiation.π",
+    "value_capture.π",
 };
 
 int main(int argc, char* argv[]) {

@@ -537,7 +537,7 @@ void Compiler::typeLetDeclaration(ParseNode pn) {
     ParseNode type_node = ast.arg<1>(pn);
     ParseNode initialiser = ast.arg<2>(pn);
 
-    TypeIndex type_index = TypeSystem::UNKNOWN;
+    TypeIndex type_index = TypeSystem::UNINITIALISED;
     if(type_node != nullptr){
         type_index = typeTypeSpec(type_node);
         if(initialiser != nullptr) typeCheck(initialiser, type_index);
@@ -1844,9 +1844,30 @@ void Compiler::typeReassignment(ParseNode pn) {
     if(expected == TypeSystem::UNINITIALISED || expected == TypeSystem::INVALID){
         typeExpr(ast.rhs(pn));
         sym->type = ast.getInferredType(ast.rhs(pn));
+        ast.setInferredType(id, sym->type);
         return;
     }
+
+    const TypeKindIndex expected_kind = ts.getTypeKindIndex(expected);
+    if(expected_kind == TKI_Function || expected_kind == TKI_FunctionSet){
+        typeExpr(ast.rhs(pn));
+        const TypeIndex rhs_type = ast.getInferredType(ast.rhs(pn));
+        const TypeKindIndex rhs_kind = ts.getTypeKindIndex(rhs_type);
+        if(rhs_kind == TKI_Function || rhs_kind == TKI_FunctionSet){
+            sym->type = ts.commonParent(expected, rhs_type);
+            ast.setInferredType(id, sym->type);
+            return;
+        }
+        if(rhs_kind == TKI_Unknown) return;
+        std::string err_msg = "Cannot assign type \"";
+        ts.writeType(rhs_type, err_msg);
+        err_msg += "\" to function variable";
+        error(ast.getSelection(ast.rhs(pn)), err_msg);
+        return;
+    }
+
     typeCheck(ast.rhs(pn), expected);
+    ast.setInferredType(id, expected);
 }
 
 void Compiler::typeString(ParseNode pn) {
@@ -2504,6 +2525,18 @@ ValueIndex Compiler::blockColsWithScalarExpansions(ParseNode pn) const noexcept 
     return ts.blockCols(ast.getInferredType(pn));
 }
 
+static bool hasValueReturn(const Code::ParseTree& ast, ParseNode pn) noexcept {
+    if(pn == nullptr) return false;
+    const Code::Op op = ast.getOp(pn);
+    if(op == Code::OP_RETURN) return true;
+    if(op == Code::OP_ALGORITHM || op == Code::OP_LAMBDA) return false;
+    const size_t nargs = ast.getNumArgs(pn);
+    for(size_t i = 0; i < nargs; i++){
+        if(hasValueReturn(ast, ast.arg(pn, i))) return true;
+    }
+    return false;
+}
+
 ParseNode Compiler::invoke(
         const FuncInvocation& invocation, bool is_declaration,
         bool allow_pending_recursion, bool* was_pending) {
@@ -2535,6 +2568,12 @@ ParseNode Compiler::invoke(
             ast.setInferredType(invoked_fn, fn_index);
         }
         it->second = invoked_fn;
+
+        if(ast.getOp(fn) == Code::OP_ALGORITHM &&
+           return_constraint == TypeSystem::UNINITIALISED &&
+           !hasValueReturn(ast, ast.body(fn))){
+            ts.setReturnType(fn_index, TypeSystem::VOID);
+        }
 
         rsc().symbol_table.backupTypes(fn);
 
@@ -2600,7 +2639,21 @@ ParseNode Compiler::invoke(
             }
         }
 
+        // Preserve function-set widenings on ref-captured outer/global variables across restoreTypes
+        std::vector<std::pair<Symbol*, TypeIndex>> widened_ref_fns;
+        for(size_t i = 0; i < nref; i++){
+            Symbol* ref_sym = rsc().symbol_table.symbols[rsc().symbol_table.refCapSymIndex(ref_cap_frame, i)];
+            if(ts.getTypeKindIndex(ref_sym->type) == TKI_FunctionSet)
+                widened_ref_fns.push_back({ref_sym, ref_sym->type});
+        }
+
         rsc().symbol_table.restoreTypes(DEBUG_ONLY(fn));
+
+        for(const auto& [ref_sym, widened_type] : widened_ref_fns){
+            const TypeKindIndex restored_kind = ts.getTypeKindIndex(ref_sym->type);
+            if(restored_kind == TKI_Function || restored_kind == TKI_FunctionSet)
+                ref_sym->type = ts.commonParent(ref_sym->type, widened_type);
+        }
     }else{
         fn_invocation_arg_types.resize(invocation.arg_start);
         invoked_fn = it->second;
