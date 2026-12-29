@@ -85,6 +85,7 @@ private:
     void typeTranspose(ParseNode pn);
     void typePseudoInverse(ParseNode pn);
     void typeMatrixDimQuery(ParseNode pn);
+    void typeDerivative(ParseNode pn);
     void typeNorm(ParseNode pn);
     void typeSizedMatrix(ParseNode pn);
     void typeSlice(ParseNode pn);
@@ -145,6 +146,7 @@ private:
     TypeIndex current_fn_type;
     bool is_specialising_fn = false;
     bool request_refinement = false;
+    size_t control_flow_depth = 0;
     std::vector<ValueIndex> col_dims;
     std::vector<ValueIndex> row_dims;
     std::vector<ValueIndex> expr_val_scratch;

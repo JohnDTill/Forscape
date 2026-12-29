@@ -1,4 +1,4 @@
-x ← 2
+let x ← 2
 print(⁜frac⏴∂⏵⏴∂x⏵ x⁜^⏴2⏵, "\n")
 x ← 3
 print(⁜frac⏴∂x⁜^⏴2⏵⏵⏴∂x⏵, "\n")

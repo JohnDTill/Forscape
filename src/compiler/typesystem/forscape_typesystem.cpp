@@ -157,9 +157,14 @@ TypeIndex TypeSystem::addResultType(TypeIndex a, TypeIndex b) noexcept {
         }
 
         case TKI_Numeric: {
-            if(is1x1Matrix(a) && getTypeKindIndex(b) == TKI_Scalar)
+            auto is1x1OrAuto = [&](TypeIndex idx) noexcept {
+                if(!isMatrix(idx)) return false;
+                const ValueIndex r = matRows(idx), c = matCols(idx);
+                return (vs.isOne(r) || r == ValueSystem::AUTODIM) && (vs.isOne(c) || c == ValueSystem::AUTODIM);
+            };
+            if(is1x1OrAuto(a) && getTypeKindIndex(b) == TKI_Scalar)
                 return addResultType(matEType(a), b);
-            if(is1x1Matrix(b) && getTypeKindIndex(a) == TKI_Scalar)
+            if(is1x1OrAuto(b) && getTypeKindIndex(a) == TKI_Scalar)
                 return addResultType(a, matEType(b));
             if(noError()){
                 error_msg = "cannot add types \"";
@@ -212,9 +217,14 @@ TypeIndex TypeSystem::subResultType(TypeIndex a, TypeIndex b) noexcept {
             }
             return matrix(elem, vs.unifyDims(matRows(a), matRows(b)), vs.unifyDims(matCols(a), matCols(b)), result_kind);
         }
-        case TKI_Numeric:
-            if(is1x1Matrix(a) && getTypeKindIndex(b) == TKI_Scalar) return subResultType(matEType(a), b);
-            if(is1x1Matrix(b) && getTypeKindIndex(a) == TKI_Scalar) return subResultType(a, matEType(b));
+        case TKI_Numeric: {
+            auto is1x1OrAuto = [&](TypeIndex idx) noexcept {
+                if(!isMatrix(idx)) return false;
+                const ValueIndex r = matRows(idx), c = matCols(idx);
+                return (vs.isOne(r) || r == ValueSystem::AUTODIM) && (vs.isOne(c) || c == ValueSystem::AUTODIM);
+            };
+            if(is1x1OrAuto(a) && getTypeKindIndex(b) == TKI_Scalar) return subResultType(matEType(a), b);
+            if(is1x1OrAuto(b) && getTypeKindIndex(a) == TKI_Scalar) return subResultType(a, matEType(b));
             if(noError()){
                 error_msg = "cannot subtract types \"";
                 writeType(a, error_msg);
@@ -223,6 +233,7 @@ TypeIndex TypeSystem::subResultType(TypeIndex a, TypeIndex b) noexcept {
                 error_msg += '"';
             }
             return ERROR;
+        }
         case TKI_Scalar: return commonParent(getScalarKindMask(a), getScalarKindMask(b));
         case TKI_Unknown: return UNKNOWN;
         case TKI_Object:

@@ -324,6 +324,7 @@ void Linker::assignOffsets(ParseNode pn) noexcept {
     switch(ast.getOp(pn)){
         case Code::OP_ALGORITHM: assignAlgorithmOffsets(pn); break;
         case Code::OP_CALL: assignCallOffsets(pn); break;
+        case Code::OP_DERIVATIVE: assignDerivativeOffsets(pn); break;
         case Code::OP_ELEMENTWISE_ASSIGNMENT: assignElementwiseOffsets(pn); break;
         case Code::OP_LAMBDA: assignAlgorithmOffsets(pn); break;
         case Code::OP_EQUAL:{
@@ -383,6 +384,7 @@ void Linker::assignOffsets(ParseNode pn) noexcept {
             break;
         }
 
+        case Code::OP_PARTIAL: assignDerivativeOffsets(pn); break;
         case Code::OP_PRODUCT: assignBigOpOffsets(pn); break;
         case Code::OP_RANGED_FOR: assignRangedForOffsets(pn); break;
         case Code::OP_SUMMATION: assignBigOpOffsets(pn); break;
@@ -560,6 +562,20 @@ void Linker::assignBigOpOffsets(ParseNode pn) noexcept {
         }
     }
     assignOffsets(ast.arg<2>(pn));
+    activeStackSize() = saved_stack_size;
+}
+
+void Linker::assignDerivativeOffsets(ParseNode pn) noexcept {
+    assert(ast.getOp(pn) == Code::OP_DERIVATIVE || ast.getOp(pn) == Code::OP_PARTIAL);
+    if(ast.arg<2>(pn) != nullptr) assignOffsets(ast.arg<2>(pn));
+
+    const size_t saved_stack_size = activeStackSize();
+    ParseNode id = ast.arg<1>(pn);
+    if(id != nullptr && ast.getOp(id) == Code::OP_IDENTIFIER){
+        if(const Symbol* sym = ast.getSym(id))
+            ast.setNumArgs(id, allocSlot(sym));
+    }
+    assignOffsets(ast.arg<0>(pn));
     activeStackSize() = saved_stack_size;
 }
 

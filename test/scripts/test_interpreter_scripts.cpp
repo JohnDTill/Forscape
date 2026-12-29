@@ -193,9 +193,9 @@ static const std::set<std::string> kUncheckedErrorDiagnostics = {
 // Scripts whose full VM execution + output matches interpreter_scripts/out/*.π.
 // Move scripts here as VM opcodes, compiler stages, and language features land.
 //
-// Remaining worklist (4 scripts):
-//   - Calculus / derivatives / integrals / unit vectors (4):
-//       csg_ik, definite_integrals, derivatives, root_finding_terse
+// Remaining worklist (2 scripts):
+//   - Definite integrals & unit vectors / 1x1 matrix scalar cast (2):
+//       csg_ik, definite_integrals
 static const std::set<std::string> kEnabledExecScripts = {
     "ambiguous_signature.π",
     "ambiguous_transpose.π",
@@ -213,6 +213,7 @@ static const std::set<std::string> kEnabledExecScripts = {
     "codependency.π",
     "conditional_value.π",
     "cursed_factorial.π",
+    "derivatives.π",
     "diacritic_string_and_comment.π",
     "elementwise_assignment.π",
     "factorial.π",
@@ -247,6 +248,7 @@ static const std::set<std::string> kEnabledExecScripts = {
     "rk4.π",
     "robotics_syntax.π",
     "root_finding.π",
+    "root_finding_terse.π",
     "rows_cols.π",
     "script_identifiers.π",
     "second_order_fun.π",
@@ -1651,6 +1653,42 @@ TEST_CASE("Matrices Stage 1 end-to-end and ScalarFrom1x1Matrix setting", "[scrip
         CHECK(had_err);
         CHECK(err_msg.find("Implicit conversion from 1×1 matrix to scalar") != std::string::npos);
         CHECK(err_msg.find("\n(Choose setting") != std::string::npos);
+    }
+
+    // Symbolic differentiation (declared sym and unbound variable)
+    {
+        bool had_err = false, had_warn = false;
+        std::string err_msg;
+        RunResult rr = compileAndRun(
+            "sym x\n"
+            "print(⁜frac⏴∂⏵⏴∂x⏵ (x⁜^⏴3⏵ + sin(x)), \"\\n\")\n"
+            "print(⁜frac⏴∂⏵⏴∂y⏵ (y⁜^⏴2⏵ + 3y))",
+            had_err, err_msg, had_warn);
+        INFO("Compile errors: " << err_msg);
+        CHECK_FALSE(had_err);
+        CHECK(rr.finished);
+        CHECK_FALSE(rr.had_error);
+        CHECK(rr.output == "3x⁜^⏴2⏵ + cos(x)\n2y + 3");
+    }
+
+    // Forward-mode AD: const scalar, trig/exp/sqrt, and vector Jacobian
+    {
+        bool had_err = false, had_warn = false;
+        std::string err_msg;
+        RunResult rr = compileAndRun(
+            "x = 0\n"
+            "print(⁜frac⏴∂⏵⏴∂x⏵ sin(x), \", \", ⁜frac⏴∂⏵⏴∂x⏵ exp(x), \"\\n\")\n"
+            "y = 4\n"
+            "print(⁜frac⏴∂⏵⏴∂y⏵ ⁜sqrt⏴y⏵, \"\\n\")\n"
+            "v = ⁜[2x1]⏴2⏵⏴3⏵\n"
+            "f(u) = ⁜[2x1]⏴u⁜_⏴0⏵⁜^⏴2⏵ + u⁜_⏴1⏵⏵⏴u⁜_⏴0⏵ * u⁜_⏴1⏵⏵\n"
+            "print(⁜frac⏴∂f(v)⏵⏴∂v⏵)",
+            had_err, err_msg, had_warn);
+        INFO("Compile errors: " << err_msg);
+        CHECK_FALSE(had_err);
+        CHECK(rr.finished);
+        CHECK_FALSE(rr.had_error);
+        CHECK(rr.output == "1, 1\n0.25\n⁜[2x2]⏴4⏵⏴1⏵⏴3⏵⏴2⏵");
     }
 }
 

@@ -48,6 +48,7 @@ ValueSystem::ValueSystem(const ValueSystem& other)
       str_buffer(other.str_buffer),
       closures(other.closures),
       matrices(other.matrices),
+      duals(other.duals),
       #ifndef NDEBUG
       valid_types(other.valid_types),
       #endif
@@ -423,6 +424,7 @@ bool ValueSystem::isZero(ValueIndex a) const noexcept {
 }
 
 bool ValueSystem::isNumericZero(ValueIndex a) const noexcept {
+    if(getType(a) == VT_Dual) return isNumericZero(dualVal(a));
     if(getType(a) != VT_CasNode) return false;
     const KiCAS2::Node::Metadata* node = readCasNode(a);
     if(node->type == KiCAS2::Node::TypeZero) return true;
@@ -446,6 +448,7 @@ bool ValueSystem::isFalse(ValueIndex a) const noexcept {
 }
 
 bool ValueSystem::isNan(ValueIndex a) const noexcept {
+    if(getType(a) == VT_Dual) return isNan(readDual(a).val) || isNan(readDual(a).dot);
     if(getType(a) != VT_CasNode) return false;
     const KiCAS2::Node::Metadata* node = readCasNode(a);
     if(node->type == KiCAS2::Node::TypeFloat)
@@ -560,6 +563,7 @@ static const char* checkArcsechDomain(KiCAS2::FloatingPoint x, const char* compl
 
 const char* ValueSystem::checkUnaryMathDomain(
         Code::Op op, ValueIndex a, ComplexSupportOption complex_opt) const noexcept {
+    if(getType(a) == VT_Dual) a = dualVal(a);
     if(getType(a) != VT_CasNode) return nullptr;
     const KiCAS2::Node::Metadata& node = *readCasNode(a);
 
@@ -592,6 +596,8 @@ const char* ValueSystem::checkBinaryMathDomain(
         Code::Op op, ValueIndex a, ValueIndex b,
         ComplexSupportOption complex_opt,
         ZeroToZeroPowerOption zero_pow_opt) const noexcept {
+    if(getType(a) == VT_Dual) a = dualVal(a);
+    if(getType(b) == VT_Dual) b = dualVal(b);
     if(op == Code::OP_BINOMIAL) return checkBinomialDomain(a, b);
     if(getType(a) != VT_CasNode || getType(b) != VT_CasNode) return nullptr;
 
@@ -718,6 +724,11 @@ ValueIndex ValueSystem::subDim(ValueIndex a, ValueIndex b) {
 }
 
 ValueIndex ValueSystem::addScalar(ValueIndex a, ValueIndex b, RationalConversionOption opt) {
+    if(getType(a) == VT_Dual || getType(b) == VT_Dual){
+        const ValueIndex v = addScalar(dualVal(a), dualVal(b), opt);
+        const ValueIndex d = addScalar(dualDot(a), dualDot(b), opt);
+        return createDual(v, d);
+    }
     assert(getType(a) == VT_CasNode && getType(b) == VT_CasNode);
     KiCAS2::Node::NodeStack& stack = getCasStack();
     KiCAS2::Node::NodeStack::ScopedRationalPolicy policy_guard(stack, toCasRationalPolicy(opt));
@@ -726,11 +737,18 @@ ValueIndex ValueSystem::addScalar(ValueIndex a, ValueIndex b, RationalConversion
 
 ValueIndex ValueSystem::addScalars(std::span<const ValueIndex> vals, RationalConversionOption opt) {
     assert(!vals.empty());
-    if(vals.size() == 1){
-        assert(getType(vals[0]) == VT_CasNode);
-        return vals[0];
-    }
+    if(vals.size() == 1) return vals[0];
     if(vals.size() == 2) return addScalar(vals[0], vals[1], opt);
+
+    bool has_dual = false;
+    for(ValueIndex v : vals){
+        if(getType(v) == VT_Dual){ has_dual = true; break; }
+    }
+    if(has_dual){
+        ValueIndex acc = vals[0];
+        for(size_t i = 1; i < vals.size(); i++) acc = addScalar(acc, vals[i], opt);
+        return acc;
+    }
 
     KiCAS2::Node::NodeStack& stack = getCasStack();
     KiCAS2::Node::NodeStack::ScopedRationalPolicy policy_guard(stack, toCasRationalPolicy(opt));
@@ -743,6 +761,11 @@ ValueIndex ValueSystem::addScalars(std::span<const ValueIndex> vals, RationalCon
 }
 
 ValueIndex ValueSystem::subScalar(ValueIndex a, ValueIndex b, RationalConversionOption opt) {
+    if(getType(a) == VT_Dual || getType(b) == VT_Dual){
+        const ValueIndex v = subScalar(dualVal(a), dualVal(b), opt);
+        const ValueIndex d = subScalar(dualDot(a), dualDot(b), opt);
+        return createDual(v, d);
+    }
     assert(getType(a) == VT_CasNode && getType(b) == VT_CasNode);
     KiCAS2::Node::NodeStack& stack = getCasStack();
     KiCAS2::Node::NodeStack::ScopedRationalPolicy policy_guard(stack, toCasRationalPolicy(opt));
@@ -750,6 +773,11 @@ ValueIndex ValueSystem::subScalar(ValueIndex a, ValueIndex b, RationalConversion
 }
 
 ValueIndex ValueSystem::negScalar(ValueIndex a, RationalConversionOption opt) {
+    if(getType(a) == VT_Dual){
+        const ValueIndex v = negScalar(dualVal(a), opt);
+        const ValueIndex d = negScalar(dualDot(a), opt);
+        return createDual(v, d);
+    }
     assert(getType(a) == VT_CasNode);
     KiCAS2::Node::NodeStack& stack = getCasStack();
     KiCAS2::Node::NodeStack::ScopedRationalPolicy policy_guard(stack, toCasRationalPolicy(opt));
@@ -757,6 +785,13 @@ ValueIndex ValueSystem::negScalar(ValueIndex a, RationalConversionOption opt) {
 }
 
 ValueIndex ValueSystem::mulScalar(ValueIndex a, ValueIndex b, RationalConversionOption opt) {
+    if(getType(a) == VT_Dual || getType(b) == VT_Dual){
+        const ValueIndex av = dualVal(a), ad = dualDot(a);
+        const ValueIndex bv = dualVal(b), bd = dualDot(b);
+        const ValueIndex v = mulScalar(av, bv, opt);
+        const ValueIndex d = addScalar(mulScalar(ad, bv, opt), mulScalar(av, bd, opt), opt);
+        return createDual(v, d);
+    }
     assert(getType(a) == VT_CasNode && getType(b) == VT_CasNode);
     KiCAS2::Node::NodeStack& stack = getCasStack();
     KiCAS2::Node::NodeStack::ScopedRationalPolicy policy_guard(stack, toCasRationalPolicy(opt));
@@ -765,11 +800,18 @@ ValueIndex ValueSystem::mulScalar(ValueIndex a, ValueIndex b, RationalConversion
 
 ValueIndex ValueSystem::mulScalars(std::span<const ValueIndex> vals, RationalConversionOption opt) {
     assert(!vals.empty());
-    if(vals.size() == 1){
-        assert(getType(vals[0]) == VT_CasNode);
-        return vals[0];
-    }
+    if(vals.size() == 1) return vals[0];
     if(vals.size() == 2) return mulScalar(vals[0], vals[1], opt);
+
+    bool has_dual = false;
+    for(ValueIndex v : vals){
+        if(getType(v) == VT_Dual){ has_dual = true; break; }
+    }
+    if(has_dual){
+        ValueIndex acc = vals[0];
+        for(size_t i = 1; i < vals.size(); i++) acc = mulScalar(acc, vals[i], opt);
+        return acc;
+    }
 
     KiCAS2::Node::NodeStack& stack = getCasStack();
     KiCAS2::Node::NodeStack::ScopedRationalPolicy policy_guard(stack, toCasRationalPolicy(opt));
@@ -782,6 +824,14 @@ ValueIndex ValueSystem::mulScalars(std::span<const ValueIndex> vals, RationalCon
 }
 
 ValueIndex ValueSystem::divScalar(ValueIndex a, ValueIndex b, RationalConversionOption opt) {
+    if(getType(a) == VT_Dual || getType(b) == VT_Dual){
+        const ValueIndex av = dualVal(a), ad = dualDot(a);
+        const ValueIndex bv = dualVal(b), bd = dualDot(b);
+        const ValueIndex v = divScalar(av, bv, opt);
+        const ValueIndex num = subScalar(mulScalar(ad, bv, opt), mulScalar(av, bd, opt), opt);
+        const ValueIndex d = divScalar(num, mulScalar(bv, bv, opt), opt);
+        return createDual(v, d);
+    }
     assert(getType(a) == VT_CasNode && getType(b) == VT_CasNode);
     KiCAS2::Node::NodeStack& stack = getCasStack();
     KiCAS2::Node::NodeStack::ScopedRationalPolicy policy_guard(stack, toCasRationalPolicy(opt));
@@ -836,6 +886,64 @@ ValueIndex ValueSystem::logicalOr(std::span<const ValueIndex> vals) {
 }
 
 ValueIndex ValueSystem::unaryScalarMath(Code::Op op, ValueIndex a, RationalConversionOption opt) {
+    if(getType(a) == VT_Dual){
+        const ValueIndex av = dualVal(a);
+        const ValueIndex ad = dualDot(a);
+        const ValueIndex fv = unaryScalarMath(op, av, opt);
+        ValueIndex df = UNKNOWN;
+        switch(op){
+            case Code::OP_ABS:
+                df = mulScalar(unaryScalarMath(Code::OP_SIGN_FUNCTION, av, opt), ad, opt);
+                break;
+            case Code::OP_ARCCOSINE:
+                df = divScalar(negScalar(ad, opt), unaryScalarMath(Code::OP_SQRT, subScalar(ONE, mulScalar(av, av, opt), opt), opt), opt);
+                break;
+            case Code::OP_ARCSINE:
+                df = divScalar(ad, unaryScalarMath(Code::OP_SQRT, subScalar(ONE, mulScalar(av, av, opt), opt), opt), opt);
+                break;
+            case Code::OP_ARCTANGENT:
+                df = divScalar(ad, addScalar(ONE, mulScalar(av, av, opt), opt), opt);
+                break;
+            case Code::OP_COSINE:
+                df = mulScalar(negScalar(unaryScalarMath(Code::OP_SINE, av, opt), opt), ad, opt);
+                break;
+            case Code::OP_EXP:
+                df = mulScalar(fv, ad, opt);
+                break;
+            case Code::OP_HYPERBOLIC_COSINE:
+                df = mulScalar(unaryScalarMath(Code::OP_HYPERBOLIC_SINE, av, opt), ad, opt);
+                break;
+            case Code::OP_HYPERBOLIC_SINE:
+                df = mulScalar(unaryScalarMath(Code::OP_HYPERBOLIC_COSINE, av, opt), ad, opt);
+                break;
+            case Code::OP_HYPERBOLIC_TANGENT: {
+                const ValueIndex ch = unaryScalarMath(Code::OP_HYPERBOLIC_COSINE, av, opt);
+                df = divScalar(ad, mulScalar(ch, ch, opt), opt);
+                break;
+            }
+            case Code::OP_LOGARITHM:
+                df = divScalar(ad, mulScalar(av, unaryScalarMath(Code::OP_NATURAL_LOG, createInt64(10), opt), opt), opt);
+                break;
+            case Code::OP_NATURAL_LOG:
+                df = divScalar(ad, av, opt);
+                break;
+            case Code::OP_SINE:
+                df = mulScalar(unaryScalarMath(Code::OP_COSINE, av, opt), ad, opt);
+                break;
+            case Code::OP_SQRT:
+                df = divScalar(ad, mulScalar(createInt64(2), fv, opt), opt);
+                break;
+            case Code::OP_TANGENT: {
+                const ValueIndex c = unaryScalarMath(Code::OP_COSINE, av, opt);
+                df = divScalar(ad, mulScalar(c, c, opt), opt);
+                break;
+            }
+            default:
+                df = createInt64(0);
+                break;
+        }
+        return createDual(fv, df);
+    }
     assert(getType(a) == VT_CasNode);
     const KiCAS2::Node::Metadata& arg = *readCasNode(a);
     KiCAS2::Node::NodePool& pool = getCasPool();
@@ -893,6 +1001,25 @@ ValueIndex ValueSystem::unaryScalarMath(Code::Op op, ValueIndex a, RationalConve
 ValueIndex ValueSystem::binaryScalarMath(
         Code::Op op, ValueIndex a, ValueIndex b,
         RationalConversionOption opt, ZeroToZeroPowerOption zero_pow_opt) {
+    if(getType(a) == VT_Dual || getType(b) == VT_Dual){
+        const ValueIndex av = dualVal(a), ad = dualDot(a);
+        const ValueIndex bv = dualVal(b), bd = dualDot(b);
+        if(op == Code::OP_POWER){
+            const ValueIndex fv = binaryScalarMath(op, av, bv, opt, zero_pow_opt);
+            if(isZero(bd)){
+                // Fast path for a(t)^c: c * a^(c-1) * a' (safe even when a == 0 or a < 0)
+                const ValueIndex exp_m1 = subScalar(bv, ONE, opt);
+                const ValueIndex pow_m1 = binaryScalarMath(op, av, exp_m1, opt, zero_pow_opt);
+                const ValueIndex df = mulScalar(mulScalar(bv, pow_m1, opt), ad, opt);
+                return createDual(fv, df);
+            }
+            const ValueIndex term1 = mulScalar(bd, unaryScalarMath(Code::OP_NATURAL_LOG, av, opt), opt);
+            const ValueIndex term2 = isZero(ad) ? createInt64(0) : divScalar(mulScalar(bv, ad, opt), av, opt);
+            const ValueIndex df = mulScalar(fv, addScalar(term1, term2, opt), opt);
+            return createDual(fv, df);
+        }
+        return binaryScalarMath(op, av, bv, opt, zero_pow_opt);
+    }
     assert(getType(a) == VT_CasNode && getType(b) == VT_CasNode);
     const KiCAS2::Node::Metadata& lhs = *readCasNode(a);
     const KiCAS2::Node::Metadata& rhs = *readCasNode(b);
@@ -1134,6 +1261,8 @@ ValueIndex ValueSystem::compareEquality(ValueIndex a, ValueIndex b, bool is_equa
 }
 
 ValueIndex ValueSystem::compareOrder(ValueIndex a, ValueIndex b, bool is_greater, bool allow_equal) {
+    if(getType(a) == VT_Dual) a = dualVal(a);
+    if(getType(b) == VT_Dual) b = dualVal(b);
     if(getType(a) != VT_CasNode || getType(b) != VT_CasNode) return UNKNOWN;
     const int cmp = compareScalars(*readCasNode(a), *readCasNode(b));
     if(cmp == 3) return UNKNOWN;
@@ -1392,6 +1521,30 @@ ValueIndex ValueSystem::invertMatrix(ValueIndex a, RationalConversionOption opt)
         });
     }
 
+    // For n >= 3 with dual entries, use d(A^-1) = -A^-1 (dA) A^-1
+    bool has_dual = false;
+    for(size_t i = 0; i < n * n; i++){
+        if(getType(readMatrix(a).elems[i]) == VT_Dual){ has_dual = true; break; }
+    }
+    if(has_dual){
+        std::vector<ValueIndex> val_elems(n * n);
+        std::vector<ValueIndex> dot_elems(n * n);
+        for(size_t i = 0; i < n * n; i++){
+            const ValueIndex e = readMatrix(a).elems[i];
+            val_elems[i] = dualVal(e);
+            dot_elems[i] = dualDot(e);
+        }
+        const ValueIndex a_val = createMatrix(n, n, std::move(val_elems));
+        const ValueIndex a_dot = createMatrix(n, n, std::move(dot_elems));
+        const ValueIndex inv_val = invertMatrix(a_val, opt);
+        if(inv_val == UNKNOWN) return UNKNOWN;
+        const ValueIndex inv_dot = negMatrix(mulMatrix(mulMatrix(inv_val, a_dot, opt), inv_val, opt), opt);
+        std::vector<ValueIndex> out_elems(n * n);
+        for(size_t i = 0; i < n * n; i++)
+            out_elems[i] = createDual(readMatrix(inv_val).elems[i], readMatrix(inv_dot).elems[i]);
+        return createMatrix(n, n, std::move(out_elems));
+    }
+
     Eigen::MatrixXd mat(static_cast<Eigen::Index>(n), static_cast<Eigen::Index>(n));
     for(size_t r = 0; r < n; r++){
         for(size_t c = 0; c < n; c++){
@@ -1462,6 +1615,8 @@ ValueIndex ValueSystem::powerMatrix(ValueIndex a, int64_t exp, RationalConversio
 }
 
 ValueIndex ValueSystem::compareApprox(ValueIndex a, ValueIndex b, bool is_approx, double tol) {
+    if(getType(a) == VT_Dual) a = dualVal(a);
+    if(getType(b) == VT_Dual) b = dualVal(b);
     const ValueType ta = getType(a);
     const ValueType tb = getType(b);
     if(ta == VT_CasNode && tb == VT_CasNode){
@@ -1626,6 +1781,96 @@ ValueIndex ValueSystem::normMatrix(ValueIndex a, Code::Op norm_op, ValueIndex p_
         return binaryScalarMath(Code::OP_POWER, sum, inv_p, opt);
     }
 
+    return UNKNOWN;
+}
+
+ValueIndex ValueSystem::createDual(ValueIndex val, ValueIndex dot) {
+    if(isZero(dot)) return val;
+    const ValueIndex index = data.size();
+    #ifndef NDEBUG
+    valid_types.insert(index);
+    #endif
+    const size_t dual_idx = duals.size();
+    duals.push_back(DualData{val, dot});
+    data.push_back(VT_Dual);
+    data.push_back(dual_idx);
+    return index;
+}
+
+const ValueSystem::DualData& ValueSystem::readDual(ValueIndex index) const noexcept {
+    assert(getType(index) == VT_Dual);
+    return duals[data[index + 1]];
+}
+
+ValueIndex ValueSystem::dualVal(ValueIndex index) const noexcept {
+    return (getType(index) == VT_Dual) ? readDual(index).val : index;
+}
+
+ValueIndex ValueSystem::dualDot(ValueIndex index) {
+    return (getType(index) == VT_Dual) ? readDual(index).dot : createInt64(0);
+}
+
+ValueIndex ValueSystem::extractTangent(ValueIndex index) {
+    const ValueType vt = getType(index);
+    if(vt == VT_Dual) return readDual(index).dot;
+    if(vt == VT_CasNode) return createInt64(0);
+    if(vt == VT_Matrix){
+        const size_t rows = readMatrix(index).rows;
+        const size_t cols = readMatrix(index).cols;
+        const size_t n = rows * cols;
+        std::vector<ValueIndex> elems(n);
+        for(size_t i = 0; i < n; i++) elems[i] = dualDot(readMatrix(index).elems[i]);
+        return createMatrix(rows, cols, std::move(elems));
+    }
+    return UNKNOWN;
+}
+
+ValueIndex ValueSystem::createAutoIdentity(ValueIndex scale) {
+    const ValueIndex index = data.size();
+    #ifndef NDEBUG
+    valid_types.insert(index);
+    #endif
+    data.push_back(VT_AutoIdentity);
+    data.push_back(scale);
+    return index;
+}
+
+ValueIndex ValueSystem::readAutoIdentityScale(ValueIndex index) const noexcept {
+    assert(getType(index) == VT_AutoIdentity);
+    return data[index + 1];
+}
+
+ValueIndex ValueSystem::addAutoIdentity(ValueIndex mat, ValueIndex scale, RationalConversionOption opt) {
+    const ValueType vt = getType(mat);
+    if(vt == VT_CasNode || vt == VT_Dual) return addScalar(mat, scale, opt);
+    if(vt != VT_Matrix) return UNKNOWN;
+    const size_t rows = readMatrix(mat).rows;
+    const size_t cols = readMatrix(mat).cols;
+    std::vector<ValueIndex> elems = readMatrix(mat).elems;
+    const size_t diag = std::min(rows, cols);
+    for(size_t i = 0; i < diag; i++)
+        elems[i * cols + i] = addScalar(elems[i * cols + i], scale, opt);
+    return createMatrix(rows, cols, std::move(elems));
+}
+
+ValueIndex ValueSystem::deriveSymbolic(ValueIndex expr, ValueIndex wrt) {
+    if(getType(wrt) != VT_CasNode) return UNKNOWN;
+    const KiCAS2::Node::Metadata& wrt_node = *readCasNode(wrt);
+    if(getType(expr) == VT_CasNode){
+        return wrapCasNode(&KiCAS2::Node::scalarDerive(*readCasNode(expr), wrt_node, getCasStack(), getCasPool()));
+    }
+    if(getType(expr) == VT_Matrix){
+        const size_t rows = readMatrix(expr).rows;
+        const size_t cols = readMatrix(expr).cols;
+        const size_t n = rows * cols;
+        std::vector<ValueIndex> elems(n);
+        for(size_t i = 0; i < n; i++){
+            const ValueIndex e = readMatrix(expr).elems[i];
+            if(getType(e) != VT_CasNode) return UNKNOWN;
+            elems[i] = wrapCasNode(&KiCAS2::Node::scalarDerive(*readCasNode(e), wrt_node, getCasStack(), getCasPool()));
+        }
+        return createMatrix(rows, cols, std::move(elems));
+    }
     return UNKNOWN;
 }
 
