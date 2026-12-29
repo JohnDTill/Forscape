@@ -36,6 +36,8 @@ enum ValueType {
     VT_String,
     VT_Closure,
     VT_Matrix,
+    VT_Dual,        // Forward-mode AD dual number (val, dot)
+    VT_AutoIdentity,// Autosized identity matrix scaled by a scalar (resolved on matrix binary op)
 
     VT_AutoDim,     // The dimension is entirely dependent on the context
     VT_DefaultDim,  // The dimension has a default which will yield to the context needs
@@ -134,6 +136,23 @@ public:
     ValueIndex normMatrix(ValueIndex a, Code::Op norm_op, ValueIndex p_val = UNKNOWN,
                           RationalConversionOption opt = RationalConversionOption::ARBITRARY_PRECISION);
 
+    struct DualData {
+        ValueIndex val = UNKNOWN;
+        ValueIndex dot = UNKNOWN;
+    };
+    ValueIndex createDual(ValueIndex val, ValueIndex dot);
+    const DualData& readDual(ValueIndex index) const noexcept;
+    ValueIndex dualVal(ValueIndex index) const noexcept;
+    ValueIndex dualDot(ValueIndex index);
+    ValueIndex extractTangent(ValueIndex index);
+
+    ValueIndex createAutoIdentity(ValueIndex scale = ONE);
+    ValueIndex readAutoIdentityScale(ValueIndex index) const noexcept;
+    ValueIndex addAutoIdentity(ValueIndex mat, ValueIndex scale,
+                               RationalConversionOption opt = RationalConversionOption::ARBITRARY_PRECISION);
+
+    ValueIndex deriveSymbolic(ValueIndex expr, ValueIndex wrt);
+
     template<Code::Op op> ValueIndex createIrrationalNumber();
     ValueIndex createSymbol(const std::string_view id);
     ValueIndex wrapCasNode(const KiCAS2::Node::Metadata* cas_node);
@@ -218,6 +237,7 @@ private:
     std::string str_buffer;
     std::vector<ClosureData> closures;
     std::vector<MatrixData> matrices;
+    std::vector<DualData> duals;
 
     #ifndef NDEBUG
     std::unordered_set<ValueIndex> valid_types = {

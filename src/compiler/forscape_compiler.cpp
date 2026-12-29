@@ -369,7 +369,7 @@ void Compiler::typeAssertStmt(ParseNode pn) {
     }
 
     const ValueIndex val = getValue(expr);
-    if(val != ValueSystem::UNKNOWN && vs.isFalse(val)){
+    if(control_flow_depth == 0 && val != ValueSystem::UNKNOWN && vs.isFalse(val)){
         error(ast.getSelection(pn), "Assertion failed");
     }
 }
@@ -456,14 +456,18 @@ void Compiler::typeIfStmt(ParseNode pn) {
     }
 
     increaseLexicalDepth();
+    ++control_flow_depth;
     typeStmt(ast.arg<1>(pn));
+    --control_flow_depth;
     decreaseLexicalDepth();
 }
 
 void Compiler::typeIfElseStmt(ParseNode pn) {
     typeIfStmt(pn);
     increaseLexicalDepth();
+    ++control_flow_depth;
     typeStmt(ast.arg<2>(pn));
+    --control_flow_depth;
     decreaseLexicalDepth();
 }
 
@@ -483,7 +487,9 @@ void Compiler::typeWhileStmt(ParseNode pn) {
     }
 
     increaseLexicalDepth();
+    ++control_flow_depth;
     typeStmt(ast.arg<1>(pn));
+    --control_flow_depth;
     decreaseLexicalDepth();
 }
 
@@ -505,8 +511,10 @@ void Compiler::typeForStmt(ParseNode pn) {
         }
     }
 
+    ++control_flow_depth;
     typeStmt(ast.arg<2>(pn));
     typeStmt(ast.arg<3>(pn));
+    --control_flow_depth;
     decreaseLexicalDepth();
 }
 
@@ -557,7 +565,11 @@ void Compiler::typeSwitchStmt(ParseNode pn) {
             if(seen_default) error(ast.getSelection(ast.lhs(clause)), "Duplicate default case in switch statement");
             seen_default = true;
         }
-        if(ParseNode body = ast.rhs(clause)) typeStmt(body);
+        if(ParseNode body = ast.rhs(clause)){
+            ++control_flow_depth;
+            typeStmt(body);
+            --control_flow_depth;
+        }
         decreaseLexicalDepth();
     }
 }
@@ -727,6 +739,7 @@ void Compiler::typeExpr(ParseNode pn) {
         case Code::OP_COTANGENT: typeUnaryMath(pn); break;
         case Code::OP_CROSS: typeCross(pn); break;
         case Code::OP_DECIMAL_LITERAL: typeDecimal(pn); break;
+        case Code::OP_DERIVATIVE: typeDerivative(pn); break;
         case Code::OP_DIVIDE: typeDivision(pn); break;
         case Code::OP_DOT: typeDot(pn); break;
         case Code::OP_EQUAL_TO: typeEquality<true>(pn); break;
@@ -779,6 +792,7 @@ void Compiler::typeExpr(ParseNode pn) {
         case Code::OP_NOT_APPROX: typeApprox<false>(pn); break;
         case Code::OP_NOT_EQUAL: typeEquality<false>(pn); break;
         case Code::OP_ONES_MATRIX: typeSizedMatrix(pn); break;
+        case Code::OP_PARTIAL: typeDerivative(pn); break;
         case Code::OP_PI: typeIrrationalValue<Code::OP_PI>(pn, M_PI); break;
         case Code::OP_POWER: typeBinaryMath(pn); break;
         case Code::OP_PRODUCT: typeBigOp<false>(pn); break;
@@ -2532,6 +2546,69 @@ void Compiler::typeRangedForStmt(ParseNode pn) {
     decreaseLexicalDepth();
 }
 
+void Compiler::typeDerivative(ParseNode pn) {
+    assert(ast.getOp(pn) == Code::OP_DERIVATIVE || ast.getOp(pn) == Code::OP_PARTIAL);
+    ParseNode expr = ast.arg<0>(pn);
+    ParseNode id = ast.arg<1>(pn);
+    ParseNode val = ast.arg<2>(pn);
+
+    TypeIndex var_type = TypeSystem::SYM_REAL;
+    if(val != nullptr){
+        typeExpr(val);
+        var_type = ast.getInferredType(val);
+    }
+
+    const bool is_symbolic = (val == nullptr) || ts.isSymbolic(ts.blockEType(var_type));
+    ValueIndex wrt_sym_val = ValueSystem::UNKNOWN;
+    if(id != nullptr){
+        if(Symbol* sym = ast.getSym(id)){
+            sym->type = var_type;
+            if(is_symbolic){
+                const ValueIndex outer_val = (val != nullptr) ? getValue(val) : ValueSystem::UNKNOWN;
+                wrt_sym_val = (outer_val != ValueSystem::UNKNOWN)
+                    ? outer_val
+                    : vs.createSymbol(ast.getSelection(id).str());
+                sym->value = wrt_sym_val;
+            }else{
+                sym->value = ValueSystem::UNKNOWN;
+            }
+        }
+        ast.setInferredType(id, var_type);
+    }
+
+    increaseLexicalDepth();
+    if(expr != nullptr) typeExprTop(expr);
+    decreaseLexicalDepth();
+
+    const TypeIndex expr_type = (expr != nullptr) ? ast.getInferredType(expr) : TypeSystem::UNKNOWN;
+    const TypeKindIndex expr_kind = ts.getTypeKindIndex(expr_type);
+    const TypeKindIndex var_kind = ts.getTypeKindIndex(var_type);
+
+    if(expr_kind == TKI_Unknown || var_kind == TKI_Unknown){
+        ast.setInferredType(pn, TypeSystem::UNKNOWN);
+    }else if(ts.isMatrix(expr_type) || ts.isMatrix(var_type)){
+        const TypeIndex elem = ts.commonParent(ts.blockEType(expr_type), ts.blockEType(var_type));
+        const ValueIndex m = ts.isMatrix(expr_type)
+            ? (vs.isOne(ts.matRows(expr_type)) ? ts.matCols(expr_type) : ts.matRows(expr_type))
+            : ValueSystem::ONE;
+        const ValueIndex n = ts.isMatrix(var_type)
+            ? (vs.isOne(ts.matRows(var_type)) ? ts.matCols(var_type) : ts.matRows(var_type))
+            : ValueSystem::ONE;
+        ast.setInferredType(pn, ts.matrix(elem != TypeSystem::ERROR ? elem : TypeSystem::REAL, m, n));
+    }else{
+        const TypeIndex res = ts.commonParent(expr_type, var_type);
+        ast.setInferredType(pn, res != TypeSystem::ERROR ? res : expr_type);
+    }
+
+    if(is_symbolic && expr != nullptr && wrt_sym_val != ValueSystem::UNKNOWN){
+        const ValueIndex ev = getValue(expr);
+        if(ev != ValueSystem::UNKNOWN){
+            const ValueIndex folded = vs.deriveSymbolic(ev, wrt_sym_val);
+            if(folded != ValueSystem::UNKNOWN) makeValue(pn, folded);
+        }
+    }
+}
+
 void Compiler::typeNorm(ParseNode pn) {
     const Code::Op op = ast.getOp(pn);
     assert(op == Code::OP_NORM || op == Code::OP_NORM_1 || op == Code::OP_NORM_INFTY || op == Code::OP_NORM_p);
@@ -3204,10 +3281,17 @@ void Compiler::typeObjectAccess(ParseNode pn, ParseNode field, TypeIndex obj_ind
 void Compiler::refine(ParseNode pn, ValueIndex rows, ValueIndex cols){
     if(pn == nullptr) return;
     switch(ast.getOp(pn)){
-        case Code::OP_ADDITION:
-            for(size_t i = 0; i < ast.getNumArgs(pn); i++) refine(ast.arg(pn, i), rows, cols);
+        case Code::OP_ADDITION: {
+            ValueIndex prop_r = rows, prop_c = cols;
+            const TypeIndex t = ast.getInferredType(pn);
+            if(ts.isMatrix(t)){
+                if(prop_r == ValueSystem::AUTODIM) prop_r = ts.matRows(t);
+                if(prop_c == ValueSystem::AUTODIM) prop_c = ts.matCols(t);
+            }
+            for(size_t i = 0; i < ast.getNumArgs(pn); i++) refine(ast.arg(pn, i), prop_r, prop_c);
             refreshAfterRefine(pn);
             return;
+        }
 
         case Code::OP_DIVIDE:
         case Code::OP_FORWARDSLASH:
@@ -3252,6 +3336,18 @@ void Compiler::refine(ParseNode pn, ValueIndex rows, ValueIndex cols){
                         : vs.createMatrix(ur, uc, std::vector<ValueIndex>(ur * uc, ValueSystem::ONE)));
                 }
             }
+            return;
+        }
+
+        case Code::OP_IMPLICIT_MULTIPLY:
+        case Code::OP_MULTIPLICATION: {
+            const size_t nargs = ast.getNumArgs(pn);
+            for(size_t i = 0; i < nargs; i++){
+                ParseNode child = ast.arg(pn, i);
+                if(ts.isMatrix(ast.getInferredType(child))) refine(child, rows, cols);
+                else refine(child, ValueSystem::AUTODIM, ValueSystem::AUTODIM);
+            }
+            refreshAfterRefine(pn);
             return;
         }
 
@@ -3843,7 +3939,9 @@ ParseNode Compiler::invoke(
         std::vector<DeferredNestedDecl> nested_decls;
         auto* prev_deferred = active_deferred_decls;
         active_deferred_decls = &nested_decls;
+        ++control_flow_depth;
         TypeIndex inferred_type = typeAlgBody(invoked_fn, return_constraint);
+        --control_flow_depth;
         active_deferred_decls = prev_deferred;
         current_fn_type = prev_fn_type;
         is_specialising_fn = was_specialising_fn;
