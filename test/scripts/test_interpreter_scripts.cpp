@@ -193,9 +193,9 @@ static const std::set<std::string> kUncheckedErrorDiagnostics = {
 // Scripts whose full VM execution + output matches interpreter_scripts/out/*.π.
 // Move scripts here as VM opcodes, compiler stages, and language features land.
 //
-// Remaining worklist (2 scripts):
-//   - Definite integrals & unit vectors / 1x1 matrix scalar cast (2):
-//       csg_ik, definite_integrals
+// Remaining worklist (1 script):
+//   - Unit vectors / 1x1 matrix scalar cast (1):
+//       csg_ik
 static const std::set<std::string> kEnabledExecScripts = {
     "ambiguous_signature.π",
     "ambiguous_transpose.π",
@@ -213,6 +213,7 @@ static const std::set<std::string> kEnabledExecScripts = {
     "codependency.π",
     "conditional_value.π",
     "cursed_factorial.π",
+    "definite_integrals.π",
     "derivatives.π",
     "diacritic_string_and_comment.π",
     "elementwise_assignment.π",
@@ -1689,6 +1690,28 @@ TEST_CASE("Matrices Stage 1 end-to-end and ScalarFrom1x1Matrix setting", "[scrip
         CHECK(rr.finished);
         CHECK_FALSE(rr.had_error);
         CHECK(rr.output == "1, 1\n0.25\n⁜[2x2]⏴4⏵⏴1⏵⏴3⏵⏴2⏵");
+    }
+
+    // Adaptive Gauss-Kronrod definite integrals + Leibniz rule with forward-mode AD
+    {
+        bool had_err = false, had_warn = false;
+        std::string err_msg;
+        RunResult rr = compileAndRun(
+            "assert(⁜int2⏴π⏵⏴0⏵ sin(x) ⅆx ≈ 2)\n"
+            "assert(⁜int2⏴1⏵⏴0⏵ ⁜frac⏴4⏵⏴1 + x⁜^⏴2⏵⏵ ⅆx ≈ π)\n"
+            "assert(⁜int2⏴0⏵⏴1⏵ x ⅆx ≈ -0.5)\n"
+            "assert(⁜int2⏴2⏵⏴2⏵ x⁜^⏴2⏵ ⅆx = 0)\n"
+            "a = 3\n"
+            "assert(⁜frac⏴∂⏵⏴∂a⏵ (⁜int2⏴a⏵⏴0⏵ x⁜^⏴2⏵ ⅆx) ≈ 9)\n"
+            "k = 2\n"
+            "assert(⁜frac⏴∂⏵⏴∂k⏵ (⁜int2⏴1⏵⏴0⏵ k * x⁜^⏴2⏵ ⅆx) ≈ ⁜frac⏴1⏵⏴3⏵)\n"
+            "print(\"ok\")",
+            had_err, err_msg, had_warn);
+        INFO("Compile errors: " << err_msg);
+        CHECK_FALSE(had_err);
+        CHECK(rr.finished);
+        CHECK_FALSE(rr.had_error);
+        CHECK(rr.output == "ok");
     }
 }
 

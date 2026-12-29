@@ -324,6 +324,7 @@ void Linker::assignOffsets(ParseNode pn) noexcept {
     switch(ast.getOp(pn)){
         case Code::OP_ALGORITHM: assignAlgorithmOffsets(pn); break;
         case Code::OP_CALL: assignCallOffsets(pn); break;
+        case Code::OP_DEFINITE_INTEGRAL: assignDefiniteIntegralOffsets(pn); break;
         case Code::OP_DERIVATIVE: assignDerivativeOffsets(pn); break;
         case Code::OP_ELEMENTWISE_ASSIGNMENT: assignElementwiseOffsets(pn); break;
         case Code::OP_LAMBDA: assignAlgorithmOffsets(pn); break;
@@ -562,6 +563,21 @@ void Linker::assignBigOpOffsets(ParseNode pn) noexcept {
         }
     }
     assignOffsets(ast.arg<2>(pn));
+    activeStackSize() = saved_stack_size;
+}
+
+void Linker::assignDefiniteIntegralOffsets(ParseNode pn) noexcept {
+    assert(ast.getOp(pn) == Code::OP_DEFINITE_INTEGRAL);
+    assignOffsets(ast.arg<1>(pn));
+    assignOffsets(ast.arg<2>(pn));
+
+    const size_t saved_stack_size = activeStackSize();
+    ParseNode var = ast.arg<0>(pn);
+    if(var != nullptr && ast.getOp(var) == Code::OP_IDENTIFIER){
+        if(const Symbol* sym = ast.getSym(var))
+            ast.setNumArgs(var, allocSlot(sym));
+    }
+    assignOffsets(ast.arg<3>(pn));
     activeStackSize() = saved_stack_size;
 }
 

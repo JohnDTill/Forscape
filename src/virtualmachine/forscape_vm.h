@@ -54,6 +54,7 @@ private:
     void dotProduct(ParseNode pn);
     void crossProduct(ParseNode pn);
     void matrixDimQuery(ParseNode pn);
+    void definiteIntegral(ParseNode pn);
     void derivative(ParseNode pn);
     void normExpr(ParseNode pn);
     void subscriptAccess(ParseNode pn);

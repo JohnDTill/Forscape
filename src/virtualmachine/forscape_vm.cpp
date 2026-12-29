@@ -2,6 +2,8 @@
 #include "forscape_parse_tree.h"
 #include "forscape_typesystem.h"
 #include "forscape_valuesystem.h"
+#include <algorithm>
+#include <cmath>
 #include <span>
 
 namespace Forscape {
@@ -69,6 +71,7 @@ void VirtualMachine::execute(ParseNode pn) {
         case Code::OP_COSINE: unaryMath(pn); break;
         case Code::OP_COTANGENT: unaryMath(pn); break;
         case Code::OP_CROSS: crossProduct(pn); break;
+        case Code::OP_DEFINITE_INTEGRAL: definiteIntegral(pn); break;
         case Code::OP_DERIVATIVE: derivative(pn); break;
         case Code::OP_DIVIDE: division(pn); break;
         case Code::OP_DOT: dotProduct(pn); break;
@@ -669,6 +672,267 @@ void VirtualMachine::binaryMath(ParseNode pn) {
         stack.push_back(res);
     }else{
         error(ast.getSelection(pn), "Runtime math function not implemented for this type");
+    }
+}
+
+void VirtualMachine::definiteIntegral(ParseNode pn) {
+    assert(ast.getOp(pn) == Code::OP_DEFINITE_INTEGRAL);
+    ParseNode var = ast.arg<0>(pn);
+    ParseNode tf_node = ast.arg<1>(pn);
+    ParseNode t0_node = ast.arg<2>(pn);
+    ParseNode kernel = ast.arg<3>(pn);
+
+    execute(tf_node);
+    const ValueIndex tf_val = pop();
+    execute(t0_node);
+    const ValueIndex t0_val = pop();
+
+    double b = 0.0, a = 0.0;
+    if(!vs.extractDouble(tf_val, b) || !vs.extractDouble(t0_val, a))
+        error(ast.getSelection(pn), "Definite integral bounds must be numeric scalars");
+    if(!std::isfinite(a) || !std::isfinite(b))
+        error(ast.getSelection(pn), "Improper (infinite) integrals are not yet supported");
+
+    const bool b_is_dual = (vs.getType(tf_val) == VT_Dual);
+    const bool a_is_dual = (vs.getType(t0_val) == VT_Dual);
+    double b_dot = 0.0, a_dot = 0.0;
+    if(b_is_dual) vs.extractDouble(vs.dualDot(tf_val), b_dot);
+    if(a_is_dual) vs.extractDouble(vs.dualDot(t0_val), a_dot);
+
+    const size_t base = stack.size();
+    pushBinding(var, ValueSystem::UNKNOWN);
+
+    bool is_matrix = false;
+    bool has_dual = b_is_dual || a_is_dual;
+    size_t mat_rows = 1, mat_cols = 1, n_elems = 0;
+
+    auto evalPoint = [&](double x, std::vector<double>& out_val, std::vector<double>& out_dot) {
+        writeSlot(var, vs.createFloat(static_cast<KiCAS2::FloatingPoint>(x)));
+        execute(kernel);
+        const ValueIndex r = pop();
+        const ValueType rt = vs.getType(r);
+        if(rt == VT_Matrix){
+            const auto& m = vs.readMatrix(r);
+            if(n_elems == 0){
+                is_matrix = true;
+                mat_rows = m.rows;
+                mat_cols = m.cols;
+                n_elems = m.elems.size();
+            }else if(!is_matrix || m.rows != mat_rows || m.cols != mat_cols){
+                error(ast.getSelection(kernel), "Integrand matrix dimensions changed during integration");
+            }
+            out_val.resize(n_elems);
+            out_dot.assign(n_elems, 0.0);
+            for(size_t i = 0; i < n_elems; i++){
+                const ValueIndex e = m.elems[i];
+                if(!vs.extractDouble(e, out_val[i]))
+                    error(ast.getSelection(kernel), "Integrand must evaluate to real numeric values");
+                if(vs.getType(e) == VT_Dual){
+                    has_dual = true;
+                    vs.extractDouble(vs.dualDot(e), out_dot[i]);
+                }
+            }
+        }else if(rt == VT_CasNode || rt == VT_Dual){
+            if(n_elems == 0){
+                is_matrix = false;
+                n_elems = 1;
+            }else if(is_matrix){
+                error(ast.getSelection(kernel), "Integrand type changed during integration");
+            }
+            out_val.resize(1);
+            out_dot.assign(1, 0.0);
+            if(!vs.extractDouble(r, out_val[0]))
+                error(ast.getSelection(kernel), "Integrand must evaluate to real numeric values");
+            if(rt == VT_Dual){
+                has_dual = true;
+                vs.extractDouble(vs.dualDot(r), out_dot[0]);
+            }
+        }else{
+            error(ast.getSelection(kernel), "Integrand must evaluate to a scalar or matrix");
+        }
+    };
+
+    // 15-point Gauss-Kronrod (G7-K15) nodes and weights on [-1, 1]
+    static constexpr double XGK[8] = {
+        0.0,
+        0.207784955007898467600689403773245,
+        0.405845151377397166906606412076961,
+        0.586087235467691130294144838258730,
+        0.741531185599394439863864773280788,
+        0.864864423359769072789712788640926,
+        0.949107912342758524526189684047851,
+        0.991455371120812639206854697526329
+    };
+    static constexpr double WGK[8] = {
+        0.209482141084727828012999174891714,
+        0.204432940075298892414161999234649,
+        0.190350578064785409913256402421014,
+        0.169004726639267902826583426598550,
+        0.140653259715525918745189590510238,
+        0.104790010322250183839876322541518,
+        0.063092092629978553290700663189204,
+        0.022935322010529224963732008058970
+    };
+    static constexpr double WG[4] = {
+        0.417959183673469387755102040816327,
+        0.381830050505118944950369775488975,
+        0.279705391489276667901467771423780,
+        0.129484966168869693270611432679082
+    };
+
+    struct Panel {
+        double lo, hi, err;
+        std::vector<double> val, dot, abs_val, abs_dot;
+    };
+
+    std::vector<double> f_val, f_dot, fp_val, fp_dot, fm_val, fm_dot;
+
+    auto evalPanel = [&](double lo, double hi) -> Panel {
+        const double center = 0.5 * (lo + hi);
+        const double half = 0.5 * (hi - lo);
+        const double abs_half = std::abs(half);
+
+        evalPoint(center, f_val, f_dot);
+        Panel p;
+        p.lo = lo;
+        p.hi = hi;
+        p.val.assign(n_elems, 0.0);
+        p.dot.assign(n_elems, 0.0);
+        p.abs_val.assign(n_elems, 0.0);
+        p.abs_dot.assign(n_elems, 0.0);
+        std::vector<double> g_val(n_elems, 0.0), g_dot(n_elems, 0.0);
+
+        for(size_t i = 0; i < n_elems; i++){
+            p.val[i] = WGK[0] * f_val[i];
+            p.dot[i] = WGK[0] * f_dot[i];
+            p.abs_val[i] = WGK[0] * std::abs(f_val[i]);
+            p.abs_dot[i] = WGK[0] * std::abs(f_dot[i]);
+            g_val[i] = WG[0] * f_val[i];
+            g_dot[i] = WG[0] * f_dot[i];
+        }
+
+        for(size_t k = 1; k < 8; k++){
+            const double dx = half * XGK[k];
+            evalPoint(center + dx, fp_val, fp_dot);
+            evalPoint(center - dx, fm_val, fm_dot);
+            const double wk = WGK[k];
+            const bool in_gauss = (k % 2 == 0);
+            const double wg = in_gauss ? WG[k / 2] : 0.0;
+            for(size_t i = 0; i < n_elems; i++){
+                const double sv = fp_val[i] + fm_val[i];
+                const double sd = fp_dot[i] + fm_dot[i];
+                p.val[i] += wk * sv;
+                p.dot[i] += wk * sd;
+                p.abs_val[i] += wk * (std::abs(fp_val[i]) + std::abs(fm_val[i]));
+                p.abs_dot[i] += wk * (std::abs(fp_dot[i]) + std::abs(fm_dot[i]));
+                if(in_gauss){
+                    g_val[i] += wg * sv;
+                    g_dot[i] += wg * sd;
+                }
+            }
+        }
+
+        double max_err = 0.0;
+        for(size_t i = 0; i < n_elems; i++){
+            p.val[i] *= half;
+            p.dot[i] *= half;
+            p.abs_val[i] *= abs_half;
+            p.abs_dot[i] *= abs_half;
+            g_val[i] *= half;
+            g_dot[i] *= half;
+            max_err = std::max(max_err, std::abs(p.val[i] - g_val[i]));
+            if(has_dual) max_err = std::max(max_err, std::abs(p.dot[i] - g_dot[i]));
+        }
+        p.err = max_err;
+        return p;
+    };
+
+    std::vector<double> total_val, total_dot, total_abs, total_dot_abs;
+    if(a == b){
+        evalPoint(a, f_val, f_dot);
+        total_val.assign(n_elems, 0.0);
+        total_dot.assign(n_elems, 0.0);
+        total_abs.assign(n_elems, 0.0);
+        total_dot_abs.assign(n_elems, 0.0);
+    }else{
+        static constexpr size_t MAX_PANELS = 500;
+        static constexpr double ABS_TOL = 1e-12;
+        static constexpr double REL_TOL = 1e-10;
+
+        Panel init = evalPanel(a, b);
+        total_val = init.val;
+        total_dot = init.dot;
+        total_abs = init.abs_val;
+        total_dot_abs = init.abs_dot;
+        double total_err = init.err;
+
+        std::vector<Panel> panels;
+        panels.push_back(std::move(init));
+        auto cmp = [](const Panel& x, const Panel& y) noexcept { return x.err < y.err; };
+
+        while(panels.size() < MAX_PANELS){
+            double scale = 0.0;
+            for(size_t i = 0; i < n_elems; i++){
+                scale = std::max(scale, std::abs(total_val[i]));
+                if(has_dual) scale = std::max(scale, std::abs(total_dot[i]));
+            }
+            if(total_err <= std::max(ABS_TOL, REL_TOL * scale)) break;
+
+            std::pop_heap(panels.begin(), panels.end(), cmp);
+            Panel worst = std::move(panels.back());
+            panels.pop_back();
+
+            const double mid = 0.5 * (worst.lo + worst.hi);
+            if(mid == worst.lo || mid == worst.hi) break;
+
+            Panel left = evalPanel(worst.lo, mid);
+            Panel right = evalPanel(mid, worst.hi);
+
+            for(size_t i = 0; i < n_elems; i++){
+                total_val[i] += left.val[i] + right.val[i] - worst.val[i];
+                total_dot[i] += left.dot[i] + right.dot[i] - worst.dot[i];
+                total_abs[i] += left.abs_val[i] + right.abs_val[i] - worst.abs_val[i];
+                total_dot_abs[i] += left.abs_dot[i] + right.abs_dot[i] - worst.abs_dot[i];
+            }
+            total_err += left.err + right.err - worst.err;
+
+            panels.push_back(std::move(left));
+            std::push_heap(panels.begin(), panels.end(), cmp);
+            panels.push_back(std::move(right));
+            std::push_heap(panels.begin(), panels.end(), cmp);
+        }
+
+        // Snap numerical cancellation noise relative to each component's L1 integral
+        for(size_t i = 0; i < n_elems; i++){
+            if(std::abs(total_val[i]) <= 1e-14 * total_abs[i]) total_val[i] = 0.0;
+            if(has_dual && std::abs(total_dot[i]) <= 1e-14 * total_dot_abs[i]) total_dot[i] = 0.0;
+        }
+    }
+
+    // Leibniz rule contribution from differentiating variable bounds: + f(b)*b' - f(a)*a'
+    if(b_is_dual && b_dot != 0.0){
+        evalPoint(b, fp_val, fp_dot);
+        for(size_t i = 0; i < n_elems; i++) total_dot[i] += fp_val[i] * b_dot;
+    }
+    if(a_is_dual && a_dot != 0.0){
+        evalPoint(a, fm_val, fm_dot);
+        for(size_t i = 0; i < n_elems; i++) total_dot[i] -= fm_val[i] * a_dot;
+    }
+
+    stack.resize(base);
+
+    auto makeElem = [&](size_t i) -> ValueIndex {
+        const ValueIndex v = vs.createFloat(static_cast<KiCAS2::FloatingPoint>(total_val[i]));
+        if(!has_dual) return v;
+        return vs.createDual(v, vs.createFloat(static_cast<KiCAS2::FloatingPoint>(total_dot[i])));
+    };
+
+    if(is_matrix){
+        std::vector<ValueIndex> elems(n_elems);
+        for(size_t i = 0; i < n_elems; i++) elems[i] = makeElem(i);
+        stack.push_back(vs.createMatrix(mat_rows, mat_cols, std::move(elems)));
+    }else{
+        stack.push_back(makeElem(0));
     }
 }
 

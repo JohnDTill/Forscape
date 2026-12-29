@@ -68,6 +68,7 @@ private:
     void assignAlgorithmOffsets(ParseNode pn) noexcept;
     void assignCallOffsets(ParseNode pn) noexcept;
     void assignBigOpOffsets(ParseNode pn) noexcept;
+    void assignDefiniteIntegralOffsets(ParseNode pn) noexcept;
     void assignDerivativeOffsets(ParseNode pn) noexcept;
     void assignElementwiseOffsets(ParseNode pn) noexcept;
     void assignRangedForOffsets(ParseNode pn) noexcept;
