@@ -1485,4 +1485,148 @@ ValueIndex ValueSystem::compareApprox(ValueIndex a, ValueIndex b, bool is_approx
     return UNKNOWN;
 }
 
+bool ValueSystem::resolveSliceIndices(size_t dim, const SliceSpec& spec, std::vector<size_t>& out) {
+    out.clear();
+    if(spec.step == 0 || dim == 0) return false;
+    const int64_t n = static_cast<int64_t>(dim);
+
+    int64_t start = spec.has_start ? spec.start : (spec.step > 0 ? 0 : n - 1);
+    int64_t stop = spec.has_stop ? spec.stop : (spec.step > 0 ? n - 1 : 0);
+    if(start < 0) start += n;
+    if(stop < 0) stop += n;
+    if(start < 0 || start >= n || stop < 0 || stop >= n) return false;
+
+    for(int64_t i = start; spec.step > 0 ? (i <= stop) : (i >= stop); i += spec.step)
+        out.push_back(static_cast<size_t>(i));
+    return true;
+}
+
+ValueIndex ValueSystem::sliceMatrix(
+        ValueIndex mat, std::span<const size_t> row_indices,
+        std::span<const size_t> col_indices, bool scalar_result) {
+    const ValueType vt = getType(mat);
+    if(vt == VT_CasNode){
+        if(row_indices.empty() || col_indices.empty()) return UNKNOWN;
+        for(size_t r : row_indices) if(r != 0) return UNKNOWN;
+        for(size_t c : col_indices) if(c != 0) return UNKNOWN;
+        if(scalar_result) return mat;
+        return createMatrix(row_indices.size(), col_indices.size(),
+                            std::vector<ValueIndex>(row_indices.size() * col_indices.size(), mat));
+    }
+    if(vt != VT_Matrix) return UNKNOWN;
+
+    const MatrixData& m = readMatrix(mat);
+    if(scalar_result){
+        if(row_indices.size() != 1 || col_indices.size() != 1) return UNKNOWN;
+        if(row_indices[0] >= m.rows || col_indices[0] >= m.cols) return UNKNOWN;
+        return m.elems[row_indices[0] * m.cols + col_indices[0]];
+    }
+
+    const size_t out_r = row_indices.size();
+    const size_t out_c = col_indices.size();
+    std::vector<ValueIndex> elems(out_r * out_c);
+    for(size_t r = 0; r < out_r; r++){
+        if(row_indices[r] >= m.rows) return UNKNOWN;
+        for(size_t c = 0; c < out_c; c++){
+            if(col_indices[c] >= m.cols) return UNKNOWN;
+            elems[r * out_c + c] = m.elems[row_indices[r] * m.cols + col_indices[c]];
+        }
+    }
+    return createMatrix(out_r, out_c, std::move(elems));
+}
+
+ValueIndex ValueSystem::assignMatrixSlice(
+        ValueIndex mat, std::span<const size_t> row_indices,
+        std::span<const size_t> col_indices, ValueIndex rhs) {
+    const ValueType vt = getType(mat);
+    const ValueType rt = getType(rhs);
+
+    if(vt == VT_CasNode){
+        if(row_indices.size() != 1 || col_indices.size() != 1 || row_indices[0] != 0 || col_indices[0] != 0)
+            return UNKNOWN;
+        if(rt == VT_Matrix){
+            const MatrixData& rm = readMatrix(rhs);
+            if(rm.rows == 1 && rm.cols == 1) return rm.elems[0];
+            return UNKNOWN;
+        }
+        return rhs;
+    }
+    if(vt != VT_Matrix) return UNKNOWN;
+
+    const size_t rows = readMatrix(mat).rows;
+    const size_t cols = readMatrix(mat).cols;
+    std::vector<ValueIndex> elems = readMatrix(mat).elems;
+
+    const size_t sr = row_indices.size();
+    const size_t sc = col_indices.size();
+
+    if(rt == VT_Matrix){
+        const MatrixData& rm = readMatrix(rhs);
+        if(rm.rows != sr || rm.cols != sc) return UNKNOWN;
+        for(size_t r = 0; r < sr; r++){
+            if(row_indices[r] >= rows) return UNKNOWN;
+            for(size_t c = 0; c < sc; c++){
+                if(col_indices[c] >= cols) return UNKNOWN;
+                elems[row_indices[r] * cols + col_indices[c]] = rm.elems[r * sc + c];
+            }
+        }
+    }else if(rt == VT_CasNode){
+        if(sr != 1 || sc != 1) return UNKNOWN;
+        if(row_indices[0] >= rows || col_indices[0] >= cols) return UNKNOWN;
+        elems[row_indices[0] * cols + col_indices[0]] = rhs;
+    }else{
+        return UNKNOWN;
+    }
+
+    return createMatrix(rows, cols, std::move(elems));
+}
+
+ValueIndex ValueSystem::normMatrix(ValueIndex a, Code::Op norm_op, ValueIndex p_val, RationalConversionOption opt) {
+    const ValueType vt = getType(a);
+    if(vt == VT_CasNode) return unaryScalarMath(Code::OP_ABS, a, opt);
+    if(vt != VT_Matrix) return UNKNOWN;
+
+    const size_t n = readMatrix(a).elems.size();
+    if(n == 0) return createInt64(0);
+
+    if(norm_op == Code::OP_NORM){
+        std::vector<ValueIndex> sq(n);
+        for(size_t i = 0; i < n; i++){
+            const ValueIndex e = readMatrix(a).elems[i];
+            sq[i] = mulScalar(e, e, opt);
+        }
+        const ValueIndex sum_sq = (n == 1) ? sq[0] : addScalars(sq, opt);
+        return unaryScalarMath(Code::OP_SQRT, sum_sq, opt);
+    }
+
+    if(norm_op == Code::OP_NORM_1){
+        std::vector<ValueIndex> abs_vals(n);
+        for(size_t i = 0; i < n; i++)
+            abs_vals[i] = unaryScalarMath(Code::OP_ABS, readMatrix(a).elems[i], opt);
+        return (n == 1) ? abs_vals[0] : addScalars(abs_vals, opt);
+    }
+
+    if(norm_op == Code::OP_NORM_INFTY){
+        ValueIndex best = unaryScalarMath(Code::OP_ABS, readMatrix(a).elems[0], opt);
+        for(size_t i = 1; i < n; i++){
+            const ValueIndex cur = unaryScalarMath(Code::OP_ABS, readMatrix(a).elems[i], opt);
+            if(compareOrder(cur, best, true, false) == TRUE) best = cur;
+        }
+        return best;
+    }
+
+    if(norm_op == Code::OP_NORM_p && p_val != UNKNOWN){
+        std::vector<ValueIndex> pows(n);
+        for(size_t i = 0; i < n; i++){
+            const ValueIndex abs_e = unaryScalarMath(Code::OP_ABS, readMatrix(a).elems[i], opt);
+            pows[i] = binaryScalarMath(Code::OP_POWER, abs_e, p_val, opt);
+        }
+        const ValueIndex sum = (n == 1) ? pows[0] : addScalars(pows, opt);
+        const ValueIndex inv_p = divScalar(ONE, p_val, opt);
+        return binaryScalarMath(Code::OP_POWER, sum, inv_p, opt);
+    }
+
+    return UNKNOWN;
+}
+
 }  // namespace Forscape

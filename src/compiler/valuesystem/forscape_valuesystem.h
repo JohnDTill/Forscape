@@ -119,6 +119,21 @@ public:
                            RationalConversionOption opt = RationalConversionOption::ARBITRARY_PRECISION);
     ValueIndex compareApprox(ValueIndex a, ValueIndex b, bool is_approx, double tol = 1e-6);
 
+    struct SliceSpec {
+        bool has_start = false;
+        int64_t start = 0;
+        bool has_stop = false;
+        int64_t stop = 0;
+        int64_t step = 1;
+    };
+    static bool resolveSliceIndices(size_t dim, const SliceSpec& spec, std::vector<size_t>& out);
+    ValueIndex sliceMatrix(ValueIndex mat, std::span<const size_t> row_indices,
+                           std::span<const size_t> col_indices, bool scalar_result);
+    ValueIndex assignMatrixSlice(ValueIndex mat, std::span<const size_t> row_indices,
+                                 std::span<const size_t> col_indices, ValueIndex rhs);
+    ValueIndex normMatrix(ValueIndex a, Code::Op norm_op, ValueIndex p_val = UNKNOWN,
+                          RationalConversionOption opt = RationalConversionOption::ARBITRARY_PRECISION);
+
     template<Code::Op op> ValueIndex createIrrationalNumber();
     ValueIndex createSymbol(const std::string_view id);
     ValueIndex wrapCasNode(const KiCAS2::Node::Metadata* cas_node);

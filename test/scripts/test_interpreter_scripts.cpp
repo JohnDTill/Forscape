@@ -174,8 +174,7 @@ static bool verifyErrorSelectionsAndPaint(Module* mod) {
 // Scripts that currently trigger unimplemented language/type-system features.
 // Move entries out of these sets as those features are designed and implemented.
 static const std::set<std::string> kWipInScripts = {
-    // Unimplemented matrix indexing/slicing (Stage 2)
-    "approx.π",
+    // Requires calculus (Jacobian ∂f/∂x) and unit vector literals
     "csg_ik.π",
 };
 
@@ -194,16 +193,15 @@ static const std::set<std::string> kUncheckedErrorDiagnostics = {
 // Scripts whose full VM execution + output matches interpreter_scripts/out/*.π.
 // Move scripts here as VM opcodes, compiler stages, and language features land.
 //
-// Remaining worklist (13 scripts):
-//   - Matrix Stage 2 (indexing, slicing, lvalues, norms, ranged_for, elementwise) (10):
-//       approx, big_symbols, csg_ik, elementwise_assignment, norms,
-//       precedence, ranged_for, rk4, root_finding, slices
-//   - Calculus / derivatives / integrals (3):
-//       definite_integrals, derivatives, root_finding_terse
+// Remaining worklist (4 scripts):
+//   - Calculus / derivatives / integrals / unit vectors (4):
+//       csg_ik, definite_integrals, derivatives, root_finding_terse
 static const std::set<std::string> kEnabledExecScripts = {
     "ambiguous_signature.π",
     "ambiguous_transpose.π",
+    "approx.π",
     "attached_comments.π",
+    "big_symbols.π",
     "binomial_coefficient.π",
     "bob_closure_a.π",
     "bob_closure_b.π",
@@ -216,6 +214,7 @@ static const std::set<std::string> kEnabledExecScripts = {
     "conditional_value.π",
     "cursed_factorial.π",
     "diacritic_string_and_comment.π",
+    "elementwise_assignment.π",
     "factorial.π",
     "fibonacci.π",
     "global_read_write.π",
@@ -241,8 +240,13 @@ static const std::set<std::string> kEnabledExecScripts = {
     "multiple_instantiations_in_body.π",
     "named_lambda.π",
     "native_functions.π",
+    "norms.π",
+    "precedence.π",
     "print_escape_chars.π",
+    "ranged_for.π",
+    "rk4.π",
     "robotics_syntax.π",
+    "root_finding.π",
     "rows_cols.π",
     "script_identifiers.π",
     "second_order_fun.π",
@@ -251,6 +255,7 @@ static const std::set<std::string> kEnabledExecScripts = {
     "shared_closure.π",
     "sick_matrices.π",
     "single_char_imp_mult.π",
+    "slices.π",
     "superscript_precedence_patch.π",
     "switch.π",
     "switch_empty.π",

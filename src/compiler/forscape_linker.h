@@ -68,6 +68,8 @@ private:
     void assignAlgorithmOffsets(ParseNode pn) noexcept;
     void assignCallOffsets(ParseNode pn) noexcept;
     void assignBigOpOffsets(ParseNode pn) noexcept;
+    void assignElementwiseOffsets(ParseNode pn) noexcept;
+    void assignRangedForOffsets(ParseNode pn) noexcept;
     size_t allocSlot(const Symbol* sym) noexcept;
     size_t& activeStackSize() noexcept { return function_depth > 0 ? local_stack_size : stack_size; }
 };

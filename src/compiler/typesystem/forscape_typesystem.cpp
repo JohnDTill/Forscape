@@ -630,7 +630,8 @@ bool TypeSystem::isSubtype(TypeIndex sub_candidate, TypeIndex sup_candidate) noe
     // TODO: this should be a const method, but the current implementation could spuriously create nodes
 
     if(sub_candidate == UNKNOWN) return true;
-    else return commonParent(sub_candidate, sup_candidate) == sup_candidate;
+    const TypeIndex parent = commonParent(sub_candidate, sup_candidate);
+    return parent != ERROR && isEqual(parent, sup_candidate);
 }
 
 bool TypeSystem::isEqual(TypeIndex a, TypeIndex b) const noexcept {

@@ -56,12 +56,14 @@ private:
     void typeBlockStmt(ParseNode pn);
     void typeClassDeclaration(ParseNode pn);
     void typeConstDeclaration(ParseNode pn);
+    void typeElementwiseAssignment(ParseNode pn);
     void typeFromImport(ParseNode pn);
     void typeForStmt(ParseNode pn);
     void typeIfStmt(ParseNode pn);
     void typeIfElseStmt(ParseNode pn);
     void typeLetDeclaration(ParseNode pn);
     void typePrintStmt(ParseNode pn);
+    void typeRangedForStmt(ParseNode pn);
     void typeReturnStmt(ParseNode pn);
     void typeReturnStmtEmpty(ParseNode pn);
     void typeSettingsStmt(ParseNode pn);
@@ -83,7 +85,10 @@ private:
     void typeTranspose(ParseNode pn);
     void typePseudoInverse(ParseNode pn);
     void typeMatrixDimQuery(ParseNode pn);
+    void typeNorm(ParseNode pn);
     void typeSizedMatrix(ParseNode pn);
+    void typeSlice(ParseNode pn);
+    void typeSubscriptAccess(ParseNode pn);
     template<bool IsApprox> void typeApprox(ParseNode pn);
     void typeLogicalNot(ParseNode pn);
     template<bool IsAnd> void typeLogicalNary(ParseNode pn);
