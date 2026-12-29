@@ -412,6 +412,20 @@ TEST_CASE("Enabled interpreter_scripts/in/*.π execute and match out/*.π", "[sc
         project.openProject(*model);
         waitForCompilation(project);
 
+        Module* mod = project.getModule(model);
+        REQUIRE(mod != nullptr);
+        std::string compile_errs;
+        for(const Error& e : mod->getErrors()){
+            if(!compile_errs.empty()) compile_errs += "; ";
+            compile_errs += e.getMessage();
+        }
+        for(const ModuleError* me = mod->getModuleErrors(); me != nullptr; me = me->getNext()){
+            if(!compile_errs.empty()) compile_errs += "; ";
+            compile_errs += me->getError().getMessage();
+        }
+        INFO("Compile errors: " << compile_errs);
+        CHECK(compile_errs.empty());
+
         RunResult rr = runProjectAndCapture(project);
         project.clear();
         delete model;
@@ -1223,12 +1237,12 @@ TEST_CASE("Direct functions (recursion, defaults, keyword args, return) end-to-e
         return rr;
     };
 
-    // Recursion, default parameters, keyword arguments, early empty return
+    // Recursion (deduced return type from base case), default parameters, keyword arguments, early empty return
     {
         bool compile_err = false;
         std::string err_msg;
         RunResult rr = compileAndRun(
-            "alg fact(n) → ℤ{\n"
+            "alg fact(n){\n"
             "    if(n ≤ 1) return 1\n"
             "    return n * fact(n - 1)\n"
             "}\n"
@@ -1248,6 +1262,20 @@ TEST_CASE("Direct functions (recursion, defaults, keyword args, return) end-to-e
         CHECK(rr.finished);
         CHECK_FALSE(rr.had_error);
         CHECK(rr.output == "720, 7, 16, 19, ok");
+    }
+
+    // Recursion before any non-recursive return still requires a return type specifier
+    {
+        bool compile_err = false;
+        std::string err_msg;
+        compileAndRun(
+            "alg bad(n){\n"
+            "    return bad(n - 1)\n"
+            "}\n"
+            "print(bad(3))",
+            compile_err, err_msg);
+        CHECK(compile_err);
+        CHECK(err_msg.find("Recursive function requires return type specifier") != std::string::npos);
     }
 }
 
@@ -1273,6 +1301,20 @@ TEST_CASE("WIP interpreter scripts execution (run manually with [.wip])", "[.wip
         Project project;
         project.openProject(*model);
         waitForCompilation(project);
+
+        Module* mod = project.getModule(model);
+        REQUIRE(mod != nullptr);
+        std::string compile_errs;
+        for(const Error& e : mod->getErrors()){
+            if(!compile_errs.empty()) compile_errs += "; ";
+            compile_errs += e.getMessage();
+        }
+        for(const ModuleError* me = mod->getModuleErrors(); me != nullptr; me = me->getNext()){
+            if(!compile_errs.empty()) compile_errs += "; ";
+            compile_errs += me->getError().getMessage();
+        }
+        INFO("Compile errors: " << compile_errs);
+        CHECK(compile_errs.empty());
 
         RunResult rr = runProjectAndCapture(project);
         project.clear();

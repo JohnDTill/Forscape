@@ -121,6 +121,7 @@ private:
     ValueIndex blockColsWithScalarExpansions(ParseNode pn) const noexcept;
 
     TypeIndex ret_type;
+    TypeIndex current_fn_type;
     bool is_specialising_fn = false;
     bool request_refinement = false;
     std::vector<ValueIndex> col_dims;

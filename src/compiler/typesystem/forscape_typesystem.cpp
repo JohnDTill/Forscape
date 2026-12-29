@@ -46,10 +46,13 @@ TypeIndex TypeSystem::commonParent(TypeIndex a, TypeIndex b) noexcept {
     const TypeKindMask result_kind = lca(getTypeKindMask(a), getTypeKindMask(b));
 
     switch(index(result_kind)){
+        case TKI_Bool: return BOOLEAN;
         case TKI_Object: return ERROR;  // TODO: handle operator overloading here, or polymorphism
-        case TKI_String: return STRING;
         case TKI_Scalar: return commonParent(getScalarKindMask(a), getScalarKindMask(b));
+        case TKI_String: return STRING;
+        case TKI_SymBool: return SYMBOLIC_BOOL;
         case TKI_Unknown: return UNKNOWN;
+        case TKI_Void: return VOID;
 
         case TKI_List:
         case TKI_Set:
@@ -89,8 +92,8 @@ TypeIndex TypeSystem::addResultType(TypeIndex a, TypeIndex b) noexcept {
 
     switch(index(result_kind)){
         case TKI_Object: return ERROR;  // TODO: handle operator overloading here, or polymorphism
-        case TKI_String: return STRING;
         case TKI_Scalar: return commonParent(getScalarKindMask(a), getScalarKindMask(b));
+        case TKI_String: return STRING;
         case TKI_Unknown: return UNKNOWN;
 
         case TKI_List:

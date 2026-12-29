@@ -20,6 +20,7 @@ void Compiler::compile(
     this->cancel_counter = cancel_counter;
     this->expected_gen = expected_gen;
     ret_type = TypeSystem::UNKNOWN;
+    current_fn_type = TypeSystem::INVALID;
     typeStmt(ast.root);
 
     if(!isCancelled()){
@@ -556,6 +557,8 @@ void Compiler::typeReturnStmt(ParseNode pn) {
     typeExprTop(ret_expr);
     if(ret_type == TypeSystem::INVALID){
         ret_type = ast.getInferredType(ret_expr);
+        if(current_fn_type != TypeSystem::INVALID && ts.getReturnType(current_fn_type) == TypeSystem::UNINITIALISED)
+            ts.setReturnType(current_fn_type, ret_type);
     }else if(ret_type == TypeSystem::VOID){
         error(ast.getSelection(pn), "Cannot return value in void function");
         ret_type = TypeSystem::UNKNOWN;
@@ -573,6 +576,8 @@ void Compiler::typeReturnStmtEmpty(ParseNode pn) {
 
     if(ret_type == TypeSystem::INVALID){
         ret_type = TypeSystem::VOID;
+        if(current_fn_type != TypeSystem::INVALID && ts.getReturnType(current_fn_type) == TypeSystem::UNINITIALISED)
+            ts.setReturnType(current_fn_type, ret_type);
     }else{
         ts.resetError();
         ret_type = ts.commonParent(ret_type, TypeSystem::VOID);
@@ -2478,7 +2483,10 @@ ParseNode Compiler::invoke(const FuncInvocation& invocation, bool is_declaration
 
         const bool was_specialising_fn = is_specialising_fn;
         is_specialising_fn |= !is_declaration;
+        const TypeIndex prev_fn_type = current_fn_type;
+        current_fn_type = (return_constraint == TypeSystem::UNINITIALISED) ? fn_index : TypeSystem::INVALID;
         TypeIndex inferred_type = typeAlgBody(fn, return_constraint);
+        current_fn_type = prev_fn_type;
         is_specialising_fn = was_specialising_fn;
 
         if(return_constraint == TypeSystem::UNINITIALISED){
