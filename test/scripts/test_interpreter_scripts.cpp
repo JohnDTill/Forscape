@@ -198,7 +198,7 @@ static const std::set<std::string> kUncheckedErrorDiagnostics = {
 // Scripts whose full VM execution + output matches interpreter_scripts/out/*.π.
 // Move scripts here as VM opcodes, compiler stages, and language features land.
 //
-// Remaining worklist (23 scripts):
+// Remaining worklist (20 scripts):
 //   - Compile/type crashes (4, in kWipInScripts):
 //       approx, csg_ik, matrix_computation, sick_matrices
 //   - VM matrices / norms / slicing / ranged_for / settings (13):
@@ -208,8 +208,6 @@ static const std::set<std::string> kUncheckedErrorDiagnostics = {
 //       slices
 //   - Calculus / derivatives / integrals (3):
 //       definite_integrals, derivatives, root_finding_terse
-//   - Namespaces (3):
-//       namespace_read, namespace_subscript_access, namespace_write
 static const std::set<std::string> kEnabledExecScripts = {
     "ambiguous_signature.π",
     "attached_comments.π",
