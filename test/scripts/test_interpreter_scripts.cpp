@@ -203,13 +203,12 @@ static const std::set<std::string> kUncheckedErrorDiagnostics = {
 // Scripts whose full VM execution + output matches interpreter_scripts/out/*.π.
 // Move scripts here as VM opcodes, compiler stages, and language features land.
 //
-// Remaining worklist (68 scripts):
+// Remaining worklist (66 scripts):
 //   - Compile/type crashes (7, in kWipInScripts):
 //       approx, csg_ik, matrix_computation, sick_matrices,
 //       cursed_factorial, lexical_nested_closure, unsure_calls
-//   - VM OP_ADDITION / arithmetic / expressions (6):
-//       definite_integrals, limerick, native_functions, precedence,
-//       script_identifiers, single_char_imp_mult
+//   - VM OP_ADDITION / arithmetic / expressions (4):
+//       definite_integrals, precedence, script_identifiers, single_char_imp_mult
 //   - VM OP_ALGORITHM / OP_CALL / closures / lambdas (19):
 //       ambiguous_signature, bob_closure_a, bob_closure_b, call_before_declare,
 //       call_with_initialised_dependency, closed_default_arg, closure_instantiations,
@@ -240,6 +239,8 @@ static const std::set<std::string> kEnabledExecScripts = {
     "hello_world_basic.π",
     "inequalities.π",
     "lexical_scopes.π",
+    "limerick.π",
+    "native_functions.π",
     "print_escape_chars.π",
     "superscript_precedence_patch.π",
 };
@@ -961,6 +962,25 @@ TEST_CASE("Exponentiation and Complex Support policy end-to-end", "[scripts][pow
         compileAndRun("⁜settings⏴ComplexSupport=Enabled⏵\nprint(⁜sqrt⏴-1⏵)", compile_err, err_msg);
         CHECK(compile_err);
         CHECK(err_msg == "Complex arithmetic is not yet implemented");
+    }
+
+    // Scalar cross product (×), erf/erfc, and matrix cross product error
+    {
+        bool compile_err = false;
+        std::string err_msg;
+        RunResult rr = compileAndRun("print(3×4, \", \", erf(0), \", \", erfc(0))", compile_err, err_msg);
+        INFO("Compile errors: " << err_msg);
+        CHECK_FALSE(compile_err);
+        CHECK(rr.finished);
+        CHECK_FALSE(rr.had_error);
+        CHECK(rr.output == "12, 0, 1");
+    }
+    {
+        bool compile_err = false;
+        std::string err_msg;
+        compileAndRun("print(⁜[3x1]⏴1⏵⏴0⏵⏴0⏵ × ⁜[3x1]⏴0⏵⏴1⏵⏴0⏵)", compile_err, err_msg);
+        CHECK(compile_err);
+        CHECK(err_msg.find("Cross product not yet implemented for matrices") != std::string::npos);
     }
 }
 

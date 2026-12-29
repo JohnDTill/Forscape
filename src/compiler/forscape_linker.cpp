@@ -112,7 +112,7 @@ ParseNode Linker::cloneDefault(ParseNode pn) {
     if(simplification != nullptr && simplification != pn && op != Code::OP_LET && op != Code::OP_EQUAL){
         if(m_ast->getOp(simplification) == Code::OP_VALUE) return cloneValue(simplification);
         if(op == Code::OP_ADDITION || op == Code::OP_SUBTRACTION || op == Code::OP_UNARY_MINUS ||
-           op == Code::OP_MULTIPLICATION || op == Code::OP_IMPLICIT_MULTIPLY ||
+           op == Code::OP_MULTIPLICATION || op == Code::OP_IMPLICIT_MULTIPLY || op == Code::OP_CROSS ||
            op == Code::OP_DIVIDE || op == Code::OP_FORWARDSLASH || op == Code::OP_FRACTION ||
            op == Code::OP_EQUAL_TO || op == Code::OP_NOT_EQUAL || op == Code::OP_LESS || op == Code::OP_GREATER ||
            op == Code::OP_LOGICAL_NOT || op == Code::OP_LOGICAL_AND || op == Code::OP_LOGICAL_OR ||

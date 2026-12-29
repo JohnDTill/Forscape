@@ -73,6 +73,7 @@ private:
     void typeSubtraction(ParseNode pn);
     void typeUnaryMinus(ParseNode pn);
     void typeMultiplication(ParseNode pn);
+    void typeCross(ParseNode pn);
     void typeDivision(ParseNode pn);
     void typeLogicalNot(ParseNode pn);
     template<bool IsAnd> void typeLogicalNary(ParseNode pn);

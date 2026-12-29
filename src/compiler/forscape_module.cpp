@@ -214,6 +214,7 @@ void Module::resolveTooltip(QPoint pt, size_t index, Typeset::Editor* w) {
             case TokenTypes::ARCTAN2:
             case TokenTypes::ARCTANH:
             case TokenTypes::CARET:
+            case TokenTypes::COMPERRFUNC:
             case TokenTypes::COS:
             case TokenTypes::COSH:
             case TokenTypes::COT:
@@ -221,6 +222,7 @@ void Module::resolveTooltip(QPoint pt, size_t index, Typeset::Editor* w) {
             case TokenTypes::CSC:
             case TokenTypes::CSCH:
             case TokenTypes::DIVIDE:
+            case TokenTypes::ERRORFUNCTION:
             case TokenTypes::EXCLAM:
             case TokenTypes::EXP:
             case TokenTypes::FORWARDSLASH:

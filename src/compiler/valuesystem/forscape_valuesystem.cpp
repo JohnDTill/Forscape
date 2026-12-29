@@ -761,9 +761,19 @@ ValueIndex ValueSystem::unaryScalarMath(Code::Op op, ValueIndex a, RationalConve
         case Code::OP_ARCSINE:                 return wrapCasNode(&KiCAS2::Node::scalarArcsin(arg, stack, pool));
         case Code::OP_ARCTANGENT:              return wrapCasNode(&KiCAS2::Node::scalarArctan(arg, stack, pool));
         case Code::OP_CEIL:                    return wrapCasNode(&KiCAS2::Node::scalarCeil(arg, pool));
+        case Code::OP_COMP_ERR_FUNC: {
+            if(isNumericZero(a)) return ONE;
+            KiCAS2::FloatingPoint x = 0.0;
+            return evalCasNodeToFloat(arg, x) ? createFloat(std::erfc(x)) : UNKNOWN;
+        }
         case Code::OP_COSECANT:                return wrapCasNode(&KiCAS2::Node::scalarCsc(arg, stack, pool));
         case Code::OP_COSINE:                  return wrapCasNode(&KiCAS2::Node::scalarCos(arg, stack, pool));
         case Code::OP_COTANGENT:               return wrapCasNode(&KiCAS2::Node::scalarCot(arg, stack, pool));
+        case Code::OP_ERROR_FUNCTION: {
+            if(isNumericZero(a)) return wrapCasNode(&KiCAS2::Node::Integer::memoiseIntPositive(0, pool).metadata);
+            KiCAS2::FloatingPoint x = 0.0;
+            return evalCasNodeToFloat(arg, x) ? createFloat(std::erf(x)) : UNKNOWN;
+        }
         case Code::OP_EXP:                     return wrapCasNode(&KiCAS2::Node::scalarExp(arg, stack, pool));
         case Code::OP_FACTORIAL:               return wrapCasNode(&KiCAS2::Node::scalarFactorial(arg, pool));
         case Code::OP_FLOOR:                   return wrapCasNode(&KiCAS2::Node::scalarFloor(arg, pool));

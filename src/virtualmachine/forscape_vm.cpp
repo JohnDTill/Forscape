@@ -41,12 +41,15 @@ void VirtualMachine::execute(ParseNode pn) {
         case Code::OP_BINOMIAL: binaryMath(pn); break;
         case Code::OP_BLOCK: for(size_t i = 0; i < ast.getNumArgs(pn); i++) execute(ast.arg(pn, i)); break;
         case Code::OP_CEIL: unaryMath(pn); break;
+        case Code::OP_COMP_ERR_FUNC: unaryMath(pn); break;
         case Code::OP_COSECANT: unaryMath(pn); break;
         case Code::OP_COSINE: unaryMath(pn); break;
         case Code::OP_COTANGENT: unaryMath(pn); break;
+        case Code::OP_CROSS: multiplication(pn); break;
         case Code::OP_DIVIDE: division(pn); break;
         case Code::OP_EQUAL: execute(ast.rhs(pn)); break;
         case Code::OP_EQUAL_TO: equality<true>(pn); break;
+        case Code::OP_ERROR_FUNCTION: unaryMath(pn); break;
         case Code::OP_EXP: unaryMath(pn); break;
         case Code::OP_FACTORIAL: unaryMath(pn); break;
         case Code::OP_FLOOR: unaryMath(pn); break;
@@ -172,7 +175,9 @@ void VirtualMachine::negate(ParseNode pn) {
 }
 
 void VirtualMachine::multiplication(ParseNode pn) {
-    assert(ast.getOp(pn) == Code::OP_MULTIPLICATION || ast.getOp(pn) == Code::OP_IMPLICIT_MULTIPLY);
+    assert(ast.getOp(pn) == Code::OP_MULTIPLICATION ||
+           ast.getOp(pn) == Code::OP_IMPLICIT_MULTIPLY ||
+           ast.getOp(pn) == Code::OP_CROSS);
     const size_t nargs = ast.getNumArgs(pn);
     assert(nargs >= 2);
 

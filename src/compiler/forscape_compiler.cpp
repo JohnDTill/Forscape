@@ -556,12 +556,15 @@ void Compiler::typeExpr(ParseNode pn) {
         case Code::OP_BINOMIAL: typeBinaryMath(pn); break;
         case Code::OP_CALL: typeCall(pn); break;
         case Code::OP_CEIL: typeUnaryMath(pn); break;
+        case Code::OP_COMP_ERR_FUNC: typeUnaryMath(pn); break;
         case Code::OP_COSECANT: typeUnaryMath(pn); break;
         case Code::OP_COSINE: typeUnaryMath(pn); break;
         case Code::OP_COTANGENT: typeUnaryMath(pn); break;
+        case Code::OP_CROSS: typeCross(pn); break;
         case Code::OP_DECIMAL_LITERAL: typeDecimal(pn); break;
         case Code::OP_DIVIDE: typeDivision(pn); break;
         case Code::OP_EQUAL_TO: typeEquality<true>(pn); break;
+        case Code::OP_ERROR_FUNCTION: typeUnaryMath(pn); break;
         case Code::OP_EULERS_NUMBER: typeIrrationalValue<Code::OP_EULERS_NUMBER>(pn, M_E); break;
         case Code::OP_EXP: typeUnaryMath(pn); break;
         case Code::OP_FACTORIAL: typeUnaryMath(pn); break;
@@ -901,8 +904,27 @@ void Compiler::typeSubtraction(ParseNode pn) {
     }
 }
 
+void Compiler::typeCross(ParseNode pn) {
+    assert(ast.getOp(pn) == Code::OP_CROSS);
+    const size_t nargs = ast.getNumArgs(pn);
+    bool has_matrix = false;
+    for(size_t i = 0; i < nargs; i++){
+        ParseNode child = ast.arg(pn, i);
+        if(child == nullptr) continue;
+        typeExpr(child);
+        if(ts.isMatrix(ast.getInferredType(child))) has_matrix = true;
+    }
+    if(has_matrix){
+        error(ast.getSelection(pn), "Cross product not yet implemented for matrices");
+        return;
+    }
+    typeMultiplication(pn);
+}
+
 void Compiler::typeMultiplication(ParseNode pn) {
-    assert(ast.getOp(pn) == Code::OP_MULTIPLICATION || ast.getOp(pn) == Code::OP_IMPLICIT_MULTIPLY);
+    assert(ast.getOp(pn) == Code::OP_MULTIPLICATION ||
+           ast.getOp(pn) == Code::OP_IMPLICIT_MULTIPLY ||
+           ast.getOp(pn) == Code::OP_CROSS);
     const RationalConversionOption rat_opt = rsc().settings.getRationalConversionOption();
     ast.setRationalConversionOption(pn, rat_opt);
 
@@ -1359,6 +1381,7 @@ void Compiler::typeUnaryMath(ParseNode pn) {
                 return;
             }
             ValueIndex folded = vs.unaryScalarMath(ast.getOp(pn), val, rat_opt);
+            if(folded == ValueSystem::UNKNOWN) return;
             if(vs.isNan(folded)){
                 error(ast.getSelection(pn), "Math domain error");
                 return;
