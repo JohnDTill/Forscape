@@ -22,6 +22,7 @@ private:
     std::vector<ModuleSharedResources*> module_resources;
     FORSCAPE_UNORDERED_MAP<const Symbol*, size_t> stack_slots;
     FORSCAPE_UNORDERED_MAP<const Symbol*, ParseNode> cloned_algs;
+    FORSCAPE_UNORDERED_SET<const Symbol*> captured_by_ref;
     FORSCAPE_UNORDERED_SET<const ModuleSharedResources*> linked_modules;
 
     ModuleSharedResources* m = nullptr;

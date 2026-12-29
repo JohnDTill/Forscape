@@ -77,6 +77,9 @@ public:
     TypeIndex getObjectClass(TypeIndex obj_index) const noexcept;
     TypeIndex getObjectClassPtr(TypeIndex obj_index) const noexcept;
     TypeIndex createFunction(ParseNode fn_ptr, size_t num_val_cap, size_t num_ref_cap);
+    TypeIndex createFunctionSet(const std::vector<TypeIndex>& fns);
+    size_t getFunctionSetSize(TypeIndex fn_set) const noexcept;
+    TypeIndex getFunctionSetElement(TypeIndex fn_set, size_t index) const noexcept;
     ParseNode getFuncNode(TypeIndex function_index) const noexcept;
     void setReturnType(TypeIndex function_index, TypeIndex ret_type) noexcept;
     TypeIndex getReturnType(TypeIndex function_index) const noexcept;
@@ -204,6 +207,7 @@ private:
     TypeKindMask getTypeKindMask(TypeIndex type_index) const noexcept;
     ScalarKindCastMask getScalarKindMask(TypeIndex type_index) const noexcept;
     TypeIndex unary(TypeKindMask type_kind_mask, TypeIndex child_type_index);
+    TypeIndex unifyFunctions(TypeIndex a, TypeIndex b);
     void writeFunction(TypeIndex fn_index, std::string& out) const;
 };
 

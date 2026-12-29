@@ -179,11 +179,6 @@ static const std::set<std::string> kWipInScripts = {
     "csg_ik.π",
     "matrix_computation.π",
     "sick_matrices.π",
-
-    // Unimplemented function-type unification in TypeSystem::commonParent(TKI_Function)
-    "cursed_factorial.π",
-    "lexical_nested_closure.π",
-    "unsure_calls.π",
 };
 
 static const std::set<std::string> kWipErrorScripts = {
@@ -203,18 +198,14 @@ static const std::set<std::string> kUncheckedErrorDiagnostics = {
 // Scripts whose full VM execution + output matches interpreter_scripts/out/*.π.
 // Move scripts here as VM opcodes, compiler stages, and language features land.
 //
-// Remaining worklist (58 scripts):
-//   - Compile/type crashes (7, in kWipInScripts):
-//       approx, csg_ik, matrix_computation, sick_matrices,
-//       cursed_factorial, lexical_nested_closure, unsure_calls
+// Remaining worklist (49 scripts):
+//   - Compile/type crashes (4, in kWipInScripts):
+//       approx, csg_ik, matrix_computation, sick_matrices
 //   - VM OP_ADDITION / arithmetic / expressions (4):
 //       definite_integrals, precedence, script_identifiers, single_char_imp_mult
-//   - VM OP_ALGORITHM / OP_CALL / closures / lambdas (11):
-//       ambiguous_signature, bob_closure_a, bob_closure_b,
-//       closed_default_arg, closure_instantiations,
-//       closure_ordering, conditional_value, lazy_print,
-//       multiple_instantiations_in_body, named_lambda, robotics_syntax,
-//       second_order_fun
+//   - VM OP_ALGORITHM / OP_CALL / closures / lambdas (5):
+//       ambiguous_signature, conditional_value, lazy_print,
+//       named_lambda, robotics_syntax
 //   - VM control flow / scopes / assertions (3):
 //       ranged_for, settings_transpose_T_no_warn,
 //       settings_unused_var_no_warn
@@ -226,24 +217,33 @@ static const std::set<std::string> kUncheckedErrorDiagnostics = {
 //       hello_world_import_abs_path, hello_world_import_as,
 //       hello_world_import_chained, hello_world_import_dir_up,
 //       hello_world_import_symlink
-//   - Legacy syntax / mutable assignment / namespaces / comments (18):
+//   - Legacy syntax / mutable assignment / namespaces / comments (19):
 //       attached_comments, big_symbols, codependency, derivatives,
 //       elementwise_assignment, factorial, fibonacci, global_read_write,
 //       mixed_signature_recursion, namespace_read, namespace_subscript_access,
 //       namespace_write, rk4, root_finding, root_finding_terse, shared_closure,
-//       slices, value_capture
+//       slices, unsure_calls, value_capture
 static const std::set<std::string> kEnabledExecScripts = {
     "binomial_coefficient.π",
+    "bob_closure_a.π",
+    "bob_closure_b.π",
     "call_before_declare.π",
     "call_with_initialised_dependency.π",
+    "closed_default_arg.π",
+    "closure_instantiations.π",
+    "closure_ordering.π",
+    "cursed_factorial.π",
     "diacritic_string_and_comment.π",
     "hello_world.π",
     "hello_world_basic.π",
     "inequalities.π",
+    "lexical_nested_closure.π",
     "lexical_scopes.π",
     "limerick.π",
+    "multiple_instantiations_in_body.π",
     "native_functions.π",
     "print_escape_chars.π",
+    "second_order_fun.π",
     "superscript_precedence_patch.π",
     "switch.π",
     "switch_empty.π",
@@ -1276,6 +1276,85 @@ TEST_CASE("Direct functions (recursion, defaults, keyword args, return) end-to-e
             compile_err, err_msg);
         CHECK(compile_err);
         CHECK(err_msg.find("Recursive function requires return type specifier") != std::string::npos);
+    }
+}
+
+TEST_CASE("Closures (shared ref capture and value capture isolation) end-to-end", "[scripts][closures]") {
+    auto compileAndRun = [](const std::string& src, bool& had_compile_errors, std::string& compile_err_msg) -> RunResult {
+        Typeset::Model* model = Typeset::Model::fromSerial(src);
+        model->updateLayout();
+        Project project;
+        project.openProject(*model);
+        waitForCompilation(project);
+        Module* mod = project.getModule(model);
+        had_compile_errors = false;
+        compile_err_msg.clear();
+        if(mod){
+            for(const Error& e : mod->getErrors()){
+                had_compile_errors = true;
+                if(!compile_err_msg.empty()) compile_err_msg += "; ";
+                compile_err_msg += e.getMessage();
+            }
+            for(const ModuleError* me = mod->getModuleErrors(); me != nullptr; me = me->getNext()){
+                had_compile_errors = true;
+                if(!compile_err_msg.empty()) compile_err_msg += "; ";
+                compile_err_msg += me->getError().getMessage();
+            }
+        }
+        RunResult rr;
+        if(!had_compile_errors) rr = runProjectAndCapture(project);
+        project.clear();
+        delete model;
+        return rr;
+    };
+
+    // Shared mutable ref-capture cell between sibling closures
+    {
+        bool compile_err = false;
+        std::string err_msg;
+        RunResult rr = compileAndRun(
+            "alg makeCounter(){\n"
+            "    let x ← 0\n"
+            "    alg incr(){\n"
+            "        x ← x + 1\n"
+            "        return x\n"
+            "    }\n"
+            "    alg decr(){\n"
+            "        x ← x - 1\n"
+            "        return x\n"
+            "    }\n"
+            "    print(incr(), \", \", incr(), \", \", decr(), \", \")\n"
+            "    return incr\n"
+            "}\n"
+            "c = makeCounter()\n"
+            "print(c(), \", \", c())",
+            compile_err, err_msg);
+        INFO("Compile errors: " << err_msg);
+        CHECK_FALSE(compile_err);
+        CHECK(rr.finished);
+        CHECK_FALSE(rr.had_error);
+        CHECK(rr.output == "1, 2, 1, 2, 3");
+    }
+
+    // Value capture ([x]) snapshots x at closure creation; ref capture observes later mutation
+    {
+        bool compile_err = false;
+        std::string err_msg;
+        RunResult rr = compileAndRun(
+            "alg outer(){\n"
+            "    let x ← 10\n"
+            "    alg byVal[x]() return x\n"
+            "    alg byRef() return x\n"
+            "    x ← 99\n"
+            "    print(byVal(), \", \", byRef())\n"
+            "}\n"
+            "outer()",
+            compile_err, err_msg);
+        INFO("Compile errors: " << err_msg);
+        CHECK_FALSE(compile_err);
+        CHECK(rr.finished);
+        CHECK_FALSE(rr.had_error);
+        CHECK(rr.output == "10, 99");
     }
 }
 

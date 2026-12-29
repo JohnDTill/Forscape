@@ -160,7 +160,12 @@ static_assert(sizeof(MatrixMeta) % alignof(AstNode) == 0,
 
 class ParseTree {
 public:
-    static constexpr uint32_t LOCAL_SLOT_BIT = 1u << 31;
+    static constexpr uint32_t SLOT_KIND_SHIFT = 30;
+    static constexpr uint32_t SLOT_INDEX_MASK = (1u << SLOT_KIND_SHIFT) - 1u;
+    static constexpr uint32_t SLOT_GLOBAL     = 0u << SLOT_KIND_SHIFT;
+    static constexpr uint32_t SLOT_LOCAL      = 1u << SLOT_KIND_SHIFT;
+    static constexpr uint32_t SLOT_LOCAL_CELL = 2u << SLOT_KIND_SHIFT;
+    static constexpr uint32_t SLOT_UPVALUE    = 3u << SLOT_KIND_SHIFT;
     #ifndef NDEBUG
     ParseTree();
     ~ParseTree();

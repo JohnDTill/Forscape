@@ -34,6 +34,7 @@ enum ValueType {
 
     VT_CasNode,     // const KiCAS2::Node::Metadata* (scalars, Booleans, matrices — concrete & symbolic)
     VT_String,
+    VT_Closure,
 
     VT_AutoDim,     // The dimension is entirely dependent on the context
     VT_DefaultDim,  // The dimension has a default which will yield to the context needs
@@ -73,6 +74,14 @@ public:
     ValueIndex concatStrings(ValueIndex a, ValueIndex b);
     ValueIndex concatStrings(std::span<const ValueIndex> vals);
     std::string_view readString(ValueIndex index) const noexcept;
+
+    struct ClosureData {
+        const void* fn = nullptr;
+        std::vector<ValueIndex> val_caps;
+        std::vector<size_t> ref_cells;
+    };
+    ValueIndex createClosure(const void* fn, std::vector<ValueIndex> val_caps, std::vector<size_t> ref_cells);
+    const ClosureData& readClosure(ValueIndex index) const noexcept;
 
     template<Code::Op op> ValueIndex createIrrationalNumber();
     ValueIndex createSymbol(const std::string_view id);
@@ -156,6 +165,7 @@ public:
 private:
     std::vector<size_t> data;
     std::string str_buffer;
+    std::vector<ClosureData> closures;
 
     #ifndef NDEBUG
     std::unordered_set<ValueIndex> valid_types = {

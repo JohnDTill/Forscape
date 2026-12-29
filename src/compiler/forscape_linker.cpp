@@ -87,6 +87,7 @@ ParseNode Linker::clone(ParseNode pn) {
     switch(m_ast->getOp(pn)){
         case Code::OP_ALGORITHM: return cloneAlgorithm(pn);
         case Code::OP_IDENTIFIER: return cloneSymbol(pn);
+        case Code::OP_LAMBDA: return cloneAlgorithm(pn);
         case Code::OP_SCOPE_ACCESS: return resolveScopeAccess(pn);
         case Code::OP_FROM_IMPORT: resolveFromImport(pn); return nullptr;
         case Code::OP_IMPORT: resolveImport(pn); return nullptr;
@@ -108,11 +109,74 @@ ParseNode Linker::clone(ParseNode pn) {
 }
 
 ParseNode Linker::cloneAlgorithm(ParseNode pn) {
-    assert(m_ast->getOp(pn) == Code::OP_ALGORITHM);
-    ParseNode cloned = cloneDefault(pn);
-    ParseNode name = ast.algName(cloned);
-    if(name != nullptr && ast.getOp(name) == Code::OP_IDENTIFIER){
-        if(const Symbol* sym = ast.getSym(name))
+    const Code::Op op = m_ast->getOp(pn);
+    assert(op == Code::OP_ALGORITHM || op == Code::OP_LAMBDA);
+
+    // Materialize value captures as OP_LIST of OP_EQUAL(inner_id, outer_id)
+    ParseNode src_val_cap = m_ast->valCapList(pn);
+    ParseNode cloned_val_cap = nullptr;
+    if(src_val_cap != nullptr && m_ast->valListSize(src_val_cap) > 0){
+        const size_t nval = m_ast->valListSize(src_val_cap);
+        ast.prepareNary();
+        for(size_t i = 0; i < nval; i++){
+            ParseNode src_arg = m_ast->arg(src_val_cap, i);
+            if(src_arg == nullptr || m_ast->getOp(src_arg) != Code::OP_IDENTIFIER) continue;
+            Symbol* inner_sym = m_ast->getSym(src_arg);
+            if(inner_sym == nullptr) continue;
+            const Symbol* outer_sym = inner_sym->shadowedVar();
+            if(outer_sym == nullptr) continue;
+            Symbol* inner_orig = inner_sym->getOriginalSymbol();
+            Symbol* outer_orig = const_cast<Symbol*>(outer_sym->getOriginalSymbol());
+
+            ParseNode inner_id = ast.addTerminal(Code::OP_IDENTIFIER, m_ast->getSelection(src_arg));
+            ast.setSym(inner_id, inner_orig);
+            ParseNode outer_id = ast.addTerminal(Code::OP_IDENTIFIER, m_ast->getSelection(src_arg));
+            ast.setSym(outer_id, outer_orig);
+            ast.addNaryChild(ast.addNode<2>(Code::OP_EQUAL, m_ast->getSelection(src_arg), {inner_id, outer_id}));
+        }
+        cloned_val_cap = ast.finishNary(Code::OP_LIST, m_ast->getSelection(src_val_cap));
+    }
+
+    // Materialize reference captures as OP_LIST of OP_IDENTIFIER(captured_sym)
+    ParseNode src_ref_cap = m_ast->refCapList(pn);
+    ParseNode cloned_ref_cap = nullptr;
+    if(src_ref_cap != nullptr){
+        const size_t ref_frame = m_ast->getRefCapFrame(src_ref_cap);
+        const size_t nref = m->symbol_table.numRefCap(ref_frame);
+        if(nref > 0){
+            ast.prepareNary();
+            for(size_t i = 0; i < nref; i++){
+                const size_t sym_idx = m->symbol_table.refCapSymIndex(ref_frame, i);
+                Symbol* orig_sym = m->symbol_table.symbols[sym_idx]->getOriginalSymbol();
+                captured_by_ref.insert(orig_sym);
+                ParseNode ref_id = ast.addTerminal(Code::OP_IDENTIFIER, m_ast->getSelection(pn));
+                ast.setSym(ref_id, orig_sym);
+                ast.addNaryChild(ref_id);
+            }
+            cloned_ref_cap = ast.finishNary(Code::OP_LIST, m_ast->getSelection(src_ref_cap));
+        }
+    }
+
+    ParseNode cloned_params = clone(m_ast->paramList(pn));
+    ParseNode cloned_body = clone(m_ast->body(pn));
+
+    ast.prepareNary();
+    ast.addNaryChild(cloned_val_cap);
+    ast.addNaryChild(cloned_ref_cap);
+    ast.addNaryChild(cloned_params);
+    ast.addNaryChild(cloned_body);
+    ParseNode cloned_name = nullptr;
+    if(op == Code::OP_ALGORITHM){
+        ParseNode cloned_ret = clone(m_ast->algRetType(pn));
+        cloned_name = clone(m_ast->algName(pn));
+        ast.addNaryChild(cloned_ret);
+        ast.addNaryChild(cloned_name);
+    }
+    ParseNode cloned = ast.finishNary(op, m_ast->getSelection(pn));
+    ast.setInferredType(cloned, cloneType(*m_ts, m_ast->getInferredType(pn)));
+
+    if(cloned_name != nullptr && ast.getOp(cloned_name) == Code::OP_IDENTIFIER){
+        if(const Symbol* sym = ast.getSym(cloned_name))
             cloned_algs[sym] = cloned;
     }
     return cloned;
@@ -222,7 +286,12 @@ void Linker::resolveFromImport(ParseNode pn) {
 
 size_t Linker::allocSlot(const Symbol* sym) noexcept {
     const size_t raw = activeStackSize()++;
-    const size_t encoded = (function_depth > 0) ? (Code::ParseTree::LOCAL_SLOT_BIT | raw) : raw;
+    size_t encoded = raw;
+    if(function_depth > 0){
+        encoded = captured_by_ref.count(sym)
+            ? (Code::ParseTree::SLOT_LOCAL_CELL | raw)
+            : (Code::ParseTree::SLOT_LOCAL | raw);
+    }
     stack_slots[sym] = encoded;
     return encoded;
 }
@@ -233,13 +302,14 @@ void Linker::assignOffsets(ParseNode pn) noexcept {
     switch(ast.getOp(pn)){
         case Code::OP_ALGORITHM: assignAlgorithmOffsets(pn); break;
         case Code::OP_CALL: assignCallOffsets(pn); break;
+        case Code::OP_LAMBDA: assignAlgorithmOffsets(pn); break;
         case Code::OP_EQUAL:{
+            if(ast.getNumArgs(pn) > 1) assignOffsets(ast.arg<1>(pn));
             ParseNode lhs = ast.arg<0>(pn);
             if(lhs != nullptr && ast.getOp(lhs) == Code::OP_IDENTIFIER){
                 if(const Symbol* sym = ast.getSym(lhs))
-                    allocSlot(sym);
+                    ast.setNumArgs(lhs, allocSlot(sym));
             }
-            if(ast.getNumArgs(pn) > 1) assignOffsets(ast.arg<1>(pn));
             break;
         }
 
@@ -248,7 +318,7 @@ void Linker::assignOffsets(ParseNode pn) noexcept {
             ParseNode lhs = ast.arg<0>(pn);
             if(lhs != nullptr && ast.getOp(lhs) == Code::OP_IDENTIFIER){
                 if(const Symbol* sym = ast.getSym(lhs))
-                    allocSlot(sym);
+                    ast.setNumArgs(lhs, allocSlot(sym));
             }
             break;
         }
@@ -328,21 +398,40 @@ void Linker::assignOffsets(ParseNode pn) noexcept {
 }
 
 void Linker::assignAlgorithmOffsets(ParseNode pn) noexcept {
-    assert(ast.getOp(pn) == Code::OP_ALGORITHM);
-    ParseNode params = ast.paramList(pn);
-    const size_t nparams = (params != nullptr) ? ast.getNumArgs(params) : 0;
+    const Code::Op op = ast.getOp(pn);
+    assert(op == Code::OP_ALGORITHM || op == Code::OP_LAMBDA);
 
-    // Default parameter expressions are evaluated in the enclosing scope
-    for(size_t i = 0; i < nparams; i++){
-        ParseNode param = ast.arg(params, i);
-        if(param != nullptr && ast.getOp(param) == Code::OP_EQUAL)
-            assignOffsets(ast.rhs(param));
+    // 1. Allocate the algorithm's own variable slot in the enclosing scope
+    if(op == Code::OP_ALGORITHM){
+        ParseNode name = ast.algName(pn);
+        if(name != nullptr && ast.getOp(name) == Code::OP_IDENTIFIER){
+            if(const Symbol* sym = ast.getSym(name))
+                ast.setNumArgs(name, allocSlot(sym));
+        }
     }
 
+    // 2. Resolve outer capture expressions in the enclosing scope
+    ParseNode val_caps = ast.valCapList(pn);
+    const size_t nval = (val_caps != nullptr) ? ast.getNumArgs(val_caps) : 0;
+    for(size_t i = 0; i < nval; i++){
+        ParseNode pair = ast.arg(val_caps, i);
+        if(pair != nullptr) assignOffsets(ast.rhs(pair));
+    }
+
+    ParseNode ref_caps = ast.refCapList(pn);
+    const size_t nref = (ref_caps != nullptr) ? ast.getNumArgs(ref_caps) : 0;
+    for(size_t i = 0; i < nref; i++){
+        assignOffsets(ast.arg(ref_caps, i));
+    }
+
+    // 3. Enter the function's local frame
     const size_t saved_local_size = local_stack_size;
     local_stack_size = 0;
     function_depth++;
 
+    // 3a. Bind parameters at local slots [0 .. nparams - 1]
+    ParseNode params = ast.paramList(pn);
+    const size_t nparams = (params != nullptr) ? ast.getNumArgs(params) : 0;
     for(size_t i = 0; i < nparams; i++){
         ParseNode param = ast.arg(params, i);
         if(param == nullptr) continue;
@@ -356,8 +445,48 @@ void Linker::assignAlgorithmOffsets(ParseNode pn) noexcept {
         }
     }
 
+    // 3b. Bind by-value captures at local slots [nparams .. nparams + nval - 1]
+    for(size_t i = 0; i < nval; i++){
+        ParseNode pair = ast.arg(val_caps, i);
+        if(pair == nullptr) continue;
+        ParseNode inner_id = ast.lhs(pair);
+        if(inner_id != nullptr && ast.getOp(inner_id) == Code::OP_IDENTIFIER){
+            if(const Symbol* sym = ast.getSym(inner_id)){
+                const size_t slot = allocSlot(sym);
+                ast.setNumArgs(inner_id, slot);
+            }
+        }
+    }
+
+    // 3c. Map non-global by-reference captures to upvalue slots (saving outer mappings)
+    std::vector<std::pair<const Symbol*, size_t>> saved_upval_mappings;
+    size_t upval_idx = 0;
+    for(size_t i = 0; i < nref; i++){
+        ParseNode ref_id = ast.arg(ref_caps, i);
+        if(ref_id == nullptr) continue;
+        const uint32_t outer_encoded = static_cast<uint32_t>(ast.getNumArgs(ref_id));
+        const uint32_t outer_kind = outer_encoded & ~Code::ParseTree::SLOT_INDEX_MASK;
+        if(outer_kind == Code::ParseTree::SLOT_GLOBAL) continue;
+        if(const Symbol* sym = ast.getSym(ref_id)){
+            auto it = stack_slots.find(sym);
+            if(it != stack_slots.end()) saved_upval_mappings.push_back({sym, it->second});
+            stack_slots[sym] = Code::ParseTree::SLOT_UPVALUE | upval_idx++;
+        }
+    }
+
+    // 3d. Assign offsets for default parameter expressions inside the closure's capture scope
+    for(size_t i = 0; i < nparams; i++){
+        ParseNode param = ast.arg(params, i);
+        if(param != nullptr && ast.getOp(param) == Code::OP_EQUAL)
+            assignOffsets(ast.rhs(param));
+    }
+
+    // 3e. Assign offsets for body
     assignOffsets(ast.body(pn));
 
+    // 4. Restore outer upvalue mappings and enclosing frame
+    for(const auto& [sym, prev_slot] : saved_upval_mappings)
+        stack_slots[sym] = prev_slot;
     function_depth--;
     local_stack_size = saved_local_size;
 }
@@ -368,10 +497,13 @@ void Linker::assignCallOffsets(ParseNode pn) noexcept {
     if(called != nullptr && ast.getOp(called) == Code::OP_IDENTIFIER){
         if(const Symbol* sym = ast.getSym(called)){
             auto it = cloned_algs.find(sym);
-            if(it != cloned_algs.end()){
+            if(it != cloned_algs.end() &&
+               ast.valCapList(it->second) == nullptr &&
+               ast.refCapList(it->second) == nullptr){
                 ast.setNodeRef(called, it->second);
             }else{
                 assignOffsets(called);
+                ast.clearFlag(called);
             }
         }
     }else{

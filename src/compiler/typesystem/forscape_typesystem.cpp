@@ -1,6 +1,7 @@
 #include "forscape_typesystem.h"
 
 #include "forscape_valuesystem.h"
+#include <algorithm>
 #include <cstring>
 
 namespace Forscape {
@@ -71,15 +72,10 @@ TypeIndex TypeSystem::commonParent(TypeIndex a, TypeIndex b) noexcept {
 
         // TODO: these need the element type to be the scalar result type, and there is dimension checking
         case TKI_Numeric:
+            assert(false); return UNKNOWN;
 
-        case TKI_Function:
-            assert(false);
-            // TODO: how does this work with default arguments and keywords?
-            // It seems like something fundamentally different. Instead of finding the common parent type,
-            // you want to show that one function is a subtype of the other.
-            // You could generalise f(x) and g(x, y=2) to the same type.
-            // Does the type include number of default arguments and intersection of parameter names?
-            // I think you do need to track the list of functions though
+        case TKI_Function: return unifyFunctions(a, b);
+        case TKI_FunctionSet: return unifyFunctions(a, b);
 
         case TKI_Class: assert(false);  // Is there cause to unify these?
 
@@ -113,15 +109,18 @@ TypeIndex TypeSystem::addResultType(TypeIndex a, TypeIndex b) noexcept {
 
         // TODO: these need the element type to be the scalar result type, and there is dimension checking
         case TKI_Numeric:
+            assert(false); return UNKNOWN;
 
         case TKI_Function:
-            assert(false);
-            // TODO: how does this work with default arguments and keywords?
-            // It seems like something fundamentally different. Instead of finding the common parent type,
-            // you want to show that one function is a subtype of the other.
-            // You could generalise f(x) and g(x, y=2) to the same type.
-            // Does the type include number of default arguments and intersection of parameter names?
-            // I think you do need to track the list of functions though
+        case TKI_FunctionSet:
+            if(noError()){
+                error_msg = "cannot add types \"";
+                writeType(a, error_msg);
+                error_msg += "\" and \"";
+                writeType(b, error_msg);
+                error_msg += '"';
+            }
+            return ERROR;
 
         case TKI_Class: assert(false);  // Is there cause to unify these?
 
@@ -408,6 +407,14 @@ bool TypeSystem::isEqual(TypeIndex a, TypeIndex b) const noexcept {
         case TKM_SymMatrix: return isEqualMatrix(a, b);
         case TKM_Unknown: assert(a == UNKNOWN); assert(b == UNKNOWN); return true;
         case TKM_Function: return a == b;
+        case TKM_FunctionSet: {
+            const size_t n = getFunctionSetSize(a);
+            if(n != getFunctionSetSize(b)) return false;
+            for(size_t i = 0; i < n; i++){
+                if(getFunctionSetElement(a, i) != getFunctionSetElement(b, i)) return false;
+            }
+            return true;
+        }
         case TKM_List: return isEqual(listElementType(a), listElementType(b));
         case TKM_Class:
         case TKM_Object:
@@ -436,6 +443,13 @@ size_t TypeSystem::hash(TypeIndex a) const noexcept {
         case TKM_SymMatrix: return 9874379243873u ^ hashMatrix(a);
         case TKM_Unknown: assert(a == UNKNOWN); return 998437368752uLL;
         case TKM_Function: return 0x9e3779b97f4a7c15uLL ^ static_cast<size_t>(a);
+        case TKM_FunctionSet: {
+            const size_t n = getFunctionSetSize(a);
+            size_t h = 0x5bf03635uLL ^ n;
+            for(size_t i = 0; i < n; i++)
+                h ^= (h << 5) ^ (h >> 2) ^ static_cast<size_t>(getFunctionSetElement(a, i));
+            return h;
+        }
         case TKM_List: return 0x517cc1b727220a95uLL ^ hash(listElementType(a));
         case TKM_Class:
         case TKM_Object:
@@ -612,6 +626,52 @@ TypeIndex TypeSystem::createFunction(ParseNode fn_ptr, size_t num_val_cap, size_
     return index;
 }
 
+TypeIndex TypeSystem::createFunctionSet(const std::vector<TypeIndex>& fns) {
+    assert(fns.size() >= 2);
+    const TypeIndex index = static_cast<TypeIndex>(data.size());
+    #ifndef NDEBUG
+    type_indices.insert(index);
+    #endif
+    data.push_back(TKM_FunctionSet);
+    data.push_back(static_cast<uint32_t>(fns.size()));
+    data.insert(data.end(), fns.begin(), fns.end());
+    return index;
+}
+
+size_t TypeSystem::getFunctionSetSize(TypeIndex fn_set) const noexcept {
+    assert(getTypeKindMask(fn_set) == TKM_FunctionSet);
+    return data[fn_set + 1];
+}
+
+TypeIndex TypeSystem::getFunctionSetElement(TypeIndex fn_set, size_t index) const noexcept {
+    assert(index < getFunctionSetSize(fn_set));
+    return data[fn_set + 2 + index];
+}
+
+TypeIndex TypeSystem::unifyFunctions(TypeIndex a, TypeIndex b) {
+    if(a == b) return a;
+
+    std::vector<TypeIndex> merged;
+    auto append = [&](TypeIndex t) {
+        if(getTypeKindIndex(t) == TKI_FunctionSet){
+            const size_t n = getFunctionSetSize(t);
+            for(size_t i = 0; i < n; i++) merged.push_back(getFunctionSetElement(t, i));
+        }else{
+            assert(getTypeKindIndex(t) == TKI_Function);
+            merged.push_back(t);
+        }
+    };
+    append(a);
+    append(b);
+    std::sort(merged.begin(), merged.end());
+    merged.erase(std::unique(merged.begin(), merged.end()), merged.end());
+
+    if(merged.size() == 1) return merged[0];
+    if(getTypeKindIndex(a) == TKI_FunctionSet && merged.size() == getFunctionSetSize(a)) return a;
+    if(getTypeKindIndex(b) == TKI_FunctionSet && merged.size() == getFunctionSetSize(b)) return b;
+    return createFunctionSet(merged);
+}
+
 ParseNode TypeSystem::getFuncNode(TypeIndex function_index) const noexcept {
     assert(getTypeKindMask(function_index) == TKM_Function);
 
@@ -676,6 +736,7 @@ void TypeSystem::writeType(TypeIndex type_index, std::string& out) const {
         case TKI_TypeError: out += "Type Error"; break;
         case TKI_Unknown: out += "Unknown"; break;
         case TKI_Function: writeFunction(type_index, out); break;
+        case TKI_FunctionSet: out += "Function"; break;
         case TKI_Void: out += "void"; break;
 
         default: assert(false);

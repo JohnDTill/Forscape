@@ -170,6 +170,21 @@ std::string_view ValueSystem::readString(ValueIndex index) const noexcept {
     return std::string_view(str_buffer.data() + data[index+1], data[index+2]);
 }
 
+ValueIndex ValueSystem::createClosure(
+        const void* fn, std::vector<ValueIndex> val_caps, std::vector<size_t> ref_cells) {
+    const ValueIndex index = data.size();
+    DEBUG_ONLY( valid_types.insert(index); )
+    data.push_back(VT_Closure);
+    data.push_back(closures.size());
+    closures.push_back(ClosureData{fn, std::move(val_caps), std::move(ref_cells)});
+    return index;
+}
+
+const ValueSystem::ClosureData& ValueSystem::readClosure(ValueIndex index) const noexcept {
+    assert(getType(index) == VT_Closure);
+    return closures[data[index + 1]];
+}
+
 template<Code::Op op>
 ValueIndex ValueSystem::createIrrationalNumber() {
     switch (op) {
@@ -217,8 +232,10 @@ ValueIndex ValueSystem::dimDefaultValue(ValueIndex default_index) const noexcept
 void ValueSystem::writeValue(ValueIndex index, std::string& out, ValStringContext context) const {
     switch (getType(index)) {
         case VT_AutoDim: out += "AutoDim"; break;
-        case VT_DefaultDim: out += "Default<"; writeValue(dimDefaultValue(index), out); out += '>'; break;
         case VT_CasNode: writeCasNode(*readCasNode(index), out, context); break;
+        case VT_Closure: out += "Function"; break;
+        case VT_DefaultDim: out += "Default<"; writeValue(dimDefaultValue(index), out); out += '>'; break;
+        case VT_DynamicDim: out += "DynamicDim"; break;
         case VT_String:
             if(context == ContextPrint){
                 removeEscapes(readString(index), out);
@@ -226,6 +243,7 @@ void ValueSystem::writeValue(ValueIndex index, std::string& out, ValStringContex
                 out += '"'; out += readString(index); out += '"';
             }
             break;
+        case VT_Unknown: out += "Unknown"; break;
         default: assert(false);
     }
 }

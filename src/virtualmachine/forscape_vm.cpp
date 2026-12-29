@@ -31,7 +31,7 @@ void VirtualMachine::execute(ParseNode pn) {
     switch(ast.getOp(pn)){
         case Code::OP_ABS: unaryMath(pn); break;
         case Code::OP_ADDITION: addition(pn); break;
-        case Code::OP_ALGORITHM: break;
+        case Code::OP_ALGORITHM: algDecl(pn); break;
         case Code::OP_ARCCOSECANT: unaryMath(pn); break;
         case Code::OP_ARCCOSINE: unaryMath(pn); break;
         case Code::OP_ARCCOTANGENT: unaryMath(pn); break;
@@ -51,7 +51,7 @@ void VirtualMachine::execute(ParseNode pn) {
         case Code::OP_COTANGENT: unaryMath(pn); break;
         case Code::OP_CROSS: multiplication(pn); break;
         case Code::OP_DIVIDE: division(pn); break;
-        case Code::OP_EQUAL: execute(ast.rhs(pn)); break;
+        case Code::OP_EQUAL: equalDecl(pn); break;
         case Code::OP_EQUAL_TO: equality<true>(pn); break;
         case Code::OP_ERROR_FUNCTION: unaryMath(pn); break;
         case Code::OP_EXP: unaryMath(pn); break;
@@ -80,8 +80,9 @@ void VirtualMachine::execute(ParseNode pn) {
         case Code::OP_IF: ifStmt(pn); break;
         case Code::OP_IF_ELSE: ifStmt(pn); break;
         case Code::OP_IMPLICIT_MULTIPLY: multiplication(pn); break;
+        case Code::OP_LAMBDA: lambdaExpr(pn); break;
         case Code::OP_LESS: ordering<false>(pn); break;
-        case Code::OP_LET: if(ast.arg<2>(pn) != nullptr) execute(ast.arg<2>(pn)); break;
+        case Code::OP_LET: letDecl(pn); break;
         case Code::OP_LEXICAL_SCOPE: lexicalScope(pn); break;
         case Code::OP_LOGARITHM: unaryMath(pn); break;
         case Code::OP_LOGARITHM_BASE: binaryMath(pn); break;
@@ -389,9 +390,7 @@ void VirtualMachine::reassign(ParseNode pn) {
     const ValueIndex val = pop();
     const ParseNode lhs = ast.lhs(pn);
     assert(ast.getOp(lhs) == Code::OP_IDENTIFIER);
-    const size_t slot = resolveSlot(lhs);
-    assert(slot < stack.size());
-    stack[slot] = val;
+    writeSlot(lhs, val);
 }
 
 void VirtualMachine::ifStmt(ParseNode pn) {
@@ -577,6 +576,62 @@ void VirtualMachine::print(ParseNode pn) {
     std::cout << "Printing " << *str << std::endl;
 }
 
+ValueIndex VirtualMachine::makeClosure(ParseNode pn) {
+    assert(ast.getOp(pn) == Code::OP_ALGORITHM || ast.getOp(pn) == Code::OP_LAMBDA);
+
+    std::vector<ValueIndex> val_caps;
+    if(ParseNode val_list = ast.valCapList(pn)){
+        const size_t nval = ast.getNumArgs(val_list);
+        val_caps.reserve(nval);
+        for(size_t i = 0; i < nval; i++){
+            ParseNode pair = ast.arg(val_list, i);
+            val_caps.push_back(readSlot(ast.rhs(pair)));
+        }
+    }
+
+    std::vector<size_t> ref_cells;
+    if(ParseNode ref_list = ast.refCapList(pn)){
+        const size_t nref = ast.getNumArgs(ref_list);
+        ref_cells.reserve(nref);
+        for(size_t i = 0; i < nref; i++){
+            ParseNode ref_id = ast.arg(ref_list, i);
+            const uint32_t encoded = static_cast<uint32_t>(ast.getNumArgs(ref_id));
+            const uint32_t kind = encoded & ~Code::ParseTree::SLOT_INDEX_MASK;
+            if(kind == Code::ParseTree::SLOT_GLOBAL) continue;
+            ref_cells.push_back(readCellId(ref_id));
+        }
+    }
+
+    return vs.createClosure(pn, std::move(val_caps), std::move(ref_cells));
+}
+
+void VirtualMachine::algDecl(ParseNode pn) {
+    assert(ast.getOp(pn) == Code::OP_ALGORITHM);
+    pushBinding(ast.algName(pn), makeClosure(pn));
+}
+
+void VirtualMachine::lambdaExpr(ParseNode pn) {
+    assert(ast.getOp(pn) == Code::OP_LAMBDA);
+    stack.push_back(makeClosure(pn));
+}
+
+void VirtualMachine::equalDecl(ParseNode pn) {
+    assert(ast.getOp(pn) == Code::OP_EQUAL);
+    execute(ast.rhs(pn));
+    const ValueIndex val = pop();
+    pushBinding(ast.lhs(pn), val);
+}
+
+void VirtualMachine::letDecl(ParseNode pn) {
+    assert(ast.getOp(pn) == Code::OP_LET);
+    ValueIndex val = ValueSystem::UNKNOWN;
+    if(ast.arg<2>(pn) != nullptr){
+        execute(ast.arg<2>(pn));
+        val = pop();
+    }
+    pushBinding(ast.arg<0>(pn), val);
+}
+
 void VirtualMachine::call(ParseNode pn) {
     assert(ast.getOp(pn) == Code::OP_CALL);
     static constexpr size_t MAX_CALL_DEPTH = 1024;
@@ -584,10 +639,21 @@ void VirtualMachine::call(ParseNode pn) {
         error(ast.getSelection(pn), "Maximum recursion depth exceeded");
 
     ParseNode called = ast.arg<0>(pn);
-    ParseNode fn = (called != nullptr && ast.getOp(called) == Code::OP_IDENTIFIER)
-        ? ast.getNodeRef(called) : nullptr;
-    if(fn == nullptr || ast.getOp(fn) != Code::OP_ALGORITHM)
-        error(ast.getSelection(pn), "Indirect/closure function calls are not yet implemented");
+    ParseNode fn = nullptr;
+    ValueIndex callee_closure = ValueSystem::UNKNOWN;
+
+    if(called != nullptr && ast.getOp(called) == Code::OP_IDENTIFIER){
+        fn = ast.getNodeRef(called);
+    }
+    if(fn == nullptr){
+        execute(called);
+        callee_closure = pop();
+        if(vs.getType(callee_closure) != VT_Closure)
+            error(ast.getSelection(pn), "Attempted to call a non-function value");
+        fn = const_cast<ParseNode>(static_cast<const Code::AstNode*>(vs.readClosure(callee_closure).fn));
+    }
+    if(fn == nullptr || (ast.getOp(fn) != Code::OP_ALGORITHM && ast.getOp(fn) != Code::OP_LAMBDA))
+        error(ast.getSelection(pn), "Unsupported callable target");
 
     ParseNode params = ast.paramList(fn);
     const size_t nparams = (params != nullptr) ? ast.getNumArgs(params) : 0;
@@ -595,11 +661,13 @@ void VirtualMachine::call(ParseNode pn) {
     const size_t npos = ast.getNumPositionalArgs(pn);
 
     std::vector<ValueIndex> bound(nparams, ValueSystem::UNKNOWN);
+    std::vector<bool> has_bound(nparams, false);
 
     // Evaluate positional arguments in caller's frame
     for(size_t i = 0; i < npos; i++){
         execute(ast.arg(pn, i + 1));
         bound[i] = pop();
+        has_bound[i] = true;
     }
 
     // Evaluate keyword arguments in caller's frame
@@ -616,35 +684,64 @@ void VirtualMachine::call(ParseNode pn) {
             if(ast.getOp(id) == Code::OP_IN) id = ast.lhs(id);
             if(ast.getSelection(id) == kw_sel){
                 bound[j] = val;
+                has_bound[j] = true;
                 break;
             }
         }
     }
 
-    // Fill remaining unbound parameters from defaults
+    // Switch to callee frame & bind parameters + by-value captures
+    const size_t saved_frame_base = frame_base;
+    const ValueIndex saved_closure = active_closure;
+    frame_base = stack.size();
+    active_closure = callee_closure;
+
     for(size_t j = 0; j < nparams; j++){
-        if(bound[j] != ValueSystem::UNKNOWN) continue;
+        ParseNode param_id = ast.arg(params, j);
+        if(ast.getOp(param_id) == Code::OP_EQUAL) param_id = ast.lhs(param_id);
+        if(ast.getOp(param_id) == Code::OP_IN) param_id = ast.lhs(param_id);
+        pushBinding(param_id, bound[j]);
+    }
+
+    if(ParseNode val_list = ast.valCapList(fn)){
+        assert(callee_closure != ValueSystem::UNKNOWN);
+        const auto& val_caps = vs.readClosure(callee_closure).val_caps;
+        const size_t nval = ast.getNumArgs(val_list);
+        for(size_t i = 0; i < nval; i++){
+            ParseNode pair = ast.arg(val_list, i);
+            pushBinding(ast.lhs(pair), val_caps[i]);
+        }
+    }
+
+    // Evaluate default parameter expressions inside callee's capture environment
+    for(size_t j = 0; j < nparams; j++){
+        if(has_bound[j]) continue;
         ParseNode param = ast.arg(params, j);
         if(param == nullptr || ast.getOp(param) != Code::OP_EQUAL)
             error(ast.getSelection(pn), "Missing required argument in function call");
         execute(ast.rhs(param));
-        bound[j] = pop();
+        const ValueIndex def_val = pop();
+        ParseNode param_id = ast.lhs(param);
+        if(ast.getOp(param_id) == Code::OP_IN) param_id = ast.lhs(param_id);
+        writeSlot(param_id, def_val);
     }
-
-    const size_t saved_frame_base = frame_base;
-    frame_base = stack.size();
-    for(ValueIndex v : bound) stack.push_back(v);
 
     call_depth++;
     execute(ast.body(fn));
     call_depth--;
 
-    const ValueIndex ret = (flow == ControlFlow::Return) ? return_value : ValueSystem::UNKNOWN;
+    ValueIndex ret = ValueSystem::UNKNOWN;
+    if(ast.getOp(fn) == Code::OP_LAMBDA){
+        ret = pop();
+    }else if(flow == ControlFlow::Return){
+        ret = return_value;
+    }
     flow = ControlFlow::Normal;
     return_value = ValueSystem::UNKNOWN;
 
     stack.resize(frame_base);
     frame_base = saved_frame_base;
+    active_closure = saved_closure;
     stack.push_back(ret);
 }
 
@@ -657,19 +754,86 @@ void VirtualMachine::returnStmt(ParseNode pn) {
 
 void VirtualMachine::readStack(ParseNode pn) {
     assert(ast.getOp(pn) == Code::OP_IDENTIFIER);
-    const size_t slot = resolveSlot(pn);
-    assert(slot < stack.size());
-
-    std::cout << "Read stack slot " << slot << std::endl;
-
-    stack.push_back(stack[slot]);
+    stack.push_back(readSlot(pn));
 }
 
-size_t VirtualMachine::resolveSlot(ParseNode id) const noexcept {
+size_t VirtualMachine::allocCell(ValueIndex val) {
+    const size_t cell_id = cells.size();
+    cells.push_back(val);
+    return cell_id;
+}
+
+void VirtualMachine::pushBinding(ParseNode lhs, ValueIndex val) {
+    if(lhs != nullptr && ast.getOp(lhs) == Code::OP_IDENTIFIER){
+        const uint32_t encoded = static_cast<uint32_t>(ast.getNumArgs(lhs));
+        const uint32_t kind = encoded & ~Code::ParseTree::SLOT_INDEX_MASK;
+        if(kind == Code::ParseTree::SLOT_LOCAL_CELL){
+            stack.push_back(allocCell(val));
+            return;
+        }
+    }
+    stack.push_back(val);
+}
+
+ValueIndex VirtualMachine::readSlot(ParseNode id) const noexcept {
     const uint32_t encoded = static_cast<uint32_t>(ast.getNumArgs(id));
-    return (encoded & Code::ParseTree::LOCAL_SLOT_BIT)
-        ? (frame_base + (encoded & ~Code::ParseTree::LOCAL_SLOT_BIT))
-        : encoded;
+    const uint32_t kind = encoded & ~Code::ParseTree::SLOT_INDEX_MASK;
+    const size_t idx = encoded & Code::ParseTree::SLOT_INDEX_MASK;
+    switch(kind){
+        case Code::ParseTree::SLOT_GLOBAL:
+            assert(idx < stack.size());
+            return stack[idx];
+        case Code::ParseTree::SLOT_LOCAL:
+            assert(frame_base + idx < stack.size());
+            return stack[frame_base + idx];
+        case Code::ParseTree::SLOT_LOCAL_CELL:
+            assert(frame_base + idx < stack.size());
+            return cells[stack[frame_base + idx]];
+        case Code::ParseTree::SLOT_UPVALUE:
+            assert(active_closure != ValueSystem::UNKNOWN);
+            return cells[vs.readClosure(active_closure).ref_cells[idx]];
+        default:
+            assert(false);
+            return ValueSystem::UNKNOWN;
+    }
+}
+
+void VirtualMachine::writeSlot(ParseNode id, ValueIndex val) noexcept {
+    const uint32_t encoded = static_cast<uint32_t>(ast.getNumArgs(id));
+    const uint32_t kind = encoded & ~Code::ParseTree::SLOT_INDEX_MASK;
+    const size_t idx = encoded & Code::ParseTree::SLOT_INDEX_MASK;
+    switch(kind){
+        case Code::ParseTree::SLOT_GLOBAL:
+            assert(idx < stack.size());
+            stack[idx] = val;
+            return;
+        case Code::ParseTree::SLOT_LOCAL:
+            assert(frame_base + idx < stack.size());
+            stack[frame_base + idx] = val;
+            return;
+        case Code::ParseTree::SLOT_LOCAL_CELL:
+            assert(frame_base + idx < stack.size());
+            cells[stack[frame_base + idx]] = val;
+            return;
+        case Code::ParseTree::SLOT_UPVALUE:
+            assert(active_closure != ValueSystem::UNKNOWN);
+            cells[vs.readClosure(active_closure).ref_cells[idx]] = val;
+            return;
+        default:
+            assert(false);
+    }
+}
+
+size_t VirtualMachine::readCellId(ParseNode id) const noexcept {
+    const uint32_t encoded = static_cast<uint32_t>(ast.getNumArgs(id));
+    const uint32_t kind = encoded & ~Code::ParseTree::SLOT_INDEX_MASK;
+    const size_t idx = encoded & Code::ParseTree::SLOT_INDEX_MASK;
+    if(kind == Code::ParseTree::SLOT_LOCAL_CELL){
+        assert(frame_base + idx < stack.size());
+        return stack[frame_base + idx];
+    }
+    assert(kind == Code::ParseTree::SLOT_UPVALUE && active_closure != ValueSystem::UNKNOWN);
+    return vs.readClosure(active_closure).ref_cells[idx];
 }
 
 ValueIndex VirtualMachine::pop() noexcept {

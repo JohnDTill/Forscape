@@ -208,9 +208,8 @@ void Compiler::typeStmt(ParseNode pn) {
 }
 
 void Compiler::typeAlgorithmStmt(ParseNode pn) {
-    assert(ast.getOp(pn) == Code::OP_ALGORITHM);
-
-    TypeIndex fn_type = ast.getInferredType(pn);
+    const bool is_alg = (ast.getOp(pn) == Code::OP_ALGORITHM);
+    assert(is_alg || ast.getOp(pn) == Code::OP_LAMBDA);
 
     ParseNode val_cap = ast.valCapList(pn);
     const size_t nvalcap = ast.valListSize(val_cap);
@@ -219,15 +218,23 @@ void Compiler::typeAlgorithmStmt(ParseNode pn) {
     const size_t ref_cap_frame = ast.getRefCapFrame(ref_cap);
     const size_t nrefcap = rsc().symbol_table.numRefCap(ref_cap_frame);
 
+    TypeIndex fn_type = ast.getInferredType(pn);
+    if(is_specialising_fn && (nvalcap > 0 || nrefcap > 0)){
+        fn_type = ts.createFunction(pn, nvalcap, nrefcap);
+        ts.setReturnType(fn_type, TypeSystem::ALG_NOT_COMPILED);
+    }
+
     ParseNode params = ast.paramList(pn);
     const size_t nparams = ast.getNumArgs(params);
 
     const size_t ntypes = nrefcap + nvalcap + nparams;  // Total number of types used to invoke the function
 
-    ParseNode id = ast.algName(pn);
-    if(ast.getOp(id) == Code::OP_IDENTIFIER){
-        ast.setInferredType(id, fn_type);
-        if(Symbol* sym = ast.getSym(id)) sym->type = fn_type;
+    if(is_alg){
+        ParseNode id = ast.algName(pn);
+        if(ast.getOp(id) == Code::OP_IDENTIFIER){
+            ast.setInferredType(id, fn_type);
+            if(Symbol* sym = ast.getSym(id)) sym->type = fn_type;
+        }
     }
     ast.setInferredType(pn, fn_type);
 
@@ -285,7 +292,7 @@ void Compiler::typeAlgorithmStmt(ParseNode pn) {
 
     // Set return type if not previously typed
     if(ts.getReturnType(fn_type) == TypeSystem::ALG_NOT_COMPILED){
-        ParseNode ret_constraint = ast.algRetType(pn);
+        ParseNode ret_constraint = is_alg ? ast.algRetType(pn) : nullptr;
         if(ret_constraint != nullptr){
             TypeIndex type = typeTypeSpec(ret_constraint);
             ast.setInferredType(ret_constraint, type);
@@ -293,6 +300,15 @@ void Compiler::typeAlgorithmStmt(ParseNode pn) {
         }else{
             ts.setReturnType(fn_type, TypeSystem::UNINITIALISED);
         }
+    }
+
+    if(active_deferred_decls != nullptr){
+        std::vector<TypeIndex> saved_args(
+            fn_invocation_arg_types.begin() + static_cast<ptrdiff_t>(invocation.arg_start),
+            fn_invocation_arg_types.end());
+        fn_invocation_arg_types.resize(invocation.arg_start);
+        active_deferred_decls->push_back({fn_type, std::move(saved_args)});
+        return;
     }
 
     invoke(invocation, true);
@@ -565,7 +581,11 @@ void Compiler::typeReturnStmt(ParseNode pn) {
     }else{
         ts.resetError();
         ret_type = ts.commonParent(ret_type, ast.getInferredType(ret_expr));
-        if(ret_type != TypeSystem::ERROR) return;
+        if(ret_type != TypeSystem::ERROR){
+            if(current_fn_type != TypeSystem::INVALID)
+                ts.setReturnType(current_fn_type, ret_type);
+            return;
+        }
         error(ast.getSelection(pn), ts.errorMessage());
         ret_type = TypeSystem::UNKNOWN;
     }
@@ -702,6 +722,7 @@ void Compiler::typeExpr(ParseNode pn) {
         case Code::OP_IMPLICIT_MULTIPLY: typeMultiplication(pn); break;
         case Code::OP_INTEGER_LITERAL: typeInt(pn); break;
         case Code::OP_INTEGER_SCIENTIFIC_LITERAL: typeIntegerScientificLiteral(pn); break;
+        case Code::OP_LAMBDA: typeAlgorithmStmt(pn); break;
         case Code::OP_LESS: typeOrdering<false>(pn); break;
         case Code::OP_LOGARITHM: typeUnaryMath(pn); break;
         case Code::OP_LOGARITHM_BASE: typeBinaryMath(pn); break;
@@ -1874,9 +1895,10 @@ void Compiler::typeCall(ParseNode pn) {
     typeExpr(called);
     const TypeIndex called_type = ast.getInferredType(called);
     switch(ts.getTypeKindIndex(called_type)){
-        case TKI_Unknown: break;
         case TKI_Class: typeClassConstructorCall(pn, called_type); break;
         case TKI_Function: typeFunctionCall(pn, called_type); break;
+        case TKI_FunctionSet: typeFunctionSetCall(pn, called_type); break;
+        case TKI_Unknown: break;
         case TKI_Scalar:  // Implicit mult
 
         default:
@@ -1907,6 +1929,64 @@ void Compiler::typeFunctionCall(ParseNode pn, TypeIndex fn_index) {
     assert(ast.getOp(pn) == Code::OP_CALL);
     assert(ast.getInferredType(ast.arg<0>(pn)) == fn_index);
     assert(ts.getTypeKindIndex(fn_index) == TKI_Function);
+
+    bool was_pending = false;
+    typeSingleFunctionCall(pn, fn_index, /*type_args=*/true, /*allow_pending_recursion=*/false, was_pending);
+}
+
+void Compiler::typeFunctionSetCall(ParseNode pn, TypeIndex fn_set) {
+    assert(ast.getOp(pn) == Code::OP_CALL);
+    assert(ast.getInferredType(ast.arg<0>(pn)) == fn_set);
+    assert(ts.getTypeKindIndex(fn_set) == TKI_FunctionSet);
+
+    const size_t nargs = ast.getNumArgs(pn) - 1;
+    const size_t nposargs = ast.getNumPositionalArgs(pn);
+    for(size_t i = 0; i < nposargs; i++) typeExpr(ast.arg(pn, i + 1));
+    for(size_t i = nposargs; i < nargs; i++) typeExpr(ast.rhs(ast.arg(pn, i + 1)));
+
+    const size_t nfuncs = ts.getFunctionSetSize(fn_set);
+    TypeIndex result_type = TypeSystem::INVALID;
+    bool any_pending = false;
+    ParseNode pending_fn = nullptr;
+
+    for(size_t i = 0; i < nfuncs; i++){
+        const TypeIndex cand = ts.getFunctionSetElement(fn_set, i);
+        bool was_pending = false;
+        const TypeIndex cand_ret = typeSingleFunctionCall(
+            pn, cand, /*type_args=*/false, /*allow_pending_recursion=*/true, was_pending);
+        if(was_pending){
+            any_pending = true;
+            if(!pending_fn) pending_fn = ts.getFuncNode(cand);
+            continue;
+        }
+        if(cand_ret == TypeSystem::INVALID) continue;
+        if(result_type == TypeSystem::INVALID){
+            result_type = cand_ret;
+        }else{
+            ts.resetError();
+            result_type = ts.commonParent(result_type, cand_ret);
+            if(result_type == TypeSystem::ERROR){
+                error(ast.getSelection(pn), ts.errorMessage());
+                result_type = TypeSystem::UNKNOWN;
+            }
+        }
+    }
+
+    if(result_type == TypeSystem::INVALID){
+        if(any_pending && pending_fn)
+            error(ast.getSelection(pending_fn), "Recursive function requires return type specifier");
+        result_type = TypeSystem::UNKNOWN;
+    }
+
+    ast.setInferredType(pn, result_type);
+}
+
+TypeIndex Compiler::typeSingleFunctionCall(
+        ParseNode pn, TypeIndex fn_index, bool type_args,
+        bool allow_pending_recursion, bool& was_pending) {
+    assert(ast.getOp(pn) == Code::OP_CALL);
+    assert(ts.getTypeKindIndex(fn_index) == TKI_Function);
+    was_pending = false;
 
     bool had_error = false;
 
@@ -1940,7 +2020,7 @@ void Compiler::typeFunctionCall(ParseNode pn, TypeIndex fn_index) {
         err_msg += " argument";
         if(nargs > 1) err_msg += 's';
         error(ast.getSelection(pn), err_msg);
-        return;
+        return TypeSystem::INVALID;
     }
 
     FuncInvocation invocation;
@@ -1968,7 +2048,7 @@ void Compiler::typeFunctionCall(ParseNode pn, TypeIndex fn_index) {
     // Overwrite supplied positional args
     for(size_t i = 0; i < nposargs; i++){
         ParseNode arg = ast.arg(pn, i+1);
-        typeExpr(arg);
+        if(type_args) typeExpr(arg);
         const TypeIndex arg_type = ast.getInferredType(arg);
         fn_invocation_arg_types[invocation.arg_start+i] = arg_type;
 
@@ -1998,7 +2078,7 @@ void Compiler::typeFunctionCall(ParseNode pn, TypeIndex fn_index) {
         const Typeset::Selection& keyword = ast.getSelection(name);
         ParseNode val = ast.rhs(arg);
 
-        typeExpr(val);
+        if(type_args) typeExpr(val);
         const TypeIndex arg_type = ast.getInferredType(val);
 
         // For the best asymptotic cost, we would intern parameter names the first time a function
@@ -2076,7 +2156,7 @@ void Compiler::typeFunctionCall(ParseNode pn, TypeIndex fn_index) {
 
     if(had_error){
         fn_invocation_arg_types.resize(invocation.arg_start);
-        return;
+        return TypeSystem::INVALID;
     }
 
     for(size_t i = 0; i < nparams; i++){
@@ -2089,13 +2169,17 @@ void Compiler::typeFunctionCall(ParseNode pn, TypeIndex fn_index) {
             ast.getSelection(pn),
             "Parameter \"" + param_name + "\" of function \"" + fn_name + "\" is not set by call");
         fn_invocation_arg_types.resize(invocation.arg_start);
-        return;
+        return TypeSystem::INVALID;
     }
 
-    ParseNode invoked_fn = invoke(invocation, false);
+    ParseNode invoked_fn = invoke(invocation, false, allow_pending_recursion, &was_pending);
     const TypeIndex invoked_fn_type = ast.getInferredType(invoked_fn);
-    ast.setInferredType(pn, ts.getReturnType(invoked_fn_type));
-    ast.setInferredType(ast.arg<0>(pn), invoked_fn_type);  // Cache the function for future use
+    const TypeIndex ret = ts.getReturnType(invoked_fn_type);
+    if(type_args){
+        ast.setInferredType(pn, ret);
+        ast.setInferredType(ast.arg<0>(pn), invoked_fn_type);  // Cache the function for future use
+    }
+    return ret;
 }
 
 void Compiler::typeAccess(ParseNode pn) {
@@ -2183,6 +2267,7 @@ void Compiler::typeObjectAccess(ParseNode pn, ParseNode field, TypeIndex obj_ind
 }
 
 void Compiler::refine(ParseNode pn, ValueIndex rows, ValueIndex cols){
+    if(pn == nullptr) return;
     switch(ast.getOp(pn)){
         case Code::OP_MATRIX: refineMatrixLiteral(pn, rows, cols); break;
 
@@ -2419,7 +2504,10 @@ ValueIndex Compiler::blockColsWithScalarExpansions(ParseNode pn) const noexcept 
     return ts.blockCols(ast.getInferredType(pn));
 }
 
-ParseNode Compiler::invoke(const FuncInvocation& invocation, bool is_declaration) {
+ParseNode Compiler::invoke(
+        const FuncInvocation& invocation, bool is_declaration,
+        bool allow_pending_recursion, bool* was_pending) {
+    if(was_pending) *was_pending = false;
     TypeIndex fn_index = invocation.fn;
     ParseNode fn = ts.getFuncNode(fn_index);
     ParseNode val_caps = ast.valCapList(fn);
@@ -2485,7 +2573,11 @@ ParseNode Compiler::invoke(const FuncInvocation& invocation, bool is_declaration
         is_specialising_fn |= !is_declaration;
         const TypeIndex prev_fn_type = current_fn_type;
         current_fn_type = (return_constraint == TypeSystem::UNINITIALISED) ? fn_index : TypeSystem::INVALID;
+        std::vector<DeferredNestedDecl> nested_decls;
+        auto* prev_deferred = active_deferred_decls;
+        active_deferred_decls = &nested_decls;
         TypeIndex inferred_type = typeAlgBody(fn, return_constraint);
+        active_deferred_decls = prev_deferred;
         current_fn_type = prev_fn_type;
         is_specialising_fn = was_specialising_fn;
 
@@ -2495,6 +2587,19 @@ ParseNode Compiler::invoke(const FuncInvocation& invocation, bool is_declaration
             error(ast.getSelection(fn), "Inferred return type does not match specificier");
         }
 
+        if(is_declaration){
+            for(const DeferredNestedDecl& decl : nested_decls){
+                if(ts.getReturnType(decl.fn_type) != TypeSystem::UNINITIALISED) continue;
+                FuncInvocation nested_inv;
+                nested_inv.typer = this;
+                nested_inv.fn = decl.fn_type;
+                nested_inv.arg_start = fn_invocation_arg_types.size();
+                fn_invocation_arg_types.insert(
+                    fn_invocation_arg_types.end(), decl.arg_types.begin(), decl.arg_types.end());
+                invoke(nested_inv, true);
+            }
+        }
+
         rsc().symbol_table.restoreTypes(DEBUG_ONLY(fn));
     }else{
         fn_invocation_arg_types.resize(invocation.arg_start);
@@ -2502,8 +2607,12 @@ ParseNode Compiler::invoke(const FuncInvocation& invocation, bool is_declaration
         fn_index = ast.getInferredType(invoked_fn);
 
         if(ts.getReturnType(fn_index) == TypeSystem::UNINITIALISED){
-            error(ast.getSelection(fn), "Recursive function requires return type specifier");
-            ts.setReturnType(fn_index, TypeSystem::UNKNOWN);
+            if(allow_pending_recursion){
+                if(was_pending) *was_pending = true;
+            }else{
+                error(ast.getSelection(fn), "Recursive function requires return type specifier");
+                ts.setReturnType(fn_index, TypeSystem::UNKNOWN);
+            }
         }
     }
 
@@ -2516,8 +2625,13 @@ TypeIndex Compiler::typeAlgBody(ParseNode fn, TypeIndex ret_constraint) {
     TypeIndex ret_type_backup = ret_type;
     ret_type = (ret_constraint == TypeSystem::UNINITIALISED) ? TypeSystem::INVALID : ret_constraint;
     ParseNode body = ast.body(fn);
-    typeStmt(body);  // Note: this invalidates the iterator!!!
-    if(ret_type == TypeSystem::INVALID) ret_type = TypeSystem::VOID;  // No return => void
+    if(ast.getOp(fn) == Code::OP_LAMBDA){
+        typeExprTop(body);
+        ret_type = ast.getInferredType(body);
+    }else{
+        typeStmt(body);  // Note: this invalidates the iterator!!!
+        if(ret_type == TypeSystem::INVALID) ret_type = TypeSystem::VOID;  // No return => void
+    }
     TypeIndex resolved_type = ret_type;
     ret_type = ret_type_backup;
 

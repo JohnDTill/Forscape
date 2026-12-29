@@ -104,6 +104,10 @@ private:
     void typeCall(ParseNode pn);
     void typeClassConstructorCall(ParseNode pn, TypeIndex class_index);
     void typeFunctionCall(ParseNode pn, TypeIndex fn_index);
+    void typeFunctionSetCall(ParseNode pn, TypeIndex fn_set);
+    TypeIndex typeSingleFunctionCall(
+        ParseNode pn, TypeIndex fn_index, bool type_args,
+        bool allow_pending_recursion, bool& was_pending);
 
     void typeAccess(ParseNode pn);
     void typeModuleAccess(ParseNode pn);
@@ -136,7 +140,15 @@ private:
         const Compiler* typer  DEBUG_INIT_NULLPTR;  // Reference allowing map operations to read object
     };
 
-    ParseNode invoke(const FuncInvocation& invocation, bool is_declaration);
+    struct DeferredNestedDecl {
+        TypeIndex fn_type;
+        std::vector<TypeIndex> arg_types;
+    };
+    std::vector<DeferredNestedDecl>* active_deferred_decls = nullptr;
+
+    ParseNode invoke(
+        const FuncInvocation& invocation, bool is_declaration,
+        bool allow_pending_recursion = false, bool* was_pending = nullptr);
     TypeIndex typeAlgBody(ParseNode fn, TypeIndex ret_constraint);
 
     size_t getNumInputTypes(TypeIndex fn) const noexcept;

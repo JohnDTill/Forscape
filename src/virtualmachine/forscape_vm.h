@@ -26,9 +26,11 @@ private:
     };
 
     std::vector<ValueIndex> stack;
+    std::vector<ValueIndex> cells;
     ControlFlow flow = ControlFlow::Normal;
     size_t frame_base = 0;
     size_t call_depth = 0;
+    ValueIndex active_closure = ValueSystem::UNKNOWN;
     ValueIndex return_value = ValueSystem::UNKNOWN;
 
 public:
@@ -60,12 +62,21 @@ private:
     void whileStmt(ParseNode pn);
     void forStmt(ParseNode pn);
     void switchStmt(ParseNode pn);
+    void algDecl(ParseNode pn);
+    void lambdaExpr(ParseNode pn);
+    ValueIndex makeClosure(ParseNode pn);
+    void equalDecl(ParseNode pn);
+    void letDecl(ParseNode pn);
     void call(ParseNode pn);
     void returnStmt(ParseNode pn);
     void print(ParseNode pn);
     void readStack(ParseNode pn);
 
-    size_t resolveSlot(ParseNode id) const noexcept;
+    size_t allocCell(ValueIndex val);
+    ValueIndex readSlot(ParseNode id) const noexcept;
+    void writeSlot(ParseNode id, ValueIndex val) noexcept;
+    size_t readCellId(ParseNode id) const noexcept;
+    void pushBinding(ParseNode lhs, ValueIndex val);
     ValueIndex pop() noexcept;
 };
 
