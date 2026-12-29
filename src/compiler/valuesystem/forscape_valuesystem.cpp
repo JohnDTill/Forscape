@@ -415,6 +415,133 @@ bool ValueSystem::isNegativeNumeric(ValueIndex a) const noexcept {
     }
 }
 
+bool ValueSystem::isNonNegativeIntegerNumeric(ValueIndex a) const noexcept {
+    if(getType(a) != VT_CasNode) return false;
+    const KiCAS2::Node::Metadata& node = *readCasNode(a);
+    switch(node.type){
+        case KiCAS2::Node::TypeIntBig: return mpz_sgn(&KiCAS2::Node::BigIntegerNode::downcast(node).payload) >= 0;
+        case KiCAS2::Node::TypeIntNativePos: return true;
+        case KiCAS2::Node::TypeZero: return true;
+        default: return false;
+    }
+}
+
+static bool evalCasNodeToFloat(const KiCAS2::Node::Metadata& node, KiCAS2::FloatingPoint& out) noexcept;
+
+static constexpr const char* kComplexResultError =
+    "Complex result in real-only mode\n(Choose setting \"Complex Support\" as \"Enabled\" if complex results are intended.)";
+static constexpr const char* kComplexNotImplementedError =
+    "Complex arithmetic is not yet implemented";
+static constexpr const char* kZeroToZeroError =
+    "0⁰ is undefined\n(Choose setting \"Zero To Zero Power\" as \"Zero\" or \"One\" if a convention is intended.)";
+
+static bool isIntegerCasValue(const KiCAS2::Node::Metadata& node) noexcept {
+    switch(node.type){
+        case KiCAS2::Node::TypeFloat: {
+            const KiCAS2::FloatingPoint f = KiCAS2::Node::FloatNode::downcast(node).payload;
+            return std::isfinite(f) && std::trunc(f) == f;
+        }
+        case KiCAS2::Node::TypeIntBig: return true;
+        case KiCAS2::Node::TypeIntNativeNeg: return true;
+        case KiCAS2::Node::TypeIntNativePos: return true;
+        case KiCAS2::Node::TypeZero: return true;
+        default: return false;
+    }
+}
+
+static const char* checkLogDomain(KiCAS2::FloatingPoint x, const char* complex_err) noexcept {
+    if(x == 0.0) return "Logarithm of zero is undefined";
+    return (x < 0.0) ? complex_err : nullptr;
+}
+
+static const char* checkArcSecCscDomain(KiCAS2::FloatingPoint x, const char* complex_err) noexcept {
+    if(x == 0.0) return "Math domain error";
+    return (x > -1.0 && x < 1.0) ? complex_err : nullptr;
+}
+
+static const char* checkArctanhDomain(KiCAS2::FloatingPoint x, const char* complex_err) noexcept {
+    if(x == -1.0 || x == 1.0) return "Math domain error";
+    return (x < -1.0 || x > 1.0) ? complex_err : nullptr;
+}
+
+static const char* checkArccothDomain(KiCAS2::FloatingPoint x, const char* complex_err) noexcept {
+    if(x == -1.0 || x == 1.0) return "Math domain error";
+    return (x > -1.0 && x < 1.0) ? complex_err : nullptr;
+}
+
+static const char* checkArcsechDomain(KiCAS2::FloatingPoint x, const char* complex_err) noexcept {
+    if(x == 0.0) return "Math domain error";
+    return (x < 0.0 || x > 1.0) ? complex_err : nullptr;
+}
+
+const char* ValueSystem::checkUnaryMathDomain(
+        Code::Op op, ValueIndex a, ComplexSupportOption complex_opt) const noexcept {
+    if(getType(a) != VT_CasNode) return nullptr;
+    const KiCAS2::Node::Metadata& node = *readCasNode(a);
+
+    if(op == Code::OP_FACTORIAL)
+        return isNegativeNumeric(a) ? "Factorial requires non-negative operand" : nullptr;
+
+    KiCAS2::FloatingPoint x = 0.0;
+    if(!evalCasNodeToFloat(node, x) || std::isnan(x)) return nullptr;
+
+    const char* complex_err = (complex_opt == ComplexSupportOption::ENABLED)
+        ? kComplexNotImplementedError : kComplexResultError;
+
+    switch(op){
+        case Code::OP_ARCCOSECANT: return checkArcSecCscDomain(x, complex_err);
+        case Code::OP_ARCCOSINE: return (x < -1.0 || x > 1.0) ? complex_err : nullptr;
+        case Code::OP_ARCSECANT: return checkArcSecCscDomain(x, complex_err);
+        case Code::OP_ARCSINE: return (x < -1.0 || x > 1.0) ? complex_err : nullptr;
+        case Code::OP_HYPERBOLIC_ARCCOSINE: return (x < 1.0) ? complex_err : nullptr;
+        case Code::OP_HYPERBOLIC_ARCCOTANGENT: return checkArccothDomain(x, complex_err);
+        case Code::OP_HYPERBOLIC_ARCSECANT: return checkArcsechDomain(x, complex_err);
+        case Code::OP_HYPERBOLIC_ARCTANGENT: return checkArctanhDomain(x, complex_err);
+        case Code::OP_LOGARITHM: return checkLogDomain(x, complex_err);
+        case Code::OP_NATURAL_LOG: return checkLogDomain(x, complex_err);
+        case Code::OP_SQRT: return (x < 0.0) ? complex_err : nullptr;
+        default: return nullptr;
+    }
+}
+
+const char* ValueSystem::checkBinaryMathDomain(
+        Code::Op op, ValueIndex a, ValueIndex b,
+        ComplexSupportOption complex_opt,
+        ZeroToZeroPowerOption zero_pow_opt) const noexcept {
+    if(op == Code::OP_BINOMIAL) return checkBinomialDomain(a, b);
+    if(getType(a) != VT_CasNode || getType(b) != VT_CasNode) return nullptr;
+
+    const KiCAS2::Node::Metadata& lhs = *readCasNode(a);
+    const KiCAS2::Node::Metadata& rhs = *readCasNode(b);
+    const char* complex_err = (complex_opt == ComplexSupportOption::ENABLED)
+        ? kComplexNotImplementedError : kComplexResultError;
+
+    switch(op){
+        case Code::OP_LOGARITHM_BASE: {
+            KiCAS2::FloatingPoint x = 0.0, base = 0.0;
+            if(!evalCasNodeToFloat(lhs, x) || !evalCasNodeToFloat(rhs, base)) return nullptr;
+            if(x == 0.0 || base == 0.0 || base == 1.0) return "Math domain error";
+            return (x < 0.0 || base < 0.0) ? complex_err : nullptr;
+        }
+        case Code::OP_MODULUS: return isNumericZero(b) ? "Division by zero" : nullptr;
+        case Code::OP_POWER: {
+            const bool a_zero = isNumericZero(a);
+            const bool b_zero = isNumericZero(b);
+            if(a_zero && b_zero)
+                return (zero_pow_opt == ZeroToZeroPowerOption::UNDEFINED) ? kZeroToZeroError : nullptr;
+            if(a_zero && isNegativeNumeric(b)) return "Division by zero";
+            KiCAS2::FloatingPoint base = 0.0;
+            return (evalCasNodeToFloat(lhs, base) && base < 0.0 && !isIntegerCasValue(rhs)) ? complex_err : nullptr;
+        }
+        case Code::OP_ROOT: {
+            if(isNumericZero(b)) return "Division by zero";
+            KiCAS2::FloatingPoint x = 0.0;
+            return (evalCasNodeToFloat(lhs, x) && x < 0.0) ? complex_err : nullptr;
+        }
+        default: return nullptr;
+    }
+}
+
 const char* ValueSystem::checkBinomialDomain(ValueIndex n, ValueIndex k) const noexcept {
     if(getType(n) != VT_CasNode || getType(k) != VT_CasNode) return nullptr;
     const KiCAS2::Node::Metadata& n_node = *readCasNode(n);
@@ -663,7 +790,9 @@ ValueIndex ValueSystem::unaryScalarMath(Code::Op op, ValueIndex a, RationalConve
     }
 }
 
-ValueIndex ValueSystem::binaryScalarMath(Code::Op op, ValueIndex a, ValueIndex b, RationalConversionOption opt) {
+ValueIndex ValueSystem::binaryScalarMath(
+        Code::Op op, ValueIndex a, ValueIndex b,
+        RationalConversionOption opt, ZeroToZeroPowerOption zero_pow_opt) {
     assert(getType(a) == VT_CasNode && getType(b) == VT_CasNode);
     const KiCAS2::Node::Metadata& lhs = *readCasNode(a);
     const KiCAS2::Node::Metadata& rhs = *readCasNode(b);
@@ -675,6 +804,14 @@ ValueIndex ValueSystem::binaryScalarMath(Code::Op op, ValueIndex a, ValueIndex b
         case Code::OP_BINOMIAL:       return wrapCasNode(&KiCAS2::Node::scalarBinomial(lhs, rhs, pool));
         case Code::OP_LOGARITHM_BASE: return wrapCasNode(&KiCAS2::Node::scalarLog(lhs, rhs, stack, pool));
         case Code::OP_MODULUS:        return wrapCasNode(&KiCAS2::Node::scalarMod(lhs, rhs, stack, pool));
+        case Code::OP_POWER:
+            if(isNumericZero(a) && isNumericZero(b)){
+                if(zero_pow_opt == ZeroToZeroPowerOption::ZERO)
+                    return wrapCasNode(&KiCAS2::Node::Integer::memoiseIntPositive(0, pool).metadata);
+                if(zero_pow_opt == ZeroToZeroPowerOption::ONE) return ONE;
+                return createFloat(std::numeric_limits<KiCAS2::FloatingPoint>::quiet_NaN());
+            }
+            return wrapCasNode(&KiCAS2::Node::scalarPow(lhs, rhs, stack, pool));
         case Code::OP_ROOT:           return wrapCasNode(&KiCAS2::Node::scalarPow(lhs, KiCAS2::Node::scalarReciprocal(rhs, stack, pool), stack, pool));
         default: assert(false); return UNKNOWN;
     }

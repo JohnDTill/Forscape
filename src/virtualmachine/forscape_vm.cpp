@@ -29,66 +29,69 @@ void VirtualMachine::execute(ParseNode pn) {
     assert(pn != nullptr);
 
     switch(ast.getOp(pn)){
-        case Code::OP_ABS:
-        case Code::OP_ARCCOSECANT:
-        case Code::OP_ARCCOSINE:
-        case Code::OP_ARCCOTANGENT:
-        case Code::OP_ARCSECANT:
-        case Code::OP_ARCSINE:
-        case Code::OP_ARCTANGENT:
-        case Code::OP_CEIL:
-        case Code::OP_COSECANT:
-        case Code::OP_COSINE:
-        case Code::OP_COTANGENT:
-        case Code::OP_EXP:
-        case Code::OP_FACTORIAL:
-        case Code::OP_FLOOR:
-        case Code::OP_HYPERBOLIC_ARCCOSECANT:
-        case Code::OP_HYPERBOLIC_ARCCOSINE:
-        case Code::OP_HYPERBOLIC_ARCCOTANGENT:
-        case Code::OP_HYPERBOLIC_ARCSECANT:
-        case Code::OP_HYPERBOLIC_ARCSINE:
-        case Code::OP_HYPERBOLIC_ARCTANGENT:
-        case Code::OP_HYPERBOLIC_COSECANT:
-        case Code::OP_HYPERBOLIC_COSINE:
-        case Code::OP_HYPERBOLIC_COTANGENT:
-        case Code::OP_HYPERBOLIC_SECANT:
-        case Code::OP_HYPERBOLIC_SINE:
-        case Code::OP_HYPERBOLIC_TANGENT:
-        case Code::OP_LOGARITHM:
-        case Code::OP_NATURAL_LOG:
-        case Code::OP_SECANT:
-        case Code::OP_SIGN_FUNCTION:
-        case Code::OP_SINE:
-        case Code::OP_SQRT:
-        case Code::OP_TANGENT: unaryMath(pn); break;
+        case Code::OP_ABS: unaryMath(pn); break;
         case Code::OP_ADDITION: addition(pn); break;
+        case Code::OP_ARCCOSECANT: unaryMath(pn); break;
+        case Code::OP_ARCCOSINE: unaryMath(pn); break;
+        case Code::OP_ARCCOTANGENT: unaryMath(pn); break;
+        case Code::OP_ARCSECANT: unaryMath(pn); break;
+        case Code::OP_ARCSINE: unaryMath(pn); break;
+        case Code::OP_ARCTANGENT: unaryMath(pn); break;
         case Code::OP_ASSERT: assertStmt(pn); break;
-        case Code::OP_BINOMIAL:
-        case Code::OP_LOGARITHM_BASE:
-        case Code::OP_MODULUS:
-        case Code::OP_ROOT: binaryMath(pn); break;
+        case Code::OP_BINOMIAL: binaryMath(pn); break;
         case Code::OP_BLOCK: for(size_t i = 0; i < ast.getNumArgs(pn); i++) execute(ast.arg(pn, i)); break;
-        case Code::OP_DIVIDE:
-        case Code::OP_FORWARDSLASH:
-        case Code::OP_FRACTION: division(pn); break;
+        case Code::OP_CEIL: unaryMath(pn); break;
+        case Code::OP_COSECANT: unaryMath(pn); break;
+        case Code::OP_COSINE: unaryMath(pn); break;
+        case Code::OP_COTANGENT: unaryMath(pn); break;
+        case Code::OP_DIVIDE: division(pn); break;
         case Code::OP_EQUAL: execute(ast.rhs(pn)); break;
         case Code::OP_EQUAL_TO: equality<true>(pn); break;
+        case Code::OP_EXP: unaryMath(pn); break;
+        case Code::OP_FACTORIAL: unaryMath(pn); break;
+        case Code::OP_FLOOR: unaryMath(pn); break;
+        case Code::OP_FORWARDSLASH: division(pn); break;
+        case Code::OP_FRACTION: division(pn); break;
         case Code::OP_GREATER: ordering<true>(pn); break;
-        case Code::OP_GROUP_PAREN:
         case Code::OP_GROUP_BRACKET: execute(ast.child(pn)); break;
+        case Code::OP_GROUP_PAREN: execute(ast.child(pn)); break;
+        case Code::OP_HYPERBOLIC_ARCCOSECANT: unaryMath(pn); break;
+        case Code::OP_HYPERBOLIC_ARCCOSINE: unaryMath(pn); break;
+        case Code::OP_HYPERBOLIC_ARCCOTANGENT: unaryMath(pn); break;
+        case Code::OP_HYPERBOLIC_ARCSECANT: unaryMath(pn); break;
+        case Code::OP_HYPERBOLIC_ARCSINE: unaryMath(pn); break;
+        case Code::OP_HYPERBOLIC_ARCTANGENT: unaryMath(pn); break;
+        case Code::OP_HYPERBOLIC_COSECANT: unaryMath(pn); break;
+        case Code::OP_HYPERBOLIC_COSINE: unaryMath(pn); break;
+        case Code::OP_HYPERBOLIC_COTANGENT: unaryMath(pn); break;
+        case Code::OP_HYPERBOLIC_SECANT: unaryMath(pn); break;
+        case Code::OP_HYPERBOLIC_SINE: unaryMath(pn); break;
+        case Code::OP_HYPERBOLIC_TANGENT: unaryMath(pn); break;
         case Code::OP_IDENTIFIER: readStack(pn); break;
-        case Code::OP_IMPLICIT_MULTIPLY:
-        case Code::OP_MULTIPLICATION: multiplication(pn); break;
+        case Code::OP_IMPLICIT_MULTIPLY: multiplication(pn); break;
         case Code::OP_LESS: ordering<false>(pn); break;
         case Code::OP_LET: if(ast.arg<2>(pn) != nullptr) execute(ast.arg<2>(pn)); break;
         case Code::OP_LEXICAL_SCOPE: lexicalScope(pn); break;
+        case Code::OP_LOGARITHM: unaryMath(pn); break;
+        case Code::OP_LOGARITHM_BASE: binaryMath(pn); break;
         case Code::OP_LOGICAL_AND: logicalAnd(pn); break;
         case Code::OP_LOGICAL_NOT: logicalNot(pn); break;
         case Code::OP_LOGICAL_OR: logicalOr(pn); break;
+        case Code::OP_MODULUS: binaryMath(pn); break;
+        case Code::OP_MULTIPLICATION: multiplication(pn); break;
+        case Code::OP_NATURAL_LOG: unaryMath(pn); break;
         case Code::OP_NOT_EQUAL: equality<false>(pn); break;
+        case Code::OP_POWER: binaryMath(pn); break;
         case Code::OP_PRINT: print(pn); break;
+        case Code::OP_ROOT: binaryMath(pn); break;
+        case Code::OP_SECANT: unaryMath(pn); break;
+        case Code::OP_SETTINGS_UPDATE: break;  // EVENTUALLY: assert(false);
+        case Code::OP_SIGN_FUNCTION: unaryMath(pn); break;
+        case Code::OP_SINE: unaryMath(pn); break;
+        case Code::OP_SQRT: unaryMath(pn); break;
         case Code::OP_SUBTRACTION: subtraction(pn); break;
+        case Code::OP_SYM: break;  // EVENTUALLY: assert(false);
+        case Code::OP_TANGENT: unaryMath(pn); break;
         case Code::OP_UNARY_MINUS: negate(pn); break;
         case Code::OP_VALUE: stack.push_back(ast.getValueIndex(pn));
             {
@@ -97,9 +100,6 @@ void VirtualMachine::execute(ParseNode pn) {
                 std::cout << "Push " << str << " on slot " << stack.size()-1 << " from " << ast.getSelection(pn).str() << std::endl;
             }
             break;
-
-        case Code::OP_SETTINGS_UPDATE:
-        case Code::OP_SYM: break;  // EVENTUALLY: assert(false);
 
         default: error(ast.getSelection(pn), "Interpretation not implemented for " + std::to_string(ast.getOp(pn)));
     }
@@ -282,9 +282,10 @@ void VirtualMachine::unaryMath(ParseNode pn) {
 
     const TypeKindIndex kind = ts.getTypeKindIndex(ast.getInferredType(pn));
     if(kind == TKI_Scalar || (kind == TKI_Unknown && vs.getType(val) == VT_CasNode)){
-        if(ast.getOp(pn) == Code::OP_FACTORIAL && vs.isNegativeNumeric(val))
-            error(ast.getSelection(pn), "Factorial requires non-negative operand");
-        const ValueIndex res = vs.unaryScalarMath(ast.getOp(pn), val, ast.getRationalConversionOption(pn));
+        const ComplexSupportOption complex_opt = ast.getMathComplexOption(pn);
+        if(const char* dom_err = vs.checkUnaryMathDomain(ast.getOp(pn), val, complex_opt))
+            error(ast.getSelection(pn), dom_err);
+        const ValueIndex res = vs.unaryScalarMath(ast.getOp(pn), val, ast.getMathRationalOption(pn));
         if(vs.isNan(res)) error(ast.getSelection(pn), "Math domain error");
         stack.push_back(res);
     }else{
@@ -301,13 +302,11 @@ void VirtualMachine::binaryMath(ParseNode pn) {
     const Code::Op op = ast.getOp(pn);
     const TypeKindIndex kind = ts.getTypeKindIndex(ast.getInferredType(pn));
     if(kind == TKI_Scalar || (kind == TKI_Unknown && vs.getType(lhs) == VT_CasNode && vs.getType(rhs) == VT_CasNode)){
-        if((op == Code::OP_MODULUS || op == Code::OP_ROOT) && vs.isNumericZero(rhs))
-            error(ast.getSelection(pn), "Division by zero");
-        if(op == Code::OP_BINOMIAL){
-            if(const char* dom_err = vs.checkBinomialDomain(lhs, rhs))
-                error(ast.getSelection(pn), dom_err);
-        }
-        const ValueIndex res = vs.binaryScalarMath(op, lhs, rhs, ast.getRationalConversionOption(pn));
+        const ComplexSupportOption complex_opt = ast.getMathComplexOption(pn);
+        const ZeroToZeroPowerOption zero_pow_opt = ast.getMathZeroPowOption(pn);
+        if(const char* dom_err = vs.checkBinaryMathDomain(op, lhs, rhs, complex_opt, zero_pow_opt))
+            error(ast.getSelection(pn), dom_err);
+        const ValueIndex res = vs.binaryScalarMath(op, lhs, rhs, ast.getMathRationalOption(pn), zero_pow_opt);
         if(vs.isNan(res)) error(ast.getSelection(pn), "Math domain error");
         stack.push_back(res);
     }else{

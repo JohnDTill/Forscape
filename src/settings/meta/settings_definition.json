@@ -55,6 +55,14 @@
         "one": {
             "colour_role": "symbolic",
             "description": "Define 0⁰ ≔ 1."
+        },
+        "disabled": {
+            "colour_role": "numeric",
+            "description": "Restrict mathematical operations to the real domain and report domain errors when results would be complex."
+        },
+        "enabled": {
+            "colour_role": "symbolic",
+            "description": "Allow operations to widen to complex results when inputs leave the real domain."
         }
     },
 
@@ -148,6 +156,13 @@
             "default": "convert top expression",
             "brief": "Choose when calculations are represented by floats or symbolic expressions",
             "long": "For example, \"cos(π)\" can be computed by immediately converting 'π' to the closest floating point approximation, or calculated symbolically.",
+            "categories": ["evaluation", "math", "numeric", "symbolic"]
+        },
+        "complex support": {
+            "options": ["disabled", "enabled"],
+            "default": "disabled",
+            "brief": "Allow real-domain operations to produce complex results",
+            "long": "When disabled, operations like √(-1), ln(-1), or (-2)^0.5 report a domain error rather than promoting the result to a complex number.",
             "categories": ["evaluation", "math", "numeric", "symbolic"]
         }
     },

@@ -10,4 +10,5 @@ TEST_CASE( "Defaults" ) {
     REQUIRE(default_settings.getTransposeTOption() == TransposeTOption::WARN);
     REQUIRE(default_settings.getScopeShadowingOption() == ScopeShadowingOption::IGNORE);
     REQUIRE(default_settings.getImplicitSymbolDeclarationOption() == ImplicitSymbolDeclarationOption::ERROR);
+    REQUIRE(default_settings.getComplexSupportOption() == ComplexSupportOption::DISABLED);
 }

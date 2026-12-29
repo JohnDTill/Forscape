@@ -249,7 +249,24 @@ TypeIndex TypeSystem::boolResultType(TypeIndex a, TypeIndex b) noexcept {
     }
 }
 
-TypeIndex TypeSystem::unaryMathResultType(Code::Op op, TypeIndex a) noexcept {
+static bool unaryMathCanProduceComplex(Code::Op op) noexcept {
+    switch(op){
+        case Code::OP_ARCCOSECANT: return true;
+        case Code::OP_ARCCOSINE: return true;
+        case Code::OP_ARCSECANT: return true;
+        case Code::OP_ARCSINE: return true;
+        case Code::OP_HYPERBOLIC_ARCCOSINE: return true;
+        case Code::OP_HYPERBOLIC_ARCCOTANGENT: return true;
+        case Code::OP_HYPERBOLIC_ARCSECANT: return true;
+        case Code::OP_HYPERBOLIC_ARCTANGENT: return true;
+        case Code::OP_LOGARITHM: return true;
+        case Code::OP_NATURAL_LOG: return true;
+        case Code::OP_SQRT: return true;
+        default: return false;
+    }
+}
+
+TypeIndex TypeSystem::unaryMathResultType(Code::Op op, TypeIndex a, ComplexSupportOption complex_opt) noexcept {
     const TypeKindIndex kind = getTypeKindIndex(a);
     if(kind == TKI_Unknown) return UNKNOWN;
     if(kind != TKI_Scalar){
@@ -263,33 +280,62 @@ TypeIndex TypeSystem::unaryMathResultType(Code::Op op, TypeIndex a) noexcept {
 
     const ScalarKindCastMask mask = getScalarKindMask(a);
     switch(op){
-        case Code::OP_ABS:
-            return typeFromScalarKind(static_cast<ScalarKindCastMask>(mask | NOT_COMPLEX_BIT_MASK));
-        case Code::OP_CEIL:
-        case Code::OP_FACTORIAL:
-        case Code::OP_FLOOR:
-        case Code::OP_SIGN_FUNCTION:
-            return isSymbolic(mask) ? SYM_INT : INT;
-        default:
-            return typeFromScalarKind(static_cast<ScalarKindCastMask>(
-                mask & ~(INT_BIT_MASK | RATIONAL_BIT_MASK)));
+        case Code::OP_ABS: return typeFromScalarKind(static_cast<ScalarKindCastMask>(mask | NOT_COMPLEX_BIT_MASK));
+        case Code::OP_CEIL: return isSymbolic(mask) ? SYM_INT : INT;
+        case Code::OP_FACTORIAL: return isSymbolic(mask) ? SYM_INT : INT;
+        case Code::OP_FLOOR: return isSymbolic(mask) ? SYM_INT : INT;
+        case Code::OP_SIGN_FUNCTION: return isSymbolic(mask) ? SYM_INT : INT;
+        default: {
+            ScalarKindInt result_mask = mask & ~(INT_BIT_MASK | RATIONAL_BIT_MASK);
+            if(complex_opt == ComplexSupportOption::ENABLED && unaryMathCanProduceComplex(op))
+                result_mask &= ~NOT_COMPLEX_BIT_MASK;
+            return typeFromScalarKind(static_cast<ScalarKindCastMask>(result_mask));
+        }
     }
 }
 
-TypeIndex TypeSystem::binaryMathResultType(Code::Op op, TypeIndex a, TypeIndex b) noexcept {
+TypeIndex TypeSystem::binaryMathResultType(
+        Code::Op op, TypeIndex a, TypeIndex b,
+        ComplexSupportOption complex_opt,
+        RationalConversionOption rat_opt,
+        bool rhs_is_nonneg_int) noexcept {
     const TypeKindMask result_kind = lca(getTypeKindMask(a), getTypeKindMask(b));
     switch(index(result_kind)){
         case TKI_Unknown: return UNKNOWN;
         case TKI_Scalar: {
-            const ScalarKindCastMask base = lca(getScalarKindMask(a), getScalarKindMask(b));
+            const ScalarKindCastMask ma = getScalarKindMask(a);
+            const ScalarKindCastMask mb = getScalarKindMask(b);
+            const ScalarKindCastMask base = lca(ma, mb);
             switch(op){
                 case Code::OP_BINOMIAL:
                     return isSymbolic(base) ? SYM_INT : INT;
                 case Code::OP_MODULUS:
                     return typeFromScalarKind(base);
-                default:
-                    return typeFromScalarKind(static_cast<ScalarKindCastMask>(
-                        base & ~(INT_BIT_MASK | RATIONAL_BIT_MASK)));
+                case Code::OP_POWER: {
+                    if(mb & INT_BIT_MASK){
+                        if((ma & INT_BIT_MASK) && rhs_is_nonneg_int)
+                            return typeFromScalarKind(base);
+                        if(ma & RATIONAL_BIT_MASK){
+                            if(rat_opt == RationalConversionOption::CONVERT_TO_FLOAT)
+                                return typeFromScalarKind(static_cast<ScalarKindCastMask>(
+                                    base & ~(INT_BIT_MASK | RATIONAL_BIT_MASK | EXACT_BIT_MASK)));
+                            return typeFromScalarKind(static_cast<ScalarKindCastMask>(base & ~INT_BIT_MASK));
+                        }
+                        return typeFromScalarKind(static_cast<ScalarKindCastMask>(
+                            base & ~(INT_BIT_MASK | RATIONAL_BIT_MASK)));
+                    }
+                    ScalarKindInt result_mask = base & ~(INT_BIT_MASK | RATIONAL_BIT_MASK);
+                    if(complex_opt == ComplexSupportOption::ENABLED)
+                        result_mask &= ~NOT_COMPLEX_BIT_MASK;
+                    return typeFromScalarKind(static_cast<ScalarKindCastMask>(result_mask));
+                }
+                default: {
+                    ScalarKindInt result_mask = base & ~(INT_BIT_MASK | RATIONAL_BIT_MASK);
+                    if(complex_opt == ComplexSupportOption::ENABLED &&
+                       (op == Code::OP_ROOT || op == Code::OP_LOGARITHM_BASE))
+                        result_mask &= ~NOT_COMPLEX_BIT_MASK;
+                    return typeFromScalarKind(static_cast<ScalarKindCastMask>(result_mask));
+                }
             }
         }
         default:

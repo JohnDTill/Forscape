@@ -95,7 +95,13 @@ public:
     bool isFalse(ValueIndex a) const noexcept;
     bool isNan(ValueIndex a) const noexcept;
     bool isNegativeNumeric(ValueIndex a) const noexcept;
+    bool isNonNegativeIntegerNumeric(ValueIndex a) const noexcept;
     const char* checkBinomialDomain(ValueIndex n, ValueIndex k) const noexcept;
+    const char* checkUnaryMathDomain(Code::Op op, ValueIndex a, ComplexSupportOption complex_opt) const noexcept;
+    const char* checkBinaryMathDomain(
+        Code::Op op, ValueIndex a, ValueIndex b,
+        ComplexSupportOption complex_opt,
+        ZeroToZeroPowerOption zero_pow_opt = ZeroToZeroPowerOption::UNDEFINED) const noexcept;
     size_t hash(ValueIndex a) const noexcept;
 
     ValueIndex unifyDims(ValueIndex a, ValueIndex b) const noexcept;
@@ -129,7 +135,8 @@ public:
     ValueIndex unaryScalarMath(Code::Op op, ValueIndex a,
                                RationalConversionOption opt = RationalConversionOption::ARBITRARY_PRECISION);
     ValueIndex binaryScalarMath(Code::Op op, ValueIndex a, ValueIndex b,
-                                RationalConversionOption opt = RationalConversionOption::ARBITRARY_PRECISION);
+                                RationalConversionOption opt = RationalConversionOption::ARBITRARY_PRECISION,
+                                ZeroToZeroPowerOption zero_pow_opt = ZeroToZeroPowerOption::UNDEFINED);
     ValueIndex convertIrrationalToFloat(ValueIndex a);
 
     KiCAS2::Node::NodePool& getCasPool();

@@ -41,8 +41,14 @@ public:
     TypeIndex mulResultType(TypeIndex a, TypeIndex b) noexcept;
     TypeIndex divResultType(TypeIndex a, TypeIndex b, RationalConversionOption rat_opt) noexcept;
     TypeIndex boolResultType(TypeIndex a, TypeIndex b) noexcept;
-    TypeIndex unaryMathResultType(Code::Op op, TypeIndex a) noexcept;
-    TypeIndex binaryMathResultType(Code::Op op, TypeIndex a, TypeIndex b) noexcept;
+    TypeIndex unaryMathResultType(
+        Code::Op op, TypeIndex a,
+        ComplexSupportOption complex_opt = ComplexSupportOption::DISABLED) noexcept;
+    TypeIndex binaryMathResultType(
+        Code::Op op, TypeIndex a, TypeIndex b,
+        ComplexSupportOption complex_opt = ComplexSupportOption::DISABLED,
+        RationalConversionOption rat_opt = RationalConversionOption::CONVERT_ON_OVERFLOW,
+        bool rhs_is_nonneg_int = false) noexcept;
     static constexpr TypeIndex typeFromScalarKind(ScalarKindCastMask a) noexcept;
     static constexpr TypeIndex commonParent(ScalarKindCastMask a, ScalarKindCastMask b) noexcept;
     bool isSubtype(TypeIndex sub_candidate, TypeIndex sup_candidate) noexcept;

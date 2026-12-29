@@ -203,13 +203,13 @@ static const std::set<std::string> kUncheckedErrorDiagnostics = {
 // Scripts whose full VM execution + output matches interpreter_scripts/out/*.π.
 // Move scripts here as VM opcodes, compiler stages, and language features land.
 //
-// Remaining worklist (69 scripts):
+// Remaining worklist (68 scripts):
 //   - Compile/type crashes (7, in kWipInScripts):
 //       approx, csg_ik, matrix_computation, sick_matrices,
 //       cursed_factorial, lexical_nested_closure, unsure_calls
-//   - VM OP_ADDITION / arithmetic / expressions (7):
+//   - VM OP_ADDITION / arithmetic / expressions (6):
 //       definite_integrals, limerick, native_functions, precedence,
-//       script_identifiers, single_char_imp_mult, superscript_precedence_patch
+//       script_identifiers, single_char_imp_mult
 //   - VM OP_ALGORITHM / OP_CALL / closures / lambdas (19):
 //       ambiguous_signature, bob_closure_a, bob_closure_b, call_before_declare,
 //       call_with_initialised_dependency, closed_default_arg, closure_instantiations,
@@ -241,6 +241,7 @@ static const std::set<std::string> kEnabledExecScripts = {
     "inequalities.π",
     "lexical_scopes.π",
     "print_escape_chars.π",
+    "superscript_precedence_patch.π",
 };
 
 int main(int argc, char* argv[]) {
@@ -769,6 +770,10 @@ TEST_CASE("Concrete comparisons and assert end-to-end", "[scripts][comparisons]"
                 if(!compile_err_msg.empty()) compile_err_msg += "; ";
                 compile_err_msg += e.getMessage();
             }
+            for(const ModuleError* me = mod->getModuleErrors(); me != nullptr; me = me->getNext()){
+                if(!compile_err_msg.empty()) compile_err_msg += "; ";
+                compile_err_msg += me->getError().getMessage();
+            }
         }
         RunResult rr;
         if(!had_compile_errors) rr = runProjectAndCapture(project);
@@ -844,6 +849,118 @@ TEST_CASE("Concrete comparisons and assert end-to-end", "[scripts][comparisons]"
         std::string err_msg;
         compileAndRun("print(\"a\" < \"b\")", compile_err, err_msg);
         CHECK(compile_err);
+    }
+}
+
+TEST_CASE("Exponentiation and Complex Support policy end-to-end", "[scripts][power]") {
+    auto compileAndRun = [](const std::string& src, bool& had_compile_errors, std::string& compile_err_msg) -> RunResult {
+        Typeset::Model* model = Typeset::Model::fromSerial(src);
+        model->updateLayout();
+        Project project;
+        project.openProject(*model);
+        waitForCompilation(project);
+        Module* mod = project.getModule(model);
+        had_compile_errors = (mod == nullptr) || !mod->getErrors().empty() || mod->getModuleErrors() != nullptr;
+        compile_err_msg.clear();
+        if(mod != nullptr){
+            for(const Error& e : mod->getErrors()){
+                if(!compile_err_msg.empty()) compile_err_msg += "; ";
+                compile_err_msg += e.getMessage();
+            }
+            for(const ModuleError* me = mod->getModuleErrors(); me != nullptr; me = me->getNext()){
+                if(!compile_err_msg.empty()) compile_err_msg += "; ";
+                compile_err_msg += me->getError().getMessage();
+            }
+        }
+        RunResult rr;
+        if(!had_compile_errors) rr = runProjectAndCapture(project);
+        project.clear();
+        delete model;
+        return rr;
+    };
+
+    // Constant-folded and runtime exponentiation (^ and ⁜^)
+    {
+        bool compile_err = false;
+        std::string err_msg;
+        RunResult rr = compileAndRun(
+            "let a ← 2\n"
+            "let b ← 3\n"
+            "print(2^3, \", \", 2⁜^⏴-3⏵, \", \", (-2)^3, \", \", a^b, \", \", 9^0.5)",
+            compile_err, err_msg);
+        INFO("Compile errors: " << err_msg);
+        CHECK_FALSE(compile_err);
+        CHECK(rr.finished);
+        CHECK_FALSE(rr.had_error);
+        CHECK(rr.output == "8, 0.125, -8, 8, 3");
+    }
+
+    // ZeroToZeroPower policy: Undefined (default), Zero, One
+    {
+        bool compile_err = false;
+        std::string err_msg;
+        compileAndRun("print(0^0)", compile_err, err_msg);
+        CHECK(compile_err);
+        CHECK(err_msg.find("Zero To Zero Power") != std::string::npos);
+    }
+    {
+        bool compile_err = false;
+        std::string err_msg;
+        RunResult rr = compileAndRun(
+            "⁜settings⏴ZeroToZeroPower=Zero⏵\nprint(0^0)",
+            compile_err, err_msg);
+        INFO("Compile errors: " << err_msg);
+        CHECK_FALSE(compile_err);
+        CHECK(rr.finished);
+        CHECK_FALSE(rr.had_error);
+        CHECK(rr.output == "0");
+    }
+    {
+        bool compile_err = false;
+        std::string err_msg;
+        RunResult rr = compileAndRun(
+            "⁜settings⏴ZeroToZeroPower=One⏵\nprint(0^0)",
+            compile_err, err_msg);
+        INFO("Compile errors: " << err_msg);
+        CHECK_FALSE(compile_err);
+        CHECK(rr.finished);
+        CHECK_FALSE(rr.had_error);
+        CHECK(rr.output == "1");
+    }
+
+    // Complex Support disabled (default) gives helpful domain error on complex-producing ops
+    for(const std::string& expr : {
+            std::string("print((-2)^0.5)"),
+            std::string("print(⁜sqrt⏴-1⏵)"),
+            std::string("print(ln(-1))"),
+            std::string("print(arcsin(π))")}) {
+        bool compile_err = false;
+        std::string err_msg;
+        compileAndRun(expr, compile_err, err_msg);
+        CAPTURE(expr);
+        CHECK(compile_err);
+        CHECK(err_msg.find("Complex Support") != std::string::npos);
+    }
+
+    // Runtime complex domain error in real-only mode
+    {
+        bool compile_err = false;
+        std::string err_msg;
+        RunResult rr = compileAndRun("let x ← -4\nprint(⁜sqrt⏴x⏵)", compile_err, err_msg);
+        INFO("Compile errors: " << err_msg);
+        CHECK_FALSE(compile_err);
+        CHECK(rr.finished);
+        CHECK(rr.had_error);
+        CHECK(rr.error_msg.find("Complex Support") != std::string::npos);
+    }
+
+    // Complex Support enabled widens inferred type to Complex (without real-only error)
+    {
+        bool compile_err = false;
+        std::string err_msg;
+        compileAndRun("⁜settings⏴ComplexSupport=Enabled⏵\nprint(⁜sqrt⏴-1⏵)", compile_err, err_msg);
+        CHECK(compile_err);
+        CHECK(err_msg == "Complex arithmetic is not yet implemented");
     }
 }
 

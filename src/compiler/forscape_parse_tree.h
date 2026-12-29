@@ -46,6 +46,7 @@ enum class FlagTag : uint8_t {
     ParserFlag,
     ErrorSelf,
     RationalConversion,
+    MathOptions,
 };
 
 /// Flat arena-allocated AST node with trailing ParseNode children immediately following `this + 1`.
@@ -267,6 +268,26 @@ public:
     }
     void setRationalConversionOption(ParseNode pn, RationalConversionOption opt) noexcept {
         setTaggedFlag(pn, static_cast<size_t>(opt), FlagTag::RationalConversion);
+    }
+
+    void setMathOptions(
+            ParseNode pn,
+            RationalConversionOption rat_opt,
+            ComplexSupportOption complex_opt,
+            ZeroToZeroPowerOption zero_pow_opt = ZeroToZeroPowerOption::UNDEFINED) noexcept {
+        const size_t packed = static_cast<size_t>(static_cast<uint8_t>(rat_opt))
+            | (static_cast<size_t>(static_cast<uint8_t>(complex_opt)) << 8)
+            | (static_cast<size_t>(static_cast<uint8_t>(zero_pow_opt)) << 16);
+        setTaggedFlag(pn, packed, FlagTag::MathOptions);
+    }
+    RationalConversionOption getMathRationalOption(ParseNode pn) const noexcept {
+        return static_cast<RationalConversionOption>(getTaggedFlag(pn, FlagTag::MathOptions) & 0xFFu);
+    }
+    ComplexSupportOption getMathComplexOption(ParseNode pn) const noexcept {
+        return static_cast<ComplexSupportOption>((getTaggedFlag(pn, FlagTag::MathOptions) >> 8) & 0xFFu);
+    }
+    ZeroToZeroPowerOption getMathZeroPowOption(ParseNode pn) const noexcept {
+        return static_cast<ZeroToZeroPowerOption>((getTaggedFlag(pn, FlagTag::MathOptions) >> 16) & 0xFFu);
     }
 
     size_t getParserFlag(ParseNode pn) const noexcept { return getTaggedFlagOrNone(pn, FlagTag::ParserFlag); }

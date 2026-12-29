@@ -68,6 +68,7 @@ private:
     void typeExprTop(ParseNode pn);
     void applyTopLevelIrrationalConversion(ParseNode pn);
     void typeExpr(ParseNode pn);
+    void typeGroup(ParseNode pn);
     void typeAddition(ParseNode pn);
     void typeSubtraction(ParseNode pn);
     void typeUnaryMinus(ParseNode pn);
