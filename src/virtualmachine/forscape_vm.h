@@ -18,7 +18,14 @@ private:
     ValueSystem& vs;
     ProgramData& data;
 
+    enum class ControlFlow : uint8_t {
+        Normal,
+        Break,
+        Continue,
+    };
+
     std::vector<ValueIndex> stack;
+    ControlFlow flow = ControlFlow::Normal;
 
 public:
     VirtualMachine(Code::ParseTree& ast, TypeSystem& ts, ValueSystem& vs, ProgramData& data) noexcept;
@@ -41,7 +48,13 @@ private:
     void assertStmt(ParseNode pn);
     void unaryMath(ParseNode pn);
     void binaryMath(ParseNode pn);
+    void block(ParseNode pn);
     void lexicalScope(ParseNode pn);
+    void reassign(ParseNode pn);
+    void ifStmt(ParseNode pn);
+    void whileStmt(ParseNode pn);
+    void forStmt(ParseNode pn);
+    void switchStmt(ParseNode pn);
     void print(ParseNode pn);
     void readStack(ParseNode pn);
 

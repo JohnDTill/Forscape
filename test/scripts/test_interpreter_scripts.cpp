@@ -984,6 +984,150 @@ TEST_CASE("Exponentiation and Complex Support policy end-to-end", "[scripts][pow
     }
 }
 
+TEST_CASE("Control flow (if/else, while, for, break/continue, switch, reassign) end-to-end", "[scripts][control_flow]") {
+    auto compileAndRun = [](const std::string& src, bool& had_compile_errors, std::string& compile_err_msg) -> RunResult {
+        Typeset::Model* model = Typeset::Model::fromSerial(src);
+        model->updateLayout();
+        Project project;
+        project.openProject(*model);
+        waitForCompilation(project);
+        Module* mod = project.getModule(model);
+        had_compile_errors = (mod == nullptr) || !mod->getErrors().empty() || mod->getModuleErrors() != nullptr;
+        compile_err_msg.clear();
+        if(mod != nullptr){
+            for(const Error& e : mod->getErrors()){
+                if(!compile_err_msg.empty()) compile_err_msg += "; ";
+                compile_err_msg += e.getMessage();
+            }
+            for(const ModuleError* me = mod->getModuleErrors(); me != nullptr; me = me->getNext()){
+                if(!compile_err_msg.empty()) compile_err_msg += "; ";
+                compile_err_msg += me->getError().getMessage();
+            }
+        }
+        RunResult rr;
+        if(!had_compile_errors) rr = runProjectAndCapture(project);
+        project.clear();
+        delete model;
+        return rr;
+    };
+
+    // if / else + reassignment
+    {
+        bool compile_err = false;
+        std::string err_msg;
+        RunResult rr = compileAndRun(
+            "let x ← 3\n"
+            "if(x > 2){\n"
+            "    y = 10\n"
+            "    x ← x + y\n"
+            "}else{\n"
+            "    x ← 0\n"
+            "}\n"
+            "if(x < 10) x ← -1\n"
+            "else x ← x + 1\n"
+            "print(x)",
+            compile_err, err_msg);
+        INFO("Compile errors: " << err_msg);
+        CHECK_FALSE(compile_err);
+        CHECK(rr.finished);
+        CHECK_FALSE(rr.had_error);
+        CHECK(rr.output == "14");
+    }
+
+    // while with continue and break
+    {
+        bool compile_err = false;
+        std::string err_msg;
+        RunResult rr = compileAndRun(
+            "let sum ← 0\n"
+            "let i ← 0\n"
+            "while(i < 10){\n"
+            "    i ← i + 1\n"
+            "    if(i % 2 = 0) continue\n"
+            "    if(i > 7) break\n"
+            "    sum ← sum + i\n"
+            "}\n"
+            "print(sum)",
+            compile_err, err_msg);
+        INFO("Compile errors: " << err_msg);
+        CHECK_FALSE(compile_err);
+        CHECK(rr.finished);
+        CHECK_FALSE(rr.had_error);
+        CHECK(rr.output == "16");
+    }
+
+    // for loop with local loop variable and continue/break
+    {
+        bool compile_err = false;
+        std::string err_msg;
+        RunResult rr = compileAndRun(
+            "let prod ← 1\n"
+            "for(let i ← 1; i ≤ 6; i ← i + 1){\n"
+            "    if(i = 3) continue\n"
+            "    if(i = 6) break\n"
+            "    prod ← prod * i\n"
+            "}\n"
+            "print(prod)",
+            compile_err, err_msg);
+        INFO("Compile errors: " << err_msg);
+        CHECK_FALSE(compile_err);
+        CHECK(rr.finished);
+        CHECK_FALSE(rr.had_error);
+        CHECK(rr.output == "40");
+    }
+
+    // switch with scalars, strings, empty-case fallthrough, default, and empty switch
+    {
+        bool compile_err = false;
+        std::string err_msg;
+        RunResult rr = compileAndRun(
+            "let k ← 0\n"
+            "switch(k){\n"
+            "    case 0:\n"
+            "    case 3: print(\"Hello\")\n"
+            "    case 1: print(\"No\")\n"
+            "    default: print(\"!\")\n"
+            "}\n"
+            "switch(\"⁜frac⏴2⏵⏴3⏵\"){\n"
+            "    case \"Start\": print(\"X\")\n"
+            "    case \"⁜frac⏴2⏵⏴3⏵\": print(\" world\")\n"
+            "    default: print(\"Y\")\n"
+            "}\n"
+            "switch(99){\n"
+            "    case 1: print(\"X\")\n"
+            "    default:\n"
+            "    case 5: print(\"!\")\n"
+            "}\n"
+            "switch(42){}",
+            compile_err, err_msg);
+        INFO("Compile errors: " << err_msg);
+        CHECK_FALSE(compile_err);
+        CHECK(rr.finished);
+        CHECK_FALSE(rr.had_error);
+        CHECK(rr.output == "Hello world!");
+    }
+
+    // Duplicate case / duplicate default / non-Boolean while condition are compile errors
+    {
+        bool compile_err = false;
+        std::string err_msg;
+        compileAndRun("switch(1){ case 1: print(1)\n case 1: print(2) }", compile_err, err_msg);
+        CHECK(compile_err);
+    }
+    {
+        bool compile_err = false;
+        std::string err_msg;
+        compileAndRun("switch(1){ default: print(1)\n default: print(2) }", compile_err, err_msg);
+        CHECK(compile_err);
+    }
+    {
+        bool compile_err = false;
+        std::string err_msg;
+        compileAndRun("while(1){ break }", compile_err, err_msg);
+        CHECK(compile_err);
+    }
+}
+
 TEST_CASE("WIP interpreter scripts execution (run manually with [.wip])", "[.wip][scripts][exec]") {
     const auto scripts = listScripts(BASE_TEST_DIR "/interpreter_scripts/in");
     const auto out_dir = utf8Path(BASE_TEST_DIR "/interpreter_scripts/out");

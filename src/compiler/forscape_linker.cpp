@@ -232,9 +232,60 @@ void Linker::assignOffsets(ParseNode pn) noexcept {
             break;
         }
 
+        case Code::OP_FOR:{
+            const size_t outer_stack = stack_size;
+            assignOffsets(ast.arg<0>(pn));
+            assignOffsets(ast.arg<1>(pn));
+            assignOffsets(ast.arg<2>(pn));
+            const size_t body_stack = stack_size;
+            assignOffsets(ast.arg<3>(pn));
+            stack_size = body_stack;
+            stack_size = outer_stack;
+            break;
+        }
+
+        case Code::OP_IF:{
+            assignOffsets(ast.arg<0>(pn));
+            const size_t saved_stack_size = stack_size;
+            assignOffsets(ast.arg<1>(pn));
+            stack_size = saved_stack_size;
+            break;
+        }
+
+        case Code::OP_IF_ELSE:{
+            assignOffsets(ast.arg<0>(pn));
+            const size_t saved_stack_size = stack_size;
+            assignOffsets(ast.arg<1>(pn));
+            stack_size = saved_stack_size;
+            assignOffsets(ast.arg<2>(pn));
+            stack_size = saved_stack_size;
+            break;
+        }
+
         case Code::OP_LEXICAL_SCOPE:{
             const size_t saved_stack_size = stack_size;
             for(size_t i = 0; i < ast.getNumArgs(pn); i++) assignOffsets(ast.arg(pn, i));
+            stack_size = saved_stack_size;
+            break;
+        }
+
+        case Code::OP_SWITCH:{
+            assignOffsets(ast.arg<0>(pn));
+            for(size_t i = 1; i < ast.getNumArgs(pn); i++){
+                ParseNode clause = ast.arg(pn, i);
+                if(clause == nullptr) continue;
+                if(ast.getOp(clause) == Code::OP_CASE) assignOffsets(ast.lhs(clause));
+                const size_t saved_stack_size = stack_size;
+                assignOffsets(ast.rhs(clause));
+                stack_size = saved_stack_size;
+            }
+            break;
+        }
+
+        case Code::OP_WHILE:{
+            assignOffsets(ast.arg<0>(pn));
+            const size_t saved_stack_size = stack_size;
+            assignOffsets(ast.arg<1>(pn));
             stack_size = saved_stack_size;
             break;
         }

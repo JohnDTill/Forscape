@@ -39,9 +39,11 @@ void VirtualMachine::execute(ParseNode pn) {
         case Code::OP_ARCTANGENT: unaryMath(pn); break;
         case Code::OP_ASSERT: assertStmt(pn); break;
         case Code::OP_BINOMIAL: binaryMath(pn); break;
-        case Code::OP_BLOCK: for(size_t i = 0; i < ast.getNumArgs(pn); i++) execute(ast.arg(pn, i)); break;
+        case Code::OP_BLOCK: block(pn); break;
+        case Code::OP_BREAK: flow = ControlFlow::Break; break;
         case Code::OP_CEIL: unaryMath(pn); break;
         case Code::OP_COMP_ERR_FUNC: unaryMath(pn); break;
+        case Code::OP_CONTINUE: flow = ControlFlow::Continue; break;
         case Code::OP_COSECANT: unaryMath(pn); break;
         case Code::OP_COSINE: unaryMath(pn); break;
         case Code::OP_COTANGENT: unaryMath(pn); break;
@@ -53,6 +55,7 @@ void VirtualMachine::execute(ParseNode pn) {
         case Code::OP_EXP: unaryMath(pn); break;
         case Code::OP_FACTORIAL: unaryMath(pn); break;
         case Code::OP_FLOOR: unaryMath(pn); break;
+        case Code::OP_FOR: forStmt(pn); break;
         case Code::OP_FORWARDSLASH: division(pn); break;
         case Code::OP_FRACTION: division(pn); break;
         case Code::OP_GREATER: ordering<true>(pn); break;
@@ -71,6 +74,8 @@ void VirtualMachine::execute(ParseNode pn) {
         case Code::OP_HYPERBOLIC_SINE: unaryMath(pn); break;
         case Code::OP_HYPERBOLIC_TANGENT: unaryMath(pn); break;
         case Code::OP_IDENTIFIER: readStack(pn); break;
+        case Code::OP_IF: ifStmt(pn); break;
+        case Code::OP_IF_ELSE: ifStmt(pn); break;
         case Code::OP_IMPLICIT_MULTIPLY: multiplication(pn); break;
         case Code::OP_LESS: ordering<false>(pn); break;
         case Code::OP_LET: if(ast.arg<2>(pn) != nullptr) execute(ast.arg<2>(pn)); break;
@@ -86,6 +91,7 @@ void VirtualMachine::execute(ParseNode pn) {
         case Code::OP_NOT_EQUAL: equality<false>(pn); break;
         case Code::OP_POWER: binaryMath(pn); break;
         case Code::OP_PRINT: print(pn); break;
+        case Code::OP_REASSIGN: reassign(pn); break;
         case Code::OP_ROOT: binaryMath(pn); break;
         case Code::OP_SECANT: unaryMath(pn); break;
         case Code::OP_SETTINGS_UPDATE: break;  // EVENTUALLY: assert(false);
@@ -93,6 +99,7 @@ void VirtualMachine::execute(ParseNode pn) {
         case Code::OP_SINE: unaryMath(pn); break;
         case Code::OP_SQRT: unaryMath(pn); break;
         case Code::OP_SUBTRACTION: subtraction(pn); break;
+        case Code::OP_SWITCH: switchStmt(pn); break;
         case Code::OP_SYM: break;  // EVENTUALLY: assert(false);
         case Code::OP_TANGENT: unaryMath(pn); break;
         case Code::OP_UNARY_MINUS: negate(pn); break;
@@ -103,6 +110,7 @@ void VirtualMachine::execute(ParseNode pn) {
                 std::cout << "Push " << str << " on slot " << stack.size()-1 << " from " << ast.getSelection(pn).str() << std::endl;
             }
             break;
+        case Code::OP_WHILE: whileStmt(pn); break;
 
         default: error(ast.getSelection(pn), "Interpretation not implemented for " + std::to_string(ast.getOp(pn)));
     }
@@ -319,11 +327,143 @@ void VirtualMachine::binaryMath(ParseNode pn) {
     }
 }
 
+void VirtualMachine::block(ParseNode pn) {
+    assert(ast.getOp(pn) == Code::OP_BLOCK);
+    const size_t nargs = ast.getNumArgs(pn);
+    for(size_t i = 0; i < nargs; i++){
+        execute(ast.arg(pn, i));
+        if(flow != ControlFlow::Normal) break;
+    }
+}
+
 void VirtualMachine::lexicalScope(ParseNode pn) {
     assert(ast.getOp(pn) == Code::OP_LEXICAL_SCOPE);
     const size_t base = stack.size();
-    for(size_t i = 0; i < ast.getNumArgs(pn); i++) execute(ast.arg(pn, i));
+    const size_t nargs = ast.getNumArgs(pn);
+    for(size_t i = 0; i < nargs; i++){
+        execute(ast.arg(pn, i));
+        if(flow != ControlFlow::Normal) break;
+    }
     stack.resize(base);
+}
+
+void VirtualMachine::reassign(ParseNode pn) {
+    assert(ast.getOp(pn) == Code::OP_REASSIGN);
+    execute(ast.rhs(pn));
+    const ValueIndex val = pop();
+    const ParseNode lhs = ast.lhs(pn);
+    assert(ast.getOp(lhs) == Code::OP_IDENTIFIER);
+    const size_t slot = ast.getNumArgs(lhs);
+    assert(slot < stack.size());
+    stack[slot] = val;
+}
+
+void VirtualMachine::ifStmt(ParseNode pn) {
+    const Code::Op op = ast.getOp(pn);
+    assert(op == Code::OP_IF || op == Code::OP_IF_ELSE);
+    execute(ast.arg<0>(pn));
+    const ValueIndex cond = pop();
+    if(vs.isTrue(cond)){
+        const size_t base = stack.size();
+        execute(ast.arg<1>(pn));
+        stack.resize(base);
+    }else if(vs.isFalse(cond)){
+        if(op == Code::OP_IF_ELSE){
+            const size_t base = stack.size();
+            execute(ast.arg<2>(pn));
+            stack.resize(base);
+        }
+    }else{
+        error(ast.getSelection(ast.arg<0>(pn)), "IF condition did not evaluate to Boolean");
+    }
+}
+
+void VirtualMachine::whileStmt(ParseNode pn) {
+    assert(ast.getOp(pn) == Code::OP_WHILE);
+    for(;;){
+        execute(ast.arg<0>(pn));
+        const ValueIndex cond = pop();
+        if(vs.isFalse(cond)) break;
+        if(!vs.isTrue(cond)) error(ast.getSelection(ast.arg<0>(pn)), "WHILE condition did not evaluate to Boolean");
+
+        const size_t base = stack.size();
+        execute(ast.arg<1>(pn));
+        stack.resize(base);
+
+        if(flow == ControlFlow::Break){
+            flow = ControlFlow::Normal;
+            break;
+        }
+        if(flow == ControlFlow::Continue){
+            flow = ControlFlow::Normal;
+        }
+    }
+}
+
+void VirtualMachine::forStmt(ParseNode pn) {
+    assert(ast.getOp(pn) == Code::OP_FOR);
+    const size_t outer_base = stack.size();
+    execute(ast.arg<0>(pn));
+    for(;;){
+        execute(ast.arg<1>(pn));
+        const ValueIndex cond = pop();
+        if(vs.isFalse(cond)) break;
+        if(!vs.isTrue(cond)) error(ast.getSelection(ast.arg<1>(pn)), "FOR condition did not evaluate to Boolean");
+
+        const size_t body_base = stack.size();
+        execute(ast.arg<3>(pn));
+        stack.resize(body_base);
+
+        if(flow == ControlFlow::Break){
+            flow = ControlFlow::Normal;
+            break;
+        }
+        if(flow == ControlFlow::Continue){
+            flow = ControlFlow::Normal;
+        }
+        execute(ast.arg<2>(pn));
+    }
+    stack.resize(outer_base);
+}
+
+void VirtualMachine::switchStmt(ParseNode pn) {
+    assert(ast.getOp(pn) == Code::OP_SWITCH);
+    execute(ast.arg<0>(pn));
+    const ValueIndex key = pop();
+
+    const size_t nargs = ast.getNumArgs(pn);
+    size_t match_idx = nargs;
+    size_t default_idx = nargs;
+    for(size_t i = 1; i < nargs; i++){
+        ParseNode clause = ast.arg(pn, i);
+        if(clause == nullptr) continue;
+        const Code::Op clause_op = ast.getOp(clause);
+        if(clause_op == Code::OP_CASE){
+            execute(ast.lhs(clause));
+            const ValueIndex case_key = pop();
+            const ValueIndex eq = vs.compareEquality(key, case_key, true);
+            if(eq == ValueSystem::TRUE){
+                match_idx = i;
+                break;
+            }
+        }else if(clause_op == Code::OP_DEFAULT){
+            default_idx = i;
+        }
+    }
+
+    size_t exec_idx = (match_idx < nargs) ? match_idx : default_idx;
+    while(exec_idx < nargs){
+        ParseNode clause = ast.arg(pn, exec_idx);
+        if(clause != nullptr){
+            if(ParseNode body = ast.rhs(clause)){
+                const size_t base = stack.size();
+                execute(body);
+                stack.resize(base);
+                return;
+            }
+        }
+        ++exec_idx;
+    }
 }
 
 template<bool IsEqual>

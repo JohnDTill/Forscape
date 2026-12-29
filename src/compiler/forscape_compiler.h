@@ -56,6 +56,7 @@ private:
     void typeClassDeclaration(ParseNode pn);
     void typeConstDeclaration(ParseNode pn);
     void typeFromImport(ParseNode pn);
+    void typeForStmt(ParseNode pn);
     void typeIfStmt(ParseNode pn);
     void typeIfElseStmt(ParseNode pn);
     void typeLetDeclaration(ParseNode pn);
@@ -63,7 +64,9 @@ private:
     void typeReturnStmt(ParseNode pn);
     void typeReturnStmtEmpty(ParseNode pn);
     void typeSettingsStmt(ParseNode pn);
+    void typeSwitchStmt(ParseNode pn);
     void typeSymDeclaration(ParseNode pn);
+    void typeWhileStmt(ParseNode pn);
 
     void typeExprTop(ParseNode pn);
     void applyTopLevelIrrationalConversion(ParseNode pn);

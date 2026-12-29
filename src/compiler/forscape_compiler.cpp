@@ -181,8 +181,11 @@ void Compiler::typeStmt(ParseNode pn) {
         case Code::OP_ALGORITHM: typeAlgorithmStmt(pn); break;
         case Code::OP_ASSERT: typeAssertStmt(pn); break;
         case Code::OP_BLOCK: typeBlockStmt(pn); break;
+        case Code::OP_BREAK: break;
         case Code::OP_CLASS: typeClassDeclaration(pn); break;
+        case Code::OP_CONTINUE: break;
         case Code::OP_EQUAL: typeConstDeclaration(pn); break;
+        case Code::OP_FOR: typeForStmt(pn); break;
         case Code::OP_FROM_IMPORT: typeFromImport(pn); break;
         case Code::OP_IF: typeIfStmt(pn); break;
         case Code::OP_IF_ELSE: typeIfElseStmt(pn); break;
@@ -194,7 +197,9 @@ void Compiler::typeStmt(ParseNode pn) {
         case Code::OP_RETURN: typeReturnStmt(pn); break;
         case Code::OP_RETURN_EMPTY: typeReturnStmtEmpty(pn); break;
         case Code::OP_SETTINGS_UPDATE: typeSettingsStmt(pn); break;
+        case Code::OP_SWITCH: typeSwitchStmt(pn); break;
         case Code::OP_SYM: typeSymDeclaration(pn); break;
+        case Code::OP_WHILE: typeWhileStmt(pn); break;
         default: error(ast.getSelection(pn), "type checking not implemented for this stmt " + std::to_string(ast.getOp(pn)));
             // TODO: this should use lifted source for selection
     }
@@ -402,13 +407,111 @@ void Compiler::typeIfStmt(ParseNode pn) {
         }
     }
 
-    ParseNode body = ast.arg<1>(pn);
-    typeStmt(body);
+    increaseLexicalDepth();
+    typeStmt(ast.arg<1>(pn));
+    decreaseLexicalDepth();
 }
 
 void Compiler::typeIfElseStmt(ParseNode pn) {
     typeIfStmt(pn);
+    increaseLexicalDepth();
     typeStmt(ast.arg<2>(pn));
+    decreaseLexicalDepth();
+}
+
+void Compiler::typeWhileStmt(ParseNode pn) {
+    assert(ast.getOp(pn) == Code::OP_WHILE);
+
+    ParseNode condition = ast.arg<0>(pn);
+    if(condition != nullptr){
+        typeExpr(condition);
+        const TypeIndex condition_type = ast.getInferredType(condition);
+        if(condition_type != TypeSystem::BOOLEAN && condition_type != TypeSystem::UNKNOWN){
+            std::string error_msg = "WHILE statement requires Boolean condition, not type \"";
+            ts.writeType(condition_type, error_msg);
+            error_msg += '"';
+            error(ast.getSelection(condition), error_msg);
+        }
+    }
+
+    increaseLexicalDepth();
+    typeStmt(ast.arg<1>(pn));
+    decreaseLexicalDepth();
+}
+
+void Compiler::typeForStmt(ParseNode pn) {
+    assert(ast.getOp(pn) == Code::OP_FOR);
+
+    increaseLexicalDepth();
+    typeStmt(ast.arg<0>(pn));
+
+    ParseNode condition = ast.arg<1>(pn);
+    if(condition != nullptr){
+        typeExpr(condition);
+        const TypeIndex condition_type = ast.getInferredType(condition);
+        if(condition_type != TypeSystem::BOOLEAN && condition_type != TypeSystem::UNKNOWN){
+            std::string error_msg = "FOR statement requires Boolean condition, not type \"";
+            ts.writeType(condition_type, error_msg);
+            error_msg += '"';
+            error(ast.getSelection(condition), error_msg);
+        }
+    }
+
+    typeStmt(ast.arg<2>(pn));
+    typeStmt(ast.arg<3>(pn));
+    decreaseLexicalDepth();
+}
+
+void Compiler::typeSwitchStmt(ParseNode pn) {
+    assert(ast.getOp(pn) == Code::OP_SWITCH);
+
+    ParseNode key = ast.arg<0>(pn);
+    TypeKindIndex key_kind = TKI_Unknown;
+    if(key != nullptr){
+        typeExpr(key);
+        key_kind = ts.getTypeKindIndex(ast.getInferredType(key));
+    }
+
+    bool seen_default = false;
+    std::vector<ValueIndex> seen_case_values;
+    const size_t nargs = ast.getNumArgs(pn);
+    for(size_t i = 1; i < nargs; i++){
+        ParseNode clause = ast.arg(pn, i);
+        if(clause == nullptr) continue;
+        const Code::Op clause_op = ast.getOp(clause);
+        increaseLexicalDepth();
+        if(clause_op == Code::OP_CASE){
+            ParseNode case_key = ast.lhs(clause);
+            if(case_key != nullptr){
+                typeExpr(case_key);
+                const TypeIndex case_type = ast.getInferredType(case_key);
+                const TypeKindIndex case_kind = ts.getTypeKindIndex(case_type);
+                if(key_kind != TKI_Unknown && case_kind != TKI_Unknown && key_kind != case_kind){
+                    std::string error_msg = "Switch case type \"";
+                    ts.writeType(case_type, error_msg);
+                    error_msg += "\" does not match switch key type";
+                    error(ast.getSelection(case_key), error_msg);
+                }
+                const ValueIndex val = getValue(case_key);
+                if(val != ValueSystem::UNKNOWN){
+                    bool duplicate = false;
+                    for(ValueIndex prev : seen_case_values){
+                        if(vs.compareEquality(prev, val, true) == ValueSystem::TRUE){
+                            duplicate = true;
+                            break;
+                        }
+                    }
+                    if(duplicate) error(ast.getSelection(case_key), "Duplicate case value in switch statement");
+                    else seen_case_values.push_back(val);
+                }
+            }
+        }else if(clause_op == Code::OP_DEFAULT){
+            if(seen_default) error(ast.getSelection(ast.lhs(clause)), "Duplicate default case in switch statement");
+            seen_default = true;
+        }
+        if(ParseNode body = ast.rhs(clause)) typeStmt(body);
+        decreaseLexicalDepth();
+    }
 }
 
 void Compiler::typeLetDeclaration(ParseNode pn) {
