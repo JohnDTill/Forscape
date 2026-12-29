@@ -739,6 +739,7 @@ void Compiler::typeExpr(ParseNode pn) {
         case Code::OP_COTANGENT: typeUnaryMath(pn); break;
         case Code::OP_CROSS: typeCross(pn); break;
         case Code::OP_DECIMAL_LITERAL: typeDecimal(pn); break;
+        case Code::OP_DEFINITE_INTEGRAL: typeDefiniteIntegral(pn); break;
         case Code::OP_DERIVATIVE: typeDerivative(pn); break;
         case Code::OP_DIVIDE: typeDivision(pn); break;
         case Code::OP_DOT: typeDot(pn); break;
@@ -2544,6 +2545,80 @@ void Compiler::typeRangedForStmt(ParseNode pn) {
     }
     if(body != nullptr) typeStmt(body);
     decreaseLexicalDepth();
+}
+
+void Compiler::typeDefiniteIntegral(ParseNode pn) {
+    assert(ast.getOp(pn) == Code::OP_DEFINITE_INTEGRAL);
+    ParseNode var = ast.arg<0>(pn);
+    ParseNode tf = ast.arg<1>(pn);
+    ParseNode t0 = ast.arg<2>(pn);
+    ParseNode kernel = ast.arg<3>(pn);
+
+    if(tf != nullptr) typeExprTop(tf);
+    if(t0 != nullptr) typeExprTop(t0);
+
+    auto checkBound = [&](ParseNode b) -> bool {
+        if(b == nullptr) return true;
+        const TypeIndex bt = ast.getInferredType(b);
+        const TypeKindIndex bk = ts.getTypeKindIndex(bt);
+        if(bk == TKI_Unknown) return true;
+        if(bk != TKI_Scalar){
+            std::string err = "Integral bound must be scalar, not type \"";
+            ts.writeType(bt, err);
+            err += '"';
+            error(ast.getSelection(b), err);
+            return false;
+        }
+        if(ts.isSymbolic(bt)){
+            error(ast.getSelection(b), "Symbolic integration is not yet implemented");
+            return false;
+        }
+        return true;
+    };
+    const bool bounds_ok = checkBound(tf) & checkBound(t0);
+
+    if(var != nullptr){
+        if(Symbol* sym = ast.getSym(var)){
+            sym->type = TypeSystem::FLOAT;
+            sym->value = ValueSystem::UNKNOWN;
+        }
+        ast.setInferredType(var, TypeSystem::FLOAT);
+    }
+
+    increaseLexicalDepth();
+    if(kernel != nullptr) typeExprTop(kernel);
+    decreaseLexicalDepth();
+
+    if(!bounds_ok || kernel == nullptr){
+        ast.setInferredType(pn, TypeSystem::UNKNOWN);
+        return;
+    }
+
+    const TypeIndex kt = ast.getInferredType(kernel);
+    const TypeKindIndex kk = ts.getTypeKindIndex(kt);
+    if(kk == TKI_Unknown){
+        ast.setInferredType(pn, TypeSystem::UNKNOWN);
+    }else if(kk == TKI_Scalar){
+        if(ts.isSymbolic(kt)){
+            error(ast.getSelection(kernel), "Symbolic integration is not yet implemented");
+            ast.setInferredType(pn, TypeSystem::UNKNOWN);
+        }else{
+            ast.setInferredType(pn, TypeSystem::FLOAT);
+        }
+    }else if(ts.isMatrix(kt)){
+        if(ts.isSymbolic(ts.matEType(kt))){
+            error(ast.getSelection(kernel), "Symbolic integration is not yet implemented");
+            ast.setInferredType(pn, TypeSystem::UNKNOWN);
+        }else{
+            ast.setInferredType(pn, ts.matrix(TypeSystem::FLOAT, ts.matRows(kt), ts.matCols(kt)));
+        }
+    }else{
+        std::string err = "Cannot integrate expression of type \"";
+        ts.writeType(kt, err);
+        err += '"';
+        error(ast.getSelection(kernel), err);
+        ast.setInferredType(pn, TypeSystem::UNKNOWN);
+    }
 }
 
 void Compiler::typeDerivative(ParseNode pn) {

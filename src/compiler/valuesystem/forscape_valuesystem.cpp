@@ -1614,6 +1614,15 @@ ValueIndex ValueSystem::powerMatrix(ValueIndex a, int64_t exp, RationalConversio
     return result;
 }
 
+bool ValueSystem::extractDouble(ValueIndex a, double& out) const noexcept {
+    if(getType(a) == VT_Dual) a = dualVal(a);
+    if(getType(a) != VT_CasNode) return false;
+    KiCAS2::FloatingPoint f = 0.0;
+    if(!evalCasNodeToFloat(*readCasNode(a), f)) return false;
+    out = static_cast<double>(f);
+    return true;
+}
+
 ValueIndex ValueSystem::compareApprox(ValueIndex a, ValueIndex b, bool is_approx, double tol) {
     if(getType(a) == VT_Dual) a = dualVal(a);
     if(getType(b) == VT_Dual) b = dualVal(b);

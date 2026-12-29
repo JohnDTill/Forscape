@@ -85,6 +85,7 @@ private:
     void typeTranspose(ParseNode pn);
     void typePseudoInverse(ParseNode pn);
     void typeMatrixDimQuery(ParseNode pn);
+    void typeDefiniteIntegral(ParseNode pn);
     void typeDerivative(ParseNode pn);
     void typeNorm(ParseNode pn);
     void typeSizedMatrix(ParseNode pn);

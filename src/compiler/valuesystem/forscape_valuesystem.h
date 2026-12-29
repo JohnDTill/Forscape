@@ -177,6 +177,7 @@ public:
     bool isNegativeNumeric(ValueIndex a) const noexcept;
     bool isNonNegativeIntegerNumeric(ValueIndex a) const noexcept;
     bool extractInt64(ValueIndex a, int64_t& out) const noexcept;
+    bool extractDouble(ValueIndex a, double& out) const noexcept;
     const char* checkBinomialDomain(ValueIndex n, ValueIndex k) const noexcept;
     const char* checkUnaryMathDomain(Code::Op op, ValueIndex a, ComplexSupportOption complex_opt) const noexcept;
     const char* checkBinaryMathDomain(
