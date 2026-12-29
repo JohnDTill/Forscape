@@ -123,6 +123,9 @@ public:
     ValueIndex logicalOr(ValueIndex a, ValueIndex b);
     ValueIndex logicalOr(std::span<const ValueIndex> vals);
 
+    ValueIndex compareEquality(ValueIndex a, ValueIndex b, bool is_equal);
+    ValueIndex compareOrder(ValueIndex a, ValueIndex b, bool is_greater, bool allow_equal);
+
     ValueIndex unaryScalarMath(Code::Op op, ValueIndex a,
                                RationalConversionOption opt = RationalConversionOption::ARBITRARY_PRECISION);
     ValueIndex binaryScalarMath(Code::Op op, ValueIndex a, ValueIndex b,
@@ -161,6 +164,7 @@ private:
     std::unique_ptr<KiCAS2::Node::NodeStack> cas_stack;
 
     const KiCAS2::Node::Metadata& fmpzToCasNode(fmpz val);
+    int compareScalars(const KiCAS2::Node::Metadata& a, const KiCAS2::Node::Metadata& b);
     static void formatIntDigits(size_t start, std::string& out);
 };
 

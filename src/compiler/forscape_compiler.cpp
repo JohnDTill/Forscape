@@ -179,6 +179,7 @@ void Compiler::typeStmt(ParseNode pn) {
     if(pn == nullptr || isCancelled()) return;
     switch (ast.getOp(pn)) {
         case Code::OP_ALGORITHM: typeAlgorithmStmt(pn); break;
+        case Code::OP_ASSERT: typeAssertStmt(pn); break;
         case Code::OP_BLOCK: typeBlockStmt(pn); break;
         case Code::OP_CLASS: typeClassDeclaration(pn); break;
         case Code::OP_EQUAL: typeConstDeclaration(pn); break;
@@ -296,6 +297,28 @@ void Compiler::typeBlockStmt(ParseNode pn) {
     const size_t nargs = ast.getNumArgs(pn);
     for(size_t i = 0; i < nargs; i++) typeStmt(ast.arg(pn, i));
     decreaseLexicalDepth();
+}
+
+void Compiler::typeAssertStmt(ParseNode pn) {
+    assert(ast.getOp(pn) == Code::OP_ASSERT);
+    ParseNode expr = ast.child(pn);
+    if(expr == nullptr) return;
+    typeExpr(expr);
+
+    const TypeIndex cond_type = ast.getInferredType(expr);
+    const TypeKindIndex kind = ts.getTypeKindIndex(cond_type);
+    if(kind != TKI_Bool && kind != TKI_Unknown){
+        std::string err_msg = "Assertion condition must be Boolean, not type \"";
+        ts.writeType(cond_type, err_msg);
+        err_msg += '"';
+        error(ast.getSelection(expr), err_msg);
+        return;
+    }
+
+    const ValueIndex val = getValue(expr);
+    if(val != ValueSystem::UNKNOWN && vs.isFalse(val)){
+        error(ast.getSelection(pn), "Assertion failed");
+    }
 }
 
 void Compiler::typeClassDeclaration(ParseNode pn) {
@@ -565,8 +588,10 @@ void Compiler::typeExpr(ParseNode pn) {
         case Code::OP_DIVIDE:
         case Code::OP_FORWARDSLASH:
         case Code::OP_FRACTION: typeDivision(pn); break;
+        case Code::OP_EQUAL_TO: typeEquality<true>(pn); break;
         case Code::OP_EULERS_NUMBER: typeIrrationalValue<Code::OP_EULERS_NUMBER>(pn, M_E); break;
         case Code::OP_FALSE: ast.setInferredType(pn, TypeSystem::BOOLEAN); makeValue(pn, ValueSystem::FALSE); break;
+        case Code::OP_GREATER: typeOrdering<true>(pn); break;
         case Code::OP_GROUP_PAREN:
         case Code::OP_GROUP_BRACKET: {
             ParseNode inner = ast.child(pn);
@@ -584,10 +609,12 @@ void Compiler::typeExpr(ParseNode pn) {
         case Code::OP_MULTIPLICATION: typeMultiplication(pn); break;
         case Code::OP_INTEGER_LITERAL: typeInt(pn); break;
         case Code::OP_INTEGER_SCIENTIFIC_LITERAL: typeIntegerScientificLiteral(pn); break;
+        case Code::OP_LESS: typeOrdering<false>(pn); break;
         case Code::OP_LOGICAL_AND: typeLogicalNary<true>(pn); break;
         case Code::OP_LOGICAL_NOT: typeLogicalNot(pn); break;
         case Code::OP_LOGICAL_OR: typeLogicalNary<false>(pn); break;
         case Code::OP_MATRIX: typeMatrix(pn); break;
+        case Code::OP_NOT_EQUAL: typeEquality<false>(pn); break;
         case Code::OP_PI: typeIrrationalValue<Code::OP_PI>(pn, M_PI); break;
         case Code::OP_RATIONAL_SCIENTIFIC_LITERAL: typeRationalScientificLiteral(pn); break;
         case Code::OP_SCOPE_ACCESS: typeAccess(pn); break;
@@ -1200,6 +1227,104 @@ void Compiler::typeLogicalNary(ParseNode pn) {
             ast.cancelNary();
         }
         expr_val_scratch.resize(val_start);
+    }
+}
+
+template<bool IsEqual>
+void Compiler::typeEquality(ParseNode pn) {
+    assert(ast.getOp(pn) == (IsEqual ? Code::OP_EQUAL_TO : Code::OP_NOT_EQUAL));
+    ParseNode lhs_node = ast.lhs(pn);
+    ParseNode rhs_node = ast.rhs(pn);
+    if(lhs_node == nullptr || rhs_node == nullptr) return;
+    typeExpr(lhs_node);
+    typeExpr(rhs_node);
+
+    const TypeIndex lhs_type = ast.getInferredType(lhs_node);
+    const TypeIndex rhs_type = ast.getInferredType(rhs_node);
+    const TypeKindIndex lhs_kind = ts.getTypeKindIndex(lhs_type);
+    const TypeKindIndex rhs_kind = ts.getTypeKindIndex(rhs_type);
+
+    if(lhs_type == TypeSystem::INVALID || rhs_type == TypeSystem::INVALID) return;
+
+    auto isConcreteComparable = [](TypeKindIndex k) noexcept {
+        return k == TKI_Scalar || k == TKI_Bool || k == TKI_String || k == TKI_Unknown;
+    };
+
+    if(!isConcreteComparable(lhs_kind) || !isConcreteComparable(rhs_kind) ||
+       (lhs_kind != TKI_Unknown && rhs_kind != TKI_Unknown && lhs_kind != rhs_kind)){
+        std::string err_msg = "Cannot compare types \"";
+        ts.writeType(lhs_type, err_msg);
+        err_msg += "\" and \"";
+        ts.writeType(rhs_type, err_msg);
+        err_msg += '"';
+        error(ast.getSelection(pn), err_msg);
+        return;
+    }
+
+    ast.setInferredType(pn, TypeSystem::BOOLEAN);
+
+    ParseNode lhs_eff = ast.getSimplification(lhs_node);
+    if(lhs_eff == nullptr) lhs_eff = lhs_node;
+    ParseNode rhs_eff = ast.getSimplification(rhs_node);
+    if(rhs_eff == nullptr) rhs_eff = rhs_node;
+    if(ast.getOp(lhs_eff) == Code::OP_VALUE && ast.getOp(rhs_eff) == Code::OP_VALUE){
+        const ValueIndex res = vs.compareEquality(ast.getValueIndex(lhs_eff), ast.getValueIndex(rhs_eff), IsEqual);
+        if(res != ValueSystem::UNKNOWN) makeValue(pn, res);
+    }
+}
+
+template<bool IsGreater>
+void Compiler::typeOrdering(ParseNode pn) {
+    assert(ast.getOp(pn) == (IsGreater ? Code::OP_GREATER : Code::OP_LESS));
+    const size_t nargs = ast.getNumArgs(pn);
+    assert(nargs >= 2);
+    const size_t flag = ast.getParserFlag(pn);
+
+    bool had_error = false;
+    bool all_values = true;
+    for(size_t i = 0; i < nargs; i++){
+        ParseNode child = ast.arg(pn, i);
+        if(child == nullptr){ had_error = true; continue; }
+        typeExpr(child);
+
+        const TypeIndex child_type = ast.getInferredType(child);
+        const TypeKindIndex kind = ts.getTypeKindIndex(child_type);
+        if(child_type == TypeSystem::INVALID){ had_error = true; continue; }
+        if(kind != TKI_Scalar && kind != TKI_Unknown){
+            had_error = true;
+            std::string err_msg = "Ordering comparison requires scalar operand, not type \"";
+            ts.writeType(child_type, err_msg);
+            err_msg += '"';
+            error(ast.getSelection(child), err_msg);
+            continue;
+        }
+
+        ParseNode eff = ast.getSimplification(child);
+        if(eff == nullptr) eff = child;
+        if(ast.getOp(eff) != Code::OP_VALUE) all_values = false;
+    }
+    if(had_error) return;
+
+    ast.setInferredType(pn, TypeSystem::BOOLEAN);
+
+    if(all_values){
+        ValueIndex prev = ValueSystem::UNKNOWN;
+        for(size_t i = 0; i < nargs; i++){
+            ParseNode eff = ast.getSimplification(ast.arg(pn, i));
+            if(eff == nullptr) eff = ast.arg(pn, i);
+            const ValueIndex cur = ast.getValueIndex(eff);
+            if(i > 0){
+                const bool allow_equal = ((flag >> (i - 1)) & 1) != 0;
+                const ValueIndex res = vs.compareOrder(prev, cur, IsGreater, allow_equal);
+                if(res == ValueSystem::UNKNOWN) return;
+                if(res == ValueSystem::FALSE){
+                    makeValue(pn, ValueSystem::FALSE);
+                    return;
+                }
+            }
+            prev = cur;
+        }
+        makeValue(pn, ValueSystem::TRUE);
     }
 }
 

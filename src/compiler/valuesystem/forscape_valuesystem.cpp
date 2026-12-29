@@ -799,6 +799,77 @@ ValueIndex ValueSystem::convertIrrationalToFloat(ValueIndex a) {
     return createFloat(val);
 }
 
+int ValueSystem::compareScalars(const KiCAS2::Node::Metadata& a, const KiCAS2::Node::Metadata& b) {
+    const bool a_nan = (a.type == KiCAS2::Node::TypeFloat && std::isnan(KiCAS2::Node::FloatNode::downcast(a).payload));
+    const bool b_nan = (b.type == KiCAS2::Node::TypeFloat && std::isnan(KiCAS2::Node::FloatNode::downcast(b).payload));
+    if(a_nan || b_nan) return 2;
+
+    if(&a == &b && KiCAS2::Node::isNumber(a.type)) return 0;
+
+    if(KiCAS2::Node::isNumber(a.type) && KiCAS2::Node::isNumber(b.type)){
+        KiCAS2::Node::NodeStack& stack = getCasStack();
+        KiCAS2::Node::NodeStack::ScopedRationalPolicy policy_guard(stack, toCasRationalPolicy(RationalConversionOption::ARBITRARY_PRECISION));
+        const KiCAS2::Node::Metadata& diff = KiCAS2::Node::scalarSub(a, b, stack, getCasPool());
+        switch(diff.type){
+            case KiCAS2::Node::TypeZero: return 0;
+            case KiCAS2::Node::TypeIntNativePos:
+            case KiCAS2::Node::TypeRatNativePos: return 1;
+            case KiCAS2::Node::TypeIntNativeNeg:
+            case KiCAS2::Node::TypeRatNativeNeg: return -1;
+            case KiCAS2::Node::TypeIntBig:
+                return mpz_sgn(&KiCAS2::Node::BigIntegerNode::downcast(diff).payload);
+            case KiCAS2::Node::TypeRatBig:
+                return mpq_sgn(&KiCAS2::Node::BigRationalNode::downcast(diff).payload);
+            case KiCAS2::Node::TypeFloat: {
+                const KiCAS2::FloatingPoint f = KiCAS2::Node::FloatNode::downcast(diff).payload;
+                if(std::isnan(f)) return 2;
+                return f < 0.0 ? -1 : (f > 0.0 ? 1 : 0);
+            }
+            default: break;
+        }
+    }
+
+    KiCAS2::FloatingPoint fa = 0.0, fb = 0.0;
+    if(evalCasNodeToFloat(a, fa) && evalCasNodeToFloat(b, fb)){
+        if(std::isnan(fa) || std::isnan(fb)) return 2;
+        return fa < fb ? -1 : (fa > fb ? 1 : 0);
+    }
+    return 3;
+}
+
+ValueIndex ValueSystem::compareEquality(ValueIndex a, ValueIndex b, bool is_equal) {
+    const ValueType ta = getType(a);
+    const ValueType tb = getType(b);
+    if(ta == VT_String && tb == VT_String){
+        const bool eq = (readString(a) == readString(b));
+        return (eq == is_equal) ? TRUE : FALSE;
+    }
+    if(ta == VT_CasNode && tb == VT_CasNode){
+        const KiCAS2::Node::Metadata& na = *readCasNode(a);
+        const KiCAS2::Node::Metadata& nb = *readCasNode(b);
+        const bool a_bool = (na.type == KiCAS2::Node::TypeLiteralTrue || na.type == KiCAS2::Node::TypeLiteralFalse);
+        const bool b_bool = (nb.type == KiCAS2::Node::TypeLiteralTrue || nb.type == KiCAS2::Node::TypeLiteralFalse);
+        if(a_bool && b_bool){
+            const bool eq = (na.type == nb.type);
+            return (eq == is_equal) ? TRUE : FALSE;
+        }
+        const int cmp = compareScalars(na, nb);
+        if(cmp == 3) return UNKNOWN;
+        const bool eq = (cmp == 0);
+        return (eq == is_equal) ? TRUE : FALSE;
+    }
+    return UNKNOWN;
+}
+
+ValueIndex ValueSystem::compareOrder(ValueIndex a, ValueIndex b, bool is_greater, bool allow_equal) {
+    if(getType(a) != VT_CasNode || getType(b) != VT_CasNode) return UNKNOWN;
+    const int cmp = compareScalars(*readCasNode(a), *readCasNode(b));
+    if(cmp == 3) return UNKNOWN;
+    if(cmp == 2) return FALSE;
+    const bool ok = is_greater ? (allow_equal ? cmp >= 0 : cmp > 0) : (allow_equal ? cmp <= 0 : cmp < 0);
+    return ok ? TRUE : FALSE;
+}
+
 ValueIndex ValueSystem::clone(const ValueSystem& other_vs, ValueIndex other_val) {
     switch(other_vs.getType(other_val)){
         case VT_Unknown: return UNKNOWN;

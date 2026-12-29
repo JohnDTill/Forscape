@@ -63,6 +63,7 @@ void VirtualMachine::execute(ParseNode pn) {
         case Code::OP_SQRT:
         case Code::OP_TANGENT: unaryMath(pn); break;
         case Code::OP_ADDITION: addition(pn); break;
+        case Code::OP_ASSERT: assertStmt(pn); break;
         case Code::OP_BINOMIAL:
         case Code::OP_LOGARITHM_BASE:
         case Code::OP_MODULUS:
@@ -72,16 +73,20 @@ void VirtualMachine::execute(ParseNode pn) {
         case Code::OP_FORWARDSLASH:
         case Code::OP_FRACTION: division(pn); break;
         case Code::OP_EQUAL: execute(ast.rhs(pn)); break;
+        case Code::OP_EQUAL_TO: equality<true>(pn); break;
+        case Code::OP_GREATER: ordering<true>(pn); break;
         case Code::OP_GROUP_PAREN:
         case Code::OP_GROUP_BRACKET: execute(ast.child(pn)); break;
         case Code::OP_IDENTIFIER: readStack(pn); break;
         case Code::OP_IMPLICIT_MULTIPLY:
         case Code::OP_MULTIPLICATION: multiplication(pn); break;
+        case Code::OP_LESS: ordering<false>(pn); break;
         case Code::OP_LET: if(ast.arg<2>(pn) != nullptr) execute(ast.arg<2>(pn)); break;
         case Code::OP_LEXICAL_SCOPE: lexicalScope(pn); break;
         case Code::OP_LOGICAL_AND: logicalAnd(pn); break;
         case Code::OP_LOGICAL_NOT: logicalNot(pn); break;
         case Code::OP_LOGICAL_OR: logicalOr(pn); break;
+        case Code::OP_NOT_EQUAL: equality<false>(pn); break;
         case Code::OP_PRINT: print(pn); break;
         case Code::OP_SUBTRACTION: subtraction(pn); break;
         case Code::OP_UNARY_MINUS: negate(pn); break;
@@ -315,6 +320,55 @@ void VirtualMachine::lexicalScope(ParseNode pn) {
     const size_t base = stack.size();
     for(size_t i = 0; i < ast.getNumArgs(pn); i++) execute(ast.arg(pn, i));
     stack.resize(base);
+}
+
+template<bool IsEqual>
+void VirtualMachine::equality(ParseNode pn) {
+    assert(ast.getOp(pn) == (IsEqual ? Code::OP_EQUAL_TO : Code::OP_NOT_EQUAL));
+    execute(ast.lhs(pn));
+    execute(ast.rhs(pn));
+    const ValueIndex rhs = pop();
+    const ValueIndex lhs = pop();
+
+    const ValueIndex res = vs.compareEquality(lhs, rhs, IsEqual);
+    if(res == ValueSystem::UNKNOWN){
+        error(ast.getSelection(pn), IsEqual ? "Runtime '=' not implemented for these types"
+                                            : "Runtime '≠' not implemented for these types");
+    }
+    stack.push_back(res);
+}
+
+template<bool IsGreater>
+void VirtualMachine::ordering(ParseNode pn) {
+    assert(ast.getOp(pn) == (IsGreater ? Code::OP_GREATER : Code::OP_LESS));
+    const size_t nargs = ast.getNumArgs(pn);
+    assert(nargs >= 2);
+    const size_t flag = ast.getParserFlag(pn);
+
+    execute(ast.arg(pn, 0));
+    ValueIndex prev = pop();
+    for(size_t i = 0; i < nargs - 1; i++){
+        execute(ast.arg(pn, i + 1));
+        const ValueIndex next = pop();
+        const bool allow_equal = ((flag >> i) & 1) != 0;
+        const ValueIndex res = vs.compareOrder(prev, next, IsGreater, allow_equal);
+        if(res == ValueSystem::UNKNOWN)
+            error(ast.getSelection(pn), "Runtime ordering comparison not implemented for these types");
+        if(res == ValueSystem::FALSE){
+            stack.push_back(ValueSystem::FALSE);
+            return;
+        }
+        prev = next;
+    }
+    stack.push_back(ValueSystem::TRUE);
+}
+
+void VirtualMachine::assertStmt(ParseNode pn) {
+    assert(ast.getOp(pn) == Code::OP_ASSERT);
+    execute(ast.child(pn));
+    const ValueIndex cond = pop();
+    if(vs.isFalse(cond)) error(ast.getSelection(pn), "Assertion failed");
+    else if(!vs.isTrue(cond)) error(ast.getSelection(pn), "Assertion condition did not evaluate to Boolean");
 }
 
 void VirtualMachine::print(ParseNode pn) {

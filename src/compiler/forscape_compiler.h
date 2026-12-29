@@ -51,6 +51,7 @@ private:
 
     void typeStmt(ParseNode pn);
     void typeAlgorithmStmt(ParseNode pn);
+    void typeAssertStmt(ParseNode pn);
     void typeBlockStmt(ParseNode pn);
     void typeClassDeclaration(ParseNode pn);
     void typeConstDeclaration(ParseNode pn);
@@ -74,6 +75,8 @@ private:
     void typeDivision(ParseNode pn);
     void typeLogicalNot(ParseNode pn);
     template<bool IsAnd> void typeLogicalNary(ParseNode pn);
+    template<bool IsEqual> void typeEquality(ParseNode pn);
+    template<bool IsGreater> void typeOrdering(ParseNode pn);
     void typeUnaryMath(ParseNode pn);
     void typeBinaryMath(ParseNode pn);
     void typeDecimal(ParseNode pn);

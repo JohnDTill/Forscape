@@ -36,6 +36,9 @@ private:
     void logicalNot(ParseNode pn);
     void logicalAnd(ParseNode pn);
     void logicalOr(ParseNode pn);
+    template<bool IsEqual> void equality(ParseNode pn);
+    template<bool IsGreater> void ordering(ParseNode pn);
+    void assertStmt(ParseNode pn);
     void unaryMath(ParseNode pn);
     void binaryMath(ParseNode pn);
     void lexicalScope(ParseNode pn);

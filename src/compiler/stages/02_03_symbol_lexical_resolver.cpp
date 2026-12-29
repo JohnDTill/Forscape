@@ -1000,7 +1000,8 @@ void Forscape::SymbolLexicalResolver::resolveCall(ParseNode pn) alloc_except {
     size_t num_positional_args = 0;
     for(size_t i = 1; i < parse_tree->getNumArgs(pn); i++){
         ParseNode arg = parse_tree->arg(pn, i);
-        if(parse_tree->getOp(arg) == OP_EQUAL){
+        if(parse_tree->getOp(arg) == OP_EQUAL_TO){
+            parse_tree->setOp(arg, OP_EQUAL);
             encountered_named_arg = true;
             if(parse_tree->getNumArgs(arg) != 2){
                 error(arg, AMBIGIOUS_DEFAULT_ARG);

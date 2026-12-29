@@ -926,10 +926,14 @@ ParseNode Parser::namedLambdaStmt(ParseNode call) alloc_except {
     for(size_t i = 0; i < nargs; i++){
         ParseNode param = parse_tree->arg(call, i+1);
         Op op = parse_tree->getOp(param);
-        if(op == OP_IDENTIFIER || (op == OP_EQUAL && parse_tree->getOp(parse_tree->lhs(param)) == OP_IDENTIFIER))
-            parse_tree->setArg(params, i, parse_tree->arg(call, i+1));
-        else
+        if(op == OP_IDENTIFIER){
+            parse_tree->setArg(params, i, param);
+        }else if(op == OP_EQUAL_TO && parse_tree->getOp(parse_tree->lhs(param)) == OP_IDENTIFIER){
+            parse_tree->setOp(param, OP_EQUAL);
+            parse_tree->setArg(params, i, param);
+        }else{
             parse_tree->setArg(params, i, error(INVALID_PARAMETER, parse_tree->getSelection(param)));
+        }
     }
     parse_tree->reduceNumArgs(params, nargs);
     parse_tree->setOp(params, OP_LIST);
@@ -1018,7 +1022,7 @@ ParseNode Parser::comparison() alloc_except {
     ParseNode n = addition();
 
     switch (currentType()) {
-        case EQUALS: return binary<OP_EQUAL, EQUALS, &Parser::addition>(n);
+        case EQUALS: return binary<OP_EQUAL_TO, EQUALS, &Parser::addition>(n);
         case NOTEQUAL: return binary<OP_NOT_EQUAL, NOTEQUAL, &Parser::addition>(n);
         case APPROX: return binary<OP_APPROX, APPROX, &Parser::addition>(n);
         case NOTAPPROX: return binary<OP_NOT_APPROX, NOTAPPROX, &Parser::addition>(n);
@@ -2141,7 +2145,7 @@ ParseNode Parser::subscript(ParseNode lhs, const Typeset::Marker& right) alloc_e
     advance();
 
     ParseNode first = subExpr<true>();
-    if(parse_tree->getOp(first) == OP_EQUAL){
+    if(parse_tree->getOp(first) == OP_EQUAL_TO){
         parse_tree->prepareNary();
         parse_tree->addNaryChild(lhs);
         parse_tree->addNaryChild(first);
@@ -2208,7 +2212,7 @@ ParseNode Parser::subExpr() alloc_except {
 
         // This could be an evaluation e.g. "(x + y)ˌₓ₌₁", or an absolute value xˌᵢˌ
         if(!match(BAR))
-            return parse_tree->getOp(child) == OP_EQUAL ? child : error(EXPECT_RPAREN);
+            return parse_tree->getOp(child) == OP_EQUAL_TO ? child : error(EXPECT_RPAREN);
 
         // Link grouping
         tokens[open_index].flag = index-1;

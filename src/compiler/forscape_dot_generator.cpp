@@ -111,6 +111,7 @@ void DotGenerator::writeType(ParseNode pn) {
         case Code::OP_MILES_PER_HOUR: dot_str += "mph"; break;
         case Code::OP_FALSE: dot_str += "false"; break;
         case Code::OP_EQUAL: dot_str += "="; break;
+        case Code::OP_EQUAL_TO: dot_str += "="; break;
         case Code::OP_NOT_EQUAL: dot_str += "≠"; break;
         case Code::OP_APPROX: dot_str += "≈"; break;
         case Code::OP_NOT_APPROX: dot_str += "≉"; break;
