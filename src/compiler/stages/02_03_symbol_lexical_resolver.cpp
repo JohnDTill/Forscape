@@ -1383,7 +1383,11 @@ void SymbolLexicalResolver::resolveClass(ParseNode pn) alloc_except {
 }
 
 void SymbolLexicalResolver::resolveSubscript(ParseNode pn) alloc_except {
-    if(parse_tree->getNumArgs(pn) != 2){ resolveDefault(pn); return; }
+    if(parse_tree->getNumArgs(pn) != 2){
+        resolveDefault(pn);
+        reassociateSingleCharMult(pn);
+        return;
+    }
 
     ParseNode id = parse_tree->lhs(pn);
     ParseNode rhs = parse_tree->rhs(pn);
@@ -1396,6 +1400,7 @@ void SymbolLexicalResolver::resolveSubscript(ParseNode pn) alloc_except {
         resolveReference<true>(pn);
     }else{
         resolveDefault(pn);
+        reassociateSingleCharMult(pn);
     }
 }
 

@@ -88,16 +88,19 @@ ParseNode Linker::clone(ParseNode pn) {
         case Code::OP_ALGORITHM: return cloneAlgorithm(pn);
         case Code::OP_AMBIGUOUS_PARENTHETICAL: return clone(m_ast->getNodeRef(pn));
         case Code::OP_CALL: {
-            if(m_ast->getNumArgs(pn) == 2 &&
-               m_ts->getTypeKindIndex(m_ast->getInferredType(m_ast->arg<0>(pn))) == TKI_Scalar){
-                ParseNode simp = m_ast->getSimplification(pn);
-                if(simp != nullptr && m_ast->getOp(simp) == Code::OP_VALUE) return cloneValue(simp);
-                ParseNode c0 = clone(m_ast->arg<0>(pn));
-                ParseNode c1 = clone(m_ast->arg<1>(pn));
-                ParseNode mult = ast.addNode<2>(Code::OP_IMPLICIT_MULTIPLY, m_ast->getSelection(pn), {c0, c1});
-                ast.setInferredType(mult, cloneType(*m_ts, *m_vs, m_ast->getInferredType(pn)));
-                ast.setRationalConversionOption(mult, m->settings.getRationalConversionOption());
-                return mult;
+            if(m_ast->getNumArgs(pn) == 2){
+                const TypeIndex called_t = m_ast->getInferredType(m_ast->arg<0>(pn));
+                const TypeKindIndex called_k = m_ts->getTypeKindIndex(called_t);
+                if(called_k == TKI_Scalar || m_ts->isMatrix(called_t)){
+                    ParseNode simp = m_ast->getSimplification(pn);
+                    if(simp != nullptr && m_ast->getOp(simp) == Code::OP_VALUE) return cloneValue(simp);
+                    ParseNode c0 = clone(m_ast->arg<0>(pn));
+                    ParseNode c1 = clone(m_ast->arg<1>(pn));
+                    ParseNode mult = ast.addNode<2>(Code::OP_IMPLICIT_MULTIPLY, m_ast->getSelection(pn), {c0, c1});
+                    ast.setInferredType(mult, cloneType(*m_ts, *m_vs, m_ast->getInferredType(pn)));
+                    ast.setRationalConversionOption(mult, m->settings.getRationalConversionOption());
+                    return mult;
+                }
             }
             return cloneDefault(pn);
         }
@@ -321,6 +324,7 @@ void Linker::assignOffsets(ParseNode pn) noexcept {
     switch(ast.getOp(pn)){
         case Code::OP_ALGORITHM: assignAlgorithmOffsets(pn); break;
         case Code::OP_CALL: assignCallOffsets(pn); break;
+        case Code::OP_ELEMENTWISE_ASSIGNMENT: assignElementwiseOffsets(pn); break;
         case Code::OP_LAMBDA: assignAlgorithmOffsets(pn); break;
         case Code::OP_EQUAL:{
             if(ast.getNumArgs(pn) > 1) assignOffsets(ast.arg<1>(pn));
@@ -380,6 +384,7 @@ void Linker::assignOffsets(ParseNode pn) noexcept {
         }
 
         case Code::OP_PRODUCT: assignBigOpOffsets(pn); break;
+        case Code::OP_RANGED_FOR: assignRangedForOffsets(pn); break;
         case Code::OP_SUMMATION: assignBigOpOffsets(pn); break;
 
         case Code::OP_SWITCH:{
@@ -553,6 +558,42 @@ void Linker::assignBigOpOffsets(ParseNode pn) noexcept {
             const size_t slot = allocSlot(sym);
             ast.setNumArgs(id, slot);
         }
+    }
+    assignOffsets(ast.arg<2>(pn));
+    activeStackSize() = saved_stack_size;
+}
+
+void Linker::assignElementwiseOffsets(ParseNode pn) noexcept {
+    assert(ast.getOp(pn) == Code::OP_ELEMENTWISE_ASSIGNMENT);
+    ParseNode lhs = ast.lhs(pn);
+    if(lhs == nullptr || ast.getOp(lhs) != Code::OP_SUBSCRIPT_ACCESS) return;
+
+    assignOffsets(ast.arg<0>(lhs));
+
+    const size_t saved_stack_size = activeStackSize();
+    const size_t nsubs = ast.getNumArgs(lhs) - 1;
+    for(size_t i = 0; i < nsubs; i++){
+        ParseNode sub = ast.arg(lhs, i + 1);
+        if(sub != nullptr && ast.getOp(sub) == Code::OP_IDENTIFIER){
+            if(const Symbol* sym = ast.getSym(sub))
+                ast.setNumArgs(sub, allocSlot(sym));
+        }else{
+            assignOffsets(sub);
+        }
+    }
+    assignOffsets(ast.rhs(pn));
+    activeStackSize() = saved_stack_size;
+}
+
+void Linker::assignRangedForOffsets(ParseNode pn) noexcept {
+    assert(ast.getOp(pn) == Code::OP_RANGED_FOR);
+    assignOffsets(ast.arg<1>(pn));
+
+    const size_t saved_stack_size = activeStackSize();
+    ParseNode var_id = ast.arg<0>(pn);
+    if(var_id != nullptr && ast.getOp(var_id) == Code::OP_IDENTIFIER){
+        if(const Symbol* sym = ast.getSym(var_id))
+            ast.setNumArgs(var_id, allocSlot(sym));
     }
     assignOffsets(ast.arg<2>(pn));
     activeStackSize() = saved_stack_size;

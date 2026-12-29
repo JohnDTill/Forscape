@@ -54,6 +54,14 @@ private:
     void dotProduct(ParseNode pn);
     void crossProduct(ParseNode pn);
     void matrixDimQuery(ParseNode pn);
+    void normExpr(ParseNode pn);
+    void subscriptAccess(ParseNode pn);
+    void elementwiseAssignment(ParseNode pn);
+    void rangedForStmt(ParseNode pn);
+    void evalSubscriptIndices(ParseNode sub, size_t dim, std::vector<size_t>& out, bool& is_slice);
+    void resolveSubscriptAccess(
+        ParseNode pn, ValueIndex target,
+        std::vector<size_t>& row_indices, std::vector<size_t>& col_indices, bool& scalar_result);
     template<bool IsApprox> void approxComparison(ParseNode pn);
     void logicalNot(ParseNode pn);
     void logicalAnd(ParseNode pn);

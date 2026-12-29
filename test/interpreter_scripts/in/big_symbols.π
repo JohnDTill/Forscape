@@ -3,8 +3,8 @@ alg mult(a, b){
     m = len(a⁜_⏴0,:⏵)
     assert(m = len(b⁜_⏴:,0⏵))
     p = len(b⁜_⏴0,:⏵)
-    c ← 0⁜_⏴n×p⏵
-    c⁜_⏴i,j⏵ ← ⁜sum2⏴m⏵⏴k=0⏵a⁜_⏴i,k⏵ × b⁜_⏴k,j⏵
+    let c ← 0⁜_⏴n×p⏵
+    c⁜_⏴i,j⏵ ← ⁜sum2⏴m-1⏵⏴k=0⏵a⁜_⏴i,k⏵ × b⁜_⏴k,j⏵
     return c
 }
 
@@ -14,8 +14,8 @@ print(mult( ⁜[1x2]⏴1⏵⏴2⏵⁜^⏴⊤⏵, ⁜[1x2]⏴1⏵⏴2⏵), "\n")
 
 alg factorial(n){
     if(n = 0) return 1
-    else return ⁜prod2⏴n+1⏵⏴i=1⏵ i
+    else return ⁜prod2⏴n⏵⏴i=1⏵ i
 }
 
-for(i ← 0; i ≤ 5; i ← i + 1)
+for(let i ← 0; i ≤ 5; i ← i + 1)
     print(i, "! = ", factorial(i), "\n")

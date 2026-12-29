@@ -71,6 +71,7 @@ void VirtualMachine::execute(ParseNode pn) {
         case Code::OP_CROSS: crossProduct(pn); break;
         case Code::OP_DIVIDE: division(pn); break;
         case Code::OP_DOT: dotProduct(pn); break;
+        case Code::OP_ELEMENTWISE_ASSIGNMENT: elementwiseAssignment(pn); break;
         case Code::OP_EQUAL: equalDecl(pn); break;
         case Code::OP_EQUAL_TO: equality<true>(pn); break;
         case Code::OP_ERROR_FUNCTION: unaryMath(pn); break;
@@ -116,6 +117,10 @@ void VirtualMachine::execute(ParseNode pn) {
         case Code::OP_MODULUS: binaryMath(pn); break;
         case Code::OP_MULTIPLICATION: multiplication(pn); break;
         case Code::OP_NATURAL_LOG: unaryMath(pn); break;
+        case Code::OP_NORM: normExpr(pn); break;
+        case Code::OP_NORM_1: normExpr(pn); break;
+        case Code::OP_NORM_INFTY: normExpr(pn); break;
+        case Code::OP_NORM_p: normExpr(pn); break;
         case Code::OP_NOT_APPROX: approxComparison<false>(pn); break;
         case Code::OP_NOT_EQUAL: equality<false>(pn); break;
         case Code::OP_ONES_MATRIX: sizedMatrix(pn); break;
@@ -123,6 +128,7 @@ void VirtualMachine::execute(ParseNode pn) {
         case Code::OP_PRINT: print(pn); break;
         case Code::OP_PRODUCT: bigOp<false>(pn); break;
         case Code::OP_PSEUDO_INVERSE: pseudoInverse(pn); break;
+        case Code::OP_RANGED_FOR: rangedForStmt(pn); break;
         case Code::OP_REASSIGN: reassign(pn); break;
         case Code::OP_RETURN: returnStmt(pn); break;
         case Code::OP_RETURN_EMPTY: return_value = ValueSystem::UNKNOWN; flow = ControlFlow::Return; break;
@@ -133,6 +139,7 @@ void VirtualMachine::execute(ParseNode pn) {
         case Code::OP_SIGN_FUNCTION: unaryMath(pn); break;
         case Code::OP_SINE: unaryMath(pn); break;
         case Code::OP_SQRT: unaryMath(pn); break;
+        case Code::OP_SUBSCRIPT_ACCESS: subscriptAccess(pn); break;
         case Code::OP_SUBTRACTION: subtraction(pn); break;
         case Code::OP_SUMMATION: bigOp<true>(pn); break;
         case Code::OP_SWITCH: switchStmt(pn); break;
@@ -457,6 +464,8 @@ void VirtualMachine::matrixDimQuery(ParseNode pn) {
         stack.push_back(vs.createInt64(static_cast<int64_t>(dim)));
     }else if(op == Code::OP_LENGTH && vs.getType(val) == VT_String){
         stack.push_back(vs.createInt64(static_cast<int64_t>(vs.readString(val).size())));
+    }else if(vs.getType(val) == VT_CasNode){
+        stack.push_back(ValueSystem::ONE);
     }else{
         error(ast.getSelection(pn), "Expected matrix operand");
     }
@@ -666,11 +675,260 @@ void VirtualMachine::lexicalScope(ParseNode pn) {
 
 void VirtualMachine::reassign(ParseNode pn) {
     assert(ast.getOp(pn) == Code::OP_REASSIGN);
+    const ParseNode lhs = ast.lhs(pn);
+    if(ast.getOp(lhs) == Code::OP_SUBSCRIPT_ACCESS){
+        ParseNode base = ast.arg<0>(lhs);
+        if(base == nullptr || ast.getOp(base) != Code::OP_IDENTIFIER)
+            error(ast.getSelection(lhs), "Subscript assignment target must be a variable");
+        const ValueIndex target = readSlot(base);
+        std::vector<size_t> row_indices, col_indices;
+        bool scalar_result = false;
+        resolveSubscriptAccess(lhs, target, row_indices, col_indices, scalar_result);
+        execute(ast.rhs(pn));
+        const ValueIndex rhs = pop();
+        const ValueIndex updated = vs.assignMatrixSlice(target, row_indices, col_indices, rhs);
+        if(updated == ValueSystem::UNKNOWN)
+            error(ast.getSelection(pn), "Slice assignment dimension mismatch");
+        writeSlot(base, updated);
+        return;
+    }
+
     execute(ast.rhs(pn));
     const ValueIndex val = pop();
-    const ParseNode lhs = ast.lhs(pn);
     assert(ast.getOp(lhs) == Code::OP_IDENTIFIER);
     writeSlot(lhs, val);
+}
+
+void VirtualMachine::evalSubscriptIndices(ParseNode sub, size_t dim, std::vector<size_t>& out, bool& is_slice) {
+    if(ast.getOp(sub) == Code::OP_SLICE){
+        is_slice = true;
+        ValueSystem::SliceSpec spec;
+        const size_t nargs = ast.getNumArgs(sub);
+        if(nargs >= 1 && ast.getOp(ast.arg<0>(sub)) != Code::OP_SLICE_ALL){
+            execute(ast.arg<0>(sub));
+            int64_t v = 0;
+            if(!vs.extractInt64(pop(), v)) error(ast.getSelection(ast.arg<0>(sub)), "Slice start must be an integer");
+            spec.has_start = true;
+            spec.start = v;
+        }
+        if(nargs >= 2 && ast.getOp(ast.arg<1>(sub)) != Code::OP_SLICE_ALL){
+            execute(ast.arg<1>(sub));
+            int64_t v = 0;
+            if(!vs.extractInt64(pop(), v)) error(ast.getSelection(ast.arg<1>(sub)), "Slice stop must be an integer");
+            spec.has_stop = true;
+            spec.stop = v;
+        }
+        if(nargs >= 3 && ast.getOp(ast.arg<2>(sub)) != Code::OP_SLICE_ALL){
+            execute(ast.arg<2>(sub));
+            int64_t v = 0;
+            if(!vs.extractInt64(pop(), v)) error(ast.getSelection(ast.arg<2>(sub)), "Slice step must be an integer");
+            spec.step = v;
+        }
+        if(!ValueSystem::resolveSliceIndices(dim, spec, out))
+            error(ast.getSelection(sub), "Slice index out of range");
+    }else{
+        is_slice = false;
+        execute(sub);
+        int64_t idx = 0;
+        if(!vs.extractInt64(pop(), idx)) error(ast.getSelection(sub), "Subscript index must be an integer");
+        if(idx < 0) idx += static_cast<int64_t>(dim);
+        if(idx < 0 || static_cast<size_t>(idx) >= dim)
+            error(ast.getSelection(sub), "Index out of range");
+        out = { static_cast<size_t>(idx) };
+    }
+}
+
+void VirtualMachine::resolveSubscriptAccess(
+        ParseNode pn, ValueIndex target,
+        std::vector<size_t>& row_indices, std::vector<size_t>& col_indices, bool& scalar_result) {
+    size_t rows = 1, cols = 1;
+    if(vs.getType(target) == VT_Matrix){
+        rows = vs.readMatrix(target).rows;
+        cols = vs.readMatrix(target).cols;
+    }else if(vs.getType(target) != VT_CasNode){
+        error(ast.getSelection(pn), "Subscript access not implemented for this type");
+    }
+
+    const size_t nsubs = ast.getNumArgs(pn) - 1;
+    if(nsubs == 1){
+        bool is_slice = false;
+        if(rows == 1){
+            row_indices = { 0 };
+            evalSubscriptIndices(ast.arg<1>(pn), cols, col_indices, is_slice);
+        }else if(cols == 1){
+            col_indices = { 0 };
+            evalSubscriptIndices(ast.arg<1>(pn), rows, row_indices, is_slice);
+        }else{
+            error(ast.getSelection(pn), "1D subscript requires a vector or scalar");
+        }
+        scalar_result = !is_slice;
+    }else if(nsubs == 2){
+        bool r_slice = false, c_slice = false;
+        evalSubscriptIndices(ast.arg<1>(pn), rows, row_indices, r_slice);
+        evalSubscriptIndices(ast.arg<2>(pn), cols, col_indices, c_slice);
+        scalar_result = !r_slice && !c_slice;
+    }else{
+        error(ast.getSelection(pn), "Matrix subscript requires 1 or 2 indices");
+    }
+}
+
+void VirtualMachine::subscriptAccess(ParseNode pn) {
+    assert(ast.getOp(pn) == Code::OP_SUBSCRIPT_ACCESS);
+    execute(ast.arg<0>(pn));
+    const ValueIndex target = pop();
+    std::vector<size_t> row_indices, col_indices;
+    bool scalar_result = false;
+    resolveSubscriptAccess(pn, target, row_indices, col_indices, scalar_result);
+    const ValueIndex res = vs.sliceMatrix(target, row_indices, col_indices, scalar_result);
+    if(res == ValueSystem::UNKNOWN) error(ast.getSelection(pn), "Invalid subscript access");
+    stack.push_back(res);
+}
+
+void VirtualMachine::normExpr(ParseNode pn) {
+    const Code::Op op = ast.getOp(pn);
+    assert(op == Code::OP_NORM || op == Code::OP_NORM_1 || op == Code::OP_NORM_INFTY || op == Code::OP_NORM_p);
+    ParseNode target = (op == Code::OP_NORM_p) ? ast.lhs(pn) : ast.child(pn);
+    execute(target);
+    const ValueIndex tv = pop();
+    ValueIndex p_val = ValueSystem::UNKNOWN;
+    if(op == Code::OP_NORM_p){
+        execute(ast.rhs(pn));
+        p_val = pop();
+    }
+    const ValueIndex res = vs.normMatrix(tv, op, p_val, ast.getRationalConversionOption(pn));
+    if(res == ValueSystem::UNKNOWN) error(ast.getSelection(pn), "Runtime norm not implemented for this type");
+    stack.push_back(res);
+}
+
+void VirtualMachine::rangedForStmt(ParseNode pn) {
+    assert(ast.getOp(pn) == Code::OP_RANGED_FOR);
+    execute(ast.arg<1>(pn));
+    const ValueIndex coll = pop();
+
+    std::vector<ValueIndex> items;
+    if(vs.getType(coll) == VT_Matrix){
+        items = vs.readMatrix(coll).elems;
+    }else{
+        items.push_back(coll);
+    }
+
+    const size_t base = stack.size();
+    ParseNode var_id = ast.arg<0>(pn);
+    pushBinding(var_id, ValueSystem::UNKNOWN);
+
+    for(ValueIndex elem : items){
+        writeSlot(var_id, elem);
+        const size_t body_base = stack.size();
+        execute(ast.arg<2>(pn));
+        stack.resize(body_base);
+
+        if(flow == ControlFlow::Break){
+            flow = ControlFlow::Normal;
+            break;
+        }
+        if(flow == ControlFlow::Continue){
+            flow = ControlFlow::Normal;
+        }else if(flow == ControlFlow::Return){
+            break;
+        }
+    }
+    stack.resize(base);
+}
+
+void VirtualMachine::elementwiseAssignment(ParseNode pn) {
+    assert(ast.getOp(pn) == Code::OP_ELEMENTWISE_ASSIGNMENT);
+    ParseNode lhs = ast.lhs(pn);
+    ParseNode rhs = ast.rhs(pn);
+    ParseNode base_id = ast.arg<0>(lhs);
+    if(base_id == nullptr || ast.getOp(base_id) != Code::OP_IDENTIFIER)
+        error(ast.getSelection(lhs), "Elementwise assignment target must be a variable");
+
+    ValueIndex target = readSlot(base_id);
+    size_t rows = 1, cols = 1;
+    if(vs.getType(target) == VT_Matrix){
+        rows = vs.readMatrix(target).rows;
+        cols = vs.readMatrix(target).cols;
+    }else if(vs.getType(target) != VT_CasNode){
+        error(ast.getSelection(lhs), "Elementwise assignment requires a matrix or scalar");
+    }
+
+    const size_t base_stack = stack.size();
+    const size_t nsubs = ast.getNumArgs(lhs) - 1;
+
+    if(nsubs == 1){
+        ParseNode i_id = ast.arg<1>(lhs);
+        pushBinding(i_id, ValueSystem::UNKNOWN);
+        if(rows == 1){
+            for(size_t c = 0; c < cols; c++){
+                writeSlot(i_id, vs.createInt64(static_cast<int64_t>(c)));
+                execute(rhs);
+                const ValueIndex rhs_val = pop();
+                const size_t r_idx[1] = { 0 };
+                const size_t c_idx[1] = { c };
+                target = vs.assignMatrixSlice(target, r_idx, c_idx, rhs_val);
+                if(target == ValueSystem::UNKNOWN) error(ast.getSelection(pn), "Elementwise assignment dimension mismatch");
+            }
+        }else if(cols == 1){
+            for(size_t r = 0; r < rows; r++){
+                writeSlot(i_id, vs.createInt64(static_cast<int64_t>(r)));
+                execute(rhs);
+                const ValueIndex rhs_val = pop();
+                const size_t r_idx[1] = { r };
+                const size_t c_idx[1] = { 0 };
+                target = vs.assignMatrixSlice(target, r_idx, c_idx, rhs_val);
+                if(target == ValueSystem::UNKNOWN) error(ast.getSelection(pn), "Elementwise assignment dimension mismatch");
+            }
+        }else{
+            error(ast.getSelection(lhs), "1D elementwise assignment requires a vector or scalar");
+        }
+    }else if(nsubs == 2){
+        ParseNode s0 = ast.arg<1>(lhs);
+        ParseNode s1 = ast.arg<2>(lhs);
+        const bool r_var = (ast.getOp(s0) == Code::OP_IDENTIFIER);
+        const bool c_var = (ast.getOp(s1) == Code::OP_IDENTIFIER);
+        if(r_var) pushBinding(s0, ValueSystem::UNKNOWN);
+        if(c_var) pushBinding(s1, ValueSystem::UNKNOWN);
+
+        if(r_var && c_var){
+            for(size_t r = 0; r < rows; r++){
+                writeSlot(s0, vs.createInt64(static_cast<int64_t>(r)));
+                for(size_t c = 0; c < cols; c++){
+                    writeSlot(s1, vs.createInt64(static_cast<int64_t>(c)));
+                    execute(rhs);
+                    const ValueIndex rhs_val = pop();
+                    const size_t r_idx[1] = { r };
+                    const size_t c_idx[1] = { c };
+                    target = vs.assignMatrixSlice(target, r_idx, c_idx, rhs_val);
+                    if(target == ValueSystem::UNKNOWN) error(ast.getSelection(pn), "Elementwise assignment dimension mismatch");
+                }
+            }
+        }else if(r_var && !c_var){
+            std::vector<size_t> all_cols(cols);
+            for(size_t c = 0; c < cols; c++) all_cols[c] = c;
+            for(size_t r = 0; r < rows; r++){
+                writeSlot(s0, vs.createInt64(static_cast<int64_t>(r)));
+                execute(rhs);
+                const ValueIndex rhs_val = pop();
+                const size_t r_idx[1] = { r };
+                target = vs.assignMatrixSlice(target, r_idx, all_cols, rhs_val);
+                if(target == ValueSystem::UNKNOWN) error(ast.getSelection(pn), "Elementwise assignment dimension mismatch");
+            }
+        }else if(!r_var && c_var){
+            std::vector<size_t> all_rows(rows);
+            for(size_t r = 0; r < rows; r++) all_rows[r] = r;
+            for(size_t c = 0; c < cols; c++){
+                writeSlot(s1, vs.createInt64(static_cast<int64_t>(c)));
+                execute(rhs);
+                const ValueIndex rhs_val = pop();
+                const size_t c_idx[1] = { c };
+                target = vs.assignMatrixSlice(target, all_rows, c_idx, rhs_val);
+                if(target == ValueSystem::UNKNOWN) error(ast.getSelection(pn), "Elementwise assignment dimension mismatch");
+            }
+        }
+    }
+
+    stack.resize(base_stack);
+    writeSlot(base_id, target);
 }
 
 void VirtualMachine::ifStmt(ParseNode pn) {
@@ -930,14 +1188,20 @@ void VirtualMachine::call(ParseNode pn) {
     if(fn == nullptr){
         execute(called);
         callee_closure = pop();
-        if(vs.getType(callee_closure) == VT_CasNode &&
+        if((vs.getType(callee_closure) == VT_CasNode || vs.getType(callee_closure) == VT_Matrix) &&
            ast.getNumArgs(pn) == 2 && ast.getNumPositionalArgs(pn) == 1){
             execute(ast.arg<1>(pn));
             const ValueIndex rhs = pop();
-            if(vs.getType(rhs) != VT_CasNode)
-                error(ast.getSelection(pn), "Runtime '*' not implemented for this type");
-            ValueIndex vals[2] = {callee_closure, rhs};
-            stack.push_back(vs.mulScalars(vals, RationalConversionOption::CONVERT_ON_OVERFLOW));
+            const ValueType lt = vs.getType(callee_closure);
+            const ValueType rt = vs.getType(rhs);
+            const RationalConversionOption rat_opt = RationalConversionOption::CONVERT_ON_OVERFLOW;
+            ValueIndex res = ValueSystem::UNKNOWN;
+            if(lt == VT_CasNode && rt == VT_CasNode) res = vs.mulScalar(callee_closure, rhs, rat_opt);
+            else if(lt == VT_Matrix && rt == VT_Matrix) res = vs.mulMatrix(callee_closure, rhs, rat_opt);
+            else if(lt == VT_CasNode && rt == VT_Matrix) res = vs.mulScalarMatrix(callee_closure, rhs, rat_opt);
+            else if(lt == VT_Matrix && rt == VT_CasNode) res = vs.mulScalarMatrix(rhs, callee_closure, rat_opt);
+            if(res == ValueSystem::UNKNOWN) error(ast.getSelection(pn), "Runtime '*' not implemented for this type");
+            stack.push_back(res);
             return;
         }
         if(vs.getType(callee_closure) != VT_Closure)

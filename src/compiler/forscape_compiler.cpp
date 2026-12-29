@@ -213,6 +213,7 @@ void Compiler::typeStmt(ParseNode pn) {
         case Code::OP_BREAK: break;
         case Code::OP_CLASS: typeClassDeclaration(pn); break;
         case Code::OP_CONTINUE: break;
+        case Code::OP_ELEMENTWISE_ASSIGNMENT: typeElementwiseAssignment(pn); break;
         case Code::OP_EQUAL: typeConstDeclaration(pn); break;
         case Code::OP_EXPR_STMT: typeExprTop(ast.child(pn)); break;
         case Code::OP_FOR: typeForStmt(pn); break;
@@ -223,6 +224,7 @@ void Compiler::typeStmt(ParseNode pn) {
         case Code::OP_LET: typeLetDeclaration(pn); break;
         case Code::OP_LEXICAL_SCOPE: typeBlockStmt(pn); break;
         case Code::OP_PRINT: typePrintStmt(pn); break;
+        case Code::OP_RANGED_FOR: typeRangedForStmt(pn); break;
         case Code::OP_REASSIGN: typeReassignment(pn); break;
         case Code::OP_RETURN: typeReturnStmt(pn); break;
         case Code::OP_RETURN_EMPTY: typeReturnStmtEmpty(pn); break;
@@ -770,6 +772,10 @@ void Compiler::typeExpr(ParseNode pn) {
         case Code::OP_MODULUS: typeBinaryMath(pn); break;
         case Code::OP_MULTIPLICATION: typeMultiplication(pn); break;
         case Code::OP_NATURAL_LOG: typeUnaryMath(pn); break;
+        case Code::OP_NORM: typeNorm(pn); break;
+        case Code::OP_NORM_1: typeNorm(pn); break;
+        case Code::OP_NORM_INFTY: typeNorm(pn); break;
+        case Code::OP_NORM_p: typeNorm(pn); break;
         case Code::OP_NOT_APPROX: typeApprox<false>(pn); break;
         case Code::OP_NOT_EQUAL: typeEquality<false>(pn); break;
         case Code::OP_ONES_MATRIX: typeSizedMatrix(pn); break;
@@ -785,8 +791,11 @@ void Compiler::typeExpr(ParseNode pn) {
         case Code::OP_SIGN_FUNCTION: typeUnaryMath(pn); break;
         case Code::OP_SINE: typeUnaryMath(pn); break;
         case Code::OP_SINGLE_CHAR_MULT_PROXY: typeSingleCharMultProxy(pn); break;
+        case Code::OP_SLICE: typeSlice(pn); break;
+        case Code::OP_SLICE_ALL: ast.setInferredType(pn, TypeSystem::INT); break;
         case Code::OP_SQRT: typeUnaryMath(pn); break;
         case Code::OP_STRING: typeString(pn); break;
+        case Code::OP_SUBSCRIPT_ACCESS: typeSubscriptAccess(pn); break;
         case Code::OP_SUBTRACTION: typeSubtraction(pn); break;
         case Code::OP_SUMMATION: typeBigOp<true>(pn); break;
         case Code::OP_SYMBOLIC_VAR: typeSymImplicitDeclaration(pn); break;
@@ -1287,6 +1296,8 @@ void Compiler::typeMatrixDimQuery(ParseNode pn) {
         const ValueIndex v = getValue(child);
         if(v != ValueSystem::UNKNOWN && vs.getType(v) == VT_String)
             makeValue(pn, vs.createInt64(static_cast<int64_t>(vs.readString(v).size())));
+    }else if(ts.getTypeKindIndex(child_type) == TKI_Scalar){
+        makeValue(pn, ValueSystem::ONE);
     }else if(ts.getTypeKindIndex(child_type) != TKI_Unknown && child_type != TypeSystem::INVALID){
         std::string err_msg = "Expected matrix operand, found type \"";
         ts.writeType(child_type, err_msg);
@@ -2391,14 +2402,39 @@ void Compiler::typeRationalScientificLiteral(ParseNode pn) {
 void Compiler::typeReassignment(ParseNode pn) {
     assert(ast.getOp(pn) == Code::OP_REASSIGN);
 
-    ParseNode id = ast.lhs(pn);
-    Symbol* sym = ast.getSym(id);
+    ParseNode lhs = ast.lhs(pn);
+    if(lhs == nullptr) return;
+    if(ast.getOp(lhs) == Code::OP_SUBSCRIPT_ACCESS){
+        typeSubscriptAccess(lhs);
+        typeExprTop(ast.rhs(pn));
+        ParseNode base = ast.arg<0>(lhs);
+        if(base != nullptr && ast.getOp(base) == Code::OP_IDENTIFIER){
+            if(Symbol* sym = ast.getSym(base)){
+                if(sym->is_const){
+                    error(ast.getSelection(base), "Cannot modify constant variable");
+                    return;
+                }
+                const TypeIndex rhs_elem = ts.blockEType(ast.getInferredType(ast.rhs(pn)));
+                if(ts.isMatrix(sym->type)){
+                    const TypeIndex widened = ts.commonParent(ts.matEType(sym->type), rhs_elem);
+                    if(widened != TypeSystem::ERROR)
+                        sym->type = ts.matrix(widened, ts.matRows(sym->type), ts.matCols(sym->type));
+                }else if(ts.getTypeKindIndex(sym->type) == TKI_Scalar){
+                    const TypeIndex widened = ts.commonParent(sym->type, rhs_elem);
+                    if(widened != TypeSystem::ERROR) sym->type = widened;
+                }
+            }
+        }
+        return;
+    }
+
+    Symbol* sym = ast.getSym(lhs);
     if(sym == nullptr) return;
     TypeIndex expected = sym->type;
     if(expected == TypeSystem::UNINITIALISED || expected == TypeSystem::INVALID){
         typeExprTop(ast.rhs(pn));
         sym->type = ast.getInferredType(ast.rhs(pn));
-        ast.setInferredType(id, sym->type);
+        ast.setInferredType(lhs, sym->type);
         return;
     }
 
@@ -2409,7 +2445,7 @@ void Compiler::typeReassignment(ParseNode pn) {
         const TypeKindIndex rhs_kind = ts.getTypeKindIndex(rhs_type);
         if(rhs_kind == TKI_Function || rhs_kind == TKI_FunctionSet){
             sym->type = ts.commonParent(expected, rhs_type);
-            ast.setInferredType(id, sym->type);
+            ast.setInferredType(lhs, sym->type);
             return;
         }
         if(rhs_kind == TKI_Unknown) return;
@@ -2421,7 +2457,229 @@ void Compiler::typeReassignment(ParseNode pn) {
     }
 
     typeCheck(ast.rhs(pn), expected);
-    ast.setInferredType(id, expected);
+    ast.setInferredType(lhs, expected);
+}
+
+void Compiler::typeElementwiseAssignment(ParseNode pn) {
+    assert(ast.getOp(pn) == Code::OP_ELEMENTWISE_ASSIGNMENT);
+    ParseNode lhs = ast.lhs(pn);
+    ParseNode rhs = ast.rhs(pn);
+    if(lhs == nullptr || ast.getOp(lhs) != Code::OP_SUBSCRIPT_ACCESS) return;
+
+    ParseNode base = ast.arg<0>(lhs);
+    typeExpr(base);
+    Symbol* base_sym = (base != nullptr && ast.getOp(base) == Code::OP_IDENTIFIER) ? ast.getSym(base) : nullptr;
+    if(base_sym != nullptr && base_sym->is_const){
+        error(ast.getSelection(base), "Cannot modify constant variable");
+        return;
+    }
+
+    const size_t nsubs = ast.getNumArgs(lhs) - 1;
+    increaseLexicalDepth();
+    for(size_t i = 0; i < nsubs; i++){
+        ParseNode sub = ast.arg(lhs, i + 1);
+        if(sub != nullptr && ast.getOp(sub) == Code::OP_IDENTIFIER){
+            if(Symbol* sym = ast.getSym(sub)){
+                sym->type = TypeSystem::INT;
+                sym->value = ValueSystem::UNKNOWN;
+            }
+            ast.setInferredType(sub, TypeSystem::INT);
+        }else if(sub != nullptr){
+            typeExpr(sub);
+        }
+    }
+    if(rhs != nullptr) typeExprTop(rhs);
+    decreaseLexicalDepth();
+
+    if(base_sym != nullptr && rhs != nullptr){
+        const TypeIndex rhs_elem = ts.blockEType(ast.getInferredType(rhs));
+        if(ts.isMatrix(base_sym->type)){
+            const TypeIndex widened = ts.commonParent(ts.matEType(base_sym->type), rhs_elem);
+            if(widened != TypeSystem::ERROR)
+                base_sym->type = ts.matrix(widened, ts.matRows(base_sym->type), ts.matCols(base_sym->type));
+        }else if(ts.getTypeKindIndex(base_sym->type) == TKI_Scalar){
+            const TypeIndex widened = ts.commonParent(base_sym->type, rhs_elem);
+            if(widened != TypeSystem::ERROR) base_sym->type = widened;
+        }
+    }
+}
+
+void Compiler::typeRangedForStmt(ParseNode pn) {
+    assert(ast.getOp(pn) == Code::OP_RANGED_FOR);
+    ParseNode var_id = ast.arg<0>(pn);
+    ParseNode coll = ast.arg<1>(pn);
+    ParseNode body = ast.arg<2>(pn);
+
+    typeExprTop(coll);
+    const TypeIndex coll_type = (coll != nullptr) ? ast.getInferredType(coll) : TypeSystem::UNKNOWN;
+    if(ts.isMatrix(coll_type)){
+        int64_t r = 0, c = 0;
+        if(vs.extractInt64(ts.matRows(coll_type), r) && vs.extractInt64(ts.matCols(coll_type), c) && r > 1 && c > 1){
+            error(ast.getSelection(coll), "Ranged for loop requires a vector or scalar, not a 2D matrix");
+        }
+    }
+    const TypeIndex elem_type = ts.blockEType(coll_type);
+
+    increaseLexicalDepth();
+    if(var_id != nullptr){
+        if(Symbol* sym = ast.getSym(var_id)){
+            sym->type = elem_type;
+            sym->value = ValueSystem::UNKNOWN;
+        }
+        ast.setInferredType(var_id, elem_type);
+    }
+    if(body != nullptr) typeStmt(body);
+    decreaseLexicalDepth();
+}
+
+void Compiler::typeNorm(ParseNode pn) {
+    const Code::Op op = ast.getOp(pn);
+    assert(op == Code::OP_NORM || op == Code::OP_NORM_1 || op == Code::OP_NORM_INFTY || op == Code::OP_NORM_p);
+    const RationalConversionOption rat_opt = rsc().settings.getRationalConversionOption();
+    ast.setRationalConversionOption(pn, rat_opt);
+
+    ParseNode target = (op == Code::OP_NORM_p) ? ast.lhs(pn) : ast.child(pn);
+    if(target == nullptr) return;
+    typeExpr(target);
+
+    ValueIndex p_val = ValueSystem::UNKNOWN;
+    if(op == Code::OP_NORM_p){
+        ParseNode p_node = ast.rhs(pn);
+        if(p_node != nullptr){
+            typeExpr(p_node);
+            p_val = getValue(p_node);
+        }
+    }
+
+    const TypeIndex t = ast.getInferredType(target);
+    if(ts.isMatrix(t)){
+        int64_t r = 0, c = 0;
+        if(vs.extractInt64(ts.matRows(t), r) && vs.extractInt64(ts.matCols(t), c) && r > 1 && c > 1){
+            error(ast.getSelection(pn), "Norm is only defined for vectors and scalars, not matrices");
+            return;
+        }
+    }
+    const TypeIndex elem = ts.blockEType(t);
+    if(op == Code::OP_NORM_1 || op == Code::OP_NORM_INFTY){
+        ast.setInferredType(pn, elem);
+    }else{
+        const TypeIndex res = ts.unaryMathResultType(Code::OP_SQRT, elem, rsc().settings.getComplexSupportOption());
+        ast.setInferredType(pn, res != TypeSystem::ERROR ? res : TypeSystem::REAL);
+    }
+
+    const ValueIndex tv = getValue(target);
+    if(tv != ValueSystem::UNKNOWN && (op != Code::OP_NORM_p || p_val != ValueSystem::UNKNOWN)){
+        const ValueIndex folded = vs.normMatrix(tv, op, p_val, rat_opt);
+        if(folded != ValueSystem::UNKNOWN) makeValue(pn, folded);
+    }
+}
+
+void Compiler::typeSlice(ParseNode pn) {
+    assert(ast.getOp(pn) == Code::OP_SLICE);
+    const size_t nargs = ast.getNumArgs(pn);
+    for(size_t i = 0; i < nargs; i++){
+        ParseNode arg = ast.arg(pn, i);
+        if(arg == nullptr || ast.getOp(arg) == Code::OP_SLICE_ALL) continue;
+        typeExpr(arg);
+        const TypeIndex t = ast.getInferredType(arg);
+        if(ts.getTypeKindIndex(t) != TKI_Unknown && !ts.isInteger(t)){
+            std::string err_msg = "Slice index must be an integer, found type \"";
+            ts.writeType(t, err_msg);
+            err_msg += '"';
+            error(ast.getSelection(arg), err_msg);
+        }
+    }
+    ast.setInferredType(pn, TypeSystem::INT);
+}
+
+void Compiler::typeSubscriptAccess(ParseNode pn) {
+    assert(ast.getOp(pn) == Code::OP_SUBSCRIPT_ACCESS);
+    ParseNode target = ast.arg<0>(pn);
+    if(target == nullptr) return;
+    typeExpr(target);
+
+    const size_t nsubs = ast.getNumArgs(pn) - 1;
+    if(nsubs == 0 || nsubs > 2){
+        error(ast.getSelection(pn), "Matrix subscript requires 1 or 2 indices");
+        return;
+    }
+
+    bool any_slice = false;
+    for(size_t i = 0; i < nsubs; i++){
+        ParseNode sub = ast.arg(pn, i + 1);
+        if(sub == nullptr) continue;
+        typeExpr(sub);
+        if(ast.getOp(sub) == Code::OP_SLICE){
+            any_slice = true;
+        }else{
+            const TypeIndex st = ast.getInferredType(sub);
+            if(ts.getTypeKindIndex(st) != TKI_Unknown && !ts.isInteger(st)){
+                std::string err_msg = "Subscript index must be an integer, found type \"";
+                ts.writeType(st, err_msg);
+                err_msg += '"';
+                error(ast.getSelection(sub), err_msg);
+            }
+        }
+    }
+
+    const TypeIndex target_type = ast.getInferredType(target);
+    const TypeIndex elem_type = ts.blockEType(target_type);
+
+    // Compile-time bounds check when target dimensions and subscript indices are known
+    int64_t known_rows = -1, known_cols = -1;
+    if(ts.isMatrix(target_type)){
+        if(!vs.extractInt64(ts.matRows(target_type), known_rows)) known_rows = -1;
+        if(!vs.extractInt64(ts.matCols(target_type), known_cols)) known_cols = -1;
+    }else if(ts.getTypeKindIndex(target_type) == TKI_Scalar){
+        known_rows = 1;
+        known_cols = 1;
+    }
+    auto checkStaticIndex = [&](ParseNode sub, int64_t dim) {
+        if(dim < 0 || sub == nullptr || ast.getOp(sub) == Code::OP_SLICE) return;
+        int64_t idx = 0;
+        if(!vs.extractInt64(getValue(sub), idx)) return;
+        if(idx < 0) idx += dim;
+        if(idx < 0 || idx >= dim)
+            error(ast.getSelection(sub), "Subscript index out of range");
+    };
+    if(nsubs == 1){
+        if(known_rows == 1 && known_cols >= 0) checkStaticIndex(ast.arg<1>(pn), known_cols);
+        else if(known_cols == 1 && known_rows >= 0) checkStaticIndex(ast.arg<1>(pn), known_rows);
+    }else if(nsubs == 2){
+        checkStaticIndex(ast.arg<1>(pn), known_rows);
+        checkStaticIndex(ast.arg<2>(pn), known_cols);
+    }
+
+    auto isFullSlice = [&](ParseNode sub) noexcept {
+        return ast.getOp(sub) == Code::OP_SLICE &&
+               ast.getNumArgs(sub) == 1 &&
+               ast.getOp(ast.arg<0>(sub)) == Code::OP_SLICE_ALL;
+    };
+    const ValueIndex target_r = ts.isMatrix(target_type) ? ts.matRows(target_type)
+        : (ts.getTypeKindIndex(target_type) == TKI_Scalar ? ValueSystem::ONE : ValueSystem::UNKNOWN);
+    const ValueIndex target_c = ts.isMatrix(target_type) ? ts.matCols(target_type)
+        : (ts.getTypeKindIndex(target_type) == TKI_Scalar ? ValueSystem::ONE : ValueSystem::UNKNOWN);
+
+    if(!any_slice){
+        ast.setInferredType(pn, elem_type);
+    }else if(nsubs == 1){
+        const ValueIndex slice_len = isFullSlice(ast.arg<1>(pn))
+            ? (vs.isOne(target_r) ? target_c : target_r)
+            : ValueSystem::UNKNOWN;
+        if(vs.isOne(target_r)) ast.setInferredType(pn, ts.matrix(elem_type, ValueSystem::ONE, slice_len));
+        else if(vs.isOne(target_c)) ast.setInferredType(pn, ts.matrix(elem_type, slice_len, ValueSystem::ONE));
+        else ast.setInferredType(pn, ts.matrix(elem_type, ValueSystem::UNKNOWN, ValueSystem::UNKNOWN));
+    }else{
+        ParseNode s0 = ast.arg<1>(pn);
+        ParseNode s1 = ast.arg<2>(pn);
+        const ValueIndex out_r = (ast.getOp(s0) == Code::OP_SLICE)
+            ? (isFullSlice(s0) ? target_r : ValueSystem::UNKNOWN)
+            : ValueSystem::ONE;
+        const ValueIndex out_c = (ast.getOp(s1) == Code::OP_SLICE)
+            ? (isFullSlice(s1) ? target_c : ValueSystem::UNKNOWN)
+            : ValueSystem::ONE;
+        ast.setInferredType(pn, ts.matrix(elem_type, out_r, out_c));
+    }
 }
 
 void Compiler::typeString(ParseNode pn) {
@@ -2471,9 +2729,10 @@ void Compiler::typeCall(ParseNode pn) {
     const TypeIndex called_type = ast.getInferredType(called);
     switch(ts.getTypeKindIndex(called_type)){
         case TKI_Class: typeClassConstructorCall(pn, called_type); break;
-        case TKI_Function: typeFunctionCall(pn, called_type); break;
-        case TKI_FunctionSet: typeFunctionSetCall(pn, called_type); break;
+        case TKI_DenseMatrix:
         case TKI_Scalar:
+        case TKI_SparseMatrix:
+        case TKI_SymMatrix:
             if(ast.getNumArgs(pn) == 2 && ast.getNumPositionalArgs(pn) == 1){
                 ParseNode rhs = ast.arg<1>(pn);
                 typeExpr(rhs);
@@ -2487,6 +2746,8 @@ void Compiler::typeCall(ParseNode pn) {
                 error(ast.getSelection(called), err_msg);
             }
             break;
+        case TKI_Function: typeFunctionCall(pn, called_type); break;
+        case TKI_FunctionSet: typeFunctionSetCall(pn, called_type); break;
         case TKI_Unknown:
             for(size_t i = 1; i < ast.getNumArgs(pn); i++){
                 ParseNode arg = ast.arg(pn, i);
