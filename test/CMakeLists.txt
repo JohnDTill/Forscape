@@ -52,6 +52,7 @@ endif()
 
 add_executable(ForscapeIdeTests
     ide/test_ide_smoke.cpp
+    ide/test_ide_features.cpp
     ide/test_typeset.cpp
     ide/test_scanner_parser.cpp
     ${IDE_TEST_RESOURCES}

@@ -681,6 +681,9 @@ void Module::getAutocompletePaths(std::vector<std::string>& candidate_pool, Type
     if(!std::filesystem::exists(dir)) return;
 
     for(auto const& dir_entry : std::filesystem::directory_iterator{dir}){
+        std::error_code ec;
+        if(!source_file_document.path.empty() && std::filesystem::equivalent(dir_entry.path(), source_file_document.path, ec))
+            continue;
         const std::string candidate = pathToUtf8(dir_entry.path().filename());
         const bool is_candidate_dir = dir_entry.is_directory();
         if((notPiFile(candidate) && !is_candidate_dir)) continue;

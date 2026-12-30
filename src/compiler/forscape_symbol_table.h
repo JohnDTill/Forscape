@@ -93,6 +93,8 @@ struct SymbolExternalUsage {
     void linkToParseNode(ParseTree& parse_tree) noexcept;
 
     void linkToSymbol(Symbol* symbol) noexcept {
+        assert(this->symbol == nullptr);
+        assert(prev_usage == nullptr && next_usage == nullptr);
         this->symbol = symbol;
         next_usage = symbol->first_external_usage;
         if(next_usage) next_usage->prev_usage = this;

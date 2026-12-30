@@ -245,6 +245,13 @@ void ValueSystem::writeValue(ValueIndex index, std::string& out, ValStringContex
             const MatrixData& m = readMatrix(index);
             if(m.rows == 1 && m.cols == 1 && context == ContextPrint){
                 writeValue(m.elems[0], out, context);
+            }else if((context == ContextTooltip && (m.rows > 6 || m.cols > 6)) ||
+                     m.rows > 255 || m.cols > 255){
+                out += "Matrix (";
+                KiCAS2::write_native_int(out, m.rows);
+                out += "×";
+                KiCAS2::write_native_int(out, m.cols);
+                out += ')';
             }else{
                 out += "⁜[";
                 KiCAS2::write_native_int(out, m.rows);

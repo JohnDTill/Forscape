@@ -309,7 +309,7 @@ ParseNode Parser::forStatement() alloc_except {
                             makeTerminalNode(OP_BLOCK) :
                             statement();
 
-    if(match(COLON)) return rangedFor(left, index, initializer);
+    if(match(COLON)) return rangedFor(left, open_index, initializer);
     else CONSUME(SEMICOLON);
     ParseNode condition = peek(SEMICOLON) ?
                           makeTerminalNode(OP_TRUE) :
