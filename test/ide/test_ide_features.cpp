@@ -297,10 +297,9 @@ static void stressTestModel(TestEditor& editor, Typeset::Model* m) {
     Typeset::Tooltip::hideText();
 
     controller.moveToStartOfDocument();
-    static constexpr size_t MAX_EDIT_STEPS = 20;
     size_t n_commands = 0;
-    while(!controller.atEnd() && n_commands < MAX_EDIT_STEPS){
-        n_commands++;
+    while(!controller.atEnd()){
+        REQUIRE(++n_commands < MAX_WALK);
         sendKey(editor, Qt::Key_Delete, Qt::NoModifier, "", false);
     }
     QCoreApplication::processEvents();
@@ -310,8 +309,8 @@ static void stressTestModel(TestEditor& editor, Typeset::Model* m) {
     QCoreApplication::processEvents();
     controller.moveToEndOfDocument();
     size_t n_back = 0;
-    while(!controller.atStart() && n_back < MAX_EDIT_STEPS){
-        n_back++;
+    while(!controller.atStart()){
+        REQUIRE(++n_back < MAX_WALK);
         sendKey(editor, Qt::Key_Backspace, Qt::NoModifier, "", false);
     }
     QCoreApplication::processEvents();
