@@ -97,6 +97,12 @@ jobs:
           if [ "$RUNNER_OS" != "Windows" ]; then
             CMAKE_FLAGS+=("-DCMAKE_BUILD_TYPE=${{ matrix.build_config }}")
           fi
+          if [ -n "${CMAKE_PREFIX_PATH:-}" ]; then
+            CMAKE_FLAGS+=("-DCMAKE_PREFIX_PATH=${CMAKE_PREFIX_PATH}")
+          fi
+          if [ -n "${Qt6_DIR:-}" ]; then
+            CMAKE_FLAGS+=("-DQt6_DIR=${Qt6_DIR}")
+          fi
 
           VCPKG_ROOT_POSIX=$(wslpath "${VCPKG_ROOT}" 2>/dev/null || echo "${VCPKG_ROOT}")
           cmake -D CMAKE_TOOLCHAIN_FILE="$VCPKG_ROOT_POSIX/scripts/buildsystems/vcpkg.cmake" \

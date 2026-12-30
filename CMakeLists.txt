@@ -24,13 +24,8 @@ find_package(rapidfuzz CONFIG REQUIRED)
 find_package(Threads REQUIRED)
 
 set(OpenGL_GL_PREFERENCE "GLVND")
-find_package(QT NAMES Qt5 Qt6 COMPONENTS Widgets REQUIRED)
-find_package(Qt${QT_VERSION_MAJOR} COMPONENTS Widgets REQUIRED)
-find_package(Qt${QT_VERSION_MAJOR}Svg REQUIRED)
-if(${QT_VERSION_MAJOR} GREATER_EQUAL 6)
-    find_package(QT NAMES Qt6 COMPONENTS SvgWidgets REQUIRED)
-    find_package(Qt${QT_VERSION_MAJOR} COMPONENTS SvgWidgets REQUIRED)
-endif()
+find_package(QT NAMES Qt6 COMPONENTS Widgets REQUIRED)
+find_package(Qt6 COMPONENTS Widgets Svg SvgWidgets REQUIRED)
 
 include(FetchContent)
 FetchContent_Declare(
