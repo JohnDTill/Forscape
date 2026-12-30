@@ -534,6 +534,19 @@ static bool unaryMathCanProduceComplex(Code::Op op) noexcept {
 TypeIndex TypeSystem::unaryMathResultType(Code::Op op, TypeIndex a, ComplexSupportOption complex_opt) noexcept {
     const TypeKindIndex kind = getTypeKindIndex(a);
     if(kind == TKI_Unknown) return UNKNOWN;
+    if(isMatrix(a) && (op == Code::OP_ABS || op == Code::OP_EXP)){
+        int64_t r = 0, c = 0;
+        if(vs.extractInt64(matRows(a), r) && vs.extractInt64(matCols(a), c) && r != c){
+            if(noError()){
+                error_msg = (op == Code::OP_ABS) ? "Determinant requires a square matrix, not "
+                                                 : "Matrix exponential requires a square matrix, not ";
+                writeMatDims(a, error_msg);
+                error_msg += " matrix";
+            }
+            return ERROR;
+        }
+        return (op == Code::OP_ABS) ? matEType(a) : matrix(FLOAT, matRows(a), matCols(a), TKM_DenseMatrix);
+    }
     if(kind != TKI_Scalar){
         if(noError()){
             error_msg = "Math function requires scalar operand, not \"";
@@ -564,6 +577,18 @@ TypeIndex TypeSystem::binaryMathResultType(
         ComplexSupportOption complex_opt,
         RationalConversionOption rat_opt,
         bool rhs_is_nonneg_int) noexcept {
+    if(op == Code::OP_POWER && getTypeKindIndex(a) == TKI_Scalar && isMatrix(b)){
+        int64_t r = 0, c = 0;
+        if(vs.extractInt64(matRows(b), r) && vs.extractInt64(matCols(b), c) && r != c){
+            if(noError()){
+                error_msg = "Matrix exponential requires a square matrix, not ";
+                writeMatDims(b, error_msg);
+                error_msg += " matrix";
+            }
+            return ERROR;
+        }
+        return matrix(FLOAT, matRows(b), matCols(b), TKM_DenseMatrix);
+    }
     const TypeKindMask result_kind = lca(getTypeKindMask(a), getTypeKindMask(b));
     switch(index(result_kind)){
         case TKI_Unknown: return UNKNOWN;

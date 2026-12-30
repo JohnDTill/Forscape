@@ -109,6 +109,20 @@
             "long": "Use of a leading zero makes decimal numbers easier to read, for example \"0.5\" instead of \".5\".",
             "categories": ["warnings", "math", "numeric"]
         },
+        "trailing decimal place": {
+            "options": ["ignore", "warn", "error"],
+            "default": "warn",
+            "brief": "Number ends with a trailing decimal place",
+            "long": "A trailing decimal point without fractional digits (e.g. \"2.\") is visually subtle; prefer \"2\" or \"2.0\".",
+            "categories": ["warnings", "math", "numeric"]
+        },
+        "leading zeros": {
+            "options": ["ignore", "warn", "error"],
+            "default": "warn",
+            "brief": "Integer literal has redundant leading zeros",
+            "long": "Leading zeros on integer literals (e.g. \"02\") can be confused with octal notation in other languages.",
+            "categories": ["warnings", "math", "numeric"]
+        },
         "unexercised branch": {
             "options": ["ignore", "warn", "error"],
             "default": "warn",

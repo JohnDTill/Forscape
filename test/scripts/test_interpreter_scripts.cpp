@@ -182,10 +182,6 @@ static const std::set<std::string> kWipErrorScripts = {
 // Error scripts whose diagnostic check is not yet implemented in the new compiler
 // (still verified not to crash and to produce valid Selections).
 static const std::set<std::string> kUncheckedErrorDiagnostics = {
-    "import_with_error.π",
-    "no_return_in_path.π",
-    "number_hanging_decimal_point.π",
-    "number_leading_zeros.π",
 };
 
 // Scripts whose full VM execution + output matches interpreter_scripts/out/*.π.
@@ -394,7 +390,11 @@ TEST_CASE("Supported interpreter_scripts/errors/*.π compile and paint errors wi
         CHECK(verifyErrorSelectionsAndPaint(mod));
 
         if(!kUncheckedErrorDiagnostics.count(name)){
-            const bool has_errors = !mod->getErrors().empty() || mod->getModuleErrors() != nullptr;
+            bool has_errors = !mod->getErrors().empty() || mod->getModuleErrors() != nullptr;
+            if(!has_errors){
+                RunResult rr = runProjectAndCapture(project);
+                has_errors = rr.finished && rr.had_error;
+            }
             CHECK(has_errors);
         }
 
@@ -1703,6 +1703,16 @@ TEST_CASE("Matrices Stage 1 end-to-end and ScalarFrom1x1Matrix setting", "[scrip
             "assert(⁜frac⏴∂⏵⏴∂a⏵ (⁜int2⏴a⏵⏴0⏵ x⁜^⏴2⏵ ⅆx) ≈ 9)\n"
             "k = 2\n"
             "assert(⁜frac⏴∂⏵⏴∂k⏵ (⁜int2⏴1⏵⏴0⏵ k * x⁜^⏴2⏵ ⅆx) ≈ ⁜frac⏴1⏵⏴3⏵)\n"
+            "assert(⁜binom⏴0⏵⏴0⏵ = 1)\n"
+            "assert(|⁜[2x2]⏴1⏵⏴2⏵⏴3⏵⏴4⏵| = -2)\n"
+            "assert(|⁜[3x3]⏴2⏵⏴0⏵⏴0⏵⏴0⏵⏴3⏵⏴0⏵⏴0⏵⏴0⏵⏴5⏵| = 30)\n"
+            "assert(exp(0⁜_⏴2×2⏵) ≈ I⁜_⏴2×2⏵)\n"
+            "assert(2⁜^⏴I⁜_⏴2×2⏵⏵ ≈ 2 * I⁜_⏴2×2⏵)\n"
+            "t = 0\n"
+            "W = ⁜[2x2]⏴0⏵⏴-1⏵⏴1⏵⏴0⏵\n"
+            "assert(⁜frac⏴∂⏵⏴∂t⏵ exp(t * W) ≈ W)\n"
+            "b = 3\n"
+            "assert(⁜frac⏴∂⏵⏴∂b⏵ (b⁜^⏴I⁜_⏴2×2⏵⏵) ≈ I⁜_⏴2×2⏵)\n"
             "print(\"ok\")",
             had_err, err_msg, had_warn);
         INFO("Compile errors: " << err_msg);

@@ -99,6 +99,12 @@ void Editor::VerticalScrollBar::paintErrorsProportional(QPainter& painter) const
             error_region_height,
             model_height,
             w);
+        if(const Error* rt_err = editor.project.getModule(&m)->getRuntimeError()){
+            if(rt_err->sel.getModel() == &m){
+                std::vector<Error> rt_vec{*rt_err};
+                paintProportionally(painter, rt_vec, nullptr, error_region_height, model_height, w);
+            }
+        }
     }
 
     painter.setBrush(getColour(COLOUR_HIGHLIGHTBORDER));
@@ -145,6 +151,12 @@ void Editor::VerticalScrollBar::paintErrorsAbsolute(QPainter& painter) const {
             editor.project.getModule(&m)->getErrors(),
             editor.project.getModule(&m)->getModuleErrors(),
             w);
+        if(const Error* rt_err = editor.project.getModule(&m)->getRuntimeError()){
+            if(rt_err->sel.getModel() == &m){
+                std::vector<Error> rt_vec{*rt_err};
+                paintAbsolute(painter, rt_vec, nullptr, w);
+            }
+        }
     }
 
     painter.setBrush(getColour(COLOUR_HIGHLIGHTBORDER));

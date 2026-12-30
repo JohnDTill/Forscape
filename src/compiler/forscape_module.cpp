@@ -710,6 +710,18 @@ const ModuleError* Module::getModuleWarnings() const noexcept {
     return shared_resources->warning_list.getHead();
 }
 
+const Error* Module::getRuntimeError() const noexcept {
+    return runtime_error ? &*runtime_error : nullptr;
+}
+
+void Module::setRuntimeError(const Error& err) {
+    runtime_error = err;
+}
+
+void Module::clearRuntimeError() noexcept {
+    runtime_error.reset();
+}
+
 const Symbol& Module::fileSymbol() const noexcept {
     return symTable().file_entry;
 }
@@ -852,6 +864,7 @@ void Module::resetOnEdit() {
     tokens.clear();
     errors.clear();
     warnings.clear();
+    runtime_error.reset();
 
     source_file_document.clearCodeModelCaches();
 }

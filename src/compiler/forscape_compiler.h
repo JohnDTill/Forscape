@@ -58,6 +58,8 @@ private:
     void typeConstDeclaration(ParseNode pn);
     void typeElementwiseAssignment(ParseNode pn);
     void typeFromImport(ParseNode pn);
+    void typeImport(ParseNode pn);
+    void checkImportDependencyError(ParseNode pn);
     void typeForStmt(ParseNode pn);
     void typeIfStmt(ParseNode pn);
     void typeIfElseStmt(ParseNode pn);

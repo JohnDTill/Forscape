@@ -410,6 +410,8 @@ void MainWindow::run(){
     action_run->setToolTip(tr("Stop script"));
     is_running = true;
     console->clearModel();
+    if(Module* mod = project->getModule(editor->getModel())) mod->clearRuntimeError();
+    editor->update();
     if(!is_compiled) return;  // run() will be called again upon completing compilation
     project->run();
 }
@@ -765,6 +767,14 @@ void MainWindow::pollForWorkerThreadMessages() {
             break;
 
         case Forscape::MT_Error:{
+            if(msg.payload.error != nullptr){
+                if(Typeset::Model* err_model = msg.payload.error->sel.getModel()){
+                    if(Module* err_mod = project->getModule(err_model)){
+                        err_mod->setRuntimeError(*msg.payload.error);
+                        editor->update();
+                    }
+                }
+            }
             console->reportRuntimeError(
                 *project,
                 *editor,

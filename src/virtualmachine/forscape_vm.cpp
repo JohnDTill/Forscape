@@ -685,6 +685,18 @@ void VirtualMachine::unaryMath(ParseNode pn) {
     execute(ast.child(pn));
     const ValueIndex val = pop();
 
+    if(vs.getType(val) == VT_Matrix && (ast.getOp(pn) == Code::OP_ABS || ast.getOp(pn) == Code::OP_EXP)){
+        const ValueIndex res = (ast.getOp(pn) == Code::OP_ABS)
+            ? vs.determinantMatrix(val, ast.getMathRationalOption(pn))
+            : vs.expMatrix(val);
+        if(res == ValueSystem::UNKNOWN)
+            error(ast.getSelection(pn), ast.getOp(pn) == Code::OP_ABS
+                ? "Determinant requires a square matrix"
+                : "Matrix exponential requires a square matrix");
+        stack.push_back(res);
+        return;
+    }
+
     const TypeKindIndex kind = ts.getTypeKindIndex(ast.getInferredType(pn));
     if(kind == TKI_Scalar || (kind == TKI_Unknown && (vs.getType(val) == VT_CasNode || vs.getType(val) == VT_Dual))){
         const ComplexSupportOption complex_opt = ast.getMathComplexOption(pn);
@@ -721,6 +733,14 @@ void VirtualMachine::binaryMath(ParseNode pn) {
         const ValueIndex res = vs.powerMatrix(lhs, exp, ast.getMathRationalOption(pn));
         if(res == ValueSystem::UNKNOWN)
             error(ast.getSelection(pn), "Matrix is singular and cannot be inverted");
+        stack.push_back(res);
+        return;
+    }
+
+    if(op == Code::OP_POWER && vs.getType(rhs) == VT_Matrix){
+        const ValueIndex res = vs.scalarPowMatrix(lhs, rhs);
+        if(res == ValueSystem::UNKNOWN)
+            error(ast.getSelection(pn), "Matrix exponential requires a square matrix and positive base");
         stack.push_back(res);
         return;
     }
