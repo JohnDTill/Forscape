@@ -1,27 +1,56 @@
 name: Publish Windows Installer
+
 on:
- pull_request:
- push:
-   branches: main
+  pull_request:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
 jobs:
-  build-and-promote:
+  build-installer:
     runs-on: windows-latest
+    env:
+      VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}/vcpkg_binary_cache
+      VCPKG_BINARY_SOURCES: clear;files,${{ github.workspace }}/vcpkg_binary_cache,readwrite
     steps:
-      - id: Qt
+      - uses: actions/checkout@v6
+
+      - name: Prepare vcpkg cache directory
+        shell: bash
+        run: mkdir -p "${GITHUB_WORKSPACE}/vcpkg_binary_cache"
+
+      - name: Install Qt6 and Qt Installer Framework
         uses: jurplel/install-qt-action@v4
         with:
-          version: 5.15.2
-          tools: tools_cmake tools_ifw
+          version: '6.8.3'
+          arch: 'win64_msvc2022_64'
+          modules: 'qtsvg'
+          tools: 'tools_ifw'
           add-tools-to-path: true
-      - uses: actions/checkout@v4
-      - name: Add msbuild to PATH
-        uses: microsoft/setup-msbuild@v2
-      - id: install_conan
-        uses: turtlebrowser/get-conan@main
+
+      - name: Install vcpkg
+        uses: lukka/run-vcpkg@v11
         with:
-          version: 1.65.0
-      - id: build
-        run: cd $Env:GITHUB_WORKSPACE/installer && ./createInstaller.bat 5.15.2
+          vcpkgJsonGlob: 'vcpkg.json'
+        env:
+          VCPKG_DEFAULT_TRIPLET: x64-windows-dynamic
+          VCPKG_DEFAULT_HOST_TRIPLET: x64-windows-dynamic
+
+      - name: Cache vcpkg build
+        uses: actions/cache@v5
+        with:
+          path: ${{ github.workspace }}/vcpkg_binary_cache
+          key: vcpkg-binaries-cache-msvc-x64-windows-dynamic-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'vcpkg_customisations/triplets/**') }}
+
+      - name: Build Forscape Windows Installer
+        shell: cmd
+        env:
+          # Reset after run-vcpkg
+          VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}\vcpkg_binary_cache
+          VCPKG_BINARY_SOURCES: clear;files,${{ github.workspace }}\vcpkg_binary_cache,readwrite
+        run: |
+          call "%GITHUB_WORKSPACE%\installer\createInstaller.bat" "%GITHUB_WORKSPACE%\build_installer"
+
       - name: Upload installer artifact
         uses: actions/upload-artifact@v4
         with:

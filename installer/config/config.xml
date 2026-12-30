@@ -12,4 +12,5 @@
     <AllowSpaceInPath>true</AllowSpaceInPath>
 	<SupportsModify>false</SupportsModify>
 	<RunProgram>@TargetDir@/Forscape.exe</RunProgram>
+	<ControlScript>controlscript.qs</ControlScript>
 </Installer>

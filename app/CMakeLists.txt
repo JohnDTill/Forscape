@@ -64,6 +64,7 @@ if(${QT_VERSION_MAJOR} GREATER_EQUAL 6)
     qt_add_executable(Forscape
         MANUAL_FINALIZATION
         ${APP_FILES}
+        $<$<BOOL:${WIN32}>:${APP_ICON_RESOURCE_WINDOWS}>
     )
     target_link_libraries(Forscape PRIVATE Qt${QT_VERSION_MAJOR}::SvgWidgets)
     qt_finalize_executable(Forscape)
@@ -91,14 +92,11 @@ set_target_properties(Forscape PROPERTIES
     AUTORCC ON
     OUTPUT_NAME ${EXE_NAME}
     RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}
+    WIN32_EXECUTABLE $<CONFIG:Release>
     MACOSX_BUNDLE_GUI_IDENTIFIER my.example.com
     MACOSX_BUNDLE_BUNDLE_VERSION ${PROJECT_VERSION}
     MACOSX_BUNDLE_SHORT_VERSION_STRING ${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}
 )
-
-if(CMAKE_BUILD_TYPE STREQUAL "Release")
-    set_property(TARGET Forscape PROPERTY WIN32_EXECUTABLE true)
-endif()
 
 forscape_apply_compiler_options(Forscape)
 
