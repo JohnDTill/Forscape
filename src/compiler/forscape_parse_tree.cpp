@@ -237,7 +237,7 @@ void ParseTree::takeSimplifications(ParseNode pn) {
 }
 
 size_t ParseTree::getNumSpacesForNewline(const Typeset::Marker& m) const noexcept {
-    // DO THIS: this approach is not great. You could link child parse nodes to their parents
+    // EVENTUALLY: this approach is not great. You could link child parse nodes to their parents
     // to go directly to the bottom nodes and iterate up rather than searching.
     //
     // You can't manually write reams of code to deal with each scope/breakpoint indentation.

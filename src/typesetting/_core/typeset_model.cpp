@@ -561,7 +561,7 @@ void Model::registerCommaSeparatedNumber(const Selection& sel) alloc_except {
 
 #ifndef NDEBUG
 std::string Model::parseTreeDot() const {
-    // DO THIS
+    // EVENTUALLY
     //return parser.parse_tree.toGraphviz();
     return {};
 }
@@ -602,7 +602,7 @@ void Model::postmutate(){
 
 Typeset::Command* Typeset::Model::getRename(
         const std::vector<Selection>& targets, const std::string& name) const {
-    // DO THIS: this takes advantage of non-typeset search restrictions
+    // EVENTUALLY: this takes advantage of non-typeset search restrictions
 
     CommandList* lst = new CommandList();
     for(auto it = targets.begin(); it != targets.end(); it++){

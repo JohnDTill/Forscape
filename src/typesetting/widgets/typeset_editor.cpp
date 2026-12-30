@@ -13,9 +13,6 @@
 #include <QHelpEvent>
 #include <QScrollBar>
 
-// DO THIS: delete this logging after finding the issue
-#include <iostream>
-
 namespace Forscape {
 
 namespace Typeset {
@@ -99,7 +96,7 @@ void Editor::comment() {
 }
 
 void Editor::fullUpdate(bool text_changed) {
-    // DO THIS: the update will attempt to paint this before it is set from the code model
+    // EVENTUALLY: the update will attempt to paint this before it is set from the code model
     // (probably go back to using a stub in the update)
     highlighted_words.clear();
 
@@ -325,7 +322,7 @@ void Editor::keystroke(const std::string& str) {
         case ')':
         case ']':
             if(controller.isNested() || !controller.active.onlySpacesLeft()) break;
-            // DO THIS: indent appropriately when a closing symbol is added
+            // EVENTUALLY: indent appropriately when a closing symbol is added
     }
 
     View::keystroke(str);

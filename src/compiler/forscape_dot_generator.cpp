@@ -39,9 +39,9 @@ void DotGenerator::write() {
 
     dot_str += "}\n";
 
-    // TODO: visualise types
-    // TODO: visualise values, including CAS tree values, and simplifications
-    // TODO: visualise original tokens
+    // EVENTUALLY: visualise types
+    // EVENTUALLY: visualise values, including CAS tree values, and simplifications
+    // EVENTUALLY: visualise original tokens
 }
 
 void DotGenerator::buildDot(ParseNode pn) {

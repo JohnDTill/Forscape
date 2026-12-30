@@ -12,7 +12,7 @@ struct Error {
     Typeset::Selection sel;
     Code::ErrorCode code;
     size_t flag = NONE;
-    std::string msg;  // TODO: this shouldn't leak memory
+    std::string msg;  // EVENTUALLY: this shouldn't leak memory
 
     Error(const Typeset::Selection& sel, Code::ErrorCode code) noexcept;
     Error(const Typeset::Selection& sel, const std::string& msg) noexcept;

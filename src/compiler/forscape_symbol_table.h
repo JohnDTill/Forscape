@@ -99,8 +99,6 @@ struct SymbolExternalUsage {
         next_usage = symbol->first_external_usage;
         if(next_usage) next_usage->prev_usage = this;
         symbol->first_external_usage = this;
-
-        // DO THIS: how do you link the ParseNode to the symbol? Convert to symbol pointers?
     }
 
     void removeFromSymbol() noexcept {

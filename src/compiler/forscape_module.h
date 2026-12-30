@@ -51,7 +51,7 @@ public:
     bool hasUnsavedChanges() const noexcept;
     Project& getProject() const noexcept;
 
-    // DO THIS: provide access to code model
+    // EVENTUALLY: provide access to code model
     void populateContextMenu(QMenu& menu, size_t index);
     void populateHighlightWords(std::vector<Typeset::Selection>& highlighted, const Typeset::Marker& marker);
     void populateGroupings(

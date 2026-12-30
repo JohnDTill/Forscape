@@ -30,7 +30,7 @@ static QAction* action_program_dot_view = nullptr;
 
 void CodeAction::init() {
     action_go_to_file = new QAction("Go to file");
-    action_go_to_file->setShortcut(Qt::ALT|Qt::Key_2);  // DO THIS: decide + impl shortcuts
+    action_go_to_file->setShortcut(Qt::ALT|Qt::Key_2);  // EVENTUALLY: decide + impl shortcuts
     action_go_to_file->setToolTip("Show the source file in the editor");
 
     action_find_file_usages = new QAction("Find file usages");
@@ -113,7 +113,7 @@ void CodeAction::setupVariable(QMenu& menu, const Forscape::Symbol& symbol, Fors
     menu.addAction(action_rename_var);
     menu.addAction(action_go_to_definition);
 
-    // TODO: update this. Type-dependent actions?
+    // EVENTUALLY: update this. Type-dependent actions?
     if(symbol.type == Forscape::TypeSystem::MODULE){
         menu.addAction(action_go_to_file);
         const size_t module_id = symbol.module_id;

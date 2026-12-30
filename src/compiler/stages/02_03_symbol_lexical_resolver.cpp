@@ -134,7 +134,7 @@ void SymbolLexicalResolver::resolveExternalAccessors() noexcept {
     for(Code::SymbolExternalUsage* usage : symbol_table->scope_lookups){
         ParseNode access = usage->access_pn;
         ParseNode rhs = parse_tree->arg<1>(access);
-        parse_tree->setOp(rhs, OP_KEYWORD_ARG);  // DO THIS: for lack of a better substitute
+        parse_tree->setOp(rhs, OP_KEYWORD_ARG);  // EVENTUALLY: for lack of a better substitute
         parse_tree->clearFlag(access);  // Initialise cached scope var to none
         usage->module = nullptr;
 
@@ -173,7 +173,7 @@ void SymbolLexicalResolver::resolveExternalAccessors() noexcept {
             Symbol* sym = it->second;
             usage->linkToSymbol(sym);
 
-            // TODO: this doesn't update well
+            // EVENTUALLY: this doesn't update well
             if(!parse_tree->getSelection(rhs).isTextSelection()){
                 code_model.fixSubIdDocMap(rhs);
             }
@@ -207,7 +207,7 @@ FORSCAPE_STATIC_MAP<std::string_view, Op> SymbolLexicalResolver::predef {
     {"g", OP_GRAVITY},
     {"Γ", OP_GAMMA_FUNCTION},
 
-    //DO THIS: how do units work? conversions? Do you need a construct to make it a unit,
+    //EVENTUALLY: how do units work? conversions? Do you need a construct to make it a unit,
     // regardless of symbol resolution?
     // g for grams versius g for gravity is already a collision.
     // Then several are rife for confusion, like 'm' for meters or mass, 's', 'l'
@@ -1047,7 +1047,7 @@ void Forscape::SymbolLexicalResolver::resolveCall(ParseNode pn) alloc_except {
                 continue;
             }
 
-            // DO THIS: keyword args must be linked in the whole-program stage in general
+            // EVENTUALLY: keyword args must be linked in the whole-program stage in general
             parse_tree->setOp(lhs, OP_KEYWORD_ARG);
             parse_tree->setKeywordArgIndex(arg, symbol_table->keyword_args.size());
             symbol_table->addKeywordArg(parse_tree->getSelection(lhs), lhs);
@@ -1267,7 +1267,7 @@ void SymbolLexicalResolver::resolveClass(ParseNode pn) alloc_except {
                 defineClassMember(local_class_index, member, visibility, false);
                 break;
             case OP_ENUM:
-                // DO THIS
+                // EVENTUALLY
                 break;
             default:
                 break;
@@ -1322,7 +1322,7 @@ void SymbolLexicalResolver::resolveClass(ParseNode pn) alloc_except {
                 const MemberInfo& info = symbol_table->class_members[j];
                 const size_t mem_sym_index = info.sym_index;
                 const Symbol* mem_sym = symbol_table->symbols[mem_sym_index];
-                // DO THIS: std::string propogation is bad
+                // EVENTUALLY: std::string propogation is bad
                 const auto [it, success] = symbol_table->class_member_map.insert(
                     {{local_class_index, mem_sym->sel(*parse_tree).str()}, j});
                 if(success){

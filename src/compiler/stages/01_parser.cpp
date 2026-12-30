@@ -1272,7 +1272,7 @@ ParseNode Parser::rightUnaryLowPrec(ParseNode n) noexcept {
                     n = parse_tree->addNode<2>(OP_SCOPE_ACCESS, {n, blank});
                 }else{
                     ParseNode field = rightUnary();
-                    code_model.liftSourcePhrase(field);  // DO THIS: make robust to phrases
+                    code_model.liftSourcePhrase(field);  // EVENTUALLY: make robust to phrases
                     parse_tree->setOp(field, OP_ACCESSED_VAR);
                     parse_tree->setSym(field, nullptr);
                     n = parse_tree->addNode<2>(OP_SCOPE_ACCESS, {n, field});
@@ -1653,7 +1653,7 @@ ParseNode Parser::set() alloc_except {
         CONSUME(RIGHTBRACKET);
 
         // Link grouping
-        // DO THIS: include the separator?
+        // EVENTUALLY: include the separator?
         tokens[open_index].flag = index-1;
         tokens[index-1].flag = open_index;
 
@@ -1671,7 +1671,7 @@ ParseNode Parser::set() alloc_except {
 
         if(prev.type == RIGHTBRACKET){
             // Link grouping
-            // DO THIS: include the separator?
+            // EVENTUALLY: include the separator?
             tokens[open_index].flag = index-1;
             tokens[index-1].flag = open_index;
         }
@@ -1823,7 +1823,7 @@ ParseNode Parser::innerProduct() alloc_except {
     Typeset::Selection sel(left, rMarkPrev());
 
     // Link grouping
-    // DO THIS: should the separator be included?
+    // EVENTUALLY: should the separator be included?
     tokens[open_index].flag = index-1;
     tokens[index-1].flag = open_index;
 

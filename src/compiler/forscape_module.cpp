@@ -299,7 +299,7 @@ void Module::resolveTooltip(QPoint pt, size_t index, Typeset::Editor* w) {
                     "Built-in: Empty set, a set containing no elements");
                 return;
 
-            // DO THIS: this should be parse node
+            // EVENTUALLY: this should be parse node
             case TokenTypes::DOUBLESTRUCK_R:
                 Typeset::Tooltip::showText(
                     pt, "ℝ", w, bounds,
@@ -422,7 +422,7 @@ void Module::resolveTooltipSymbol(
                 type_str = symbols()[class_index]->str();
                 break;
 
-                // TODO: you struggle here where the type system isn't cleanly separated from Forscape.
+                // EVENTUALLY: you struggle here where the type system isn't cleanly separated from Forscape.
             }
 
             case TKI_Function: {
@@ -465,7 +465,7 @@ void Module::resolveTooltipSymbol(
                 ts.writeType(ts.getReturnType(type), type_str);
                 break;
 
-                // TODO: the holes really show here - this isn't recursive for function parameter types
+                // EVENTUALLY: the holes really show here - this isn't recursive for function parameter types
             }
 
             default: ts.writeType(type, type_str);
@@ -475,7 +475,7 @@ void Module::resolveTooltipSymbol(
     const Typeset::Selection* sym_comment = sym->getComment();
     if(sym_comment) comment = sym_comment->str();
 
-    // DO THIS: what gets shown here?
+    // EVENTUALLY: what gets shown here?
     std::string text = sym->sel().str();
     if(!type_str.empty()) text += ": " + type_str;
     if(compiled) shared_resources->writeValueTooltip(pn, text);
@@ -644,7 +644,7 @@ AutocompleteCategory Module::getAutocompletePool(
 
     if(search_phrase.isEmpty() && !allow_no_hint) return AutocompleteDefault;
 
-    // DO THIS: when should keywords be added?
+    // EVENTUALLY: when should keywords be added?
     for(const auto& entry : scanner.keywords)
         candidate_pool.push_back(std::string(entry.first));
 
@@ -652,7 +652,7 @@ AutocompleteCategory Module::getAutocompletePool(
     for(const auto& entry : symbol_lexical_resolver.predef)
         candidate_pool.push_back(std::string(entry.first));
 
-    // DO THIS: variables in scope
+    // Add variables in scope
     symTable().populateVariablesInScope(candidate_pool, marker);
 
     return AutocompleteDefault;
@@ -858,7 +858,7 @@ void Module::resetDependencyCache() {
 
 void Module::resetOnAffected() {
     symbol_lexical_resolver.resetOnAffected();
-    // DO THIS: remove relevant whole-project symbol resolution errors
+    // EVENTUALLY: remove relevant whole-project symbol resolution errors
 }
 
 void Module::resetOnEdit() {

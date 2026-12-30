@@ -27,7 +27,7 @@ class Project : public QObject {
     Q_OBJECT
 
 private:
-    // DO THIS: what changes if you support multiple projects?
+    // EVENTUALLY: what changes if you support multiple projects?
     // - The module wraps a model, so that is okay to have two modules pointing to one model
     // - The model => token mapping does not support this... except it is okay
     //   - The scan/parse/lexical-resolve stages should only happen once. Same with wider lexical resolution.
@@ -84,7 +84,7 @@ public:
 
     void showDot();
 
-    // DO THIS: handle overwrite by replacing source without changing Model*/Module*, reparsing
+    // EVENTUALLY: handle overwrite by replacing source without changing Model*/Module*, reparsing
 
 private:
     void registerModule(Module* module) noexcept;

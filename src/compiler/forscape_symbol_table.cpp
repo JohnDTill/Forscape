@@ -131,7 +131,7 @@ void SymbolTable::finishClosure(ParseNode fn, size_t closure_depth) {
     for(size_t i = closed_var_frames.back(); i < closed_vars.size(); i++)
         symbols[closed_vars[i]]->is_closure_nested = true;
 
-    // TODO: you need to account for the fact that unlike parameters, closed variables are unordered
+    // EVENTUALLY: you need to account for the fact that unlike parameters, closed variables are unordered
     // I think the fact that there is one closure definition is adequate.
     // std::sort(closed_vars.cbegin() + closed_var_frames.back(), closed_vars.cend());
 

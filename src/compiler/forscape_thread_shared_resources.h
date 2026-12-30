@@ -105,30 +105,6 @@ private:
 
 typedef std::shared_ptr<ModuleSharedResources> RefCountedModuleSharedResources;
 
-// DO THIS: how do you deal with only some files being edited/affected?
-
-/*
-    Note that the GUI thread will release and replace this object only when the corresponding file is edited.
-    Thus there may be multiple CAS threads referring to this object as edits are made which do not effect
-    the relevant source file.
-
-    // DO THIS: is this true? Need to understand CAS thread stages.
-
-    04: Local static evaluation for edited files only (this would be dual GUI + 1 CAS ownership)
-    05: Global static evaluation for whole-program
-    06: Execution
-
-    // DO THIS: how are the CAS threads not writing on top of each other?
-    // DO THIS: you need to protect access to the CAS anyway, since it is global!
-*/
-
-// DO THIS:
-//    make the CAS a class, so multiple threads can have their own instance
-//    a thread for each edited file? Deal with finishing local edits.
-//        The CAS is doing who-knows-what complicated calculations, so trying to kill it may be difficult.
-//        Is this a solved problem? Can a thread pool kill an unresponsive thread? (Although that risks leaking)
-//    the global stage uses messages to update the IDE? That prevents ParseTree conflicts
-
 }
 
 #endif  // #define FORSCAPE_THREAD_SHARED_RESOURCES_H

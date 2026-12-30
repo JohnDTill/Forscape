@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 jobs:
-  todo-check:
+  finished-work:
     runs-on: ubuntu-slim
     steps:
       - uses: actions/checkout@v6

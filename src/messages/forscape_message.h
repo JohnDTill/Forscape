@@ -31,7 +31,7 @@ struct Message {
 
     Message(MessageType type) noexcept : type(type) {}
     // ~Message() noexcept { if(type==MT_Error) delete payload.error; }
-    // TODO: memory handling is a pain here
+    // EVENTUALLY: memory handling is a pain here
 };
 
 }

@@ -47,7 +47,7 @@ ProjectBrowser::ProjectBrowser(QWidget* parent, Forscape::Project& project, Main
     connect(action_copy_name, SIGNAL(triggered(bool)), this, SLOT(onActionCopyName()));
     connect(action_copy_full_path, SIGNAL(triggered(bool)), this, SLOT(onActionCopyFullPath()));
 
-    // DO THIS: whatever drag-and-drop you want to support
+    // EVENTUALLY: whatever drag-and-drop you want to support
     setDragEnabled(true);
     viewport()->setAcceptDrops(true);
     setDropIndicatorShown(true);

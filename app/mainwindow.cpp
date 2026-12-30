@@ -572,7 +572,7 @@ void MainWindow::onCodeModelRenameFile() noexcept {
         module->source_file_document.redo_stack.push_back(global_edit);
     }
 
-    // DO THIS: this is a big workaround for the fact you assumed undo/redo always
+    // EVENTUALLY: this is a big workaround for the fact you assumed undo/redo always
     //          has a controller
     if(includes_editor_file)
         editor->redo();
@@ -602,7 +602,7 @@ void MainWindow::onCodeModelRenameVariable() noexcept {
     std::vector<Typeset::Selection> usages;
     CodeAction::varOccurences(usages);
 
-    // DO THIS: allow typeset replacements
+    // EVENTUALLY: allow typeset replacements
 
     QInputDialog dialog(this);
     dialog.setWindowFlags(dialog.windowFlags() & ~Qt::WindowContextHelpButtonHint);
@@ -652,7 +652,7 @@ void MainWindow::onCodeModelRenameVariable() noexcept {
         module->source_file_document.redo_stack.push_back(global_edit);
     }
 
-    // DO THIS: this is a big workaround for the fact you assumed undo/redo always
+    // EVENTUALLY: this is a big workaround for the fact you assumed undo/redo always
     //          has a controller
     if(includes_editor_file)
         editor->redo();
@@ -1084,7 +1084,7 @@ void MainWindow::removeModule(Forscape::Module* module) noexcept {
             [](const JumpPoint& v) noexcept { return v.model == nullptr; });
     }
 
-    // DO THIS: global undo/redo commands (e.g. rename variable) have stale references to this module!
+    // EVENTUALLY: global undo/redo commands (e.g. rename variable) have stale references to this module!
 
     updateViewJumpPointElements();
 }
@@ -1747,7 +1747,7 @@ void MainWindow::printToConsole(const std::string* str) {
 }
 
 void MainWindow::updateCompilerTab() {
-    // DO THIS: convenient list of errors and warnings
+    // EVENTUALLY: convenient list of errors and warnings
     // const auto compiler_index = tab_widget->indexOf(compiler_report);
     // if(tab_widget->currentIndex() == compiler_index) return;
     // tab_widget->setTabIcon(compiler_index, QIcon::fromTheme("dialog-error"));

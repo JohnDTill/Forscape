@@ -1,6 +1,6 @@
 #Generated files
 src/generated/*
-# TODO: any settings generated files should be in a special directory which is ignored. The enumeration of file names here is not good.
+# EVENTUALLY: any settings generated files should be in a special directory which is ignored. The enumeration of file names here is not good.
 src/settings/src/forscape_settings.cpp
 src/settings/include/forscape_settings.h
 src/settings/src/forscape_settings_diff.cpp

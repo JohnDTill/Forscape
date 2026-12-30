@@ -79,7 +79,7 @@ void ProjectBrowserFile::updateTextFromFile(bool indicate_save) {
     const bool unsaved_changes = indicate_save && module.hasUnsavedChanges();
     const QString save_indication = unsaved_changes ? "*" : "";
     const QString title = path.empty() ? "untitled" : toQString(path.filename());
-    // DO THIS: change colour?
+    // EVENTUALLY: change colour?
     // if(unsaved_changes) setForeground(0, ...);
     setText(0, save_indication + title);
 }

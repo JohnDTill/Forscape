@@ -11,7 +11,7 @@ TypeSystem::TypeSystem(ValueSystem& vs) noexcept : vs(vs) {}
 bool TypeSystem::supportsAddOperator(TypeIndex type_index) const noexcept {
     const TypeKindMask tkm = getTypeKindMask(type_index);
 
-    // if(tkm == TKM_Object) ... TODO: support operator overloading
+    // if(tkm == TKM_Object) ... EVENTUALLY: support operator overloading
 
     return isAddable(tkm);
 }
@@ -19,7 +19,7 @@ bool TypeSystem::supportsAddOperator(TypeIndex type_index) const noexcept {
 bool TypeSystem::supportsNumericOperator(TypeIndex type_index) const noexcept {
     const TypeKindMask tkm = getTypeKindMask(type_index);
 
-    // if(tkm == TKM_Object) ... TODO: support operator overloading
+    // if(tkm == TKM_Object) ... EVENTUALLY: support operator overloading
 
     return isNumericOperand(tkm);
 }
@@ -27,7 +27,7 @@ bool TypeSystem::supportsNumericOperator(TypeIndex type_index) const noexcept {
 bool TypeSystem::supportsBoolOperator(TypeIndex type_index) const noexcept {
     const TypeKindMask tkm = getTypeKindMask(type_index);
 
-    // if(tkm == TKM_Object) ... TODO: support operator overloading
+    // if(tkm == TKM_Object) ... EVENTUALLY: support operator overloading
 
     return isBoolOperand(tkm);
 }
@@ -48,7 +48,7 @@ TypeIndex TypeSystem::commonParent(TypeIndex a, TypeIndex b) noexcept {
 
     switch(index(result_kind)){
         case TKI_Bool: return BOOLEAN;
-        case TKI_Object: return ERROR;  // TODO: handle operator overloading here, or polymorphism
+        case TKI_Object: return ERROR;  // EVENTUALLY: handle operator overloading here, or polymorphism
         case TKI_Scalar: return commonParent(getScalarKindMask(a), getScalarKindMask(b));
         case TKI_String: return STRING;
         case TKI_SymBool: return SYMBOLIC_BOOL;
@@ -115,7 +115,7 @@ TypeIndex TypeSystem::addResultType(TypeIndex a, TypeIndex b) noexcept {
     const TypeKindMask result_kind = lca(getTypeKindMask(a), getTypeKindMask(b));
 
     switch(index(result_kind)){
-        case TKI_Object: return ERROR;  // TODO: handle operator overloading here, or polymorphism
+        case TKI_Object: return ERROR;  // EVENTUALLY: handle operator overloading here, or polymorphism
         case TKI_Scalar: return commonParent(getScalarKindMask(a), getScalarKindMask(b));
         case TKI_String: return STRING;
         case TKI_Unknown: return UNKNOWN;
@@ -672,7 +672,7 @@ constexpr TypeIndex TypeSystem::commonParent(ScalarKindCastMask a, ScalarKindCas
 }
 
 bool TypeSystem::isSubtype(TypeIndex sub_candidate, TypeIndex sup_candidate) noexcept {
-    // TODO: this should be a const method, but the current implementation could spuriously create nodes
+    // EVENTUALLY: this should be a const method, but the current implementation could spuriously create nodes
 
     if(sub_candidate == UNKNOWN) return true;
     if(isMatrix(sub_candidate) && matEType(sub_candidate) == UNKNOWN && isMatrix(sup_candidate)) return true;
@@ -1091,7 +1091,7 @@ TypeIndex TypeSystem::unary(TypeKindMask type_kind_mask, TypeIndex child_type_in
 }
 
 void TypeSystem::writeFunction(TypeIndex, std::string& out) const {
-    out += "Function";  // TODO: printing functions is not really working
+    out += "Function";  // EVENTUALLY: printing functions is not really working
     return;
 
     // const size_t nparams = functionNumParams(fn_index);

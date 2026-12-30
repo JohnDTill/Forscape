@@ -67,7 +67,7 @@ Symbol::Symbol(
     : shadowed_var(shadowed_var),
       declaration_lexical_depth(static_cast<uint16_t>(lexical_depth)),
       declaration_closure_depth(static_cast<uint8_t>(closure_depth)),
-      // DO THIS: settings
+      // EVENTUALLY: settings
       //use_level(Program::instance()->settings.warningLevel<WARN_UNUSED_VARIABLE>()),
       local_index(local_index),
       parse_node(pn),

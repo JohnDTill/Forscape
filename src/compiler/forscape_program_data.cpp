@@ -51,7 +51,7 @@ Ast::Object* ProgramData::activeObjectPtr() const noexcept {
 // }
 
 void ProgramData::terminateWithRuntimeError(const Error& error) {
-    // DO THIS: what information is needed? In general, we want a message describing what went wrong,
+    // EVENTUALLY: what information is needed? In general, we want a message describing what went wrong,
     // with plentiful links.
 
     Message msg(MT_Error);

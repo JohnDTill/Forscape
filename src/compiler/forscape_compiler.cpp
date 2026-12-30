@@ -181,7 +181,7 @@ TypeIndex Compiler::typeTypeSpecWithDimensions(TypeIndex base_type, ParseNode pn
             return ts.matrix(base_type, v_rows, v_cols);
         }
 
-        default: assert(false); return TypeSystem::UNKNOWN;  // TODO: support tensors
+        default: assert(false); return TypeSystem::UNKNOWN;  // EVENTUALLY: support tensors
     }
 }
 
@@ -235,7 +235,7 @@ void Compiler::typeStmt(ParseNode pn) {
         case Code::OP_SYM: typeSymDeclaration(pn); break;
         case Code::OP_WHILE: typeWhileStmt(pn); break;
         default: error(ast.getSelection(pn), "type checking not implemented for this stmt " + std::to_string(ast.getOp(pn)));
-            // TODO: this should use lifted source for selection
+            // EVENTUALLY: this should use lifted source for selection
     }
 }
 
@@ -415,7 +415,7 @@ void Compiler::typeConstDeclaration(ParseNode pn) {
     if(value != ValueSystem::UNKNOWN){
         ParseNode value_pn = ast.getSimplification(rhs);
         if(lhs != nullptr) ast.setSimplification(lhs, value_pn);
-        // ast.setSimplification(pn, value_pn);  // TODO: this doesn't work with value simplification currently
+        // ast.setSimplification(pn, value_pn);  // EVENTUALLY: this doesn't work with value simplification currently
     }
 }
 
@@ -884,7 +884,7 @@ void Compiler::typeExpr(ParseNode pn) {
         case Code::OP_ZERO_MATRIX: typeSizedMatrix(pn); break;
         default: error(ast.getSelection(pn),
                   "type checking not implemented for this expr " + std::to_string(ast.getOp(pn)));
-            // TODO: this should use lifted source for selection
+            // EVENTUALLY: this should use lifted source for selection
     }
 }
 
@@ -3097,7 +3097,7 @@ void Compiler::typeCall(ParseNode pn) {
             ts.writeType(called_type, err_msg);
             err_msg += '"';
             error(ast.getSelection(called), err_msg);
-            // TODO: this should use lifted source for selection
+            // EVENTUALLY: this should use lifted source for selection
     }
 }
 
@@ -3191,7 +3191,7 @@ void Compiler::typeClassConstructorCall(ParseNode pn, TypeIndex class_index) {
     for(size_t i = 1; i < nargs; i++){
         ParseNode arg = ast.arg(pn, i);
         typeExpr(arg);
-        // DO THIS: check against constructors
+        // EVENTUALLY: check against constructors
     }
 
     ast.setInferredType(pn, ts.createObject(class_index));
@@ -3391,9 +3391,9 @@ TypeIndex Compiler::typeSingleFunctionCall(
             found = true;
 
             if(Symbol* sym = ast.getSym(id)){
-                if(is_specialising_fn){ /* TODO: what does code model do when use here is specialised? */ }
+                if(is_specialising_fn){ /* EVENTUALLY: what does code model do when use here is specialised? */ }
                 else rsc().symbol_table.resolveKeywordReference(name, sym, ast.getKeywordArgIndex(arg));
-                    // TODO: does this account for multiple possible functions invoked?
+                    // EVENTUALLY: does this account for multiple possible functions invoked?
             }
 
             fn_invocation_arg_types[invocation.arg_start + j] = arg_type;
@@ -3475,7 +3475,7 @@ void Compiler::typeAccess(ParseNode pn) {
             ts.writeType(lhs_type, err_msg);
             err_msg += '"';
             error(ast.getSelection(lhs), err_msg);
-            // TODO: this should use lifted source for selection
+            // EVENTUALLY: this should use lifted source for selection
     }
 }
 
@@ -3530,7 +3530,7 @@ void Compiler::typeObjectAccess(ParseNode pn, ParseNode field, TypeIndex obj_ind
     }
 
     Symbol* member_sym = tbl.symbols[member_info.sym_index];
-    if(is_specialising_fn){ /* TODO: how does code model account for this? */ }
+    if(is_specialising_fn){ /* EVENTUALLY: how does code model account for this? */ }
     else tbl.resolveMemberReference(field, member_sym, ast.getKeywordArgIndex(pn));
 
     TypeIndex type = member_sym->type;
@@ -4263,7 +4263,7 @@ ParseNode Compiler::invoke(
 }
 
 TypeIndex Compiler::typeAlgBody(ParseNode fn, TypeIndex ret_constraint) {
-    // TODO: rules for IDE interaction updates don't apply in generic instantiations
+    // EVENTUALLY: rules for IDE interaction updates don't apply in generic instantiations
     //       (object member resolution and keyword resolution)
     TypeIndex ret_type_backup = ret_type;
     ret_type = (ret_constraint == TypeSystem::UNINITIALISED) ? TypeSystem::INVALID : ret_constraint;

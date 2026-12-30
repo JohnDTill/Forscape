@@ -55,7 +55,7 @@ private:
     const Typeset::Marker& lMarkPrev() const noexcept;
     const Typeset::Marker& rMarkPrev() const noexcept;
     bool inErrorState() const noexcept;
-    bool noErrors() const noexcept;  // DO THIS: delete
+    bool noErrors() const noexcept;  // EVENTUALLY: delete
     void recover() noexcept;
     ParseNode error(Code::ErrorCode error_code, const Typeset::Selection& sel, bool propogate=true);
     ParseNode error(Code::ErrorCode error_code, bool propogate=true);

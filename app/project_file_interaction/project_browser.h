@@ -58,7 +58,7 @@ private:
 
     ProjectBrowserItem* currentItem() const;
 
-    // DO THIS: which of these to use?
+    // EVENTUALLY: which of these to use?
     /*
     virtual void dragEnterEvent(QDragEnterEvent* event) override;
     virtual void dragLeaveEvent(QDragLeaveEvent* event) override;

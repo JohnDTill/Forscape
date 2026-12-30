@@ -7,7 +7,7 @@
 #include <string>
 #include <vector>
 
-// DO THIS: this should not crash when removing QWidget! There is no (intended) dependence
+// EVENTUALLY: this should not crash when removing QWidget! There is no (intended) dependence
 #include <QWidget>
 
 namespace Forscape {

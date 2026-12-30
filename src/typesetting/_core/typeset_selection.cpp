@@ -592,7 +592,7 @@ void Selection::paintSelectionText(Painter& painter, double xLeft, double xRight
 
         const size_t start = std::max(iL, lborder_char);
         const size_t stop = std::min(iR, rborder_char);
-        if(stop < start) return;  // DO THIS: why?
+        if(stop < start) return;  // EVENTUALLY: why?
         tR->paintMid(painter, start, stop);
     }
 }
@@ -638,7 +638,7 @@ void Selection::paintSelectionPhrase(Painter& painter, double xLeft, double xRig
         }
     }
 
-    // DO THIS: why?
+    // EVENTUALLY: why?
     if(text_left->id >= text_right->id) return;
 
     double x = tL->xGlobal(iL);
