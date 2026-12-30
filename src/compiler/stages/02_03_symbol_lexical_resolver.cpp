@@ -364,12 +364,27 @@ void SymbolLexicalResolver::resolveExpr(ParseNode pn) alloc_except {
             resolveScopeAccess(pn);
             break;
 
-        case OP_DECIMAL_LITERAL:
+        case OP_DECIMAL_LITERAL: {
+            const Typeset::Selection sel = parse_tree->getSelection(pn);
             // Numbers with a leading decimal are not preferred, e.g. ".5" instead of "0.5"
-            if(parse_tree->getSelection(pn).left.charRight() == '.')
+            if(sel.left.charRight() == '.')
                 code_model.dispatchCompilerWarning(
-                    parse_tree->getSelection(pn), SettingId::LeadingDecimalPlace, ErrorCode::LEADING_DECIMAL);
+                    sel, SettingId::LeadingDecimalPlace, ErrorCode::LEADING_DECIMAL);
+            // Numbers with a trailing decimal are not preferred, e.g. "2." instead of "2.0"
+            if(sel.right.charLeft() == '.')
+                code_model.dispatchCompilerWarning(
+                    sel, SettingId::TrailingDecimalPlace, ErrorCode::TRAILING_DECIMAL);
             break;
+        }
+
+        case OP_INTEGER_LITERAL: {
+            const Typeset::Selection sel = parse_tree->getSelection(pn);
+            const std::string_view sv = sel.strView();
+            if(sv.size() > 1 && sv[0] == '0')
+                code_model.dispatchCompilerWarning(
+                    sel, SettingId::LeadingZeros, ErrorCode::LEADING_ZEROS);
+            break;
+        }
 
         default: resolveDefault(pn);
     }

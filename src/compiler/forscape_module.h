@@ -9,6 +9,7 @@
 #include "00_scanner.h"
 #include "01_parser.h"
 #include "02_03_symbol_lexical_resolver.h"
+#include <optional>
 
 class QMenu;
 
@@ -38,6 +39,7 @@ private:
     // Errors
     std::vector<Error> errors;
     std::vector<Error> warnings;
+    std::optional<Error> runtime_error;
 
     // Id: allow mapping module+symbol to a location without a dictionary lookup in arbitarily many runtimes
     size_t module_id = NONE;
@@ -77,6 +79,9 @@ public:
     const std::vector<Error>& getWarnings() const noexcept;
     const ModuleError* getModuleErrors() const noexcept;
     const ModuleError* getModuleWarnings() const noexcept;
+    const Error* getRuntimeError() const noexcept;
+    void setRuntimeError(const Error& err);
+    void clearRuntimeError() noexcept;
     const std::vector<Token>& getTokens() const noexcept { return tokens; }
     const Code::ParseTree& getParseTree() const noexcept { return parseTree(); }
     const Symbol& fileSymbol() const noexcept;

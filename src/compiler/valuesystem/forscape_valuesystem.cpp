@@ -638,12 +638,6 @@ const char* ValueSystem::checkBinomialDomain(ValueIndex n, ValueIndex k) const n
     const KiCAS2::Node::Metadata& n_node = *readCasNode(n);
     const KiCAS2::Node::Metadata& k_node = *readCasNode(k);
 
-    auto isNonPos = [](const KiCAS2::Node::Metadata& m) noexcept -> bool {
-        if(m.type == KiCAS2::Node::TypeZero || m.type == KiCAS2::Node::TypeIntNativeNeg) return true;
-        if(m.type == KiCAS2::Node::TypeIntBig)
-            return mpz_sgn(&KiCAS2::Node::BigIntegerNode::downcast(m).payload) <= 0;
-        return false;
-    };
     auto isNeg = [](const KiCAS2::Node::Metadata& m) noexcept -> bool {
         if(m.type == KiCAS2::Node::TypeIntNativeNeg) return true;
         if(m.type == KiCAS2::Node::TypeIntBig)
@@ -651,10 +645,12 @@ const char* ValueSystem::checkBinomialDomain(ValueIndex n, ValueIndex k) const n
         return false;
     };
 
-    if(isNonPos(n_node)) return "Binomial coefficient requires n > 0";
+    if(isNeg(n_node)) return "Binomial coefficient requires n ≥ 0";
     if(isNeg(k_node)) return "Binomial coefficient requires k ≥ 0";
 
-    if(n_node.type == KiCAS2::Node::TypeIntNativePos && k_node.type == KiCAS2::Node::TypeIntNativePos){
+    if(n_node.type == KiCAS2::Node::TypeZero){
+        if(k_node.type != KiCAS2::Node::TypeZero) return "Binomial coefficient requires k ≤ n";
+    }else if(n_node.type == KiCAS2::Node::TypeIntNativePos && k_node.type == KiCAS2::Node::TypeIntNativePos){
         if(KiCAS2::Node::NativeIntegerNode::downcast(k_node).payload >
            KiCAS2::Node::NativeIntegerNode::downcast(n_node).payload)
             return "Binomial coefficient requires k ≤ n";
@@ -1564,6 +1560,137 @@ ValueIndex ValueSystem::invertMatrix(ValueIndex a, RationalConversionOption opt)
         }
     }
     return createMatrix(n, n, std::move(elems));
+}
+
+ValueIndex ValueSystem::determinantMatrix(ValueIndex a, RationalConversionOption opt) {
+    const size_t n = readMatrix(a).rows;
+    if(n == 0 || readMatrix(a).cols != n) return UNKNOWN;
+    if(n == 1) return readMatrix(a).elems[0];
+    if(n == 2){
+        const ValueIndex m00 = readMatrix(a).elems[0], m01 = readMatrix(a).elems[1];
+        const ValueIndex m10 = readMatrix(a).elems[2], m11 = readMatrix(a).elems[3];
+        return subScalar(mulScalar(m00, m11, opt), mulScalar(m01, m10, opt), opt);
+    }
+    if(n == 3){
+        const ValueIndex e0 = readMatrix(a).elems[0], e1 = readMatrix(a).elems[1], e2 = readMatrix(a).elems[2];
+        const ValueIndex e3 = readMatrix(a).elems[3], e4 = readMatrix(a).elems[4], e5 = readMatrix(a).elems[5];
+        const ValueIndex e6 = readMatrix(a).elems[6], e7 = readMatrix(a).elems[7], e8 = readMatrix(a).elems[8];
+        const ValueIndex c0 = mulScalar(e0, subScalar(mulScalar(e4, e8, opt), mulScalar(e5, e7, opt), opt), opt);
+        const ValueIndex c1 = mulScalar(e1, subScalar(mulScalar(e3, e8, opt), mulScalar(e5, e6, opt), opt), opt);
+        const ValueIndex c2 = mulScalar(e2, subScalar(mulScalar(e3, e7, opt), mulScalar(e4, e6, opt), opt), opt);
+        return addScalar(subScalar(c0, c1, opt), c2, opt);
+    }
+
+    bool has_dual = false;
+    for(size_t i = 0; i < n * n; i++){
+        if(getType(readMatrix(a).elems[i]) == VT_Dual){ has_dual = true; break; }
+    }
+    Eigen::MatrixXd mat(static_cast<Eigen::Index>(n), static_cast<Eigen::Index>(n));
+    Eigen::MatrixXd dmat(static_cast<Eigen::Index>(n), static_cast<Eigen::Index>(n));
+    for(size_t r = 0; r < n; r++){
+        for(size_t c = 0; c < n; c++){
+            double v = 0.0;
+            const ValueIndex e = readMatrix(a).elems[r * n + c];
+            if(!extractDouble(e, v)) return UNKNOWN;
+            mat(static_cast<Eigen::Index>(r), static_cast<Eigen::Index>(c)) = v;
+            if(has_dual){
+                double dv = 0.0;
+                if(getType(e) == VT_Dual) extractDouble(dualDot(e), dv);
+                dmat(static_cast<Eigen::Index>(r), static_cast<Eigen::Index>(c)) = dv;
+            }
+        }
+    }
+    Eigen::FullPivLU<Eigen::MatrixXd> lu(mat);
+    const double det = lu.determinant();
+    const ValueIndex det_val = createFloat(det);
+    if(!has_dual) return det_val;
+    if(!lu.isInvertible()) return createDual(det_val, createFloat(0.0));
+    const double ddet = det * (lu.inverse() * dmat).trace();
+    return createDual(det_val, createFloat(ddet));
+}
+
+static Eigen::MatrixXd eigenMatrixExp(const Eigen::MatrixXd& mat) {
+    // Scaling-and-squaring with [6/6] Pade approximant (core Eigen only, no Eigen/unsupported)
+    const double norm_inf = mat.cwiseAbs().rowwise().sum().maxCoeff();
+    const int s = (norm_inf > 0.5) ? std::max(0, static_cast<int>(std::ceil(std::log2(norm_inf / 0.5)))) : 0;
+    const Eigen::MatrixXd A = mat / std::ldexp(1.0, s);
+    const Eigen::MatrixXd I = Eigen::MatrixXd::Identity(mat.rows(), mat.cols());
+    const Eigen::MatrixXd A2 = A * A;
+    const Eigen::MatrixXd A4 = A2 * A2;
+    const Eigen::MatrixXd A6 = A4 * A2;
+
+    static constexpr double b0 = 1.0;
+    static constexpr double b1 = 0.5;
+    static constexpr double b2 = 5.0 / 44.0;
+    static constexpr double b3 = 1.0 / 66.0;
+    static constexpr double b4 = 1.0 / 792.0;
+    static constexpr double b5 = 1.0 / 15840.0;
+    static constexpr double b6 = 1.0 / 665280.0;
+
+    const Eigen::MatrixXd U = A * (b1 * I + b3 * A2 + b5 * A4);
+    const Eigen::MatrixXd V = b0 * I + b2 * A2 + b4 * A4 + b6 * A6;
+    Eigen::MatrixXd R = (V - U).fullPivLu().solve(V + U);
+    for(int i = 0; i < s; i++) R = R * R;
+    return R;
+}
+
+ValueIndex ValueSystem::expMatrix(ValueIndex a) {
+    const size_t n = readMatrix(a).rows;
+    if(n == 0 || readMatrix(a).cols != n) return UNKNOWN;
+
+    bool has_dual = false;
+    for(size_t i = 0; i < n * n; i++){
+        if(getType(readMatrix(a).elems[i]) == VT_Dual){ has_dual = true; break; }
+    }
+
+    const Eigen::Index ni = static_cast<Eigen::Index>(n);
+    Eigen::MatrixXd mat(ni, ni);
+    Eigen::MatrixXd dmat(ni, ni);
+    for(size_t r = 0; r < n; r++){
+        for(size_t c = 0; c < n; c++){
+            double v = 0.0;
+            const ValueIndex e = readMatrix(a).elems[r * n + c];
+            if(!extractDouble(e, v)) return UNKNOWN;
+            mat(static_cast<Eigen::Index>(r), static_cast<Eigen::Index>(c)) = v;
+            if(has_dual){
+                double dv = 0.0;
+                if(getType(e) == VT_Dual) extractDouble(dualDot(e), dv);
+                dmat(static_cast<Eigen::Index>(r), static_cast<Eigen::Index>(c)) = dv;
+            }
+        }
+    }
+
+    std::vector<ValueIndex> elems(n * n);
+    if(!has_dual){
+        const Eigen::MatrixXd R = eigenMatrixExp(mat);
+        for(size_t r = 0; r < n; r++){
+            for(size_t c = 0; c < n; c++){
+                elems[r * n + c] = createFloat(R(static_cast<Eigen::Index>(r), static_cast<Eigen::Index>(c)));
+            }
+        }
+    }else{
+        // Block-triangular Frechet derivative: exp([[A, dA], [0, A]]) = [[exp(A), Dexp(A)[dA]], [0, exp(A)]]
+        Eigen::MatrixXd block = Eigen::MatrixXd::Zero(2 * ni, 2 * ni);
+        block.topLeftCorner(ni, ni) = mat;
+        block.topRightCorner(ni, ni) = dmat;
+        block.bottomRightCorner(ni, ni) = mat;
+        const Eigen::MatrixXd R = eigenMatrixExp(block);
+        for(size_t r = 0; r < n; r++){
+            for(size_t c = 0; c < n; c++){
+                const ValueIndex val = createFloat(R(static_cast<Eigen::Index>(r), static_cast<Eigen::Index>(c)));
+                const ValueIndex dot = createFloat(R(static_cast<Eigen::Index>(r), ni + static_cast<Eigen::Index>(c)));
+                elems[r * n + c] = createDual(val, dot);
+            }
+        }
+    }
+    return createMatrix(n, n, std::move(elems));
+}
+
+ValueIndex ValueSystem::scalarPowMatrix(ValueIndex base, ValueIndex mat) {
+    double b = 0.0;
+    if(!extractDouble(base, b) || b <= 0.0) return UNKNOWN;
+    const ValueIndex ln_b = unaryScalarMath(Code::OP_NATURAL_LOG, base, RationalConversionOption::CONVERT_TO_FLOAT);
+    return expMatrix(mulScalarMatrix(ln_b, mat, RationalConversionOption::CONVERT_TO_FLOAT));
 }
 
 ValueIndex ValueSystem::pseudoInverseMatrix(ValueIndex a) {

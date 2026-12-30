@@ -209,18 +209,20 @@ void Compiler::typeStmt(ParseNode pn) {
     switch (ast.getOp(pn)) {
         case Code::OP_ALGORITHM: typeAlgorithmStmt(pn); break;
         case Code::OP_ASSERT: typeAssertStmt(pn); break;
+        case Code::OP_ASSIGN: typeExprTop(ast.rhs(pn)); break;
         case Code::OP_BLOCK: typeBlockStmt(pn); break;
         case Code::OP_BREAK: break;
         case Code::OP_CLASS: typeClassDeclaration(pn); break;
         case Code::OP_CONTINUE: break;
         case Code::OP_ELEMENTWISE_ASSIGNMENT: typeElementwiseAssignment(pn); break;
         case Code::OP_EQUAL: typeConstDeclaration(pn); break;
+        case Code::OP_ERROR: break;
         case Code::OP_EXPR_STMT: typeExprTop(ast.child(pn)); break;
         case Code::OP_FOR: typeForStmt(pn); break;
         case Code::OP_FROM_IMPORT: typeFromImport(pn); break;
         case Code::OP_IF: typeIfStmt(pn); break;
         case Code::OP_IF_ELSE: typeIfElseStmt(pn); break;
-        case Code::OP_IMPORT: break;
+        case Code::OP_IMPORT: typeImport(pn); break;
         case Code::OP_LET: typeLetDeclaration(pn); break;
         case Code::OP_LEXICAL_SCOPE: typeBlockStmt(pn); break;
         case Code::OP_PRINT: typePrintStmt(pn); break;
@@ -397,6 +399,10 @@ void Compiler::typeConstDeclaration(ParseNode pn) {
     ValueIndex value = getValue(rhs);
 
     TypeIndex type = (rhs != nullptr) ? ast.getInferredType(rhs) : TypeSystem::UNKNOWN;
+    if(type == TypeSystem::VOID){
+        error(ast.getSelection(rhs), "Cannot use void expression as a value");
+        type = TypeSystem::UNKNOWN;
+    }
     ParseNode lhs = ast.lhs(pn);
     if(lhs != nullptr){
         if(Symbol* sym = ast.getSym(lhs)){
@@ -413,8 +419,45 @@ void Compiler::typeConstDeclaration(ParseNode pn) {
     }
 }
 
+void Compiler::checkImportDependencyError(ParseNode pn) {
+    if(module_resources == nullptr) return;
+    ParseNode file_ref = ast.arg<0>(pn);
+    if(file_ref == nullptr || ast.getOp(file_ref) != Code::OP_FILE_REF) return;
+    const size_t dep_id = ast.getModuleId(file_ref);
+    if(dep_id >= module_resources->size()) return;
+    const ModuleSharedResources* dep_rsc = (*module_resources)[dep_id];
+    if(dep_rsc == nullptr) return;
+
+    std::string dep_err;
+    if(dep_rsc->module != nullptr && !dep_rsc->module->getErrors().empty()){
+        dep_err = std::string(dep_rsc->module->getErrors().front().getMessage());
+    }else if(const ModuleError* me = dep_rsc->error_list.getHead()){
+        dep_err = std::string(me->getError().getMessage());
+    }
+    if(dep_err.empty()) return;
+
+    if(dep_err.rfind("Dependency error: ", 0) == 0){
+        error(ast.getSelection(pn), dep_err);
+    }else{
+        std::string dep_name;
+        if(dep_rsc->module != nullptr && !dep_rsc->module->source_file_document.path.empty()){
+            const auto u8 = dep_rsc->module->source_file_document.path.filename().u8string();
+            dep_name.assign(reinterpret_cast<const char*>(u8.data()), u8.size());
+        }else{
+            dep_name = ast.getSelection(file_ref).str();
+        }
+        error(ast.getSelection(pn), "Dependency error: " + dep_err + " in module dependency " + dep_name);
+    }
+}
+
+void Compiler::typeImport(ParseNode pn) {
+    assert(ast.getOp(pn) == Code::OP_IMPORT);
+    checkImportDependencyError(pn);
+}
+
 void Compiler::typeFromImport(ParseNode pn) {
     assert(ast.getOp(pn) == Code::OP_FROM_IMPORT);
+    checkImportDependencyError(pn);
 
     const size_t nargs = ast.getNumArgs(pn);
     for(size_t i = 1; i < nargs; i += 2){
@@ -586,6 +629,10 @@ void Compiler::typeLetDeclaration(ParseNode pn) {
     }else if(initialiser != nullptr){
         typeExprTop(initialiser);
         type_index = ast.getInferredType(initialiser);
+        if(type_index == TypeSystem::VOID){
+            error(ast.getSelection(initialiser), "Cannot use void expression as a value");
+            type_index = TypeSystem::UNKNOWN;
+        }
     }
 
     if(id != nullptr){
@@ -603,6 +650,8 @@ void Compiler::typePrintStmt(ParseNode pn) {
     for(size_t i = 0; i < nargs; i++){
         ParseNode arg_node = ast.arg(pn, i);
         typeExprTop(arg_node);
+        if(arg_node != nullptr && ast.getInferredType(arg_node) == TypeSystem::VOID)
+            error(ast.getSelection(arg_node), "Cannot print void expression");
     }
 }
 
@@ -612,6 +661,10 @@ void Compiler::typeReturnStmt(ParseNode pn) {
     ParseNode ret_expr = ast.child(pn);
     if(ret_expr == nullptr) return;
     typeExprTop(ret_expr);
+    if(ast.getInferredType(ret_expr) == TypeSystem::VOID){
+        error(ast.getSelection(ret_expr), "Cannot return void expression");
+        return;
+    }
     if(ret_type == TypeSystem::INVALID){
         ret_type = ast.getInferredType(ret_expr);
         if(current_fn_type != TypeSystem::INVALID && ts.getReturnType(current_fn_type) == TypeSystem::UNINITIALISED)
@@ -746,6 +799,7 @@ void Compiler::typeExpr(ParseNode pn) {
         case Code::OP_DIVIDE: typeDivision(pn); break;
         case Code::OP_DOT: typeDot(pn); break;
         case Code::OP_EQUAL_TO: typeEquality<true>(pn); break;
+        case Code::OP_ERROR: break;
         case Code::OP_ERROR_FUNCTION: typeUnaryMath(pn); break;
         case Code::OP_EULERS_NUMBER: typeIrrationalValue<Code::OP_EULERS_NUMBER>(pn, M_E); break;
         case Code::OP_EXP: typeUnaryMath(pn); break;
@@ -779,6 +833,7 @@ void Compiler::typeExpr(ParseNode pn) {
         case Code::OP_LAMBDA: typeAlgorithmStmt(pn); break;
         case Code::OP_LENGTH: typeMatrixDimQuery(pn); break;
         case Code::OP_LESS: typeOrdering<false>(pn); break;
+        case Code::OP_LIMIT: error(ast.getSelection(pn), "Limits are not yet implemented"); break;
         case Code::OP_LOGARITHM: typeUnaryMath(pn); break;
         case Code::OP_LOGARITHM_BASE: typeBinaryMath(pn); break;
         case Code::OP_LOGICAL_AND: typeLogicalNary<true>(pn); break;
@@ -1926,6 +1981,17 @@ void Compiler::typeUnaryMath(ParseNode pn) {
 
     ast.setInferredType(pn, result_type);
 
+    if(ts.isMatrix(child_type) && (ast.getOp(pn) == Code::OP_ABS || ast.getOp(pn) == Code::OP_EXP)){
+        const ValueIndex val = getValue(child_node);
+        if(val != ValueSystem::UNKNOWN && vs.getType(val) == VT_Matrix){
+            const ValueIndex folded = (ast.getOp(pn) == Code::OP_ABS)
+                ? vs.determinantMatrix(val, rat_opt)
+                : vs.expMatrix(val);
+            if(folded != ValueSystem::UNKNOWN) makeValue(pn, folded);
+        }
+        return;
+    }
+
     if(ts.getTypeKindIndex(result_type) == TKI_Scalar){
         ParseNode eff = ast.getSimplification(child_node);
         if(eff == nullptr) eff = child_node;
@@ -2036,6 +2102,14 @@ void Compiler::typeBinaryMath(ParseNode pn) {
     }
 
     ast.setInferredType(pn, result_type);
+
+    if(op == Code::OP_POWER && ts.isMatrix(rhs_type)){
+        if(lhs_val && rhs_val){
+            const ValueIndex folded = vs.scalarPowMatrix(ast.getValueIndex(lhs_eff), ast.getValueIndex(rhs_eff));
+            if(folded != ValueSystem::UNKNOWN) makeValue(pn, folded);
+        }
+        return;
+    }
 
     if(ts.getTypeKindIndex(result_type) == TKI_Scalar){
         if(rhs_val && (op == Code::OP_MODULUS || op == Code::OP_ROOT)
@@ -4201,6 +4275,98 @@ TypeIndex Compiler::typeAlgBody(ParseNode fn, TypeIndex ret_constraint) {
         typeStmt(body);  // Note: this invalidates the iterator!!!
         if(ret_type == TypeSystem::INVALID) ret_type = TypeSystem::VOID;  // No return => void
     }
+
+    // Detect unconditional direct or mutual infinite recursion (no branching before call)
+    auto findUnconditionalCycle = [&](ParseNode root_fn) -> bool {
+        std::vector<ParseNode> visited;
+        auto collectCalls = [&](auto&& self, ParseNode node, std::vector<ParseNode>& out) -> void {
+            if(node == nullptr) return;
+            const Code::Op op = ast.getOp(node);
+            if(op == Code::OP_IF || op == Code::OP_IF_ELSE || op == Code::OP_SWITCH ||
+               op == Code::OP_CASES || op == Code::OP_WHILE || op == Code::OP_FOR ||
+               op == Code::OP_RANGED_FOR || op == Code::OP_ALGORITHM || op == Code::OP_LAMBDA)
+                return;
+            if(op == Code::OP_CALL){
+                ParseNode callee = ast.arg<0>(node);
+                if(callee != nullptr && ast.getOp(callee) == Code::OP_IDENTIFIER){
+                    const TypeIndex ct = ast.getInferredType(callee);
+                    if(ts.getTypeKindIndex(ct) == TKI_Function){
+                        if(ParseNode target = ts.getFuncNode(ct))
+                            out.push_back(target);
+                    }
+                }
+            }
+            const size_t n = ast.getNumArgs(node);
+            for(size_t i = 0; i < n; i++){
+                ParseNode child = ast.arg(node, i);
+                if(child == nullptr) continue;
+                const Code::Op cop = ast.getOp(child);
+                if(cop == Code::OP_IF || cop == Code::OP_IF_ELSE || cop == Code::OP_SWITCH ||
+                   cop == Code::OP_WHILE || cop == Code::OP_FOR || cop == Code::OP_RANGED_FOR)
+                    break;
+                self(self, child, out);
+                if(cop == Code::OP_RETURN || cop == Code::OP_RETURN_EMPTY)
+                    break;
+            }
+        };
+        auto dfs = [&](auto&& self, ParseNode cur) -> bool {
+            std::vector<ParseNode> targets;
+            collectCalls(collectCalls, ast.body(cur), targets);
+            for(ParseNode next : targets){
+                if(next == root_fn) return true;
+                if(std::find(visited.begin(), visited.end(), next) != visited.end()) continue;
+                visited.push_back(next);
+                if(self(self, next)) return true;
+            }
+            return false;
+        };
+        return dfs(dfs, root_fn);
+    };
+    if(findUnconditionalCycle(fn))
+        error(ast.getSelection(fn), "Unconditional infinite recursion detected");
+
+    // Definite-return check for block-bodied non-void functions
+    if(body != nullptr && ast.getOp(body) == Code::OP_BLOCK &&
+       ret_type != TypeSystem::VOID && ret_type != TypeSystem::INVALID &&
+       ret_type != TypeSystem::UNKNOWN && ret_type != TypeSystem::ERROR){
+        auto alwaysReturns = [&](auto&& self, ParseNode node) -> bool {
+            if(node == nullptr) return false;
+            auto blockReturns = [&](ParseNode blk) -> bool {
+                const size_t n = ast.getNumArgs(blk);
+                for(size_t i = 0; i < n; i++){
+                    if(self(self, ast.arg(blk, i))) return true;
+                }
+                return false;
+            };
+            switch(ast.getOp(node)){
+                case Code::OP_ASSERT: {
+                    const ValueIndex v = getValue(ast.child(node));
+                    return v != ValueSystem::UNKNOWN && vs.isFalse(v);
+                }
+                case Code::OP_BLOCK: return blockReturns(node);
+                case Code::OP_IF_ELSE: return self(self, ast.arg<1>(node)) && self(self, ast.arg<2>(node));
+                case Code::OP_LEXICAL_SCOPE: return blockReturns(node);
+                case Code::OP_RETURN: return true;
+                case Code::OP_RETURN_EMPTY: return true;
+                case Code::OP_SWITCH: {
+                    const size_t n = ast.getNumArgs(node);
+                    bool has_default = false;
+                    for(size_t i = 1; i < n; i++){
+                        ParseNode clause = ast.arg(node, i);
+                        if(clause == nullptr) continue;
+                        if(ast.getOp(clause) == Code::OP_DEFAULT) has_default = true;
+                        ParseNode cbody = ast.rhs(clause);
+                        if(cbody != nullptr && !self(self, cbody)) return false;
+                    }
+                    return has_default;
+                }
+                default: return false;
+            }
+        };
+        if(!alwaysReturns(alwaysReturns, body))
+            error(ast.getSelection(fn), "Not all control paths return a value");
+    }
+
     TypeIndex resolved_type = ret_type;
     ret_type = ret_type_backup;
 

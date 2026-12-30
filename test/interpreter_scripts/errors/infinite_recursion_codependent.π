@@ -1,4 +1,3 @@
-alg f
-alg h() return f()
+alg h() → ℝ return f()
 alg f() return h()
 f()

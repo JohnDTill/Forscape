@@ -112,6 +112,10 @@ public:
                            RationalConversionOption opt = RationalConversionOption::ARBITRARY_PRECISION);
     ValueIndex invertMatrix(ValueIndex a,
                             RationalConversionOption opt = RationalConversionOption::ARBITRARY_PRECISION);
+    ValueIndex determinantMatrix(ValueIndex a,
+                                 RationalConversionOption opt = RationalConversionOption::ARBITRARY_PRECISION);
+    ValueIndex expMatrix(ValueIndex a);
+    ValueIndex scalarPowMatrix(ValueIndex base, ValueIndex mat);
     ValueIndex pseudoInverseMatrix(ValueIndex a);
     ValueIndex powerMatrix(ValueIndex a, int64_t exp,
                            RationalConversionOption opt = RationalConversionOption::ARBITRARY_PRECISION);

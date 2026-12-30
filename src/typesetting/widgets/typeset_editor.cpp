@@ -156,6 +156,9 @@ void Editor::drawBackgroundStub(Painter& painter, double yT, double yB) {
             assert(err->getError().sel.getModel() == model);
             err->getError().sel.paintError(painter);
         }
+        if(const Error* rt_err = project.getModule(model)->getRuntimeError()){
+            if(rt_err->sel.getModel() == model) rt_err->sel.paintError(painter);
+        }
     }
 
     // Paint occurences of identifier under text cursor
@@ -245,6 +248,21 @@ void Editor::resolveHoverStub(double x, double y) {
                 return;
             }
         }
+
+    if(showErrors()){
+        if(const Error* rt_err = project.getModule(model)->getRuntimeError()){
+            if(rt_err->sel.getModel() == model && rt_err->sel.containsWithEmptyMargin(x, y)){
+                const QPoint msg_pos = QPoint(xScreen(x), yScreen(y));
+                const double x_left = xScreen(rt_err->sel.left.x());
+                const double x_right = xScreen(rt_err->sel.right.x());
+                const double y_top = yScreen(rt_err->sel.yTop());
+                const double y_bot = yScreen(rt_err->sel.yBot());
+                const QRect bounds(QPoint(x_left, y_top), QSize(x_right-x_left, y_bot - y_top));
+                Tooltip::showError(msg_pos, std::string(rt_err->getMessage()), this, bounds);
+                return;
+            }
+        }
+    }
 
     // Report warning reason
     if(showErrors()){

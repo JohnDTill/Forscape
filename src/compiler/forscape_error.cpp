@@ -13,6 +13,18 @@ Error::Error(const Typeset::Selection& sel, const std::string& msg) noexcept
 std::string_view Error::getMessage() const noexcept {
     switch (code) {
         case Code::ADVANCED_ERROR: return msg;
+        case Code::EXPECTED_TOKEN:
+            switch(flag){
+                case TokenTypes::COLON: return "Expected ':'";
+                case TokenTypes::COMMA: return "Expected ','";
+                case TokenTypes::EQUALS: return "Expected '='";
+                case TokenTypes::GREATER: return "Expected '>'";
+                case TokenTypes::RIGHTBRACE: return "Expected ']'";
+                case TokenTypes::RIGHTBRACKET: return "Expected '}'";
+                case TokenTypes::RIGHTPAREN: return "Expected ')'";
+                case TokenTypes::SEMICOLON: return "Expected ';'";
+                default: return "Unexpected token";
+            }
         default: return Code::getMessage(code);
     }
 }
