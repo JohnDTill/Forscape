@@ -452,8 +452,8 @@ void MainWindow::on_actionNew_Project_triggered() {
 
     resetViewJumpPointElements();
     Typeset::Model* model = Typeset::Model::fromSerial("");
-    editor->setModel(model);
     const std::vector<Module*>& discovered = project->openProject(*model);
+    editor->setModel(model);
     project_browser->openProject(discovered);
     project->clearDiscoveredFileList();
     project_browser->setCurrentlyViewed(project->entryPoint());
