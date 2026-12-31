@@ -5,7 +5,7 @@
 
 ### Focus on the problem, not the implementation details
 
-**Forscape** is a small scripting language and editor for scientific computation, built around low-cost abstraction, static checking, and 2D math rendering so that equations, matrices, fractions, and calculus can be written close to how they appear in papers and notes.
+**Forscape** is a scripting language and editor for scientific computation, built around low-cost abstraction, static checking, and 2D math rendering so that equations, matrices, fractions, and calculus can be written close to how they appear in papers and notes.
 
 ![Editor interaction](doc/readme/EditorInteraction.gif?raw=true "Editor interaction")
 
