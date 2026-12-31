@@ -15,10 +15,10 @@ def main():
 
     header_writer = cpp.HeaderWriter(
         name="tokentype",
-        inner_namespace="Code",
+        inner_namespace="TokenTypes",
     )
 
-    header_writer.write("enum ForscapeTokenType {\n")
+    header_writer.write("enum TokenType {\n")
     for token in tokens:
         header_writer.write(f"    {token.enum.upper()},\n")
     for construct in constructs:
@@ -29,33 +29,25 @@ def main():
     header_writer.write("    case '\"': scanString(); break;\\\n")
     for token in [token for token in tokens if token.simple == 'y' and unicode.is_ascii(token.label)]:
         header_writer.write(f"    case '{token.label}':")
-        if token.group == "open":
-            header_writer.write(" incrementScope();")
-        elif token.group == "close":
-            header_writer.write(" decrementScope();")
         header_writer.write(f" createToken({token.enum.upper()}); break;\\\n")
     for token in [token for token in tokens if token.simple == 'y' and not unicode.is_ascii(token.label)]:
         header_writer.write(f"    case {unicode.to_num(token.label)}:")
-        if token.group == "open":
-            header_writer.write(" incrementScope();")
-        elif token.group == "close":
-            header_writer.write(" decrementScope();")
         header_writer.write(f" createToken({token.enum.upper()}); break;\\\n")
     for i in range(0, 10):
         header_writer.write(f"    case '{i}': scanNumber(); break;\\\n")
     for i in range(ord('a'), ord('z') + 1):
-        header_writer.write(f"    case '{chr(i)}': scanIdentifier(); break;\\\n")
+        header_writer.write(f"    case '{chr(i)}': scanKeywordOrIdentifier(); break;\\\n")
     for i in range(ord('A'), ord('Z') + 1):
-        header_writer.write(f"    case '{chr(i)}': scanIdentifier(); break;\\\n")
-    header_writer.write(f"    case '_': scanIdentifier(); break;\\\n")
+        header_writer.write(f"    case '{chr(i)}': scanKeywordOrIdentifier(); break;\\\n")
+    header_writer.write(f"    case '_': scanKeywordOrIdentifier(); break;\\\n")
     for i in range(945, 970):  # α-ω
         ch = chr(i)
         header_writer.write(
-            f"    case {unicode.to_num(ch)}: controller->formatBasicIdentifier(); createToken(IDENTIFIER); break;\\\n")
+            f"    case {unicode.to_num(ch)}: createIdentifier(); break;\\\n")
     for i in range(913, 938):  # Α-Ω
         ch = chr(i)
         header_writer.write(
-            f"    case {unicode.to_num(ch)}: controller->formatBasicIdentifier(); createToken(IDENTIFIER); break;\\\n")
+            f"    case {unicode.to_num(ch)}: createIdentifier(); break;\\\n")
     for con in constructs:
         header_writer.write(
             f"    case (1 << 7) | {con.name.upper()}: scanConstruct(TOKEN_{con.name.upper()}); break;\\\n")

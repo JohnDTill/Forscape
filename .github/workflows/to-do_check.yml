@@ -1,0 +1,17 @@
+name: Finished work
+
+on:
+  pull_request:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  finished-work:
+    runs-on: ubuntu-slim
+    steps:
+      - uses: actions/checkout@v6
+      - name: Check for unfinished work
+        run: |
+          chmod +x "${GITHUB_WORKSPACE}/.github/workflows/scripts/to-do_check.sh"
+          "${GITHUB_WORKSPACE}/.github/workflows/scripts/to-do_check.sh"

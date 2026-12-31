@@ -6,8 +6,8 @@
    <rect>
     <x>0</x>
     <y>0</y>
-    <width>400</width>
-    <height>300</height>
+    <width>550</width>
+    <height>347</height>
    </rect>
   </property>
   <property name="windowTitle">
@@ -107,26 +107,19 @@
          </property>
         </widget>
        </item>
-       <item row="5" column="0">
-        <widget class="QLabel" name="infoLabel">
-         <property name="text">
-          <string>Info</string>
-         </property>
-        </widget>
-       </item>
       </layout>
+     </item>
+     <item>
+      <widget class="QLabel" name="infoLabel">
+       <property name="text">
+        <string>Info</string>
+       </property>
+      </widget>
      </item>
     </layout>
    </item>
    <item>
     <layout class="QVBoxLayout" name="verticalLayout_3">
-     <item>
-      <widget class="QPushButton" name="findAllButton">
-       <property name="text">
-        <string>Find all</string>
-       </property>
-      </widget>
-     </item>
      <item>
       <widget class="QPushButton" name="findNextButton">
        <property name="text">
@@ -152,6 +145,44 @@
       <widget class="QPushButton" name="replaceAllButton">
        <property name="text">
         <string>Replace all</string>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <spacer name="verticalSpacer_2">
+       <property name="orientation">
+        <enum>Qt::Vertical</enum>
+       </property>
+       <property name="sizeHint" stdset="0">
+        <size>
+         <width>20</width>
+         <height>40</height>
+        </size>
+       </property>
+      </spacer>
+     </item>
+    </layout>
+   </item>
+   <item>
+    <layout class="QVBoxLayout" name="verticalLayout_2">
+     <item>
+      <widget class="QPushButton" name="findAllButton">
+       <property name="text">
+        <string>Find all</string>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QPushButton" name="findInProjectButton">
+       <property name="text">
+        <string>Find in project</string>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QPushButton" name="replaceInProjectButton">
+       <property name="text">
+        <string>Replace in project</string>
        </property>
       </widget>
      </item>

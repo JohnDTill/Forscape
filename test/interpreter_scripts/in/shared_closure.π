@@ -1,10 +1,10 @@
 alg void(){}
 alg zero() return 0
-incr ← void
-decr ← void
-get ← zero
+let incr ← void
+let decr ← void
+let get ← zero
 alg initFuncs(){
-    x ← 0
+    let x ← 0
     alg incrX(){
         x ← x + 1
     }

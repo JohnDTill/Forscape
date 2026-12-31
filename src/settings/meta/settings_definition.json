@@ -1,0 +1,198 @@
+{
+    "options": {
+        "ignore": {
+            "colour_role": "ignore",
+            "description": "Accept the behaviour without any chiding."
+        },
+        "warn": {
+            "colour_role": "warn",
+            "description": "Highlight the issue in the IDE and log a compiler warning."
+        },
+        "error": {
+            "colour_role": "error",
+            "description": "Prevent compilation with an error."
+        },
+        "allow": {
+            "colour_role": "symbolic",
+            "description": "Enable the mode of evaluation."
+        },
+        "convert to float": {
+            "colour_role": "numeric",
+            "description": "Use floating point representation immediately."
+        },
+        "convert on overflow": {
+            "colour_role": "semi-symbolic",
+            "description": "Convert rational numbers to floating point representation when the numerator or denominator exceeds native word size."
+        },
+        "arbitrary precision": {
+            "colour_role": "symbolic",
+            "description": "Maintain exact rational representation, even when allocation of multiple words is necessary. This can lead to intractable computational effort in heavily numerical workflows."
+        },
+        "convert top expression": {
+            "colour_role": "semi-symbolic",
+            "description": "Parse the top-most expression symbolically, but convert after. For example, \"cos(π/2)\" will be found as '0' exactly, but \"cos(π/4)\" will be approximated as \"0.707107\" since the result \"1/√2\" is symbolic."
+        },
+        "full symbolic": {
+            "colour_role": "symbolic",
+            "description": "Propagate symbolic expressions throughout execution. Never implicitly perform inexact operations. This can lead to intractable computational effort."
+        },
+        "space-delineated": {
+            "colour_role": "semi-symbolic",
+            "description": "Allow implicit multiplication only with spaces, e.g. \"x y z\" parses as \"x*y*z\", but \"xyz\" does not."
+        },
+        "multi-character": {
+            "colour_role": "symbolic",
+            "description": "Allow all implicit multiplication without requiring spaces, e.g. \"xyz\" parses as \"x*y*z\" if \"xyz\" is not defined and 'x', 'y', and 'z' are defined."
+        },
+        "undefined": {
+            "colour_role": "error",
+            "description": "The result of the operation is undefined. The conditions causing symbolic expressions to be undefined account for this."
+        },
+        "zero": {
+            "colour_role": "semi-symbolic",
+            "description": "Define 0⁰ ≔ 0."
+        },
+        "one": {
+            "colour_role": "symbolic",
+            "description": "Define 0⁰ ≔ 1."
+        },
+        "disabled": {
+            "colour_role": "numeric",
+            "description": "Restrict mathematical operations to the real domain and report domain errors when results would be complex."
+        },
+        "enabled": {
+            "colour_role": "symbolic",
+            "description": "Allow operations to widen to complex results when inputs leave the real domain."
+        }
+    },
+
+    "compiler_settings": {
+        "unused variable": {
+            "options": ["ignore", "warn", "error"],
+            "default": "warn",
+            "brief": "Variable is set but never referenced",
+            "long": "Reviewing unused variables is helpful to reduce complexity and catch unintended execution logic.",
+            "categories": ["warnings", "general"]
+        },
+        "scope shadowing": {
+            "options": ["ignore", "warn", "error"],
+            "default": "ignore",
+            "brief": "Variable name matches one from an outer scope",
+            "long": "Shadowing is prone to accidental use of a variable from an unintended scope.",
+            "categories": ["warnings", "general"]
+        },
+        "transpose 'T'": {
+            "options": ["ignore", "warn", "error"],
+            "default": "warn",
+            "brief": "Transpose with letter 'T' instead of symbol '⊤'",
+            "long": "A superscript letter 'T' is ambiguous since it may refer to the transpose operation, or exponentiation by a variable 'T'. Prefer transpose by the symbol '⊤' (\\top) instead.",
+            "categories": ["warnings", "math", "matrix"]
+        },
+        "scalar from 1x1 matrix": {
+            "options": ["ignore", "warn", "error"],
+            "default": "ignore",
+            "brief": "Implicit cast from 1×1 matrix to scalar",
+            "long": "Operations such as inner products (x⊤y) produce a 1×1 matrix. This setting controls whether implicitly treating a 1×1 matrix as a scalar is ignored, warned, or an error.",
+            "categories": ["warnings", "math", "matrix"]
+        },
+        "implicit symbol declaration": {
+            "options": ["allow", "error"],
+            "default": "error",
+            "brief": "Undeclared identifiers are treated as symbolic values",
+            "long": "This is useful for symbolic computation, but in general spotting undeclared symbols early is helpful.",
+            "categories": ["evaluation", "math", "symbolic"]
+        },
+        "leading decimal place": {
+            "options": ["ignore", "warn", "error"],
+            "default": "warn",
+            "brief": "Number begins with a leading decimal place",
+            "long": "Use of a leading zero makes decimal numbers easier to read, for example \"0.5\" instead of \".5\".",
+            "categories": ["warnings", "math", "numeric"]
+        },
+        "trailing decimal place": {
+            "options": ["ignore", "warn", "error"],
+            "default": "warn",
+            "brief": "Number ends with a trailing decimal place",
+            "long": "A trailing decimal point without fractional digits (e.g. \"2.\") is visually subtle; prefer \"2\" or \"2.0\".",
+            "categories": ["warnings", "math", "numeric"]
+        },
+        "leading zeros": {
+            "options": ["ignore", "warn", "error"],
+            "default": "warn",
+            "brief": "Integer literal has redundant leading zeros",
+            "long": "Leading zeros on integer literals (e.g. \"02\") can be confused with octal notation in other languages.",
+            "categories": ["warnings", "math", "numeric"]
+        },
+        "unexercised branch": {
+            "options": ["ignore", "warn", "error"],
+            "default": "warn",
+            "brief": "The conditions to take a branch are always false",
+            "long": "Warnings about unreachable branches can be helpful to spot logic errors.",
+            "categories": ["warnings", "general"]
+        },
+        "ambiguous inheritance": {
+            "options": ["ignore", "warn", "error"],
+            "default": "warn",
+            "brief": "A member is defined by multiple parents",
+            "long": "Where \"parentA\" and \"parentB\" both implement the same \"method\" without an implementation in the child class, the method resolution is ambiguous. The parent which comes first in the inheritance list is used if the resolution is allowed.",
+            "categories": ["warnings", "general", "classes"]
+        },
+        "diamond inheritance": {
+            "options": ["ignore", "warn", "error"],
+            "default": "error",
+            "brief": "Two parents have a common ancestor",
+            "long": "Where two parents have a common ancestor, any vtable lookup of their methods requires additional indirection.",
+            "categories": ["warnings", "general", "classes"]
+        },
+        "inheritance shadowing": {
+            "options": ["ignore", "warn", "error"],
+            "default": "warn",
+            "brief": "A member definition overrides a parent member",
+            "long": "Shadowing is prone to accidental use of a method from an unintended class.",
+            "categories": ["warnings", "general", "classes"]
+        },
+        "implicit multiplication": {
+            "options": ["multi-character", "space-delineated", "error"],
+            "default": "multi-character",
+            "brief": "Multiplication without any operator symbols",
+            "long": "E.g. \"a b\" instead of \"a*b\", \"a×b\", or \"a⋅b\". This can make intent less clear, but is convenient mathematical shorthand.",
+            "categories": ["evaluation", "math"]
+        },
+        "zero to zero power": {
+            "options": ["undefined", "zero", "one"],
+            "default": "undefined",
+            "brief": "Raise zero to the zeroth power, 0⁰",
+            "long": "This depends on the specific field of mathematics, but in general is undefined.",
+            "categories": ["evaluation", "math", "numeric", "symbolic"]
+        },
+        "rational conversion": {
+            "options": ["convert to float", "convert on overflow", "arbitrary precision"],
+            "default": "convert on overflow",
+            "brief": "Choose when rational numbers are represented by floats or exact numbers",
+            "long": "For example, \"1.5\" can be parsed as a floating point number, or as \"3/2\". Floating point operations are efficient on processing hardware, but rational representations maintain precision.",
+            "categories": ["evaluation", "math", "numeric", "symbolic"]
+        },
+        "irrational conversion": {
+            "options": ["convert to float", "convert top expression", "full symbolic"],
+            "default": "convert top expression",
+            "brief": "Choose when calculations are represented by floats or symbolic expressions",
+            "long": "For example, \"cos(π)\" can be computed by immediately converting 'π' to the closest floating point approximation, or calculated symbolically.",
+            "categories": ["evaluation", "math", "numeric", "symbolic"]
+        },
+        "complex support": {
+            "options": ["disabled", "enabled"],
+            "default": "disabled",
+            "brief": "Allow real-domain operations to produce complex results",
+            "long": "When disabled, operations like √(-1), ln(-1), or (-2)^0.5 report a domain error rather than promoting the result to a complex number.",
+            "categories": ["evaluation", "math", "numeric", "symbolic"]
+        }
+    },
+
+    "runtime_settings": {
+        "EVENTUALLY": ["Whereas the compiler settings are entirely flags, runtime settings will often include values.",
+                       "I think these settings will be helpful, but I'm not sure what form they should take.",
+                       "For example, how does the following dynamic behaviour relate to operator overloading?"],
+        "'≈' Absolute Tolerance": 0,
+        "'≈' Relative Tolerance": 0
+    }
+}

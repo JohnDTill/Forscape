@@ -1,11 +1,11 @@
 alg mySwitch(x){
     switch(x){
         case "Start": print("Hello")
-        case "⁜f⏴2⏵⏴3⏵": print(" world")
+        case "⁜frac⏴2⏵⏴3⏵": print(" world")
         default: print("!")
     }
 }
 
 mySwitch("Start")
-mySwitch("⁜f⏴2⏵⏴3⏵")
+mySwitch("⁜frac⏴2⏵⏴3⏵")
 mySwitch("End")

@@ -20,7 +20,7 @@
      <x>0</x>
      <y>0</y>
      <width>800</width>
-     <height>21</height>
+     <height>22</height>
     </rect>
    </property>
    <widget class="QMenu" name="menuFile">
@@ -75,6 +75,8 @@
     <addaction name="actionDelete"/>
     <addaction name="actionSelect_all"/>
     <addaction name="actionFind_Replace"/>
+    <addaction name="actionFind_all"/>
+    <addaction name="actionReplace"/>
     <addaction name="actionGo_to_line"/>
     <addaction name="actionToggle_line_comment"/>
    </widget>
@@ -97,6 +99,7 @@
     <addaction name="actionShow_action_toolbar"/>
     <addaction name="actionShow_typesetting_toolbar"/>
     <addaction name="actionShow_project_browser"/>
+    <addaction name="actionShow_output_pane"/>
     <addaction name="separator"/>
     <addaction name="actionGoBack"/>
     <addaction name="actionGoForward"/>
@@ -147,7 +150,10 @@
   </action>
   <action name="actionFind_Replace">
    <property name="text">
-    <string>Find / Replace</string>
+    <string>Find</string>
+   </property>
+   <property name="toolTip">
+    <string>Find occurences of selected text</string>
    </property>
    <property name="shortcut">
     <string>Ctrl+F</string>
@@ -387,6 +393,45 @@
    </property>
    <property name="shortcut">
     <string>Ctrl+/</string>
+   </property>
+  </action>
+  <action name="actionReplace">
+   <property name="enabled">
+    <bool>true</bool>
+   </property>
+   <property name="text">
+    <string>Replace</string>
+   </property>
+   <property name="toolTip">
+    <string>Replace occurences of selected text</string>
+   </property>
+   <property name="visible">
+    <bool>true</bool>
+   </property>
+  </action>
+  <action name="actionFind_all">
+   <property name="text">
+    <string>Find all</string>
+   </property>
+   <property name="toolTip">
+    <string>Find occurences in all project files</string>
+   </property>
+   <property name="shortcut">
+    <string>Ctrl+Shift+F</string>
+   </property>
+  </action>
+  <action name="actionShow_output_pane">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
+   <property name="checked">
+    <bool>true</bool>
+   </property>
+   <property name="text">
+    <string>Show output pane</string>
+   </property>
+   <property name="toolTip">
+    <string>Show pane or hide below editor</string>
    </property>
   </action>
  </widget>

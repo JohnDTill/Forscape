@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Forscape
+Comment=Mathematical programming language and IDE for scientific computation
+Exec=/usr/bin/Forscape %f
+Icon=forscape
+Terminal=false
+Categories=Education;Science;Math;Development;IDE;
+MimeType=text/x-forscape;
+StartupWMClass=Forscape

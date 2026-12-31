@@ -8,6 +8,6 @@ alg isOdd(x){
     else return isEven(x-1)
 }
 
-for(i ← 1; i ≤ 10; i ← i+1)
+for(let i ← 1; i ≤ 10; i ← i+1)
     if(isEven(i)) print(i, " is even\n")
     else print(i, " is odd\n")

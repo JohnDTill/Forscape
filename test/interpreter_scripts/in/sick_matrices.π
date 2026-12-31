@@ -10,5 +10,5 @@ print("\nFancy inner product: ", x⁜^⏴⊤⏵y)
 //Solution: ⁜[2x2]⏴2⏵⏴3⏵⏴4⏵⏴1⏵⁜[2x1]⏴x⏵⏴y⏵ = ⁜[2x1]⏴7⏵⏴-1⏵  ⇒  ⁜[2x1]⏴x⏵⏴y⏵ = ⁜[2x2]⏴2⏵⏴3⏵⏴4⏵⏴1⏵⁜^⏴-1⏵⁜[2x1]⏴7⏵⏴-1⏵
 A = ⁜[2x2]⏴2⏵⏴3⏵⏴4⏵⏴1⏵
 b = ⁜[2x1]⏴7⏵⏴-1⏵
-sol ← A⁜^⏴-1⏵b
+let sol ← A⁜^⏴-1⏵b
 print("\nFancy linear solving: ", sol)

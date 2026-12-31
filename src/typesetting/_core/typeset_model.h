@@ -1,0 +1,139 @@
+#ifndef TYPESET_MODEL_H
+#define TYPESET_MODEL_H
+
+#include "forscape_common.h"
+#include "typeset_command.h"
+#include <filesystem>
+#include <string>
+#include <vector>
+
+// EVENTUALLY: this should not crash when removing QWidget! There is no (intended) dependence
+#include <QWidget>
+
+namespace Forscape {
+
+namespace Typeset {
+
+class CommandGlobalEdit;
+class CommandLine;
+class Construct;
+class Controller;
+class Line;
+struct Marker;
+class Painter;
+class Text;
+class View;
+class Editor;
+
+class Model {
+public:
+    #ifdef TYPESET_MEMORY_DEBUG
+    static FORSCAPE_UNORDERED_SET<Model*> all;
+    #endif
+
+    std::filesystem::path path;
+    bool notOnDisk() const noexcept { return path.empty(); }
+    bool isSavedToDisk() const noexcept { return !notOnDisk(); }
+    #ifdef QT_VERSION
+    std::filesystem::file_time_type write_time;
+    #endif
+    bool is_imported = false;
+    bool needs_update = true;
+
+    Model();
+    ~Model();
+    void clear() noexcept;
+    static Model* fromSerial(const std::string& src, bool is_output = false);
+    std::string toSerial() const;
+    void updateWidth() noexcept;
+    double getWidth() noexcept;
+    void updateHeight() noexcept;
+    double getHeight() noexcept;
+    size_t numLines() const noexcept;
+    void appendSerialToOutput(const std::string& src);
+    bool isSavedDeepComparison() const;
+    double width  DEBUG_INIT_STALE;
+    double height  DEBUG_INIT_STALE;
+
+    #ifdef FORSCAPE_SEMANTIC_DEBUGGING
+    std::string toSerialWithSemanticTags() const;
+    #endif
+
+    #ifndef FORSCAPE_TYPESET_HEADLESS
+    void calculateSizes();
+    void updateLayout();
+    void paint(Painter& painter, double xL, double yT, double xR, double yB) const;
+    void paintNumberCommas(Painter& painter, double xL, double yT, double xR, double yB, const Selection& sel) const;
+    #endif
+
+    void registerCommaSeparatedNumber(const Selection& sel) alloc_except;
+
+    #ifndef NDEBUG
+    std::string parseTreeDot() const;
+    #endif
+
+public:
+    void undo(Controller& controller);
+    void redo(Controller& controller);
+    void resetUndoRedo() noexcept;
+    bool undoAvailable() const noexcept;
+    bool redoAvailable() const noexcept;
+    void mutate(Command* cmd, Controller& controller);
+    void clearCodeModelCaches() noexcept;
+    bool is_output = false; //EVENTUALLY: this is janky and leads to dumb errors
+
+    Text* firstText() const noexcept;
+    Text* lastText() const noexcept;
+    Line* appendLine();
+    Line* lastLine() const noexcept;
+    void search(const std::string& str, std::vector<Selection>& hits, bool use_case, bool word) const;
+    bool empty() const noexcept;
+    size_t serialChars() const noexcept;
+    Line* nearestLine(double y) const noexcept;
+    void postmutate();
+    Command* getRename(const std::vector<Selection>& targets, const std::string& name) const;
+    Command* getRename(const std::vector<Selection>& targets, const std::filesystem::path& name) const;
+
+    static constexpr double LINE_VERTICAL_PADDING = 5;
+
+private:
+    Model(const std::string& src, bool is_output = false);
+    static std::vector<Line*> linesFromSerial(const std::string& src);
+    void writeString(std::string& out) const noexcept;
+    Line* nextLine(const Line* l) const noexcept;
+    Line* prevLine(const Line* l) const noexcept;
+    Line* nextLineAsserted(const Line* l) const noexcept;
+    Line* prevLineAsserted(const Line* l) const noexcept;
+    #ifndef FORSCAPE_TYPESET_HEADLESS
+    Line* nearestAbove(double y) const noexcept;
+    Construct* constructAt(double x, double y) const noexcept;
+    size_t cacheAt(double x, double y) const noexcept;
+    #endif
+    void clearRedo();
+    void remove(size_t start, size_t stop) noexcept;
+    void insert(const std::vector<Line*>& l);
+
+    std::vector<Line*> lines;
+    friend CommandGlobalEdit;
+    friend CommandLine;
+    friend Controller;
+    friend Line;
+    friend View;
+    friend Editor;
+
+    void premutate() noexcept;
+
+    void rename(const std::vector<Selection>& targets, const std::string& name, Controller& c);
+
+    std::vector<Typeset::Selection> comma_separated_numbers;
+
+public:
+    std::vector<Command*> undo_stack;
+    std::vector<Command*> redo_stack;
+};
+
+}
+
+}
+
+#endif // TYPESET_MODEL_H

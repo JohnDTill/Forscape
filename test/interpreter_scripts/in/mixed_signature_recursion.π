@@ -1,4 +1,4 @@
-counter ← 10
+let counter ← 10
 
 alg countdown(x){
     print(x, "\n")

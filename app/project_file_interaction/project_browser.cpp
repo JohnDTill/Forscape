@@ -1,0 +1,218 @@
+#include "project_browser.h"
+
+#include "forscape_code_model.h"
+#include "forscape_common.h"
+#include "forscape_project.h"
+#include "../mainwindow.h"
+#include "project_browser_file.h"
+#include "project_browser_item.h"
+#include "qt_compatability.h"
+#include "typeset_tooltip.h"
+#include <QClipboard>
+#include <QFocusEvent>
+#include <QFontDatabase>
+#include <QGuiApplication>
+#include <QInputDialog>
+#include <QMenu>
+#include <QMessageBox>
+
+#ifndef NDEBUG
+#include <iostream>
+#include <QDebug>
+#endif
+
+#include <QToolTip>
+
+ProjectBrowser::ProjectBrowser(QWidget* parent, Forscape::Project& project, MainWindow& main_window)
+    : QTreeWidget(parent), layout(*this), project(project), main_window(main_window) {
+    setHeaderHidden(true);
+    setIndentation(10);
+    setMinimumWidth(120);
+    setContextMenuPolicy(Qt::CustomContextMenu); // Needed to enable context menu
+    setSelectionMode(SelectionMode::ExtendedSelection);
+    setFont(QFontDatabase().font("JuliaMono", "Regular", 10));
+
+    connect(this, SIGNAL(itemActivated(QTreeWidgetItem*,int)),
+            this, SLOT(onItemActivated(QTreeWidgetItem*,int)));
+    connect(this, SIGNAL(customContextMenuRequested(QPoint)),
+            this, SLOT(onCustomContextMenuRequested(QPoint)));
+
+    connect(action_create_file, SIGNAL(triggered(bool)), &main_window, SLOT(on_actionNew_triggered()));
+    action_create_file->setToolTip(tr("Create a new file for the project"));
+    connect(action_hide_project_browser, SIGNAL(triggered(bool)), &main_window, SLOT(hideProjectBrowser()));
+    action_hide_project_browser->setToolTip(tr("Remove the project browser from view"));
+    connect(action_expand_collapse_dir, SIGNAL(triggered(bool)), this, SLOT(onActionExpandCollapseDir()));
+    connect(action_show_in_explorer, SIGNAL(triggered(bool)), this, SLOT(onActionShowInExplorer()));
+    connect(action_delete, SIGNAL(triggered(bool)), this, SLOT(onActionDelete()));
+    connect(action_copy_name, SIGNAL(triggered(bool)), this, SLOT(onActionCopyName()));
+    connect(action_copy_full_path, SIGNAL(triggered(bool)), this, SLOT(onActionCopyFullPath()));
+
+    // EVENTUALLY: whatever drag-and-drop you want to support
+    setDragEnabled(true);
+    viewport()->setAcceptDrops(true);
+    setDropIndicatorShown(true);
+    setDragDropMode(QAbstractItemView::DragDropMode::InternalMove);
+}
+
+void ProjectBrowser::openProject(const std::vector<Forscape::Module*>& modules) {
+    layout.reset(modules);
+    currently_viewed = nullptr;
+}
+
+void ProjectBrowser::addFiles(const std::vector<Forscape::Module*>& modules) {
+    layout.add(modules);
+}
+
+void ProjectBrowser::setCurrentlyViewed(const Forscape::Module& module) {
+    //Remove highlighting on the old item
+    if(currently_viewed) currently_viewed->setFont(0, QFont());
+
+    ProjectBrowserFile* entry = layout.getFile(module);
+    entry->setFont(0, QFontDatabase().font("JuliaMono", "Bold", 10));
+    currently_viewed = entry;
+}
+
+void ProjectBrowser::updateAppearance() {
+    layout.indicateSaveState();
+    setCurrentlyViewed(main_window.viewedModule());
+}
+
+void ProjectBrowser::deleteCurrentlyViewed() {
+    clearSelection();
+    currently_viewed->setSelected(true);
+    onActionDelete();
+}
+
+void ProjectBrowser::onItemActivated(QTreeWidgetItem* item, int) {
+    assert(item != nullptr);
+    ProjectBrowserItem* entry = Forscape::debug_cast<ProjectBrowserItem*>(item);
+    if(entry->type() != ProjectBrowserItemType_File) return;
+    main_window.viewModel(entry->getModel());
+}
+
+void ProjectBrowser::onCustomContextMenuRequested(const QPoint& point) {
+    QList<QTreeWidgetItem*> selected = selectedItems();
+
+    QMenu menu(this);
+    menu.setToolTipsVisible(true);
+
+    QTreeWidgetItem* item = itemAt(point);
+
+    if(item == nullptr){
+        menu.addAction(action_create_file);
+        menu.addAction(action_hide_project_browser);
+        menu.exec(mapToGlobal(point));
+        return;
+    }
+
+    const bool clicked_on_selection = (selected.size() > 1) && selected.contains(item);
+    if(!clicked_on_selection){
+        selected = {item};
+        setCurrentItem(item);
+    }
+    const bool single_selection = (selected.size() == 1);
+
+    bool enable_delete = true;
+    for(QTreeWidgetItem* item : selected){
+        const ProjectBrowserItem* entry = Forscape::debug_cast<ProjectBrowserItem*>(item);
+        enable_delete &= entry->isRemoveable();
+    }
+
+    const ProjectBrowserItem* entry = Forscape::debug_cast<ProjectBrowserItem*>(item);
+    const QString type = clicked_on_selection ? "selected" : entry->getTypeStr();
+
+    const bool file_usages = single_selection && entry->isFile();
+    if(file_usages){
+        CodeAction::setupGoToFile(menu, *entry->getModule());
+    }
+
+    #define ADD(action, enable, tooltip_start, tooltip_end) \
+    if(enable) { \
+        menu.addAction(action); \
+        action->setToolTip(tooltip_start " " + type + " " tooltip_end); \
+    }
+
+    if(single_selection && !entry->isFile()){
+        action_expand_collapse_dir->setText(entry->isExpanded() ? tr("Collapse") : tr("Expand"));
+        menu.addAction(action_expand_collapse_dir);
+    }
+    ADD(action_show_in_explorer, single_selection&&entry->isOnDisk(), "Show", "in the OS file browser");
+    ADD(action_delete, true, "Erase", "from the project and filesystem");
+    action_delete->setEnabled(enable_delete);
+    if(!enable_delete) action_delete->setToolTip("Project entry point cannot be deleted");
+    menu.addSeparator();
+    ADD(action_copy_name, single_selection, "Copy the", "name to the clipboard");
+    ADD(action_copy_full_path, single_selection&&entry->isOnDisk(), "Copy the full", "path to the clipboard");
+
+    // EVENTUALLY: support renaming directories
+
+    menu.exec(mapToGlobal(point));
+}
+
+void ProjectBrowser::onActionExpandCollapseDir() {
+    ProjectBrowserItem* item = currentItem();
+    item->setExpanded(!item->isExpanded());
+}
+
+void ProjectBrowser::onActionShowInExplorer() {
+    currentItem()->showInExplorer();
+}
+
+void ProjectBrowser::onActionDelete() {
+    QList<QTreeWidgetItem*> selected = selectedItems();
+    std::vector<Forscape::Module*> deleted;
+    for(QTreeWidgetItem* tree_item : selected)
+        deleteItem(static_cast<ProjectBrowserItem*>(tree_item), deleted);
+    project.respondToDeletion(deleted);
+}
+
+void ProjectBrowser::deleteItem(ProjectBrowserItem* item, std::vector<Forscape::Module*>& deleted) {
+    if(item->isFile()){
+        layout.remove(*item->getModule());
+        main_window.onModuleAboutToBeDeleted(*item->getModule());
+        deleted.push_back(item->getModule());
+        std::filesystem::remove(item->getPath());
+    }else{
+        layout.removeDirectory(item->getPath());
+        if(std::filesystem::is_empty(item->getPath()))
+            std::filesystem::remove_all(item->getPath());
+        for(QTreeWidgetItem* child : item->takeChildren())
+            deleteItem(static_cast<ProjectBrowserItem*>(child), deleted);
+    }
+
+    delete item;
+}
+
+void ProjectBrowser::onActionCopyName() {
+    QGuiApplication::clipboard()->setText(currentItem()->text(0));
+}
+
+void ProjectBrowser::onActionCopyFullPath() {
+    QGuiApplication::clipboard()->setText(toQString(currentItem()->getPath()));
+}
+
+bool ProjectBrowser::event(QEvent* ev) {
+    if (ev->type() == QEvent::ToolTip) {
+        QHelpEvent *helpEvent = static_cast<QHelpEvent*>(ev);
+        if(QTreeWidgetItem* element = itemAt(helpEvent->pos())) {
+            const ProjectBrowserItem* entry = Forscape::debug_cast<ProjectBrowserItem*>(element);
+            entry->respondToTooltip(helpEvent->pos());
+        }else{
+            Forscape::Typeset::Tooltip::hideText();
+        }
+
+        ev->ignore();
+        return true;
+    }
+    return QTreeWidget::event(ev);
+}
+
+void ProjectBrowser::focusOutEvent(QFocusEvent* event) {
+    QTreeWidget::focusOutEvent(event);
+    if(event->reason() != Qt::FocusReason::PopupFocusReason)
+        clearSelection();
+}
+
+ProjectBrowserItem* ProjectBrowser::currentItem() const {
+    return Forscape::debug_cast<ProjectBrowserItem*>(QTreeWidget::currentItem());
+}

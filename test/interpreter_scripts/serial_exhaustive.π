@@ -6,9 +6,9 @@
 
 "an unterminated string error
 
-print(x⁜f⏴1⏵⏴2⏵ = 0.5x) //Fraction
+print(x⁜frac⏴1⏵⏴2⏵ = 0.5x) //Fraction
 x^2 = x⁜^⏴2⏵ //Superscript
-⁜f⏴x⏵⏴x⁜^⏴2⏵⏵ = x⁜^⏴-1⏵ //Nested constructs
-e⁜^⏴-⁜f⏴t⏵⏴τ⏵ + c⏵ //Third script level
+⁜frac⏴x⏵⏴x⁜^⏴2⏵⏵ = x⁜^⏴-1⏵ //Nested constructs
+e⁜^⏴-⁜frac⏴t⏵⏴τ⏵ + c⏵ //Third script level
 x⁜^⏴2⏵⁜^⏴2⏵⁜^⏴2⏵ //Subsequent superscripts and bottom nesting
 I = ⁜[2x2]⏴1⏵⏴0⏵⏴0⏵⏴1⏵ //Matrix

@@ -1,6 +1,9 @@
 #include "mainwindow.h"
 
+#include <forscape_code_model.h>
+#include <typeset_recommender.h>
 #include <typeset_themes.h>
+#include <typeset_tooltip.h>
 #include <QApplication>
 #include <QFileInfo>
 #include <QLibraryInfo>
@@ -18,11 +21,15 @@ int main(int argc, char* argv[]){
     QCoreApplication::setOrganizationName("AutoMath");
     QCoreApplication::setOrganizationDomain("https://github.com/JohnDTill/Forscape");
 
+    #if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
     QGuiApplication::setAttribute(Qt::AA_EnableHighDpiScaling);
+    #endif
 
     #ifdef _MSC_VER
     std::vector<std::string> args_str;
+    args_str.reserve(argc);
     std::vector<char*> args;
+    args.reserve(argc);
     for(size_t i = 0; i < argc; i++){
         args_str.push_back(QString::fromWCharArray(argv[i]).toStdString());
         args.push_back(args_str.back().data());
@@ -35,10 +42,18 @@ int main(int argc, char* argv[]){
 
     //EVENTUALLY: get translations working
     QTranslator translator;
+    #if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+    if(translator.load(QLocale::system(), "qtbase", "_", QLibraryInfo::path(QLibraryInfo::TranslationsPath)))
+    #else
     if(translator.load(QLocale::system(), "qtbase", "_", QLibraryInfo::location(QLibraryInfo::TranslationsPath)))
+    #endif
         a.installTranslator(&translator);
 
     Forscape::Typeset::setPreset(Forscape::Typeset::PRESET_DEFAULT);
+    CodeAction::init();
+    Forscape::Typeset::Recommender::init();
+    Forscape::Typeset::Tooltip::init();
+
     MainWindow w;
     if(file_supplied){
         #ifdef _MSC_VER

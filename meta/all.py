@@ -33,17 +33,14 @@ def main():
         return
     shutil.rmtree("../src/generated", ignore_errors=True)
     os.makedirs("../src/generated", exist_ok=True)
-    execfile('ast_fields.py')
     execfile('construct_codes.py')
     execfile('tokens.py')
     execfile('parse_nodes.py')
-    execfile('code_settings.py')
     execfile('colours.py')
     execfile('semantic_codes.py')
     execfile('typeset_keywords.py')
     execfile('typeset_shorthand.py')
     execfile('errors.py')
-    execfile('interpreter_dispatch.py')
     execfile('unicode_scripts.py')
     # execfile('unicode_graphemes.py')
     

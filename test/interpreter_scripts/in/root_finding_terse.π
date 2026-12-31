@@ -1,12 +1,12 @@
 alg findRoot(f, x, tol=10⁜^⏴-12⏵, max_iter = 100, λ=10⁜^⏴-3⏵){
-    for(iter ← 0; iter ≤ max_iter; iter ← iter + 1){
+    for(let iter ← 0; iter ≤ max_iter; iter ← iter + 1){
         r = f(x)
         if(‖r‖⁜^⏴2⏵ < tol) return x
-        J = ⁜f⏴∂f(x)⏵⏴∂x⏵ //Objective function Jacobian
+        J = ⁜frac⏴∂f(x)⏵⏴∂x⏵ //Objective function Jacobian
         x ← x - (J⁜^⏴⊤⏵J + λI)⁜^⏴-1⏵ J⁜^⏴⊤⏵r //Levenberg-Marquardt step
     }
     assert(false) //Fail to meet tolerance in allowed iterations
 }
-print("Root of x⁜^⏴2⏵ - 4x + 3 with guess 0:  x = ", findRoot((x ↦ x⁜^⏴2⏵ - 4x + 3), 0))
-print("\nRoot of x⁜^⏴2⏵ - 4x + 3 with guess 10:  x = ", findRoot((x ↦ x⁜^⏴2⏵ - 4x + 3), 10))
-print("\nRoot of ⁜[2x2]⏴2⏵⏴3⏵⏴4⏵⏴1⏵x - ⁜[2x1]⏴7⏵⏴-1⏵ with guess 0⁜_⏴2×1⏵:  x = ", findRoot(x ↦ ⁜[2x2]⏴2⏵⏴3⏵⏴4⏵⏴1⏵x - ⁜[2x1]⏴7⏵⏴-1⏵, 0⁜_⏴2×1⏵))
+print("Root of x⁜^⏴2⏵ - 4x + 3 with guess 0:  x = ", findRoot((x ↦ x⁜^⏴2⏵ - 4x + 3), 0.0))
+print("\nRoot of x⁜^⏴2⏵ - 4x + 3 with guess 10:  x = ", findRoot((x ↦ x⁜^⏴2⏵ - 4x + 3), 10.0))
+print("\nRoot of ⁜[2x2]⏴2⏵⏴3⏵⏴4⏵⏴1⏵x - ⁜[2x1]⏴7⏵⏴-1⏵ with guess 0⁜_⏴2×1⏵:  x = ", findRoot(x ↦ ⁜[2x2]⏴2⏵⏴3⏵⏴4⏵⏴1⏵x - ⁜[2x1]⏴7⏵⏴-1⏵, 0.0 * 0⁜_⏴2×1⏵))

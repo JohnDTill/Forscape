@@ -9,7 +9,7 @@ assert(x ≈ y)
 assert(x ≉ z)
 
 A = ⁜[2x3]⏴1⏵⏴2⏵⏴3⏵⏴4⏵⏴5⏵⏴6⏵
-B ← A
+let B ← A
 B⁜_⏴0,1⏵ ← B⁜_⏴0,1⏵ - SMALL_INCREMENT
 C = ⁜[2x3]⏴1⏵⏴2.5⏵⏴3⏵⏴4⏵⏴5⏵⏴6⏵
 assert(A ≠ B)

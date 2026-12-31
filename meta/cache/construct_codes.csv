@@ -2,7 +2,7 @@ name,arity,imp_mult,imp_end,implemented,parent,label,script_child,keyword,defaul
 Matrix,nxm,y,,y,,,,mat,33,
 Cases,2xn,y,,y,,,,cases,2,
 Dualscript,2,y,,y,,,y,^_,,^_
-Fraction,2,y,,y,,,*,frac,,f
+Fraction,2,y,,y,,,*,frac,,frac
 Binomial,2,y,,y,,,*,binom,,binom
 Limit,2,y,,y,,,y,lim,,lim
 Nrt,2,y,y,y,,,,nrt,,nrt

@@ -1,6 +1,6 @@
-⁜settings⏴UNUSED_VARIABLE=NO_WARNING⏵
+⁜settings⏴UnusedVariable=Ignore⏵
 {
-    ⁜settings⏴UNUSED_VARIABLE=ERROR⏵
+    ⁜settings⏴UnusedVariable=Error⏵
 
     x = I⁜_⏴3×3⏵
 }

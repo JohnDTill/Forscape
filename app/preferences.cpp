@@ -32,7 +32,7 @@ Preferences::Preferences(QSettings& settings, QWidget* parent) :
         Forscape::Typeset::display_commas_in_numbers = display_commas;
     }
 
-    for(int i = 0; i < Forscape::Typeset::NUM_COLOUR_PRESETS; i++){
+    for(size_t i = 0; i < Forscape::Typeset::NUM_COLOUR_PRESETS; i++){
         std::string_view name = Forscape::Typeset::getPresetName(i).data();
         ui->colour_dropdown->addItem(name.data());
     }
@@ -63,15 +63,15 @@ Preferences::Preferences(QSettings& settings, QWidget* parent) :
     ui->colour_table->setHorizontalHeaderItem(0, col_item);
     ui->colour_table->setRowCount(Forscape::Typeset::NUM_COLOUR_ROLES);
 
-    for(int i = 0; i < Forscape::Typeset::NUM_COLOUR_ROLES; i++){
+    for(size_t i = 0; i < Forscape::Typeset::NUM_COLOUR_ROLES; i++){
         QTableWidgetItem* item = new QTableWidgetItem();
         item->setBackground(Forscape::Typeset::getColour(i));
         item->setFlags(item->flags() & ~Qt::ItemFlag::ItemIsEditable);
-        ui->colour_table->setItem(i, 0, item);
+        ui->colour_table->setItem(static_cast<int>(i), 0, item);
 
         QTableWidgetItem* row_item = new QTableWidgetItem();
         row_item->setText(Forscape::Typeset::getColourName(i).data());
-        ui->colour_table->setVerticalHeaderItem(i, row_item);
+        ui->colour_table->setVerticalHeaderItem(static_cast<int>(i), row_item);
     }
 
     keyword_editor = new KeywordSubstitutionEditor(settings, ui->scrollArea);
@@ -96,7 +96,7 @@ Preferences::~Preferences(){
 }
 
 void Preferences::onPresetSelect(int index){
-    if(index > Forscape::Typeset::NUM_COLOUR_PRESETS) return;
+    if(index > static_cast<int>(Forscape::Typeset::NUM_COLOUR_PRESETS)) return;
 
     Forscape::Typeset::setPreset(index);
 
@@ -163,8 +163,10 @@ void Preferences::on_symbolsAddButton_clicked(){
 void Preferences::on_integralCheckBox_toggled(bool checked){
     Forscape::Typeset::integral_bounds_vertical = checked;
 
-    for(Forscape::Typeset::View* view : Forscape::Typeset::View::all_views)
-        view->updateModel();
+    for(Forscape::Typeset::View* view : Forscape::Typeset::View::all_views){
+        view->updateModelForce();
+        view->update();
+    }
 }
 
 

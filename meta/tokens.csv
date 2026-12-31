@@ -36,6 +36,7 @@ DoubleLess9≪9y9999
 Doublestruck_B9𝔹9y9999
 Doublestruck_C9ℂ9y9999
 Doublestruck_d9ⅆ9y9999
+Doublestruck_F9𝔽9y9999
 Doublestruck_H9ℍ9y9999
 Doublestruck_i9ⅈ9y9999
 Doublestruck_J9𝕁9y9999
@@ -69,6 +70,10 @@ If9if99y999
 Member9∈9y9999
 Infty9∞9y9999
 Integer999999
+Decimal999999
+DecimalScientific999999
+RationalScientificNoDecimal999999
+IntegerScientificNoDecimal999999
 Integral9∫9y99y99
 Laplace9ℒ9y9999
 LeftAngle9⟨9y99y99open
@@ -87,7 +92,6 @@ Minus9-9y9999
 MinusPlus9∓9y9999
 Multiply9*9y9999
 Nabla9∇9y99y99
-Namespace9namespace99y999
 Newline9\n99999
 Ni9∋9y9999
 Not9¬9y9999
@@ -106,7 +110,7 @@ Operator9operator99y999
 OuterProduct9⊗9y9999
 Partial9∂9y9999
 Percent9%9y9999
-Period9.9y9999
+Period9.99999
 Perp9⊥9y9999
 PlanckConst9ℎ9y99y99
 Plus9+9y9999
@@ -136,6 +140,7 @@ Sgn9sgn99y9y99
 Static9static99y999
 StaticAssert9static_assert99y999
 String999999
+ConstructString999999
 Struct9struct99y999
 SubscriptIdentifier9sub-99999
 SubscriptLeftParen9₍9y9999
@@ -204,9 +209,10 @@ NaturalLog9ln99y9y99
 Log9log99y9y99
 ErrorFunction9erf99y9y99
 CompErrFunc9erfc99y9y99
-Gravity9g99y9y99
 Rows9rows99y9y99
 Cols9cols99y9y99
 SpecialOrthogonal9SO99y9y99
 From9from99y999
 Import9import99y999
+Let9let99y999
+Sym9sym99y999

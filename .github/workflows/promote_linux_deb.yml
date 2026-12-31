@@ -1,0 +1,104 @@
+name: Publish Linux .deb Package
+
+on:
+  pull_request:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-deb:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            triplet: x64-linux
+            deb_arch: amd64
+          - os: ubuntu-24.04-arm
+            triplet: arm64-linux
+            deb_arch: arm64
+    runs-on: ${{ matrix.os }}
+    env:
+      VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}/vcpkg_binary_cache
+      VCPKG_BINARY_SOURCES: clear;files,${{ github.workspace }}/vcpkg_binary_cache,readwrite
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Setup compiler and cache directory
+        shell: bash
+        run: |
+          echo "CC=gcc" >> "$GITHUB_ENV"
+          echo "CXX=g++" >> "$GITHUB_ENV"
+          mkdir -p "${GITHUB_WORKSPACE}/vcpkg_binary_cache"
+
+      - name: System dependencies
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y autoconf autoconf-archive automake libtool qt6-base-dev libqt6svg6-dev libgl-dev
+
+      - name: Install vcpkg
+        uses: lukka/run-vcpkg@v11
+        with:
+          vcpkgJsonGlob: 'vcpkg.json'
+        env:
+          VCPKG_DEFAULT_TRIPLET: ${{ matrix.triplet }}
+          VCPKG_DEFAULT_HOST_TRIPLET: ${{ matrix.triplet }}
+
+      - name: Cache vcpkg build
+        uses: actions/cache@v5
+        with:
+          path: ${{ github.workspace }}/vcpkg_binary_cache
+          key: vcpkg-binaries-cache-gcc-${{ matrix.triplet }}-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'vcpkg_customisations/triplets/**') }}
+
+      - name: Configure
+        shell: bash
+        env:
+          VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}/vcpkg_binary_cache
+          VCPKG_BINARY_SOURCES: clear;files,${{ github.workspace }}/vcpkg_binary_cache,readwrite
+        run: |
+          cmake -D CMAKE_TOOLCHAIN_FILE="${VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake" \
+            -D VCPKG_TARGET_TRIPLET=${{ matrix.triplet }} \
+            -D VCPKG_HOST_TRIPLET=${{ matrix.triplet }} \
+            -D CMAKE_BUILD_TYPE=Release \
+            -D BUILD_TESTING=OFF \
+            -D MAKE_DEB=ON \
+            -S . -B build_deb
+
+      - name: Build and package .deb
+        shell: bash
+        run: |
+          cmake --build build_deb --target Forscape --parallel 4
+          chmod 0755 installer/linux/postinst installer/linux/postrm
+          cpack --config build_deb/CPackConfig.cmake -B build_deb/packages
+
+      - name: Verify .deb installation and offscreen launch
+        shell: bash
+        run: |
+          DEB_FILE=$(ls "${GITHUB_WORKSPACE}"/build_deb/packages/forscape_*_${{ matrix.deb_arch }}.deb)
+          dpkg-deb --info "$DEB_FILE"
+          dpkg-deb --contents "$DEB_FILE"
+          sudo apt-get install -y "$DEB_FILE"
+          chmod +x "${GITHUB_WORKSPACE}/.github/workflows/scripts/app_run_and_check_exit_code.sh"
+          "${GITHUB_WORKSPACE}/.github/workflows/scripts/app_run_and_check_exit_code.sh" \
+            /usr/bin/Forscape \
+            "${GITHUB_WORKSPACE}/test/interpreter_scripts/in/root_finding_terse.π"
+
+      - name: Upload .deb artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: forscape-linux-${{ matrix.deb_arch }}
+          path: build_deb/packages/forscape_*_${{ matrix.deb_arch }}.deb
+          if-no-files-found: error
+
+      - name: Attach .deb to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          draft: true
+          files: build_deb/packages/forscape_*_${{ matrix.deb_arch }}.deb

@@ -1,21 +1,21 @@
 # Forscape
 ## A language and editor for scientific computation
 
-![alt text](doc/readme/limerick.png?raw=true "Forscape")
+![Forscape](doc/readme/limerick.png?raw=true "Forscape")
 
 ### Focus on the problem, not the implementation details
 
-**Forscape** aims to solve engineering problems with low-cost abstraction, safety checks, and an intuitive user experience. The editor supports math rendering so that objects such as matrices, fractions, and symbols can be programmed in parity with scientific papers and notes.
+**Forscape** is a scripting language and editor for scientific computation, built around low-cost abstraction, static checking, and 2D math rendering so that equations, matrices, fractions, and calculus can be written close to how they appear in papers and notes.
 
-![alt text](doc/readme/EditorInteraction.gif?raw=true "Editor interaction")
+![Editor interaction](doc/readme/EditorInteraction.gif?raw=true "Editor interaction")
 
-Forscape has particular emphasis on matrices. Standard matrix operations such as multiplication, norm, cross product, transpose, etcetera are supported with mathematical syntax.
+Forscape has particular emphasis on matrices and calculus: standard matrix operations (multiplication, norms, determinants, matrix exponentials, cross products, slicing, transpose), exact symbolic and arbitrary-precision arithmetic (via KiCAS), symbolic and forward-mode automatic differentiation, and adaptive numerical integration are supported directly with mathematical syntax.
 
-![alt text](doc/readme/root_finding.png?raw=true "Forscape is designed around matrices")
+![Forscape is designed around matrices](doc/readme/root_finding.png?raw=true "Forscape is designed around matrices")
 
-The editor code-model interaction has various features for matrices. The syntax highlighting will bold matrix identifiers. Where possible, dimensions are checked at compile time with violations highlighted in real time while typing. Hovering over an identifier will show the compile-time dimensions in the tooltip.
+The editor and compiler work together in real time: matrix identifiers are bolded, types and dimensions are inferred and checked while typing, and hovering over an identifier or expression shows its inferred type, dimensions, and compile-time folded value.
 
-![alt text](doc/readme/EditorMatrixFeatures.png?raw=true "The editor code-model interaction has various matrix features")
+![The editor code-model interaction has various matrix features](doc/readme/EditorMatrixFeatures.png?raw=true "The editor code-model interaction has various matrix features")
 
 ## Installation
 
@@ -23,63 +23,65 @@ The editor code-model interaction has various features for matrices. The syntax 
 
 #### Windows
 
-Download and run [ForscapeInstaller_Win64.exe](https://github.com/JohnDTill/Forscape/releases/download/pre-alpha-0.0.2/ForscapeInstaller_Win64.exe).
-Alternately, install the development prerequisites listed below and compile from source.
+Download and run `ForscapeInstaller_Win64.exe` from the [Releases](https://github.com/JohnDTill/Forscape/releases) page, or compile from source below.
 
 #### Linux
-Compile from source following the instructions in [source_instructions.sh](./.github/workflows/source_instructions.sh).
 
-## Development Prerequisites
+Download the `.deb` package (`amd64` or `arm64`) from the [Releases](https://github.com/JohnDTill/Forscape/releases) page and install with:
 
-* Qt5/6 (https://www.qt.io/download)
-  * QtSvg module
-* Python3 on the system path
-* Conan (after installing, pick up the Qt plugin for easy use)
+```bash
+sudo apt install ./forscape_*.deb
+```
+
+Alternatively, compile from source below.
+
+## Building from Source
+
+#### Prerequisites
+* A C++20 compiler (GCC, Clang, or MSVC)
+* [CMake](https://cmake.org/) (3.21+)
+* [Qt 6](https://www.qt.io/download) (`Qt6Widgets`, `Qt6Svg`, `Qt6SvgWidgets`)
+* [Python 3](https://www.python.org/) on `PATH`
+* [vcpkg](https://github.com/microsoft/vcpkg) with `VCPKG_ROOT` set (or equivalent system packages; see below)
+* *Linux/macOS build tools when building GMP/MPFR/FLINT via vcpkg:* `autoconf`, `autoconf-archive`, `automake`, `libtool` (plus `m4` on macOS)
 
 #### Optional
-* [GraphViz](https://graphviz.org/) on system path for debugging AST
+* [Graphviz](https://graphviz.org/) on `PATH` for inspecting AST/module DOT graphs
 
-#### External libraries / assets (no setup required)
+#### Configure, Build, and Test
 
-* [Eigen](http://eigen.tuxfamily.org/index.php?title=Main_Page) (Header-only linear algebra)
-* [parallel-hashmap](https://github.com/greg7mdp/parallel-hashmap) (Header-only, very fast and memory-friendly hashmaps and btrees)
-* [readerwriterqueue](https://github.com/cameron314/readerwriterqueue) (Lock-free queue for single-producer/single-consumer messages)
-* [spdlog](https://github.com/gabime/spdlog) (Very fast, header-only/compiled, C++ logging library.)
-* Fonts with extensive unicode support:
-  * [Computer Modern](https://www.fontsquirrel.com/fonts/computer-modern)
-  * [JuliaMono](https://github.com/cormullion/juliamono)
-  * [Quivira](http://quivira-font.com/)
+```bash
+cmake -S . -B build \
+  -DCMAKE_TOOLCHAIN_FILE="$VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake" \
+  -DCMAKE_BUILD_TYPE=Release
+cmake --build build --parallel
+ctest --test-dir build --output-on-failure
+```
+
+*(On Linux/macOS with vcpkg, pass `-DVCPKG_TARGET_TRIPLET=x64-linux` / `arm64-linux` / `arm64-osx`; on macOS with Homebrew Qt6, pass `-DCMAKE_PREFIX_PATH="$(brew --prefix qt)"`.)*
+
+If you are building without vcpkg (e.g. using system packages on Linux/BSD/NixOS), omit `-DCMAKE_TOOLCHAIN_FILE` and provide the libraries listed below via standard CMake/pkg-config paths (and `-DFETCHCONTENT_SOURCE_DIR_KICAS=/path/to/KiCAS` for offline builds).
+
+## Credits
+
+Forscape builds on the following open-source libraries and fonts:
+
+* **[KiCAS](https://github.com/JohnDTill/KiCAS)** — Symbolic and arbitrary-precision numeric kernel
+* **[GMP](https://gmplib.org/)**, **[MPFR](https://www.mpfr.org/)**, and **[FLINT](https://flintlib.org/)** — Arbitrary-precision arithmetic and algebraic routines (dynamically linked under LGPL)
+* **[Qt 6](https://www.qt.io/)** — Cross-platform GUI framework (dynamically linked under LGPL)
+* **[Eigen](https://eigen.tuxfamily.org/)** — Dense linear algebra
+* **[parallel-hashmap](https://github.com/greg7mdp/parallel-hashmap)** — Fast, memory-friendly hash maps and B-trees
+* **[rapidfuzz-cpp](https://github.com/rapidfuzz/rapidfuzz-cpp)** — Fuzzy string matching for autocomplete
+* **[readerwriterqueue](https://github.com/cameron314/readerwriterqueue)** — Lock-free single-producer/single-consumer queue
+* **[mimalloc](https://github.com/microsoft/mimalloc)** — High-performance allocator
+* **[Catch2](https://github.com/catchorg/Catch2)** — C++ test framework
+* **Fonts:** [Computer Modern](https://www.fontsquirrel.com/fonts/computer-modern), [JuliaMono](https://github.com/cormullion/juliamono), and [Quivira](http://quivira-font.com/)
 
 ## License
 
-This project aims to be financially maintainable while ultimately resulting in an entirely open source codebase. The core is licensed under the MIT License - see the [LICENSE](LICENSE) file for details. Additional modules will be sold commercially for a fixed period starting at release, after which they will be added to the open source core.
+Forscape is licensed under the [MIT License](./LICENSE). LGPL dependencies (GMP, MPFR, FLINT, and Qt) are dynamically linked.
 
-## Contributing
-
-Creating solid design foundations is a current challenge, but this work is interesting and anyone who is willing to tolerate a bit of ambiguity between prototype and production code may enjoy contributing. Forscape development is about learning, having fun, and embracing the Neumann architecture.
-
-Progress and feature ideas are tracked in a [Jira board](https://forscape.atlassian.net/jira/software/c/projects/FOR/boards/1) and backlog. Tests are run automatically by GitHub runners and required to pass before merging to main. There is no official communication outlet yet -- feel free to reach out to me directly with questions or interest.
-
-There is no documentation yet, either user or design docs. [Crafting Interpreters](http://www.craftinginterpreters.com/) is an excellent programming-languages primer and instant classic for anyone wanting to experiment with languages.
-
-[![C++ Integration Tests (ubuntu-latest gcc)](https://github.com/JohnDTill/Forscape/actions/workflows/cpp_integration_tests.yml/badge.svg)](https://github.com/JohnDTill/Forscape/actions/workflows/cpp_integration_tests.yml)
-
-[![C++ Integration Tests (ubuntu-latest gcc 32-bit)](https://github.com/JohnDTill/Forscape/actions/workflows/cpp_integration_tests_32bit.yml/badge.svg)](https://github.com/JohnDTill/Forscape/actions/workflows/cpp_integration_tests_32bit.yml)
-
-[![C++ Integration Tests (ubuntu-latest clang)](https://github.com/JohnDTill/Forscape/actions/workflows/cpp_integration_tests_clang.yml/badge.svg)](https://github.com/JohnDTill/Forscape/actions/workflows/cpp_integration_tests_clang.yml)
-
-[![C++ Integration Tests (windows-latest msbuild)](https://github.com/JohnDTill/Forscape/actions/workflows/cpp_integration_tests_win.yml/badge.svg)](https://github.com/JohnDTill/Forscape/actions/workflows/cpp_integration_tests_win.yml)
-
-[![C++ Integration Tests (macos-latest)](https://github.com/JohnDTill/Forscape/actions/workflows/cpp_integration_tests_mac.yml/badge.svg)](https://github.com/JohnDTill/Forscape/actions/workflows/cpp_integration_tests_mac.yml)
-
-[![Qt Integration Tests (ubuntu-latest gcc)](https://github.com/JohnDTill/Forscape/actions/workflows/qt_integration_tests.yml/badge.svg)](https://github.com/JohnDTill/Forscape/actions/workflows/qt_integration_tests.yml)
-
-[![Qt Integration Tests (macos-latest)](https://github.com/JohnDTill/Forscape/actions/workflows/qt_integration_tests_mac.yml/badge.svg)](https://github.com/JohnDTill/Forscape/actions/workflows/qt_integration_tests_mac.yml)
-
-[![Qt Integration Tests (Qt6, ubuntu-latest gcc)](https://github.com/JohnDTill/Forscape/actions/workflows/qt_integration_tests_qt6.yml/badge.svg)](https://github.com/JohnDTill/Forscape/actions/workflows/qt_integration_tests_qt6.yml)
-
-[![Forscape App Compiles And Runs (ubuntu-latest gcc)](https://github.com/JohnDTill/Forscape/actions/workflows/app_compiles_and_runs.yml/badge.svg)](https://github.com/JohnDTill/Forscape/actions/workflows/app_compiles_and_runs.yml)
-
+[![C++ & Qt CI](https://github.com/JohnDTill/Forscape/actions/workflows/ci.yml/badge.svg)](https://github.com/JohnDTill/Forscape/actions/workflows/ci.yml)
+[![Finished work](https://github.com/JohnDTill/Forscape/actions/workflows/to-do_check.yml/badge.svg)](https://github.com/JohnDTill/Forscape/actions/workflows/to-do_check.yml)
 [![Publish Windows Installer](https://github.com/JohnDTill/Forscape/actions/workflows/promote_windows_installer.yml/badge.svg)](https://github.com/JohnDTill/Forscape/actions/workflows/promote_windows_installer.yml)
-
-[![Build from source (ubuntu-latest gcc)](https://github.com/JohnDTill/Forscape/actions/workflows/source_instructions.yml/badge.svg)](https://github.com/JohnDTill/Forscape/actions/workflows/source_instructions.yml)
+[![Publish Linux .deb Package](https://github.com/JohnDTill/Forscape/actions/workflows/promote_linux_deb.yml/badge.svg)](https://github.com/JohnDTill/Forscape/actions/workflows/promote_linux_deb.yml)

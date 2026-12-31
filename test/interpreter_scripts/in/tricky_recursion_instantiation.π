@@ -1,7 +1,7 @@
-alg f(x){
+alg f(x) → ℤ {
     return h(x)
 }
-alg h(x){
+alg h(x) → ℤ {
     if(x > 0) return x + f(x-1)
     else return 0
 }

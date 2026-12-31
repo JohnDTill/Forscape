@@ -4,7 +4,7 @@ alg mul(
     y  //The right-hand side
 ){
     //The answer we have calculated
-    ans ← x * y
+    let ans ← x * y
     return ans
 }
 

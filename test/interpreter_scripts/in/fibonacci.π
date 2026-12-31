@@ -3,5 +3,5 @@ alg fib(n){
     return fib(n-1) + fib(n-2)
 }
 
-for(i ← 1; i ≤ 10; i ← i + 1)
+for(let i ← 1; i ≤ 10; i ← i + 1)
     print("fib(", i, ") = ", fib(i), "\n")

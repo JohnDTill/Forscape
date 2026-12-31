@@ -1,0 +1,132 @@
+name: C++ & Qt CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build-and-test:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            compiler: gcc
+            triplet: x64-linux
+            build_config: Debug
+          - os: ubuntu-latest
+            compiler: clang
+            triplet: x64-linux
+            build_config: Debug
+          - os: ubuntu-24.04-arm
+            compiler: gcc
+            triplet: arm64-linux
+            build_config: Debug
+          - os: macos-latest
+            compiler: clang
+            triplet: arm64-osx
+            build_config: Debug
+          - os: windows-latest
+            compiler: msvc
+            triplet: x64-windows
+            build_config: RelWithDebInfo
+    runs-on: ${{ matrix.os }}
+    env:
+      VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}/vcpkg_binary_cache
+      VCPKG_BINARY_SOURCES: clear;files,${{ github.workspace }}/vcpkg_binary_cache,readwrite
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Setup compiler and cache directory
+        shell: bash
+        run: |
+          if [[ "${{ matrix.compiler }}" == "gcc" ]]; then
+            echo "CC=gcc" >> "$GITHUB_ENV"
+            echo "CXX=g++" >> "$GITHUB_ENV"
+          elif [[ "${{ matrix.compiler }}" == "clang" ]]; then
+            echo "CC=clang" >> "$GITHUB_ENV"
+            echo "CXX=clang++" >> "$GITHUB_ENV"
+          fi
+
+          mkdir -p "${GITHUB_WORKSPACE}/vcpkg_binary_cache"
+
+      - name: System dependencies (Linux / macOS)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "macOS" ]; then
+            brew install m4 autoconf autoconf-archive automake libtool qt
+            echo "CMAKE_PREFIX_PATH=$(brew --prefix qt)" >> "$GITHUB_ENV"
+          elif [ "$RUNNER_OS" = "Linux" ]; then
+            sudo apt-get update
+            sudo apt-get install -y autoconf autoconf-archive automake libtool qt6-base-dev libqt6svg6-dev libgl-dev
+          fi
+
+      - name: Install Qt6 (Windows)
+        if: runner.os == 'Windows'
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.8.3'
+          arch: 'win64_msvc2022_64'
+
+      - name: Install vcpkg
+        uses: lukka/run-vcpkg@v11
+        with:
+          vcpkgJsonGlob: 'vcpkg.json'
+        env:
+          VCPKG_DEFAULT_TRIPLET: ${{ matrix.triplet }}
+          VCPKG_DEFAULT_HOST_TRIPLET: ${{ matrix.triplet }}
+
+      - name: Cache vcpkg build
+        uses: actions/cache@v5
+        with:
+          path: ${{ github.workspace }}/vcpkg_binary_cache
+          key: vcpkg-binaries-cache-${{ matrix.compiler }}-${{ matrix.triplet }}-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'vcpkg_customisations/triplets/**') }}
+
+      - name: Configure
+        shell: bash
+        env:
+          # Need to reset since this is overwritten by installation
+          VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}/vcpkg_binary_cache
+          VCPKG_BINARY_SOURCES: clear;files,${{ github.workspace }}/vcpkg_binary_cache,readwrite
+        run: |
+          CMAKE_FLAGS=()
+          if [ "$RUNNER_OS" != "Windows" ]; then
+            CMAKE_FLAGS+=("-DCMAKE_BUILD_TYPE=${{ matrix.build_config }}")
+          fi
+          if [ -n "${CMAKE_PREFIX_PATH:-}" ]; then
+            CMAKE_FLAGS+=("-DCMAKE_PREFIX_PATH=${CMAKE_PREFIX_PATH}")
+          fi
+          if [ -n "${Qt6_DIR:-}" ]; then
+            CMAKE_FLAGS+=("-DQt6_DIR=${Qt6_DIR}")
+          fi
+
+          VCPKG_ROOT_POSIX=$(wslpath "${VCPKG_ROOT}" 2>/dev/null || echo "${VCPKG_ROOT}")
+          cmake -D CMAKE_TOOLCHAIN_FILE="$VCPKG_ROOT_POSIX/scripts/buildsystems/vcpkg.cmake" \
+            -D VCPKG_TARGET_TRIPLET=${{ matrix.triplet }} \
+            -D VCPKG_HOST_TRIPLET=${{ matrix.triplet }} \
+            -S . -B build_test "${CMAKE_FLAGS[@]}"
+
+      - name: Build
+        shell: bash
+        run: cmake --build build_test --config ${{ matrix.build_config }} --parallel 4
+
+      - name: Run CTest
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            ctest --test-dir build_test --output-on-failure -C ${{ matrix.build_config }}
+          else
+            ctest --test-dir build_test --output-on-failure
+          fi
+
+      - name: Smoke-launch Forscape app
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          chmod +x "${GITHUB_WORKSPACE}/.github/workflows/scripts/app_run_and_check_exit_code.sh"
+          "${GITHUB_WORKSPACE}/.github/workflows/scripts/app_run_and_check_exit_code.sh" \
+            "${GITHUB_WORKSPACE}/build_test/Forscape" \
+            "${GITHUB_WORKSPACE}/test/interpreter_scripts/in/root_finding_terse.π"
