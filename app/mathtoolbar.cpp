@@ -7,6 +7,7 @@
 #include <QFontDatabase>
 #include <QHeaderView>
 #include <QScrollBar>
+#include <QStyle>
 #include <QTableWidget>
 #include <QToolButton>
 
@@ -63,8 +64,13 @@ void MathToolbar::setupSymbolTable(){
     QFont table_font = QFontDatabase().font("JuliaMono", "Regular", ENTRY_WIDTH/VISIBLE_ROWS);
     symbol_table->setFont(table_font);
     symbol_table->setFocusPolicy(Qt::NoFocus);
-    symbol_table->setSizePolicy(QSizePolicy::Minimum, QSizePolicy::MinimumExpanding);
-    symbol_table->setMaximumHeight(ENTRY_WIDTH*VISIBLE_ROWS);
+    symbol_table->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    symbol_table->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOn);
+    symbol_table->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+    const int frame = symbol_table->frameWidth() * 2;
+    const int sb_width = symbol_table->style()->pixelMetric(QStyle::PM_ScrollBarExtent);
+    symbol_table->setFixedHeight(ENTRY_WIDTH * VISIBLE_ROWS + frame);
+    symbol_table->setFixedWidth(ENTRY_WIDTH * symbol_table_cols + sb_width + frame);
     symbol_table->verticalHeader()->setVisible(false);
     symbol_table->horizontalHeader()->setVisible(false);
     symbol_table->verticalHeader()->setMinimumSectionSize(5);
@@ -91,17 +97,17 @@ void MathToolbar::setupSymbolTable(){
         col++;
     }
 
-    //Make empty entries uneditable
-    for(int i = col; i < symbol_table_cols; i++){
-        QTableWidgetItem* item = new QTableWidgetItem("");
-        item->setFlags(item->flags() & ~Qt::ItemFlag::ItemIsEditable);
-        symbol_table->setItem(row,i,item);
-    }
+    // Trim unused trailing rows left by skipped multi-codepoint keywords
+    symbol_table->setRowCount(col > 0 ? row + 1 : row);
 
-    symbol_table->setMinimumWidth(
-                ENTRY_WIDTH*symbol_table_cols +
-                symbol_table->verticalScrollBar()->width() + 2
-                );
+    //Make empty entries uneditable
+    if(col > 0){
+        for(int i = col; i < symbol_table_cols; i++){
+            QTableWidgetItem* item = new QTableWidgetItem("");
+            item->setFlags(item->flags() & ~Qt::ItemFlag::ItemIsEditable);
+            symbol_table->setItem(row,i,item);
+        }
+    }
 
     addWidget(symbol_table);
 }
