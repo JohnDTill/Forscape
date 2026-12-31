@@ -10,6 +10,8 @@
 #include <memory>
 #include <thread>
 #include <readerwriterqueue/readerwriterqueue.h>
+#undef TRUE
+#undef FALSE
 #include <QAction>
 
 namespace Forscape {

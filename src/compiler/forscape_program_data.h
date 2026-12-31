@@ -5,6 +5,8 @@
 #include "forscape_thread_shared_resources.h"
 #include <atomic>
 #include <readerwriterqueue/readerwriterqueue.h>
+#undef TRUE
+#undef FALSE
 
 namespace Forscape {
 

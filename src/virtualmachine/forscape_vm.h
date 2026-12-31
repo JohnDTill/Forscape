@@ -4,6 +4,8 @@
 #include "forscape_message.h"
 #include "forscape_program_data.h"
 #include "readerwriterqueue/readerwriterqueue.h"
+#undef TRUE
+#undef FALSE
 
 namespace Forscape {
 

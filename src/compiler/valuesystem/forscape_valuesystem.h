@@ -12,6 +12,8 @@
 #include "ki_cas_big_num_wrapper.h"
 #undef ulong
 #undef slong
+#undef TRUE
+#undef FALSE
 #include "ki_cas_native_float.h"
 #include "ki_cas_native_rational.h"
 
