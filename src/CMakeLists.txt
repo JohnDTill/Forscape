@@ -84,6 +84,7 @@ target_link_libraries(ForscapeSemanticsLib
     PUBLIC
         KiCAS2::Numeric
         Forscape::Settings
+        Eigen3::Eigen
 )
 forscape_apply_compiler_options(ForscapeSemanticsLib)
 
@@ -285,7 +286,6 @@ target_link_libraries(ForscapeCoreLib
         Forscape::QtSettings
         Qt${QT_VERSION_MAJOR}::Widgets
         Qt${QT_VERSION_MAJOR}::Svg
-        Eigen3::Eigen
         readerwriterqueue::readerwriterqueue
         rapidfuzz::rapidfuzz
         Threads::Threads
