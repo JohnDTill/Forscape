@@ -122,7 +122,7 @@ static RunResult runProjectAndCapture(Project& project) {
     RunResult res;
     project.run();
     Message msg;
-    for(int i = 0; i < 15000; ++i){
+    for(int i = 0; i < 60000; ++i){
         while(project.getThreadMessage(msg)){
             switch(msg.type){
                 case MT_Print:

@@ -2,22 +2,36 @@
 
 #include "code_parsenode_ops.h"
 #include "tokentypes_tokentype.h"
+#include "forscape_message.h"
 #include "forscape_module.h"
 #include "forscape_parse_tree.h"
 #include "forscape_project.h"
 #include "typeset_model.h"
 
+#include <chrono>
 #include <string>
+#include <thread>
 #include <vector>
 
 using namespace Forscape;
 using namespace Forscape::Code;
 using namespace Forscape::TokenTypes;
 
+static void waitForCompilation(Project& project) {
+    Message msg;
+    for(int i = 0; i < 500; ++i){
+        while(project.getThreadMessage(msg)){
+            if(msg.type == MT_CompilationCompleted) return;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(2));
+    }
+}
+
 static std::vector<TokenType> scanTypes(const std::string& input) {
     Typeset::Model* model = Typeset::Model::fromSerial(input);
     Project project;
     project.openProject(*model);
+    waitForCompilation(project);
     Module* mod = project.getModule(model);
     REQUIRE(mod != nullptr);
 
@@ -55,6 +69,7 @@ static Op firstStmtOp(const std::string& src) {
     Typeset::Model* model = Typeset::Model::fromSerial(src);
     Project project;
     project.openProject(*model);
+    waitForCompilation(project);
     Module* mod = project.getModule(model);
     REQUIRE(mod != nullptr);
 
@@ -72,6 +87,7 @@ static Op firstExprOp(const std::string& src) {
     Typeset::Model* model = Typeset::Model::fromSerial(src);
     Project project;
     project.openProject(*model);
+    waitForCompilation(project);
     Module* mod = project.getModule(model);
     REQUIRE(mod != nullptr);
 
