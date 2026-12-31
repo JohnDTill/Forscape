@@ -14,6 +14,11 @@ set(CMAKE_INCLUDE_CURRENT_DIR ON)
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 include(CompilerOptions)
 include(CTest)
+include(CheckIPOSupported)
+check_ipo_supported(RESULT FORSCAPE_IPO_SUPPORTED OUTPUT _ipo_error)
+if(FORSCAPE_IPO_SUPPORTED)
+    set(CMAKE_INTERPROCEDURAL_OPTIMIZATION_RELEASE ON)
+endif()
 
 # External dependencies
 find_package(Python3 REQUIRED COMPONENTS Interpreter)

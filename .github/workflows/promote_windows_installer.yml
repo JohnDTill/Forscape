@@ -33,14 +33,14 @@ jobs:
         with:
           vcpkgJsonGlob: 'vcpkg.json'
         env:
-          VCPKG_DEFAULT_TRIPLET: x64-windows-dynamic
-          VCPKG_DEFAULT_HOST_TRIPLET: x64-windows-dynamic
+          VCPKG_DEFAULT_TRIPLET: x64-windows
+          VCPKG_DEFAULT_HOST_TRIPLET: x64-windows
 
       - name: Cache vcpkg build
         uses: actions/cache@v5
         with:
           path: ${{ github.workspace }}/vcpkg_binary_cache
-          key: vcpkg-binaries-cache-msvc-x64-windows-dynamic-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'vcpkg_customisations/triplets/**') }}
+          key: vcpkg-binaries-cache-msvc-x64-windows-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'vcpkg_customisations/triplets/**') }}
 
       - name: Build Forscape Windows Installer
         shell: cmd

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="text/x-forscape">
+    <comment>Forscape script</comment>
+    <glob pattern="*.π"/>
+    <icon name="text-x-forscape"/>
+  </mime-type>
+</mime-info>

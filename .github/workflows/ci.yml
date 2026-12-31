@@ -14,23 +14,23 @@ jobs:
         include:
           - os: ubuntu-latest
             compiler: gcc
-            triplet: x64-linux-dynamic
+            triplet: x64-linux
             build_config: Debug
           - os: ubuntu-latest
             compiler: clang
-            triplet: x64-linux-dynamic
+            triplet: x64-linux
             build_config: Debug
           - os: ubuntu-24.04-arm
             compiler: gcc
-            triplet: arm64-linux-dynamic
+            triplet: arm64-linux
             build_config: Debug
           - os: macos-latest
             compiler: clang
-            triplet: arm64-osx-dynamic
+            triplet: arm64-osx
             build_config: Debug
           - os: windows-latest
             compiler: msvc
-            triplet: x64-windows-dynamic
+            triplet: x64-windows
             build_config: RelWithDebInfo
     runs-on: ${{ matrix.os }}
     env:

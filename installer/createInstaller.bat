@@ -36,8 +36,8 @@ if not defined VCPKG_ROOT (
 cmake -S "%REPO_ROOT%" -B "%BUILD_DIR%" ^
     -DCMAKE_BUILD_TYPE=Release ^
     -DCMAKE_TOOLCHAIN_FILE="%VCPKG_ROOT%\scripts\buildsystems\vcpkg.cmake" ^
-    -DVCPKG_TARGET_TRIPLET=x64-windows-dynamic ^
-    -DVCPKG_HOST_TRIPLET=x64-windows-dynamic ^
+    -DVCPKG_TARGET_TRIPLET=x64-windows ^
+    -DVCPKG_HOST_TRIPLET=x64-windows ^
     %CMAKE_QT_ARG% ^
     -DBUILD_TESTING=OFF || exit /b 1
 
@@ -55,8 +55,8 @@ mkdir "%DATA_DIR%" || exit /b 1
 
 copy /y "%OUT_DIR%\Forscape.exe" "%DATA_DIR%\" || exit /b 1
 if exist "%OUT_DIR%\*.dll" copy /y "%OUT_DIR%\*.dll" "%DATA_DIR%\" || exit /b 1
-if exist "%BUILD_DIR%\vcpkg_installed\x64-windows-dynamic\bin\*.dll" (
-    copy /y "%BUILD_DIR%\vcpkg_installed\x64-windows-dynamic\bin\*.dll" "%DATA_DIR%\" || exit /b 1
+if exist "%BUILD_DIR%\vcpkg_installed\x64-windows\bin\*.dll" (
+    copy /y "%BUILD_DIR%\vcpkg_installed\x64-windows\bin\*.dll" "%DATA_DIR%\" || exit /b 1
 )
 
 windeployqt.exe --release --no-translations --no-compiler-runtime --no-system-d3d-compiler --no-opengl-sw "%DATA_DIR%\Forscape.exe" || exit /b 1

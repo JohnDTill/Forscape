@@ -101,6 +101,42 @@ set_target_properties(Forscape PROPERTIES
 forscape_apply_compiler_options(Forscape)
 
 if(MAKE_DEB)
-    install(TARGETS Forscape RUNTIME)
-    include(${CMAKE_SOURCE_DIR}/Packing.cmake)
+    set_target_properties(Forscape PROPERTIES
+        INSTALL_RPATH "$ORIGIN/../lib/forscape"
+        BUILD_WITH_INSTALL_RPATH OFF
+    )
+
+    install(TARGETS Forscape RUNTIME DESTINATION bin)
+
+    if(DEFINED VCPKG_INSTALLED_DIR AND DEFINED VCPKG_TARGET_TRIPLET)
+        install(DIRECTORY "${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/lib/"
+            DESTINATION lib/forscape
+            FILES_MATCHING
+            PATTERN "*.so*"
+            PATTERN "cmake" EXCLUDE
+            PATTERN "pkgconfig" EXCLUDE
+        )
+    endif()
+
+    install(FILES "${CMAKE_SOURCE_DIR}/installer/linux/forscape.desktop"
+        DESTINATION share/applications
+    )
+    install(FILES "${CMAKE_SOURCE_DIR}/installer/linux/forscape-mime.xml"
+        DESTINATION share/mime/packages
+        RENAME forscape.xml
+    )
+    install(FILES "${APP}/fonts/pi_file.svg"
+        DESTINATION share/icons/hicolor/scalable/apps
+        RENAME forscape.svg
+    )
+    install(FILES "${APP}/fonts/pi_file.svg"
+        DESTINATION share/icons/hicolor/scalable/mimetypes
+        RENAME text-x-forscape.svg
+    )
+    install(FILES "${CMAKE_SOURCE_DIR}/LICENSE"
+        DESTINATION share/doc/forscape
+        RENAME copyright
+    )
+
+    include(${CMAKE_SOURCE_DIR}/cmake/Packing.cmake)
 endif()
