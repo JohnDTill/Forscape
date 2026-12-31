@@ -49,7 +49,7 @@ private:
     // shown in the IDE file browser.
     std::vector<Module*> discovered_files;
 
-    Module* project_entry_point;
+    Module* project_entry_point = nullptr;
 
     std::chrono::time_point<std::chrono::steady_clock> parse_time;
 

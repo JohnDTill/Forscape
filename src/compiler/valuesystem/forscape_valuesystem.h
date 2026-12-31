@@ -9,6 +9,10 @@
 
 #include "code_parsenode_ops.h"
 #include "forscape_settings.h"
+// FLINT 3.x typedefs `ulong` as `mp_limb_t` (`unsigned long long` on Win64),
+// which collides with Qt6's `typedef unsigned long ulong` in <QtCore/qtypes.h>.
+#define ulong flint_ulong
+#define slong flint_slong
 #include "ki_cas_big_num_wrapper.h"
 #undef ulong
 #undef slong

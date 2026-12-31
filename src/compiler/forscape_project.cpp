@@ -34,6 +34,7 @@ void Project::clear() noexcept {
     all_modules.clear();
     modules_list.clear();
     discovered_files.clear();
+    project_entry_point = nullptr;
 }
 
 bool Project::hasTimePassedSinceParse(double t) const noexcept {
