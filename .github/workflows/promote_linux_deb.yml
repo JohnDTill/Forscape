@@ -73,7 +73,7 @@ jobs:
       - name: Build and package .deb
         shell: bash
         run: |
-          cmake --build build_deb --target Forscape --parallel
+          cmake --build build_deb --target Forscape --parallel 4
           chmod 0755 installer/linux/postinst installer/linux/postrm
           cpack --config build_deb/CPackConfig.cmake -B build_deb/packages
 

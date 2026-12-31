@@ -111,7 +111,7 @@ jobs:
 
       - name: Build
         shell: bash
-        run: cmake --build build_test --config ${{ matrix.build_config }} --parallel
+        run: cmake --build build_test --config ${{ matrix.build_config }} --parallel 4
 
       - name: Run CTest
         shell: bash
