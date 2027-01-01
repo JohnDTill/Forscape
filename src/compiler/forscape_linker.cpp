@@ -9,11 +9,23 @@ Linker::Linker(
         TypeSystem& ts,
         ValueSystem& vs,
         const std::vector<ModuleSharedResources*>& module_resources) noexcept
-    : ast(ast), vs(vs), ts(ts), module_resources(module_resources) {
-    for(ModuleSharedResources* rsc : module_resources){
-        if(!rsc) continue;
-        for(Symbol* sym : rsc->symbol_table.symbols) sym->resolution_status = RS_NotStarted;
+    : ast(ast), vs(vs), ts(ts), module_resources(module_resources),
+      module_symbol_offsets(module_resources.size(), 0),
+      linked_modules(module_resources.size(), 0) {
+    size_t total_symbols = 0;
+    for(size_t i = 0; i < module_resources.size(); ++i){
+        module_symbol_offsets[i] = total_symbols;
+        if(module_resources[i]) total_symbols += module_resources[i]->symbol_table.symbols.size();
     }
+    symbol_info.resize(total_symbols);
+}
+
+size_t Linker::globalSymbolId(const Symbol* sym) const noexcept {
+    assert(sym != nullptr);
+    assert(sym->module_id < module_symbol_offsets.size());
+    assert(module_resources[sym->module_id] != nullptr);
+    assert(sym->local_index < module_resources[sym->module_id]->symbol_table.symbols.size());
+    return module_symbol_offsets[sym->module_id] + sym->local_index;
 }
 
 void Linker::link(ModuleSharedResources& entry_point) {
@@ -27,7 +39,9 @@ void Linker::link(ModuleSharedResources& entry_point) {
 }
 
 void Linker::linkModule(ModuleSharedResources& module) {
-    if(!linked_modules.insert(&module).second) return;
+    assert(module.module_id < linked_modules.size());
+    if(linked_modules[module.module_id]) return;
+    linked_modules[module.module_id] = 1;
 
     ModuleSharedResources* previous_module = m;
     activateModule(module);
@@ -72,13 +86,12 @@ void Linker::linkGlobalAssignment(ParseNode pn) {
     }
     sym = sym->getOriginalSymbol();
 
-    if(sym->resolution_status >= RS_InProgress) return;
-    sym->resolution_status = RS_InProgress;
+    auto& info = symbol_info[globalSymbolId(sym)];
+    if(info.linked) return;
+    info.linked = true;
 
     ParseNode c = clone(pn);
     global_stmt_stack.push_back(c);
-
-    sym->resolution_status = RS_Done;
 }
 
 ParseNode Linker::clone(ParseNode pn) {
@@ -167,7 +180,7 @@ ParseNode Linker::cloneAlgorithm(ParseNode pn) {
             for(size_t i = 0; i < nref; i++){
                 const size_t sym_idx = m->symbol_table.refCapSymIndex(ref_frame, i);
                 Symbol* orig_sym = m->symbol_table.symbols[sym_idx]->getOriginalSymbol();
-                captured_by_ref.insert(orig_sym);
+                symbol_info[globalSymbolId(orig_sym)].captured_by_ref = true;
                 ParseNode ref_id = ast.addTerminal(Code::OP_IDENTIFIER, m_ast->getSelection(pn));
                 ast.setSym(ref_id, orig_sym);
                 ast.addNaryChild(ref_id);
@@ -196,7 +209,7 @@ ParseNode Linker::cloneAlgorithm(ParseNode pn) {
 
     if(cloned_name != nullptr && ast.getOp(cloned_name) == Code::OP_IDENTIFIER){
         if(const Symbol* sym = ast.getSym(cloned_name))
-            cloned_algs[sym] = cloned;
+            symbol_info[globalSymbolId(sym)].cloned_alg = cloned;
     }
     return cloned;
 }
@@ -308,13 +321,14 @@ void Linker::resolveFromImport(ParseNode pn) {
 
 size_t Linker::allocSlot(const Symbol* sym) noexcept {
     const size_t raw = activeStackSize()++;
+    auto& info = symbol_info[globalSymbolId(sym)];
     size_t encoded = raw;
     if(function_depth > 0){
-        encoded = captured_by_ref.count(sym)
+        encoded = info.captured_by_ref
             ? (Code::ParseTree::SLOT_LOCAL_CELL | raw)
             : (Code::ParseTree::SLOT_LOCAL | raw);
     }
-    stack_slots[sym] = encoded;
+    info.stack_slot = encoded;
     return encoded;
 }
 
@@ -413,9 +427,8 @@ void Linker::assignOffsets(ParseNode pn) noexcept {
 
         case Code::OP_IDENTIFIER:{
             if(const Symbol* sym = ast.getSym(pn)){
-                auto it = stack_slots.find(sym);
-                if(it != stack_slots.end())
-                    ast.setNumArgs(pn, it->second);
+                const size_t slot = symbol_info[globalSymbolId(sym)].stack_slot;
+                if(slot != NONE) ast.setNumArgs(pn, slot);
             }
             break;
         }
@@ -486,7 +499,7 @@ void Linker::assignAlgorithmOffsets(ParseNode pn) noexcept {
     }
 
     // 3c. Map non-global by-reference captures to upvalue slots (saving outer mappings)
-    std::vector<std::pair<const Symbol*, size_t>> saved_upval_mappings;
+    std::vector<std::pair<size_t, size_t>> saved_upval_mappings;
     size_t upval_idx = 0;
     for(size_t i = 0; i < nref; i++){
         ParseNode ref_id = ast.arg(ref_caps, i);
@@ -495,9 +508,10 @@ void Linker::assignAlgorithmOffsets(ParseNode pn) noexcept {
         const uint32_t outer_kind = outer_encoded & ~Code::ParseTree::SLOT_INDEX_MASK;
         if(outer_kind == Code::ParseTree::SLOT_GLOBAL) continue;
         if(const Symbol* sym = ast.getSym(ref_id)){
-            auto it = stack_slots.find(sym);
-            if(it != stack_slots.end()) saved_upval_mappings.push_back({sym, it->second});
-            stack_slots[sym] = Code::ParseTree::SLOT_UPVALUE | upval_idx++;
+            const size_t sym_id = globalSymbolId(sym);
+            auto& info = symbol_info[sym_id];
+            if(info.stack_slot != NONE) saved_upval_mappings.push_back({sym_id, info.stack_slot});
+            info.stack_slot = Code::ParseTree::SLOT_UPVALUE | upval_idx++;
         }
     }
 
@@ -512,8 +526,8 @@ void Linker::assignAlgorithmOffsets(ParseNode pn) noexcept {
     assignOffsets(ast.body(pn));
 
     // 4. Restore outer upvalue mappings and enclosing frame
-    for(const auto& [sym, prev_slot] : saved_upval_mappings)
-        stack_slots[sym] = prev_slot;
+    for(const auto& [sym_id, prev_slot] : saved_upval_mappings)
+        symbol_info[sym_id].stack_slot = prev_slot;
     function_depth--;
     local_stack_size = saved_local_size;
 }
@@ -523,11 +537,11 @@ void Linker::assignCallOffsets(ParseNode pn) noexcept {
     ParseNode called = ast.arg<0>(pn);
     if(called != nullptr && ast.getOp(called) == Code::OP_IDENTIFIER){
         if(const Symbol* sym = ast.getSym(called)){
-            auto it = cloned_algs.find(sym);
-            if(it != cloned_algs.end() &&
-               ast.valCapList(it->second) == nullptr &&
-               ast.refCapList(it->second) == nullptr){
-                ast.setNodeRef(called, it->second);
+            ParseNode alg = symbol_info[globalSymbolId(sym)].cloned_alg;
+            if(alg != nullptr &&
+               ast.valCapList(alg) == nullptr &&
+               ast.refCapList(alg) == nullptr){
+                ast.setNodeRef(called, alg);
             }else{
                 assignOffsets(called);
                 ast.clearFlag(called);

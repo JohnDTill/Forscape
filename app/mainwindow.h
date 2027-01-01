@@ -109,7 +109,9 @@ private:
     size_t viewing_index = 0;
 
 private slots:
+    void onRunOrStopTriggered();
     void run();
+    void stop(bool report_to_console = false);
     void onKeyboardNew();
     void on_actionNew_Project_triggered();
     void on_actionOpen_triggered();
@@ -127,6 +129,7 @@ private slots:
     void on_actionDelete_triggered();
     void on_actionSelect_all_triggered();
     void on_actionRun_triggered();
+    void on_actionStop_triggered();
     void on_actionZoom_in_triggered();
     void on_actionZoom_out_triggered();
     void on_actionReset_zoom_triggered();
@@ -191,7 +194,10 @@ private:
     void updateRecentProjectsFromCurrent();
     void focusSearchResults();
     void reparse(Forscape::Module* module);
+    void startProgramExecution();
     void onProgramFinish();
+    void onProgramStopped();
+    void updateRunUiState();
     void printToConsole(const std::string* str);
     void updateCompilerTab();
 
@@ -200,7 +206,13 @@ private:
     static constexpr int MAX_DISPLAYED_RECENT_PROJECTS = 20;
     static constexpr int MAX_STORED_RECENT_PROJECTS = 50;
 
+    enum class RunState {
+        Idle,
+        PendingRun,
+        Running,
+    };
+
     bool is_compiled = false;
-    bool is_running = false;
+    RunState run_state = RunState::Idle;
 };
 #endif // MAINWINDOW_H
