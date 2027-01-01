@@ -130,6 +130,7 @@ MainWindow::MainWindow(QWidget* parent)
 
     console = new Typeset::Console();
     console->setMinimumHeight(40);
+    connect(console, &Typeset::Console::stopRequested, this, &MainWindow::on_actionStop_triggered);
     tab_widget->addTab(console, "Console");
 
     search_report = new TreeReportWidget(*editor, *project, this);
@@ -1792,7 +1793,7 @@ void MainWindow::onProgramStopped() {
 void MainWindow::updateRunUiState() {
     const bool active = (run_state != RunState::Idle);
     action_run->setText(active ? "Ũ" : "ŧ");
-    action_run->setToolTip(active ? tr("Stop script") : tr("Run script   Ctrl+R"));
+    action_run->setToolTip(active ? tr("Stop script   Ctrl+Shift+R") : tr("Run script   Ctrl+R"));
     ui->actionRun->setEnabled(!active);
     ui->actionStop->setEnabled(active);
 }
