@@ -77,7 +77,8 @@ using namespace Forscape;
 static QTimer* external_change_timer;
 static QTimer* thread_message_polling_timer;
 
-static constexpr int PROGRAM_CHANGE_CHECK_PERIOD_MS = 0;
+static constexpr int EXTERNAL_CHANGE_CHECK_PERIOD_MS = 500;
+static constexpr int THREAD_MESSAGE_POLL_PERIOD_MS = 16;
 
 static constexpr int FILE_BROWSER_WIDTH = 200;
 static bool program_control_of_hsplitter = false;
@@ -96,11 +97,11 @@ MainWindow::MainWindow(QWidget* parent)
 
     external_change_timer = new QTimer(this);
     connect(external_change_timer, &QTimer::timeout, this, &MainWindow::checkForChanges);
-    external_change_timer->start(PROGRAM_CHANGE_CHECK_PERIOD_MS);
+    external_change_timer->start(EXTERNAL_CHANGE_CHECK_PERIOD_MS);
 
     thread_message_polling_timer = new QTimer(this);
-    connect(external_change_timer, &QTimer::timeout, this, &MainWindow::pollForWorkerThreadMessages);
-    thread_message_polling_timer->start();
+    connect(thread_message_polling_timer, &QTimer::timeout, this, &MainWindow::pollForWorkerThreadMessages);
+    thread_message_polling_timer->start(THREAD_MESSAGE_POLL_PERIOD_MS);
 
     horizontal_splitter = new Splitter(Qt::Horizontal, this);
     project_browser = new ProjectBrowser(horizontal_splitter, *project, *this);
@@ -129,6 +130,7 @@ MainWindow::MainWindow(QWidget* parent)
 
     console = new Typeset::Console();
     console->setMinimumHeight(40);
+    connect(console, &Typeset::Console::stopRequested, this, &MainWindow::on_actionStop_triggered);
     tab_widget->addTab(console, "Console");
 
     search_report = new TreeReportWidget(*editor, *project, this);
@@ -176,9 +178,9 @@ MainWindow::MainWindow(QWidget* parent)
     action_run = new QAction("ŧ", this);
     action_run->setToolTip(tr("Run script   Ctrl+R"));
     action_run->setFont(glyph_font);
-    action_run->setShortcuts(QKeySequence::InsertLineSeparator);
-    connect(action_run, &QAction::triggered, this, &MainWindow::run);
+    connect(action_run, &QAction::triggered, this, &MainWindow::onRunOrStopTriggered);
     action_toolbar->addAction(action_run);
+    updateRunUiState();
 
     action_auto_update = new QAction("Ţ", this);
     action_auto_update->setToolTip(tr("Automatically run after edits"));
@@ -405,15 +407,47 @@ void MainWindow::resetViewJumpPointElements() {
     file_back->setEnabled(false);
 }
 
+void MainWindow::onRunOrStopTriggered(){
+    if(run_state == RunState::Idle) run();
+    else stop(true);
+}
+
 void MainWindow::run(){
-    action_run->setText("Ũ");
-    action_run->setToolTip(tr("Stop script"));
-    is_running = true;
+    if(run_state != RunState::Idle) return;
     console->clearModel();
     if(Module* mod = project->getModule(editor->getModel())) mod->clearRuntimeError();
     editor->update();
-    if(!is_compiled) return;  // run() will be called again upon completing compilation
-    project->run();
+    if(!is_compiled){
+        run_state = RunState::PendingRun;
+        updateRunUiState();
+        return;
+    }
+    startProgramExecution();
+}
+
+void MainWindow::startProgramExecution(){
+    run_state = RunState::Running;
+    updateRunUiState();
+    if(!project->run()){
+        run_state = RunState::Idle;
+        updateRunUiState();
+    }
+}
+
+void MainWindow::stop(bool report_to_console){
+    if(run_state == RunState::Idle) return;
+    const bool was_running = (run_state == RunState::Running);
+    run_state = RunState::Idle;
+    updateRunUiState();
+    if(was_running){
+        project->stop();
+        if(report_to_console){
+            console->appendSerial(console->getModel()->empty()
+                ? "Script terminated by user"
+                : "\nScript terminated by user");
+            console->updateWithoutSignal();
+        }
+    }
 }
 
 void MainWindow::onKeyboardNew() {
@@ -451,6 +485,8 @@ void MainWindow::on_actionNew_Project_triggered() {
     console->clearModel();
 
     resetViewJumpPointElements();
+    stop();
+    is_compiled = false;
     Typeset::Model* model = Typeset::Model::fromSerial("");
     const std::vector<Module*>& discovered = project->openProject(*model);
     editor->setModel(model);
@@ -753,46 +789,51 @@ void MainWindow::onReplaceInProjectRequested(std::string search_str, std::string
 
 void MainWindow::pollForWorkerThreadMessages() {
     Message msg;
-    if(!project->getThreadMessage(msg)) return;
+    for(int processed = 0; processed < 64 && project->getThreadMessage(msg); ++processed){
+        switch(msg.type){
+            case Forscape::MT_CompilationCompleted:
+                is_compiled = true;
+                updateCompilerTab();
+                if(run_state == RunState::PendingRun) startProgramExecution();
+                break;
 
-    switch(msg.type){
-        case Forscape::MT_CompilationCompleted:
-            is_compiled = true;
-            updateCompilerTab();
-            if(is_running) run();
-            break;
+            case Forscape::MT_ProgramFinished:
+                onProgramFinish();
+                break;
 
-        case Forscape::MT_ProgramFinished:
-            onProgramFinish();
-            break;
+            case Forscape::MT_ProgramStopped:
+                onProgramStopped();
+                break;
 
-        case Forscape::MT_Error:{
-            if(msg.payload.error != nullptr){
-                if(Typeset::Model* err_model = msg.payload.error->sel.getModel()){
-                    if(Module* err_mod = project->getModule(err_model)){
-                        err_mod->setRuntimeError(*msg.payload.error);
-                        editor->update();
+            case Forscape::MT_Error:{
+                if(msg.payload.error != nullptr){
+                    if(Typeset::Model* err_model = msg.payload.error->sel.getModel()){
+                        if(Module* err_mod = project->getModule(err_model)){
+                            err_mod->setRuntimeError(*msg.payload.error);
+                            editor->update();
+                        }
                     }
                 }
+                console->reportRuntimeError(
+                    *project,
+                    *editor,
+                    project->entryPoint().source_file_document,
+                    project->getStackTrace(),
+                    *msg.payload.error);
+                delete msg.payload.error;
+                onProgramFinish();
+                const auto console_index = tab_widget->indexOf(console);
+                if(tab_widget->currentIndex() != console_index)
+                    tab_widget->setTabIcon(console_index, QIcon::fromTheme("dialog-error"));
+                break;
             }
-            console->reportRuntimeError(
-                *project,
-                *editor,
-                project->entryPoint().source_file_document,
-                project->getStackTrace(),
-                *msg.payload.error);
-            onProgramFinish();
-            const auto console_index = tab_widget->indexOf(console);
-            if(tab_widget->currentIndex() == console_index) return;
-            tab_widget->setTabIcon(console_index, QIcon::fromTheme("dialog-error"));
-            break;
+
+            case Forscape::MT_Print:
+                printToConsole(msg.payload.str);
+                break;
+
+            default: assert(false);
         }
-
-        case Forscape::MT_Print:
-            printToConsole(msg.payload.str);
-            break;
-
-        default: assert(false);
     }
 }
 
@@ -1034,6 +1075,8 @@ void MainWindow::openProject(QString path){
         return;
     }
 
+    stop();
+    is_compiled = false;
     Typeset::Model* model = Typeset::Model::fromSerial(src);
     std_path = std::filesystem::canonical(std_path);
     model->path = std_path;
@@ -1181,6 +1224,10 @@ void MainWindow::on_actionSelect_all_triggered(){
 
 void MainWindow::on_actionRun_triggered(){
     run();
+}
+
+void MainWindow::on_actionStop_triggered(){
+    stop(true);
 }
 
 void MainWindow::on_actionZoom_in_triggered(){
@@ -1724,16 +1771,31 @@ void MainWindow::focusSearchResults() {
 }
 
 void MainWindow::reparse(Module* module){
+    stop();
     is_compiled = false;
-    is_running = false;
-    if(action_auto_update->isChecked()) run();
     project->reparse({module});
+    if(action_auto_update->isChecked()) run();
 }
 
 void MainWindow::onProgramFinish() {
-    action_run->setText("ŧ");
-    action_run->setToolTip(tr("Run script   Ctrl+R"));
-    is_running = false;
+    run_state = RunState::Idle;
+    updateRunUiState();
+}
+
+void MainWindow::onProgramStopped() {
+    console->appendSerial(console->getModel()->empty()
+        ? "Script terminated by user"
+        : "\nScript terminated by user");
+    console->updateWithoutSignal();
+    onProgramFinish();
+}
+
+void MainWindow::updateRunUiState() {
+    const bool active = (run_state != RunState::Idle);
+    action_run->setText(active ? "Ũ" : "ŧ");
+    action_run->setToolTip(active ? tr("Stop script   Ctrl+Shift+R") : tr("Run script   Ctrl+R"));
+    ui->actionRun->setEnabled(!active);
+    ui->actionStop->setEnabled(active);
 }
 
 void MainWindow::printToConsole(const std::string* str) {

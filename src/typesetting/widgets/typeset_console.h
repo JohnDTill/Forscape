@@ -11,6 +11,7 @@ struct CallFrame;
 namespace Typeset {
 
 class Console : public View {
+    Q_OBJECT
     //EVENTUALLY: define hierarchy
 public:
     Console();
@@ -22,7 +23,11 @@ public:
         const std::vector<CallFrame>& stack_trace,
         const Error& error);
 
+signals:
+    void stopRequested();
+
 protected:
+    void keyPressEvent(QKeyEvent* e) Q_DECL_OVERRIDE final;
     void paintEvent(QPaintEvent* event) Q_DECL_OVERRIDE final;
 };
 

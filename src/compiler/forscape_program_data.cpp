@@ -9,6 +9,32 @@ namespace Forscape {
 ProgramData::ProgramData() noexcept
     : ts(vs) {}
 
+ProgramData::~ProgramData() noexcept {
+    drainMessages(false);
+}
+
+void ProgramData::drainMessages(bool preserve_compilation_completed) noexcept {
+    bool had_compilation_completed = false;
+    Message msg;
+    while(msg_queue.try_dequeue(msg)){
+        switch(msg.type){
+            case MT_CompilationCompleted:
+                if(preserve_compilation_completed) had_compilation_completed = true;
+                break;
+            case MT_Print:
+                delete msg.payload.str;
+                break;
+            case MT_Error:
+                delete msg.payload.error;
+                break;
+            case MT_ProgramFinished:
+            case MT_ProgramStopped:
+                break;
+        }
+    }
+    if(had_compilation_completed) msg_queue.enqueue(Message(MT_CompilationCompleted));
+}
+
 ProgramData::ProgramData(
     const std::vector<RefCountedModuleSharedResources>& modules,
     size_t max_module_id,

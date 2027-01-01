@@ -38,11 +38,14 @@ void VirtualMachine::runProgram(std::shared_ptr<ProgramData> program_data) {
         program_data->msg_queue.enqueue(Message(MT_ProgramFinished));
     }catch(const RuntimeError&){
         // Error reporting to the main thread is handled before throwing RuntimeError.
+    }catch(const ProgramStopped&){
+        program_data->msg_queue.enqueue(Message(MT_ProgramStopped));
     }
 }
 
 void VirtualMachine::execute(ParseNode pn) {
     assert(pn != nullptr);
+    data.checkStop();
 
     switch(ast.getOp(pn)){
         case Code::OP_ABS: unaryMath(pn); break;

@@ -19,11 +19,17 @@ public:
     TypeSystem& ts;
 
 private:
+    struct SymbolLinkInfo {
+        size_t stack_slot = NONE;
+        ParseNode cloned_alg = nullptr;
+        bool captured_by_ref = false;
+        bool linked = false;
+    };
+
     std::vector<ModuleSharedResources*> module_resources;
-    FORSCAPE_UNORDERED_MAP<const Symbol*, size_t> stack_slots;
-    FORSCAPE_UNORDERED_MAP<const Symbol*, ParseNode> cloned_algs;
-    FORSCAPE_UNORDERED_SET<const Symbol*> captured_by_ref;
-    FORSCAPE_UNORDERED_SET<const ModuleSharedResources*> linked_modules;
+    std::vector<size_t> module_symbol_offsets;
+    std::vector<SymbolLinkInfo> symbol_info;
+    std::vector<uint8_t> linked_modules;
 
     ModuleSharedResources* m = nullptr;
     Code::ParseTree* m_ast = nullptr;
@@ -72,6 +78,7 @@ private:
     void assignDerivativeOffsets(ParseNode pn) noexcept;
     void assignElementwiseOffsets(ParseNode pn) noexcept;
     void assignRangedForOffsets(ParseNode pn) noexcept;
+    size_t globalSymbolId(const Symbol* sym) const noexcept;
     size_t allocSlot(const Symbol* sym) noexcept;
     size_t& activeStackSize() noexcept { return function_depth > 0 ? local_stack_size : stack_size; }
 };

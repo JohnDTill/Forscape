@@ -23,10 +23,12 @@ Project::Project()
 
 Project::~Project() {
     parse_counter->fetch_add(1, std::memory_order_acq_rel);
+    stop();
 }
 
 void Project::clear() noexcept {
     parse_counter->fetch_add(1, std::memory_order_acq_rel);
+    stop();
     // No need for cleanup - we can dump everything and start over
     for(Module* mod : all_modules) delete mod;
     loaded_modules.clear();
@@ -105,6 +107,9 @@ void Project::processSavedModel(Typeset::Model* model) {
 void Project::reparse(const std::vector<Module*>& edited_modules) {
     // Signal any in-flight background compilation to bail out cooperatively
     const size_t target_gen = parse_counter->fetch_add(1, std::memory_order_acq_rel) + 1;
+
+    // Ensure any running VM is stopped before mutating module state or replacing program_data
+    stop();
 
     parse_time = std::chrono::steady_clock::now();
 
@@ -208,17 +213,44 @@ void Project::reparse(const std::vector<Module*>& edited_modules) {
     }).detach();
 }
 
-void Project::run() {
-    if(!program_data->is_ready.load(std::memory_order_acquire)) return;
+bool Project::run() {
+    if(!program_data->is_ready.load(std::memory_order_acquire)) return false;
+
+    stop();
+
     if(project_entry_point->shared_resources->first_error != nullptr){
+        auto err_run = std::make_shared<ProgramData>();
         Message msg(MT_Error);
         msg.payload.error = new Error(*project_entry_point->shared_resources->first_error);
-        program_data->msg_queue.enqueue(msg);
-        return;
+        err_run->msg_queue.enqueue(msg);
+        active_run_data = std::move(err_run);
+        return true;
     }
 
-    std::thread program_thread(VirtualMachine::runProgram, program_data);
-    program_thread.detach();
+    auto run_data = std::make_shared<ProgramData>();
+    run_data->module_resources = program_data->module_resources;
+    RefCountedModuleSharedResources entry_rsc = project_entry_point->shared_resources;
+    active_run_data = run_data;
+
+    std::thread([run_data = std::move(run_data), entry_rsc = std::move(entry_rsc)]() mutable {
+        if(run_data->isStopRequested()) return;
+        std::vector<ModuleSharedResources*> raw_ptrs;
+        raw_ptrs.reserve(run_data->module_resources.size());
+        for(const auto& rsc : run_data->module_resources) raw_ptrs.push_back(rsc.get());
+
+        Linker linker(run_data->ast, run_data->ts, run_data->vs, raw_ptrs);
+        linker.link(*entry_rsc);
+
+        VirtualMachine::runProgram(std::move(run_data));
+    }).detach();
+    return true;
+}
+
+void Project::stop() noexcept {
+    if(active_run_data){
+        active_run_data->requestStop();
+        active_run_data.reset();
+    }
 }
 
 void Project::removeModules(const std::vector<Module*>& removed_modules) {
@@ -354,15 +386,20 @@ void Project::respondToDeletion(const std::vector<Module*>& deleted_modules) {
 }
 
 bool Project::getThreadMessage(Message& msg_out) noexcept {
-    if(!program_data->msg_queue.try_dequeue(msg_out)) return false;
-    if(msg_out.type == MT_CompilationCompleted){
-        for(Module* module : all_modules) module->applyDeferredFormats();
+    if(program_data->msg_queue.try_dequeue(msg_out)){
+        if(msg_out.type == MT_CompilationCompleted){
+            for(Module* module : all_modules) module->applyDeferredFormats();
+        }
+        return true;
     }
-    return true;
+    if(active_run_data && active_run_data->msg_queue.try_dequeue(msg_out)){
+        return true;
+    }
+    return false;
 }
 
 const std::vector<CallFrame>& Project::getStackTrace() const noexcept {
-    return program_data->getStackTrace();
+    return active_run_data ? active_run_data->getStackTrace() : program_data->getStackTrace();
 }
 
 void Project::showDot() {

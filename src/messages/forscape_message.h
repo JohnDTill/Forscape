@@ -10,6 +10,7 @@ enum MessageType {
     MT_CompilationCompleted,
     MT_Error,
     MT_ProgramFinished,
+    MT_ProgramStopped,
     MT_Print,
 };
 

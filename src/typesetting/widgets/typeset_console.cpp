@@ -6,6 +6,7 @@
 #include "typeset_markerlink.h"
 #include "typeset_model.h"
 #include "typeset_subphrase.h"
+#include <QKeyEvent>
 #include <qscrollbar.h>
 
 namespace Forscape {
@@ -127,6 +128,14 @@ void Console::reportRuntimeError(
     ensureCursorVisible();
     h_scroll->setValue(0);
     update();
+}
+
+void Console::keyPressEvent(QKeyEvent* e){
+    if(e->key() == Qt::Key_C && e->modifiers() == Qt::ControlModifier && !controller.hasSelection()){
+        emit stopRequested();
+        return;
+    }
+    View::keyPressEvent(e);
 }
 
 void Console::paintEvent(QPaintEvent* event){

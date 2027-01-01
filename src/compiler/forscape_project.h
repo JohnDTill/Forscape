@@ -56,6 +56,7 @@ private:
     std::shared_ptr<std::atomic<size_t>> parse_counter = std::make_shared<std::atomic<size_t>>(0);
 
     std::shared_ptr<ProgramData> program_data;
+    std::shared_ptr<ProgramData> active_run_data;
 
 public:
     Project();
@@ -67,7 +68,8 @@ public:
     Module& addFileNotOnDisk(Typeset::Model& model);
     void processSavedModel(Typeset::Model* model);
     void reparse(const std::vector<Module*>& edited_modules);
-    void run();
+    bool run();
+    void stop() noexcept;
     void removeModules(const std::vector<Module*>& removed_modules);
     const std::vector<Module*>& getDiscoveredFiles() const noexcept;
     void clearDiscoveredFileList() noexcept;

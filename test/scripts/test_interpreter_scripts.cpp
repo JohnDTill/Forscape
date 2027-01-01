@@ -1723,6 +1723,90 @@ TEST_CASE("Matrices Stage 1 end-to-end and ScalarFrom1x1Matrix setting", "[scrip
     }
 }
 
+TEST_CASE("Stopping and restarting running programs does not crash", "[scripts][exec][stop]") {
+    SECTION("Infinite while loop stops asynchronously and old messages are ignored") {
+        Typeset::Model* model = Typeset::Model::fromSerial("let i ← 0\nwhile(true){\n    i ← i + 1\n}");
+        model->updateLayout();
+
+        Project project;
+        project.openProject(*model);
+        waitForCompilation(project);
+        Module* mod = project.getModule(model);
+        REQUIRE(mod != nullptr);
+        REQUIRE(mod->getErrors().empty());
+        REQUIRE(mod->getModuleErrors() == nullptr);
+
+        REQUIRE(project.run());
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        Message msg;
+        REQUIRE_FALSE(project.getThreadMessage(msg));
+
+        const auto t0 = std::chrono::steady_clock::now();
+        project.stop();
+        const auto elapsed_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
+            std::chrono::steady_clock::now() - t0).count();
+
+        CHECK(elapsed_ms < 500);
+
+        // Old program thread messages must be completely ignored by Project after stop()
+        std::this_thread::sleep_for(std::chrono::milliseconds(15));
+        CHECK_FALSE(project.getThreadMessage(msg));
+
+        // Clearing while a loop is running must also stop asynchronously without crashing
+        REQUIRE(project.run());
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        project.clear();
+        std::this_thread::sleep_for(std::chrono::milliseconds(15));
+        delete model;
+    }
+
+    SECTION("Stopping, overlapping-restarting, and re-running csg_ik.π succeeds cleanly") {
+        const auto in_path = utf8Path(BASE_TEST_DIR "/interpreter_scripts/in/csg_ik.π");
+        const auto out_path = utf8Path(BASE_TEST_DIR "/interpreter_scripts/out/csg_ik.π");
+
+        std::string src;
+        REQUIRE(readScriptFile(in_path, src));
+        std::string expected;
+        REQUIRE(readScriptFile(out_path, expected));
+
+        Typeset::Model* model = Typeset::Model::fromSerial(src);
+        model->path = std::filesystem::canonical(in_path);
+        model->updateLayout();
+
+        Project project;
+        project.openProject(*model);
+        waitForCompilation(project);
+
+        // Start csg_ik.π and stop it asynchronously mid-execution
+        REQUIRE(project.run());
+        std::this_thread::sleep_for(std::chrono::milliseconds(15));
+        project.stop();
+
+        // Messages from the stopped run must be ignored
+        std::this_thread::sleep_for(std::chrono::milliseconds(15));
+        Message msg;
+        CHECK_FALSE(project.getThreadMessage(msg));
+
+        // Rapid overlapping run() calls create fresh ProgramData instances on shared
+        // read-only modules without racing or crashing
+        for(int i = 0; i < 4; ++i){
+            REQUIRE(project.run());
+            std::this_thread::sleep_for(std::chrono::milliseconds(5));
+        }
+        project.stop();
+
+        // Re-running to completion after stopping must still produce exact expected output
+        RunResult rr = runProjectAndCapture(project);
+        project.clear();
+        delete model;
+
+        INFO("Runtime error: " << rr.error_msg);
+        REQUIRE(rr.finished);
+        REQUIRE_FALSE(rr.had_error);
+        CHECK(rr.output == expected);
+    }
+}
+
 TEST_CASE("WIP interpreter scripts execution (run manually with [.wip])", "[.wip][scripts][exec]") {
     const auto scripts = listScripts(BASE_TEST_DIR "/interpreter_scripts/in");
     const auto out_dir = utf8Path(BASE_TEST_DIR "/interpreter_scripts/out");

@@ -24,6 +24,7 @@ struct CallFrame {
 };
 
 struct RuntimeError {};
+struct ProgramStopped {};
 
 struct ProgramData {
 public:
@@ -34,6 +35,7 @@ public:
     ValueSystem vs;
     TypeSystem ts;
     std::atomic<bool> is_ready{false};
+    std::atomic<bool> stop_requested{false};
 
     /// The stack trace is not used by the runtime, but is constructed
     /// for error reporting in the main thread
@@ -45,6 +47,7 @@ public:
     moodycamel::ReaderWriterQueue<Message> msg_queue;
 
     ProgramData() noexcept;
+    ~ProgramData() noexcept;
 
     ProgramData(
         const std::vector<RefCountedModuleSharedResources>& modules,
@@ -59,6 +62,13 @@ public:
     Ast::Object& activeObjectReference() const noexcept;
     Ast::Object* activeObjectPtr() const noexcept;
     void terminateWithRuntimeError(const Error& error);
+    void requestStop() noexcept { stop_requested.store(true, std::memory_order_relaxed); }
+    void resetStop() noexcept { stop_requested.store(false, std::memory_order_relaxed); }
+    bool isStopRequested() const noexcept { return stop_requested.load(std::memory_order_relaxed); }
+    void checkStop() const {
+        if(stop_requested.load(std::memory_order_relaxed)) throw ProgramStopped();
+    }
+    void drainMessages(bool preserve_compilation_completed = false) noexcept;
     const std::vector<CallFrame>& getStackTrace() const noexcept;
 };
 
